@@ -1,8 +1,8 @@
 {
-  "result": "success",
-  "sha": "0e25214bafef3168e1865f51697ed1edf84f18e2",
+  "result": "failure",
+  "sha": "8c1c7158ca9ab58c2f1be5987b7990bd39e641f6",
   "ref": "main",
-  "run_url": "https://github.com/KCMKiwa/idle-gambit/actions/runs/47344343362",
+  "run_url": "https://github.com/KCMKiwa/idle-gambit/actions/runs/47350817350",
   "url": "",
-  "time": "2026-12-04T13:33:51Z"
+  "time": "2026-12-04T14:10:38Z"
 }
