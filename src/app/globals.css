@@ -1,26 +1,78 @@
 @import "tailwindcss";
 
+/* Theme tokens (docs/SPEC.md §9). Dark only: a chess club at night. */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg: #0e1412;
+  --panel: #151d1a;
+  --raised: #1c2622;
+  --line: #2a3731;
+  --text: #ece7da;
+  --muted: #9aa79f;
+  --brass: #d8b25a;
+  --brass-strong: #e8c574;
+  --on-brass: #1b1608;
+  --good: #6fcf8f;
+  --bad: #e8705c;
+  --info: #7fb4d8;
+  --board-light: #e9d9b5;
+  --board-dark: #7a9a6b;
+  --board-select: #f2d16b;
+  --piece-white: #fbf7ec;
+  --piece-white-stroke: #1a1a1a;
+  --piece-black: #1d1d1f;
+  --piece-black-stroke: #e9e2d0;
+  color-scheme: dark;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-brass: var(--brass);
+  --color-brass-strong: var(--brass-strong);
+  --color-on-brass: var(--on-brass);
+  --color-good: var(--good);
+  --color-bad: var(--bad);
+  --color-info: var(--info);
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --radius-panel: 10px;
+  --radius-control: 8px;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html,
+body {
+  height: 100%;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
+  background: var(--bg);
+  color: var(--text);
   font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 2px solid var(--brass);
+  outline-offset: 2px;
+}
+
+/* Switches all motion off: the OS preference, or the in-game setting (class on <html>). */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+html.reduced-motion *,
+html.reduced-motion *::before,
+html.reduced-motion *::after {
+  animation-duration: 0.001ms !important;
+  transition-duration: 0.001ms !important;
 }
