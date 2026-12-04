@@ -106,11 +106,13 @@ export const TopBar = memo(function TopBar(props: TopBarProps) {
     onToggleMute,
     onOpenSettings,
   } = props;
+  const crowded = showCrowns && extra != null && extra !== false;
   return (
     <header className="relative z-10 flex shrink-0 flex-wrap items-center gap-x-5 gap-y-2 border-b-[3px] border-ink bg-panel px-4 py-2 shadow-[0_4px_0_rgb(15_10_20/0.55)] lg:h-[76px] lg:flex-nowrap lg:py-0">
       <div className="order-1 flex items-center gap-2">
         <PieceSprite type="n" color="w" scale={2} flip className="-mt-1" />
-        <h1 className="ig-heading text-[22px] whitespace-nowrap uppercase">Idle Gambit</h1>
+        {/* With Crowns and a chip in `extra` (Blitz) the bar is full at 1280 px: the knight stays, the name moves to the screen reader. */}
+        <h1 className={`ig-heading text-[22px] whitespace-nowrap uppercase ${crowded ? "sr-only" : ""}`}>Idle Gambit</h1>
       </div>
 
       <div className="order-3 flex w-full min-w-0 flex-wrap items-center gap-x-4 gap-y-2 lg:order-2 lg:w-auto lg:flex-1 lg:flex-nowrap">
