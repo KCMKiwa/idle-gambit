@@ -234,27 +234,72 @@ piece; the next exercise follows after ~0.9 s (correct) or on the next click (wr
 message can be read). Keyboard: `H` hint, `N` lesson notes, `M` mute, `Esc` closes modals,
 `1`–`5` side tabs. Board squares are buttons with aria labels ("white bishop on c1", "empty e4, target").
 
-## 9. Visual design
+## 9. Art direction: pixel arcade chess club
 
-Mood: a chess club at night — dark felt, a lit wooden board, brass.
+The game must read as a **game** at first glance, not as an app: vibrant pixel art, chunky
+tactile UI, characters, and constant small motion. The look is our own; it follows the
+conventions of pixel-art arcade and incremental games (bold outlines, hard shadows, saturated
+colour on a dark stage, optional CRT filter) and copies no existing game's art or characters.
 
-- Colours (CSS variables in `globals.css`, dark theme only): background `#0e1412`, panels
-  `#151d1a`, raised `#1c2622`, hairline borders `#2a3731`, text `#ece7da`, muted text `#9aa79f`,
-  brass accent `#d8b25a` (currency, primary buttons, Crowns), correct `#6fcf8f`, wrong `#e8705c`,
-  info `#7fb4d8`. Board: light squares `#e9d9b5`, dark squares `#7a9a6b`, selection `#f2d16b`
-  at 60 %, last-move tint, ★ markers in brass with a dark outline.
-- Type: headings and the wordmark in a serif stack (`"Iowan Old Style", "Palatino Linotype",
-  Palatino, Georgia, serif`); UI in the system sans stack; all numbers `tabular-nums`.
-- Pieces: the filled Unicode chess glyphs U+265A–U+265F for **both** colours, each followed by
-  U+FE0E, drawn as SVG `<text>`; white pieces fill `#fbf7ec` with a `#1a1a1a` stroke, black pieces
-  fill `#1d1d1f` with a `#e9e2d0` thin stroke (`paint-order: stroke`). The board is one SVG
-  (`viewBox="0 0 8 8"`), file/rank labels in the corner of the edge squares.
-- Shape: 10 px radius panels, 8 px buttons, 1 px hairlines, no drop shadows except the board
-  (soft, large). Spacing on a 4 px grid. Primary buttons brass on dark text; disabled at 40 %.
-- Motion: 120–180 ms ease-out for presses and panel changes; correct = brief green ring on the
-  target square, wrong = short horizontal shake of the board; a floating "+123" over the Insight
-  counter on manual solves. `prefers-reduced-motion` and the setting switch these off.
-- Numbers: `1,234` below 1e6, then `1.23M`, `B`, `T`, `Qa`, `Qi`, then scientific `1.23e21`.
+- **Palette** (CSS variables in `globals.css`; the token names stay, the values change):
+  stage background `--bg #1a1423` with a faint checker of `#211a2d`; `--panel #2b2238`;
+  `--raised #3a2f4b`; `--line #51426a`; `--ink #0f0a14` (every outline and hard shadow);
+  `--text #fff4dc`; `--muted #b9a9c9`; gold `--brass #ffc94a`, `--brass-strong #ffdb7a`,
+  `--brass-dark #c98a1b`, `--on-brass #2a1a05`; `--good #5fd36a`; `--bad #ff5d5d`;
+  `--info #5db7ff`; `--crown #b06cff` (prestige); wood `--wood #a0683c`, `--wood-dark #5c3a20`
+  (board frame, desks). Board squares `--board-light #f6e7c1`, `--board-dark #5aa469`,
+  selection `#ffd84a`.
+- **Type**: the bundled pixel font Pixelify Sans (OFL) for everything: headings 600–700, body
+  400–500, never below 15 px, lesson texts 17 px with 1.5 line height. Numbers tabular. The
+  old serif stack is gone (`font-serif` maps to the pixel font so nothing breaks).
+- **Shape**: 3 px `--ink` outlines, 6 px radius, hard offset shadows without blur
+  (`0 4px 0 var(--ink)` buttons, `0 6px 0` panels). Buttons are physical: they sit 4 px high
+  and press down on click. No gradients, no soft shadows, no hairlines.
+- **Sprites**: all art is pixel maps in code (`src/components/art/`), drawn crisp at integer
+  scales. Pieces are 16×16 with outline, body, shade and highlight; white pieces cream, black
+  pieces deep violet with a light rim so both read on both square colours. A small icon set
+  (insight bulb, coin, crown, trophy, heart, flame, lock, star, student cap, whistle, cog,
+  speaker, hourglass). **Characters are chess pieces with faces**: big piece sprites with
+  blinking eyes and one accessory each; the eight rivals and the students are built this way.
+- **Board**: wooden frame with coordinates on the frame, pieces as sprites that sit on a small
+  ground shadow.
+- **CRT filter**: scanlines and a soft vignette over the whole window, on by default, with a
+  setting to switch it off.
+- **Numbers**: `1,234` below 1e6, then `1.23M`, `B`, `T`, `Qa`, `Qi`, then scientific.
+
+### 9a. Motion and game feel
+
+Everything the player does answers back. All effects go through one FX layer
+(`src/components/fx/`: a full-window canvas for pixel particles plus DOM banners), respect the
+reduced-motion setting (effects become instant state changes, never missing information), and
+never block input.
+
+- **Pieces move**: slide with a slight squash on landing; the knight hops in an arc; a selected
+  piece bobs; legal-move dots pulse.
+- **Captures**: the captured piece bursts into its own pixels. **Check**: the attacked king's
+  square flashes red and a "CHECK!" tag slams in. **Checkmate**: the black king topples over,
+  a "CHECKMATE!" stamp, confetti. **Castling**: king and rook slide past each other with a
+  "CASTLED" tag. **En passant**: the passed pawn fades as a ghost. **Promotion**: the pawn
+  flashes and becomes a queen under a falling crown. **Fork**: attack lines shoot from the
+  knight to each forked piece. **Stars**: the collected ★ bursts into sparkles.
+- **Rewards**: coins fly from the board to the Insight counter, which bumps and rolls up; a
+  floating reward number; pitch of the coin sound rises with the combo.
+- **Speed grades** (chess annotation marks): a correct, un-hinted answer within 2 s is
+  **Brilliant !!** (reward ×2), within 5 s **Great !** (×1.5), shown as a stamp on the board.
+- **Combo**: a flame that grows with the streak, milestone pops at ×2, ×3, …, and a visible
+  break when it is lost. **Wrong**: board shake, the piece shakes its head, red puff.
+- **Automation is visible**: every lesson card shows its students as little pawn characters at
+  a desk who hop and throw coins in time with their production; coaches and the manager appear
+  as characters when owned.
+- **Golden Knight** (the classic incremental surprise): every few minutes a golden knight hops
+  across the window in L-shaped jumps for 12 s. Clicking it gives either **Blitz** (all
+  production ×7 for 30 s, shown as a timer in the top bar) or a lump of Insight worth 3 minutes
+  of production.
+- **Ceremonies**: title won (banner unrolls, rival bows out, confetti), achievement (medal
+  drops in), Promotion (a pawn marches up the ranks and is crowned, Crowns rain), World
+  Champion (full celebration). **Rival matches are duels**: the rival character with taunts in a
+  speech bubble, hearts for the mistakes you may still make, the timer as a burning fuse.
+- **Sound**: every one of these has a short synthesized sound; nothing loops.
 
 ## 10. Definition of done (MVP)
 

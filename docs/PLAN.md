@@ -12,6 +12,10 @@ is already in place. Status is updated as tasks are accepted.
 | 5 | Desktop shell and packaging | heavy | 4 | done |
 | 6 | Steam integration and release kit | careful | 5 | done |
 | 7 | Title screen and desktop polish | careful | 5 | done |
+| 8 | Pixel art kit and FX layer | fable | 7 | open |
+| 9 | Arcade UI reskin | careful | 8 | open |
+| 10 | Animated board and duels | fable | 8 | open |
+| 11 | Scenes, ceremonies and Golden Knight | careful | 8 | open |
 
 ## 1. Chess engine and exercises
 
@@ -62,3 +66,11 @@ Auto-Cloud settings, store text. Verified by unit tests for the id mapping and t
 
 Title screen, `Esc` pause menu, display settings and quit wired to the bridge, credits, bundled
 chess font. Verified by `npm run check`, component tests and screenshots of the Electron window.
+
+## 8–11. Game look and feel (SPEC §9, §9a)
+
+8: theme tokens, pixel font, sprite system (pieces, icons, characters), FX layer and CRT filter.
+9: every panel, modal, the top bar and the title screen in the new chunky style with icons and
+student desks in the Academy. 10: sprite board with all chess-themed move animations, rewards
+flying to the counter, speed grades, combo flame, rival duels. 11: economy for speed grades,
+Blitz and the Golden Knight, ceremonies, CRT setting, wiring in `Game.tsx`.
