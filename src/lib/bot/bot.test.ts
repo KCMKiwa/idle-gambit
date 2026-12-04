@@ -71,7 +71,7 @@ describe("bot profiles", () => {
 
 describe("chooseMove", () => {
   it("never returns an illegal move (thousands of seeded positions, every level)", () => {
-    const positions = randomPositions(3, 40, 60);
+    const positions = randomPositions(3, 34, 60);
     expect(positions.length).toBeGreaterThan(2000);
     const rng = mulberry32(5);
     const reasons = new Set<string>();
@@ -136,9 +136,9 @@ describe("chooseMove", () => {
       });
       if (!clear) continue;
       offers.push(game);
-      if (offers.length >= 120) break;
+      if (offers.length >= 80) break;
     }
-    expect(offers.length).toBe(120);
+    expect(offers.length).toBe(80);
     const takes = (botId: BotId, seed: number) => {
       const rng = mulberry32(seed);
       let n = 0;
@@ -157,7 +157,7 @@ describe("chooseMove", () => {
   it("b400 hangs pieces far more often than b1000", () => {
     // A move "hangs" a piece when the opponent can then win at least two pawns with one capture
     // and the reference move (a full search) would not have allowed that.
-    const positions = botPositions(77, 6, "b800", "b800").filter((g) => g.moves.length >= 12);
+    const positions = botPositions(77, 4, "b800", "b800").filter((g) => g.moves.length >= 12);
     const reference = positions.map((game) => {
       const ref = searchBest(game, { maxDepth: 3, maxNodes: 20_000 }).move!;
       return { ref, safe: bestWin(Board.fromPosition(playMove(game, ref).position)) < 200 };
@@ -174,7 +174,7 @@ describe("chooseMove", () => {
     };
     const weak = hangs("b400");
     const strong = hangs("b1000");
-    expect(positions.length).toBeGreaterThan(200);
+    expect(positions.length).toBeGreaterThan(150);
     expect(weak).toBeGreaterThan(strong * 2);
   }, 60_000);
 

@@ -22,7 +22,7 @@ export function CeremonyMissionComplete({ item, still, championBeaten }: Ceremon
   return (
     <div className="ig-cer-title ig-cer-title-champion" data-ceremony={item.kind}>
       <span className={still ? "" : "ig-cer-crown-drop"}>
-        <PieceSprite type="k" color="b" scale={5} halo="#d9c2ff" className="rotate-90" />
+        <PieceSprite type="k" color="b" scale={4} halo="#d9c2ff" className="rotate-90" />
       </span>
       <div className={`ig-cer-ribbon ${still ? "" : "ig-cer-unroll"}`}>
         <span className="ig-cer-roller ig-cer-roller-left" aria-hidden="true" />

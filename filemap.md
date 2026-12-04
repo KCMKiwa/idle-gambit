@@ -93,16 +93,24 @@
   - tests: one per module, plus `selectors.road.test.ts` / `reducer.road.test.ts` (version 2) and `mission.test.ts`
 - `src/lib/sfx.ts` — WebAudio sound effects (lazy AudioContext, never throws): UI, board (`move`, `capture`, `check`, `mate`), rewards (`coin` with a pitch step, `brilliant`, `combo`, `comboBreak`, `golden`), `heartBreak`, `ceremony`
 - `src/components/` — React UI (`Game.tsx` is the client root)
-  - `Game.tsx` — reducer, boot (load + offline), 100 ms tick, autosave, keyboard (`Esc` pause menu), title screen, layout, open panel/modal; mounts `FxProvider` around the game (`data-fx-stage` = what a shake moves), the `GoldenKnight` (dev only: `?golden=5` brings the first one after 5 s), the `CeremonyLayer` (held while a match is open; the victory modal waits for it), the `BlitzChip` in the top bar and the `CrtOverlay` (`settings.crt`)
+  - `Game.tsx` — reducer, boot (load + offline), 100 ms tick, autosave, keyboard (`Esc` pause menu, `1`–`5` tabs, `M` mute, `R` Road to 1000), title screen, layout, open panel/modal; version 2: the centre-stage mode (`ModeSwitch`: `TrainingPanel` / `MasterClass` / `PlayScreen`, a locked pick falls back to Lessons), `RivalGame` for full-game rivals (else `MatchModal`), the `RoadModal` and its `Go` jumps, `IntroOverlay` after the title screen until seen and on "How to play" (title screen, pause menu), `TutorialCoach` (hidden under any overlay), the endings (victory modal, then `LegendModal` when both endings are reached); mounts `FxProvider` around the game (`data-fx-stage` = what a shake moves), the `GoldenKnight` (dev only: `?golden=5` brings the first one after 5 s), `Toasts` (not while the title screen or the intro is up; at the centre stage while the tutorial runs), the `CeremonyLayer` (held while a match or the intro is open; the victory and legend modals wait for it), the `BlitzChip` in the top bar and the `CrtOverlay` (`settings.crt`)
   - `testing.ts` — `makeState` helper for component tests, `skipTutorial` / `setChapters` edits
-  - `shell/` — `TopBar` (knight wordmark, Insight with `useRollingNumber`, Elo bar, Crowns, `extra` slot),
-    `GoalBanner` (quest scroll), `SidePanel` (tabs with icons and alert pips), `Toasts` (silent: the ceremony
-    layer plays title/achievement/Promotion/victory sounds), `TitleScreen` (animated launch menu: Continue/Start,
-    Settings, Credits, New game, Quit), and the modals `SettingsModal` (incl. CRT filter), `OfflineModal`, `VictoryModal`,
-    `PromoteModal`, `PauseMenu` (`Esc` menu), `CreditsModal`
+  - `shell/` — `TopBar` (knight wordmark, hidden to the screen reader only when Crowns and Blitz fill the bar; Insight with `useRollingNumber`, Elo block with the cap line, the mission block (checkmates, bar between milestones, rate); both open the Road; Crowns, `extra` slot),
+    `GoalBanner` (quest scroll: goal, mission line, `Road to 1000` button), `ModeSwitch` (LESSONS · MASTER CLASS · PLAY, F1–F3, lock line, alert pips), `SidePanel` (tabs with icons and alert pips), `Toasts` (silent: the ceremony
+    layer plays title/achievement/Promotion/victory/mission sounds; mission toasts with the king; the 100,000 one is not shown, it calls `onMissionComplete`; `placement` corner / stage), `TitleScreen` (animated launch menu: Continue/Start,
+    How to play, Settings, Credits, New game, Quit), and the modals `SettingsModal` (incl. CRT filter, Replay tutorial), `OfflineModal`, `VictoryModal` (names the mission while it is open),
+    `LegendModal` (Chess Legend: the totals), `PromoteModal`, `PauseMenu` (`Esc` menu, How to play), `CreditsModal`
     - `useRollingNumber.ts` — counter that rolls up and bumps on jumps, instant on passive ticks and reduced motion
-    - `TopBar.test.tsx`, `chrome.test.tsx` (banner, tabs, pause, offline, Promote/victory) and one test per modal
-  - `panels/` — side tabs: `AcademyTab` (desks with working students, `MAX_DRAWN_STUDENTS`, `workTier` view mapping), `UpgradesTab`, `RivalsTab` (ladder portraits), `PromotionTab`, `RecordsTab` (medals)
+    - `TopBar.test.tsx`, `ModeSwitch.test.tsx`, `chrome.test.tsx` (banner, tabs, pause, offline, Promote/victory/legend) and one test per modal
+  - `panels/` — side tabs: `AcademyTab` (Head Coach line from `coachPlan`, desks with working students, `MAX_DRAWN_STUDENTS`, `workTier` view mapping), `UpgradesTab`, `RivalsTab` (ladder portraits, the next rival's checklist from `rivalRequirements`, exam / full-game format), `PromotionTab`, `RecordsTab` (stats incl. checkmates, games, stars; multipliers incl. checkmate milestones; medals); tutorial anchors `hirePawn`, `unlockRook`, `challenge`
+  - `road/` — the Road to 1000 (SPEC §12.7)
+    - `RoadModal.tsx` — wide modal: `RoadPath` | `RoadChecklist`, `MissionPanel` below; Esc / backdrop / close button
+    - `RoadPath.tsx` — the eight stages from the Club Champion down to Pete: character, Elo, title, Exam / Full game, what it teaches; done ✓, current with the player's marker, locked dimmed
+    - `RoadChecklist.tsx` — the current stage's checklist: unmet lines (hint, `Go`) first, met ones ticked; "Ready" leads to the Rivals tab
+    - `MissionPanel.tsx` — checkmate counter, bar and next milestone bonus, rate, how to checkmate (by hand / automatic, the academy's requirement), the two endings and Chess Legend
+    - `jump.ts` — `RoadJump` and `jumpFor` (lesson, chapter while open, Elo, rivals)
+    - `format.ts` — `chapterName` (the namer for the selectors), `formatCheckmates`, `formatMateRate` (two significant digits, per minute below 0.01/s), `milestoneFraction`, `percent`
+    - `road.test.tsx` — helpers, path order and states, checklist and `Go`, mission panel, endings
   - `art/` — pixel art as data, drawn as crisp SVG (SPEC §9); public API in `index.ts`
     - `spriteData.ts` — `SpriteData` / `Palette`, `sprite()`, cached path building (`spriteLayers`), `spritePixels`, `spriteColors`, `spriteHalo`, `outlineGaps`
     - `Sprite.tsx` — `Sprite` (one pixel map at an integer scale, optional halo / flip / label) and `SpritePaths` (a layer inside another SVG)
@@ -120,10 +128,10 @@
   - `scene/` — the Golden Knight, the Blitz chip and the ceremonies (SPEC §9a); CSS in the "scenes" block of `globals.css` (`ig-golden*`, `ig-blitz*`, `ig-cer*`)
     - `GoldenKnight.tsx` — the clickable knight: play-time schedule (90 s first, then 3–6 min), L-shaped route (`knightRoute`), reward with equal odds from the worthwhile ones (`chooseReward`, `rewards` from `goldenRewards`), celebration; injectable `rng`, `pickReward`, `now`, delays
     - `BlitzChip.tsx` — flame, "BLITZ ×7", seconds and a shrinking bar for `TopBar extra`
-    - `ceremonies.ts` — ceremony items from new toasts (`ceremoniesFromToasts`), queue rules (`enqueue`: no stacking, achievements collapse), `CEREMONY_MS`
-    - `CeremonyLayer.tsx` — detects new toasts during render, plays one ceremony at a time (sounds, FX, timer), click / any key skips; off on the title screen; `hold` queues without playing (while a match is open), `whenIdle` shows content only when nothing plays or waits (the victory modal)
-    - `CeremonyTitle.tsx` (title won, World Champion), `CeremonyAchievement.tsx` (medal), `CeremonyPromotion.tsx` (pawn marches up a file and is crowned)
-    - `scene.test.tsx` — route, schedule, pause, click, reduced motion, chip, queue, layer
+    - `ceremonies.ts` — ceremony items from new toasts (`ceremoniesFromToasts`: title, Promotion, checkmate milestone (`mission` medal / `missionComplete`), achievements; achievements that repeat a title or milestone are skipped), queue rules (`enqueue`: no stacking, achievements collapse), `CEREMONY_MS`
+    - `CeremonyLayer.tsx` — detects new toasts during render, plays one ceremony at a time (sounds, FX, timer), click / any key skips; off on the title screen; `hold` queues without playing (while a match or the intro is open), `whenIdle` shows content only when nothing plays or waits (the victory and legend modals), `championBeaten` for the MISSION COMPLETE caption
+    - `CeremonyTitle.tsx` (title won, World Champion), `CeremonyAchievement.tsx` (medal), `CeremonyPromotion.tsx` (pawn marches up a file and is crowned), `CeremonyMission.tsx` (checkmate milestone medal), `CeremonyMissionComplete.tsx` (MISSION COMPLETE ribbon, names the Club Champion while unbeaten)
+    - `scene.test.tsx` — route, schedule, pause, click, reduced motion, chip, queue, layer, mission ceremonies
   - `intro/` — the introduction (SPEC §12.5, §12.6); CSS in the "intro" block at the end of `globals.css` (`ig-intro-*`, `ig-tut-*`)
     - `anchors.ts` — `TUTORIAL_ANCHOR` names and `anchorSelector` (the `data-tutorial` contract)
     - `IntroOverlay.tsx` — full-screen intro: coach left, four pages, dots, Back / Next / Skip, keyboard (arrows, Enter, Esc, focus trap); dispatches `introSeen` and `introCheckmate` once, nothing when reopened

@@ -31,6 +31,11 @@ export interface ToastsProps {
   onVictory: () => void;
   /** Called once when the mission-complete toast (100,000 checkmates) arrives. */
   onMissionComplete?: () => void;
+  /**
+   * "corner" (default): bottom right of the window. "stage": bottom right of the centre stage (from
+   * `lg`), so toasts leave the side panel's buttons free while the tutorial points at them.
+   */
+  placement?: "corner" | "stage";
 }
 
 /** At most this many toasts are on screen; the rest wait their turn. */
@@ -61,7 +66,14 @@ function splitToasts(toasts: Toast[]): { hidden: Toast[]; visible: Toast[] } {
  * is then dismissed through the reducer. Victory toasts are not shown: they open the victory modal;
  * neither is the mission-complete one (its ceremony plays, and Game may follow with Chess Legend).
  */
-export const Toasts = memo(function Toasts({ toasts, settings, dispatch, onVictory, onMissionComplete }: ToastsProps) {
+export const Toasts = memo(function Toasts({
+  toasts,
+  settings,
+  dispatch,
+  onVictory,
+  onMissionComplete,
+  placement = "corner",
+}: ToastsProps) {
   const seen = useRef(new Set<number>());
   const timers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
   const settingsRef = useRef(settings);
@@ -110,7 +122,11 @@ export const Toasts = memo(function Toasts({ toasts, settings, dispatch, onVicto
   return (
     <div
       aria-live="polite"
-      className="pointer-events-none fixed inset-x-3 bottom-3 z-40 flex flex-col gap-3 lg:inset-x-auto lg:right-4 lg:bottom-4 lg:w-[360px]"
+      data-placement={placement}
+      className={`pointer-events-none fixed inset-x-3 bottom-3 z-40 flex flex-col gap-3 lg:inset-x-auto lg:bottom-4 ${
+        // "stage": the side panel is 460 px wide with 16 px gaps (Game.tsx), so its left edge is 492 px from the right.
+        placement === "stage" ? "lg:right-[492px] lg:w-[340px]" : "lg:right-4 lg:w-[360px]"
+      }`}
     >
       {visible.map((t) => {
         const style = STYLE[t.kind];

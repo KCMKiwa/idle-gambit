@@ -31,6 +31,7 @@ import {
   tabAlerts,
   totalProduction,
   totalStars,
+  tutorialProgress,
   type GameAction,
   type GameState,
   type LessonId,
@@ -419,6 +420,8 @@ export function Game() {
   const desktop = getDesktop();
   const version = desktop?.version ?? null;
   const onQuit = desktop ? quit : null;
+  // While the tutorial runs, toasts keep off the side panel (its buttons are tutorial anchors).
+  const tutorialActive = !tutorialProgress(state).done;
   const matchRival = activeMatch !== null ? rivalById(activeMatch) : undefined;
   const endingVisible = !titleOpen && activeMatch === null && modal === null && !introOpen;
   const titleProgress: TitleProgress | null = hasProgress(state)
@@ -496,13 +499,15 @@ export function Game() {
           </main>
         </div>
 
-        {titleOpen ? null : (
+        {/* Toasts wait for the title screen and the intro (they stay in the state until shown). */}
+        {titleOpen || introOpen ? null : (
           <Toasts
             toasts={state.toasts}
             settings={state.settings}
             dispatch={dispatch}
             onVictory={openVictory}
             onMissionComplete={missionComplete}
+            placement={tutorialActive ? "stage" : "corner"}
           />
         )}
 
@@ -517,15 +522,15 @@ export function Game() {
         />
 
         {/* One celebration at a time for titles, achievements, Promotion and the Club Champion.
-            Held while a match is open (its result screen celebrates on its own): the title
-            ceremony plays when the player leaves it. The victory modal waits for the queue too,
+            Held while a match is open (its result screen celebrates on its own) and while the
+            intro is open: the ceremonies play when the player leaves them. The victory modal waits for the queue too,
             so the Club Champion goes: result screen, champion ceremony, victory modal. */}
         <CeremonyLayer
           toasts={state.toasts}
           nextToastId={state.nextToastId}
           settings={state.settings}
           enabled={!titleOpen}
-          hold={activeMatch !== null}
+          hold={activeMatch !== null || introOpen}
           championBeaten={ends.champion}
           whenIdle={
             !endingVisible ? null : victoryOpen ? (

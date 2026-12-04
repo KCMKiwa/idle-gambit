@@ -54,8 +54,9 @@ vi.mock("@/components/play/RivalGame", () => ({
   ),
 }));
 vi.mock("@/components/intro/IntroOverlay", () => ({
-  IntroOverlay: ({ onClose }: { onClose: () => void }) => (
+  IntroOverlay: ({ onClose, dispatch }: { onClose: () => void; dispatch: (a: { type: "introCheckmate" }) => void }) => (
     <div role="dialog" aria-label="Intro">
+      <button onClick={() => dispatch({ type: "introCheckmate" })}>Intro mate</button>
       <button onClick={onClose}>Skip intro</button>
     </div>
   ),
@@ -471,6 +472,22 @@ describe("Version 2: intro, tutorial, modes, Road, rival games, endings", () => 
     expect(savedNow().tutorial.introSeen).toBe(true);
   });
 
+  it("holds toasts and ceremonies while the intro is open and plays them when it closes", async () => {
+    render(<Game />);
+    await booted();
+    await leaveTitle();
+    fireEvent.click(screen.getByRole("button", { name: "Intro mate" }));
+    await act(async () => {});
+    expect(screen.queryByText("Your first checkmate!")).toBeNull();
+    expect(screen.queryByTestId("ceremony")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Skip intro" }));
+    await act(async () => {});
+    expect(document.querySelector('[data-kind="mission"]')).toHaveTextContent("Your first checkmate!");
+    expect(screen.getByTestId("ceremony").querySelector('[data-ceremony="mission"]')).not.toBeNull();
+    // The tutorial is running: toasts sit at the centre stage, off the side panel's buttons.
+    expect(document.querySelector("[data-placement]")).toHaveAttribute("data-placement", "stage");
+  });
+
   it("does not show the intro to a save that has seen it", async () => {
     storeSave(seen());
     render(<Game />);
@@ -478,6 +495,7 @@ describe("Version 2: intro, tutorial, modes, Road, rival games, endings", () => 
     await leaveTitle();
     expect(intro()).toBeNull();
     expect(screen.getByRole("complementary", { name: "Coach" })).toHaveTextContent("Coach shown");
+    expect(document.querySelector("[data-placement]")).toHaveAttribute("data-placement", "corner");
   });
 
   it("opens the intro again from How to play on the title screen and in the pause menu", async () => {

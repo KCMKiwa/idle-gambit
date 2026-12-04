@@ -110,4 +110,16 @@ describe("Toasts", () => {
     expect(dispatch).toHaveBeenCalledWith({ type: "dismissToasts", ids: [6] });
     expect(dispatch).not.toHaveBeenCalledWith({ type: "dismissToasts", ids: [5] });
   });
+
+  it("sits in the window corner by default and at the centre stage's right edge with placement stage", () => {
+    const { container, rerender } = render(
+      <Toasts toasts={toasts} settings={defaultSettings()} dispatch={vi.fn()} onVictory={vi.fn()} />,
+    );
+    const stack = container.querySelector("[data-placement]");
+    expect(stack).toHaveAttribute("data-placement", "corner");
+    expect(stack).toHaveClass("lg:right-4");
+    rerender(<Toasts toasts={toasts} settings={defaultSettings()} dispatch={vi.fn()} onVictory={vi.fn()} placement="stage" />);
+    expect(stack).toHaveAttribute("data-placement", "stage");
+    expect(stack).toHaveClass("lg:right-[492px]");
+  });
 });
