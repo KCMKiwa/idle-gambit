@@ -511,3 +511,31 @@ definition, generators run over 300 seeds.
   lessons, chapters), each line saying what to do when it is not met.
 - The centre stage has three modes: **Lessons** (the existing training), **Master Class**,
   **Play** (sparring). Locked modes say what unlocks them.
+
+### 12.6 The mission: 100,000 checkmates
+
+The game has two goals that are always on screen. **Your skill:** the Road to 1000 (§12.1).
+**Your academy:** deliver **100,000 checkmates**. First by hand, then the academy does it for you.
+
+- `stats.checkmates` is a lifetime counter, never reset (Promotion keeps it). The top bar shows
+  `Checkmates 1,234 / 100,000` with a bar towards the next milestone from the first minute.
+- **By hand.** The very first thing a new player does (last page of the intro) is one guided
+  checkmate: a prepared mate in one where the queen and the target square glow; it counts as
+  checkmate number 1. After that: every manual solve in lesson `mate1` +1; every correct drill in
+  the `mates` chapter +1 (a completed mate in two +2); a won endgame round +3; a game won against
+  a bot by checkmate: rival game +max(25, 5 minutes of the academy's checkmate rate), sparring
+  +max(10, 2 minutes). An Analysis Engine solve on the `mate1` lesson +1.
+- **Automated.** Students of the lesson `mate1` deliver checkmates: rate per second =
+  `students × MATE_RATE × that lesson's milestone and mastery multipliers × Crowns bonus ×
+  (1 + 0.05 per Master Class star) × 1.5 per bot beaten at least once`. Title multipliers and
+  the other Insight multipliers do not apply (the counter must stay countable). Coaches, Blitz
+  and offline progress act on it like on Insight. Until `mate1` is learned by hand the top bar
+  says what is missing ("Learn Checkmate in One to let your academy checkmate").
+- **Milestones** at 1, 10, 100, 1,000, 10,000 and 100,000: a ceremony and +10 % to all Insight
+  production each, permanently. 100,000 completes the mission.
+- **Endings.** Beating the Club Champion and completing the mission are celebrated separately;
+  when both are done the player sees the final screen "Chess Legend". The game continues.
+- **Tuning.** `MATE_RATE` is chosen so that the scripted player of the pacing test reaches
+  100,000 between 4 and 14 hours and not before title 6.
+- Selector `missionStatus(state)` → `{ checkmates, target, ratePerSecond, nextMilestone,
+  previousMilestone, unlocked, requirement, done }`.
