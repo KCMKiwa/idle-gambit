@@ -365,6 +365,22 @@ catch up.
 Steam depot wants: no installer. Scripts: `desktop:dev`, `desktop:build`, `desktop:start`,
 `desktop:dist` (current OS), `desktop:dist:win`, `desktop:dist:linux`, `desktop:smoke`.
 
+**Downloads (GitHub release).** For players outside Steam, `desktop:release:<system>` makes
+download files in `release/` (`<version>` from `package.json`, which the game also shows):
+
+| System | Script | Files (target) |
+| --- | --- | --- |
+| Linux x64 | `desktop:release:linux` | `Idle-Gambit-<version>-linux-x64.AppImage` (AppImage), `Idle-Gambit-<version>-linux-x64.tar.gz` (one folder inside) |
+| Windows x64 | `desktop:release:win` | `Idle-Gambit-<version>-windows-x64.zip` (portable, files at the top level, no installer) |
+| macOS arm64 | `desktop:release:mac` | `Idle-Gambit-<version>-macos-apple-silicon.dmg` |
+| macOS x64 | `desktop:release:mac` | `Idle-Gambit-<version>-macos-intel.dmg` (a separate build, no universal app) |
+
+The names live in `desktop/scripts/release-artifacts.cjs`; `release-files.cjs <system>` lists the
+files for the release workflow and fails when one is missing or under 30 MB. The unpacked apps
+stay in `release/` for `desktop:smoke`. Nothing is signed with a certificate: the macOS apps get an
+ad-hoc signature without hardened runtime and are not notarised; the macOS files can only be built
+on macOS. The Windows and macOS downloads have not been started on a real PC or Mac yet.
+
 **In-game presentation for a desktop release.** Title screen (Continue / New game, Settings,
 Credits, Quit), `Esc` pause menu, display settings wired to the bridge, credits with licences,
 and a bundled chess-piece font so pieces look identical on every OS.

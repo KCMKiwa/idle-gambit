@@ -7,8 +7,16 @@
 //   npm run desktop:smoke -- --screenshot=<png> # also saves a screenshot of the window
 //
 // Headless Linux (CI, containers): xvfb-run -a npm run desktop:smoke
-// --no-sandbox is added automatically when running as root on Linux. Needs Playwright with its
-// Electron support (`require("playwright")`); it is not a project dependency.
+// Packaged builds: release/linux-unpacked/idle-gambit (Linux, under xvfb-run -a),
+// "release\win-unpacked\Idle Gambit.exe" (Windows), "release/mac-arm64/Idle Gambit.app" or its
+// Contents/MacOS/Idle Gambit (macOS). --no-sandbox is added automatically on Linux when Chromium's
+// sandbox cannot start there (root, user namespaces off; shared.cjs). Needs Playwright with its
+// Electron support (`require("playwright")`, e.g. `npm install --no-save playwright`); it is not a
+// project dependency.
+//
+// The window size checks adapt to the display: a size the display cannot give (a 1024×768 CI
+// screen) is logged and its no-scroll check skipped; the zoom rule is checked at whatever size the
+// window really has. Every failure says what was expected and what was found.
 //
 // What it does, with a fresh user-data folder (IDLE_GAMBIT_USER_DATA): close the lesson intro,
 // solve pawn exercises by clicking the ★ target square the pawn can reach, check Insight > 0,
@@ -20,21 +28,33 @@
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { ROOT, electronArgs, requirePlaywright } = require("./shared.cjs");
+const { ROOT, electronArgs, noSandboxReason, requirePlaywright } = require("./shared.cjs");
 
 const STEP_TIMEOUT_MS = 30_000;
+// macOS animates fullscreen into its own Space; give every transition time.
+const FULLSCREEN_TIMEOUT_MS = 20_000;
 const EXERCISES_TO_SOLVE = 2;
+/** Below this content size the layout reflows (SPEC §11 window minimum); no-scroll is not promised. */
+const LAYOUT_MIN = [1024, 640];
 
 const argv = process.argv.slice(2);
 const screenshotArg = argv.find((a) => a.startsWith("--screenshot="));
 const screenshotPath = screenshotArg ? path.resolve(screenshotArg.slice("--screenshot=".length)) : null;
 const executableArg = argv.find((a) => !a.startsWith("--"));
 const packaged = executableArg !== undefined;
-const executablePath = packaged ? path.resolve(executableArg) : require("electron");
+const executablePath = packaged ? resolveExecutable(path.resolve(executableArg)) : require("electron");
 const expectedVersion = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")).version;
 const expectedPlatform = process.platform === "win32" || process.platform === "darwin" ? process.platform : "linux";
 
 const problems = [];
+
+/** A macOS .app bundle stands for the executable inside it. */
+function resolveExecutable(file) {
+  if (file.endsWith(".app") && fs.existsSync(file) && fs.statSync(file).isDirectory()) {
+    return path.join(file, "Contents", "MacOS", path.basename(file, ".app"));
+  }
+  return file;
+}
 
 function log(message) {
   console.log(`[smoke] ${message}`);
@@ -45,7 +65,17 @@ function check(condition, message) {
   log(`ok - ${message}`);
 }
 
-async function poll(fn, what, timeout = 10_000) {
+/** Passes when `actual` equals `expected`; the failure names both. */
+function checkEqual(actual, expected, what) {
+  if (actual !== expected) throw new Error(`Check failed: ${what}: expected ${JSON.stringify(expected)}, found ${JSON.stringify(actual)}`);
+  log(`ok - ${what}: ${JSON.stringify(actual)}`);
+}
+
+/**
+ * Calls `fn` until it returns something truthy. On timeout the error names what was awaited and
+ * what was last seen (`describe()`, or the last value).
+ */
+async function poll(fn, what, timeout = 10_000, describe = null) {
   const deadline = Date.now() + timeout;
   let last;
   while (Date.now() < deadline) {
@@ -53,7 +83,8 @@ async function poll(fn, what, timeout = 10_000) {
     if (last) return last;
     await new Promise((r) => setTimeout(r, 100));
   }
-  throw new Error(`Timed out waiting for ${what} (last value: ${JSON.stringify(last)})`);
+  const seen = describe ? describe() : JSON.stringify(last);
+  throw new Error(`Timed out after ${timeout} ms waiting for ${what} (last seen: ${seen})`);
 }
 
 async function launch(electron, userData) {
@@ -142,7 +173,7 @@ async function solvePawnExercise(page) {
 
 async function closeWindowAndWait(app, exited) {
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close());
-  return Promise.race([exited, new Promise((_, reject) => setTimeout(() => reject(new Error("app did not exit after closing its window")), 15_000))]);
+  return Promise.race([exited, new Promise((_, reject) => setTimeout(() => reject(new Error("expected the app to exit within 15 s after its window was closed; it is still running")), 15_000))]);
 }
 
 async function main() {
@@ -150,18 +181,23 @@ async function main() {
   if (!packaged && !fs.existsSync(path.join(ROOT, "out", "index.html"))) {
     throw new Error("out/index.html is missing: run `npm run desktop:build` first.");
   }
-  if (packaged && !fs.existsSync(executablePath)) throw new Error(`No executable at ${executablePath}`);
+  if (packaged && !fs.existsSync(executablePath)) {
+    const dir = path.dirname(executablePath);
+    const there = fs.existsSync(dir) ? `${dir} holds: ${fs.readdirSync(dir).join(", ")}` : `${dir} does not exist either`;
+    throw new Error(`No executable at ${executablePath} (${there})`);
+  }
   const userData = fs.mkdtempSync(path.join(os.tmpdir(), "idle-gambit-smoke-"));
   const saveFile = path.join(userData, "saves", "save.json");
   log(`${packaged ? `packaged app ${executablePath}` : "electron on out/"}, user data ${userData}`);
+  log(`${process.platform} ${process.arch}, node ${process.version}, sandbox ${noSandboxReason() ? `off (--no-sandbox: ${noSandboxReason()})` : "on"}`);
 
   let session = null;
   try {
     // ---------------------------------------------------------------- first run
     session = await launch(electron, userData);
     let { page } = session;
-    check(page.url() === "app://game/", `the game is served from app://game/ (${page.url()})`);
-    check((await page.title()) === "Idle Gambit", "window title is Idle Gambit");
+    checkEqual(page.url(), "app://game/", "the game is served from");
+    checkEqual(await page.title(), "Idle Gambit", "window title");
 
     await page.getByRole("button", { name: "Start training" }).click();
     await page.getByRole("dialog").waitFor({ state: "detached" });
@@ -184,19 +220,26 @@ async function main() {
         node: typeof window.require !== "undefined" || typeof window.process !== "undefined",
       };
     });
-    check(bridge.platform === expectedPlatform, `bridge platform is ${bridge.platform}`);
-    check(bridge.version === expectedVersion, `bridge version is ${bridge.version}`);
-    check(bridge.steam === false, "steamAvailable() is false without Steam");
-    check(!bridge.node, "no Node.js globals in the page");
-    check(
-      bridge.keys ===
-        "backupSave,isFullscreen,loadSave,onFullscreenChange,platform,quit,setFullscreen,steamAvailable,unlockAchievements,version,writeSave,writeSaveSync",
-      "bridge exposes exactly the contract",
+    checkEqual(bridge.platform, expectedPlatform, "bridge platform");
+    checkEqual(bridge.version, expectedVersion, "bridge version (package.json)");
+    checkEqual(bridge.steam, false, "steamAvailable() without Steam");
+    checkEqual(bridge.node, false, "Node.js globals in the page");
+    checkEqual(
+      bridge.keys,
+      "backupSave,isFullscreen,loadSave,onFullscreenChange,platform,quit,setFullscreen,steamAvailable,unlockAchievements,version,writeSave,writeSaveSync",
+      "bridge keys (exactly the contract)",
     );
 
     // Virtual resolution (SPEC §11): the page is zoomed so the window behaves like a 1280×720
-    // stage that grows with it. Checked at the current size and at 1920×1080 where the screen
-    // allows it (an X screen smaller than that keeps the window smaller: the rule still holds).
+    // stage that grows with it. Checked at the start size, at 1920×1080 and back at 1280×720. A
+    // display can refuse a size (a 1024×768 CI screen, a menu bar and dock on macOS): the zoom rule
+    // is then checked at the size the window really got, and the no-scroll check only where the
+    // content is at least the 1024×640 layout minimum (otherwise it is skipped with the reason).
+    const display = await session.app.evaluate(({ BrowserWindow, screen }) => {
+      const d = screen.getDisplayMatching(BrowserWindow.getAllWindows()[0].getBounds());
+      return { size: [d.size.width, d.size.height], workArea: [d.workArea.width, d.workArea.height], scale: d.scaleFactor };
+    });
+    log(`display ${display.size.join("×")}, work area ${display.workArea.join("×")}, scale factor ${display.scale}`);
     const zoomState = () =>
       session.app.evaluate(({ BrowserWindow }) => {
         const win = BrowserWindow.getAllWindows()[0];
@@ -206,21 +249,43 @@ async function main() {
     for (const size of [null, [1920, 1080], [1280, 720]]) {
       if (size) {
         await session.app.evaluate(({ BrowserWindow }, [w, h]) => BrowserWindow.getAllWindows()[0].setContentSize(w, h), size);
+        // Let the window manager settle the size (it may shrink the window to the display).
+        await page.waitForTimeout(300);
       }
       // The zoom factor matches the window, and the page has laid out at the zoomed size.
+      let z = null;
       let view = null;
-      const zoomed = await poll(async () => {
-        const z = await zoomState();
-        view = await page.evaluate(() => ({
-          inner: [window.innerWidth, window.innerHeight],
-          scroll: [document.documentElement.scrollWidth, document.documentElement.scrollHeight],
-        }));
-        const laidOut = Math.abs(view.inner[0] * z.zoom - z.content[0]) <= 2 && Math.abs(view.inner[1] * z.zoom - z.content[1]) <= 2;
-        return Math.abs(z.zoom - expectedZoom(z.content)) < 1e-6 && laidOut ? z : null;
-      }, "the zoom factor to follow the window size");
+      await poll(
+        async () => {
+          z = await zoomState();
+          view = await page.evaluate(() => ({
+            inner: [window.innerWidth, window.innerHeight],
+            scroll: [document.documentElement.scrollWidth, document.documentElement.scrollHeight],
+          }));
+          const laidOut = Math.abs(view.inner[0] * z.zoom - z.content[0]) <= 2 && Math.abs(view.inner[1] * z.zoom - z.content[1]) <= 2;
+          return Math.abs(z.zoom - expectedZoom(z.content)) < 1e-6 && laidOut;
+        },
+        `the zoom factor to follow the window size${size ? ` after asking for ${size.join("×")}` : ""}`,
+        10_000,
+        () =>
+          `content ${z.content.join("×")}, zoom ${z.zoom} (expected ${expectedZoom(z.content)}), ` +
+          `page ${view.inner.join("×")} (expected about ${z.content.map((c) => Math.round(c / z.zoom)).join("×")})`,
+      );
+      const sizeText = `${z.content.join("×")} window zoomed ×${+z.zoom.toFixed(3)} to a ${view.inner.join("×")} page`;
+      log(`ok - zoom follows the window: ${sizeText}`);
+      if (size && (z.content[0] !== size[0] || z.content[1] !== size[1])) {
+        log(`note - asked for ${size.join("×")}, the display (work area ${display.workArea.join("×")}) gave ${z.content.join("×")}`);
+      }
+      if (z.content[0] < LAYOUT_MIN[0] || z.content[1] < LAYOUT_MIN[1]) {
+        log(
+          `skipped - no-scroll check for the ${sizeText}: smaller than the ${LAYOUT_MIN.join("×")} layout minimum ` +
+            `(display work area ${display.workArea.join("×")})`,
+        );
+        continue;
+      }
       check(
         view.scroll[0] <= view.inner[0] && view.scroll[1] <= view.inner[1],
-        `a ${zoomed.content.join("×")} window is zoomed ×${+zoomed.zoom.toFixed(3)} to a ${view.inner.join("×")} page without scrolling`,
+        `no scrolling in a ${sizeText}: expected a scroll size within ${view.inner.join("×")}, found ${view.scroll.join("×")}`,
       );
     }
 
@@ -235,15 +300,30 @@ async function main() {
       log(`screenshot of the ${size.join("×")} window: ${screenshotPath}`);
     }
 
+    // Fullscreen: every step waits for the page to hear the change before the next one, so a
+    // slow transition (macOS animates into its own Space) cannot overlap the next toggle.
     await page.evaluate(() => {
       window.__smokeFullscreen = [];
       window.idleGambit.onFullscreenChange((on) => window.__smokeFullscreen.push(on));
     });
+    const fullscreenState = () =>
+      page.evaluate(async () => ({ on: await window.idleGambit.isFullscreen(), heard: window.__smokeFullscreen.join(",") }));
+    const waitFullscreen = async (on, heard, what) => {
+      let last = null;
+      await poll(
+        async () => {
+          last = await fullscreenState();
+          return last.on === on && last.heard === heard;
+        },
+        what,
+        FULLSCREEN_TIMEOUT_MS,
+        () => `expected isFullscreen() ${on} and changes heard "${heard}", found ${last ? `${last.on} and "${last.heard}"` : "nothing"}`,
+      );
+    };
     await page.evaluate(() => window.idleGambit.setFullscreen(true));
-    await poll(() => page.evaluate(() => window.idleGambit.isFullscreen()), "fullscreen on");
-    await poll(() => page.evaluate(() => window.__smokeFullscreen.includes(true)), "onFullscreenChange(true)");
+    await waitFullscreen(true, "true", "fullscreen on through setFullscreen(true)");
     await page.evaluate(() => window.idleGambit.setFullscreen(false));
-    await poll(async () => !(await page.evaluate(() => window.idleGambit.isFullscreen())), "fullscreen off");
+    await waitFullscreen(false, "true,false", "fullscreen off through setFullscreen(false)");
     check(true, "setFullscreen(true/false) through the bridge, onFullscreenChange fired");
     // Keys go through webContents.sendInputEvent: Playwright's keyboard (CDP) skips the
     // browser-side handling where the shell's before-input-event shortcuts live.
@@ -257,24 +337,24 @@ async function main() {
         { keyCode, modifiers },
       );
     await pressKey("F11");
-    await poll(() => page.evaluate(() => window.idleGambit.isFullscreen()), "fullscreen on after F11");
+    await waitFullscreen(true, "true,false,true", "fullscreen on after F11");
     await pressKey("Enter", ["alt"]);
-    await poll(async () => !(await page.evaluate(() => window.idleGambit.isFullscreen())), "fullscreen off after Alt+Enter");
-    check(await page.evaluate(() => window.__smokeFullscreen.join(",") === "true,false,true,false"), "F11 and Alt+Enter toggle fullscreen; the page heard every change");
+    await waitFullscreen(false, "true,false,true,false", "fullscreen off after Alt+Enter");
+    check(true, "F11 and Alt+Enter toggle fullscreen; the page heard every change");
 
     const insightAtClose = await readSettledInsight(page);
     const savedBeforeClose = fs.existsSync(saveFile);
     log(`save.json before closing: ${savedBeforeClose ? "present (autosave)" : "absent"}`);
     const exit = await closeWindowAndWait(session.app, session.exited);
     session = null;
-    check(exit.code === 0, `app exited with code ${exit.code} after the window was closed`);
+    checkEqual(exit.code, 0, "exit code after the window was closed");
 
-    check(fs.existsSync(saveFile), "saves/save.json exists after closing");
+    check(fs.existsSync(saveFile), `saves/save.json exists after closing (${saveFile})`);
     const saved = JSON.parse(fs.readFileSync(saveFile, "utf8"));
-    check(saved !== null && typeof saved === "object" && saved.version === 1, "save.json parses as a version 1 save");
+    checkEqual(saved !== null && typeof saved === "object" ? saved.version : saved, 1, "save.json version");
     // The top bar rounds (2.111 shows as "2.1").
     const closeEnough = Math.abs(saved.insight - insightAtClose) <= Math.max(0.05, insightAtClose * 0.005);
-    check(closeEnough, `save.json holds the Insight shown at close (${saved.insight} ≈ ${insightAtClose})`);
+    check(closeEnough, `save.json holds the Insight shown at close: expected about ${insightAtClose}, found ${saved.insight}`);
     check(fs.existsSync(path.join(userData, "window.json")), "window.json written");
 
     // ---------------------------------------------------------------- second run
@@ -282,21 +362,26 @@ async function main() {
     page = session.page;
     await poll(async () => (await readInsight(page)) > 0, "Insight after relaunch");
     const insightAgain = await readSettledInsight(page);
-    check(insightAgain >= insightAtClose, `Insight after relaunch is ${insightAgain} (was ${insightAtClose})`);
+    check(insightAgain >= insightAtClose, `Insight after relaunch: expected at least ${insightAtClose}, found ${insightAgain}`);
     await page.evaluate(() => window.idleGambit.quit());
     const quit = await Promise.race([
       session.exited,
-      new Promise((_, reject) => setTimeout(() => reject(new Error("app did not exit after quit()")), 15_000)),
+      new Promise((_, reject) => setTimeout(() => reject(new Error("expected the app to exit within 15 s after quit(); it is still running")), 15_000)),
     ]);
     session = null;
-    check(quit.code === 0, `quit() through the bridge exits with code ${quit.code}`);
+    checkEqual(quit.code, 0, "exit code after quit() through the bridge");
     check(JSON.parse(fs.readFileSync(saveFile, "utf8")).insight >= insightAtClose, "save still there after quit()");
 
     if (problems.length > 0) throw new Error(`Console or page errors:\n  ${problems.join("\n  ")}`);
     log("PASSED");
   } finally {
     if (session) await session.app.close().catch(() => {});
-    fs.rmSync(userData, { recursive: true, force: true });
+    // Windows may hold files of a process that just exited for a moment; never mask the result.
+    try {
+      fs.rmSync(userData, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
+    } catch (err) {
+      log(`note - could not remove ${userData}: ${err && err.message}`);
+    }
   }
 }
 

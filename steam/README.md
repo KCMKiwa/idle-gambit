@@ -87,7 +87,8 @@ npm run desktop:dist:linux   # → release/linux-unpacked/  (idle-gambit)
 Both commands first build the game (`npm run desktop:build`, static export into `out/`), then
 package it with electron-builder as an unpacked folder (no installer, which is what a Steam depot
 wants). The Windows build can be made on Linux; it is not code-signed (see section 12). A macOS
-build has to be made on a Mac (`npm run desktop:dist`) and is not covered by the upload scripts.
+build has to be made on a Mac (`npm run desktop:dist`, or `desktop:release:mac` below) and is not
+covered by the upload scripts (there is no macOS depot).
 
 What is in a build folder:
 
@@ -104,10 +105,72 @@ Check a build before uploading:
 ```bash
 xvfb-run -a npm run desktop:smoke -- release/linux-unpacked/idle-gambit   # Linux, headless
 npm run desktop:smoke -- "release/win-unpacked/Idle Gambit.exe"           # on Windows
+npm run desktop:smoke -- "release/mac-arm64/Idle Gambit.app/Contents/MacOS/Idle Gambit"   # on a Mac
 ```
 
-The smoke test needs Playwright (`npm i -g playwright`); it plays, quits, relaunches and finds the
-save. It runs without Steam.
+The smoke test needs Playwright (`npm install --no-save playwright` or `npm i -g playwright`); it
+plays, quits, relaunches and finds the save. It runs without Steam. On a small display it checks
+the window zoom at the sizes the display allows and logs the sizes it had to skip.
+
+### Download files for a GitHub release (not for Steam)
+
+Players who do not use Steam can download the game from the GitHub release. These files are made
+by separate scripts; the `desktop:dist*` folders for the Steam depots stay as they are.
+
+```bash
+npm run desktop:release:linux   # release/Idle-Gambit-<version>-linux-x64.AppImage and .tar.gz
+npm run desktop:release:win     # release/Idle-Gambit-<version>-windows-x64.zip (also on Linux)
+npm run desktop:release:mac     # on a Mac: release/Idle-Gambit-<version>-macos-apple-silicon.dmg
+                                #           and release/Idle-Gambit-<version>-macos-intel.dmg
+node desktop/scripts/release-files.cjs linux   # prints the paths of the files to upload (win, mac)
+```
+
+`<version>` is `version` in `package.json`; the game shows the same number on the title screen and
+in the credits. Each script builds the game first, leaves the unpacked app in `release/`
+(`linux-unpacked/`, `win-unpacked/`, `mac-arm64/` and `mac/`) for the smoke test, and checks that
+every file exists and is at least 30 MB. The names are defined in
+`desktop/scripts/release-artifacts.cjs` and pinned by its test. The Windows zip holds the files of
+`win-unpacked/` at its top level (no folder inside); the Linux tar.gz holds one folder named like
+the archive. Player instructions (SmartScreen, Gatekeeper, FUSE) are in the main `README.md` under
+"Download and run".
+
+### macOS
+
+Nothing in this section has been run on a Mac yet; it was checked on Linux as far as possible
+(unverified on macOS).
+
+- **Build on a Mac**: `npm run desktop:release:mac` makes two separate apps, Apple Silicon
+  (`release/mac-arm64/Idle Gambit.app`) and Intel (`release/mac/Idle Gambit.app`), each in its own
+  DMG. There is no universal app: it would merge the Steam native files of both architectures into
+  one bundle, which is untested. On Linux the script packs both apps unsigned as a configuration
+  check and then fails, because the DMG (`hdiutil`) and the signature (`codesign`) need macOS.
+- **Signing**: there is no Apple Developer ID certificate. Apple Silicon refuses to start unsigned
+  code, so the app gets an ad-hoc signature, set explicitly in `package.json` → `build.mac`:
+  `identity: "-"` (electron-builder 26 has no automatic ad-hoc fallback; with no identity it would
+  skip signing), `hardenedRuntime: false` (with an ad-hoc signature the hardened runtime's library
+  validation can refuse the Electron frameworks and the Steam library), `timestamp: "none"` (an
+  ad-hoc signature has no use for Apple's timestamp server) and `notarize: false` (notarisation
+  needs a Developer ID). `CSC_IDENTITY_AUTO_DISCOVERY=false` does not switch this off: it only
+  stops the search for a certificate when no identity is named. The script also sets
+  `CSC_FOR_PULL_REQUEST=true`, because electron-builder otherwise skips all macOS signing in a
+  pull-request build. After the build it runs `codesign --verify --deep --strict` on each app,
+  logs the signature kind (`adhoc` expected), checks the executable's architecture with
+  `lipo -archs` and verifies the signatures of the Steam native files.
+- **Icon**: electron-builder makes `Contents/Resources/icon.icns` from `build/icon.png`
+  (1024 px); no `.icns` file is kept in the repository.
+- **Steam**: `steamworks.js` ships `steamworksjs.darwin-arm64.node`, `steamworksjs.darwin-x64.node`
+  and a universal `libsteam_api.dylib` (i386, x86_64, arm64) that the module loads from its own
+  folder (`@loader_path`). They are packaged in
+  `Contents/Resources/app.asar.unpacked/node_modules/steamworks.js/dist/osx/`. If they cannot be
+  loaded, `desktop/steam.cjs` logs one line and the game runs without Steam. Steam on macOS has
+  not been tested with a Steam client, and there is no macOS depot or launch option yet.
+- **Players**: the app is not notarised, so macOS blocks the first start. The way around it
+  (System Settings → Privacy & Security → *Open Anyway*, or
+  `xattr -dr com.apple.quarantine "/Applications/Idle Gambit.app"`) is in the main `README.md`.
+  The app needs macOS 13 or newer (`LSMinimumSystemVersion` in the bundle).
+- **A notarised build later** needs an Apple Developer ID: then name that identity instead of
+  `"-"`, turn the hardened runtime back on and give electron-builder the notarisation credentials
+  (see the electron-builder "Code Signing" and "Notarize" documentation).
 
 ## 4. Uploading with SteamPipe
 
@@ -273,6 +336,8 @@ testing it (verify in Steamworks).
 **Done in this repository**
 
 - Electron desktop shell, disk saves, fullscreen, unpacked Windows and Linux builds.
+- Download files for GitHub releases (section 3): Linux AppImage and tar.gz, Windows zip, macOS DMGs
+  for Apple Silicon and Intel (ad-hoc signed, not notarised; built only on a Mac, untested there).
 - Steamworks (`steamworks.js` 0.4.0) in the main process: start in try/catch, overlay, 21
   achievements mapped to Steam API names and unlocked with catch-up, optional relaunch through
   Steam. Without Steam the game runs normally (tested).
@@ -286,4 +351,5 @@ testing it (verify in Steamworks).
 - Store page: capsule art, screenshots, optional trailer, pricing, content survey.
 - Upload builds with `steamcmd`, test them from the Steam client (achievements, overlay, cloud,
   Steam Deck), submit for review, release.
-- Optional: Windows code signing; controller support for a better Deck rating; macOS build.
+- Optional: Windows code signing; controller support for a better Deck rating; macOS on Steam (a
+  macOS depot and launch option; the macOS build itself is in section 3, untested on a Mac).

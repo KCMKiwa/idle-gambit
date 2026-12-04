@@ -1,6 +1,6 @@
 {
   "name": "idle-gambit",
-  "version": "0.1.0",
+  "version": "1.0.1",
   "private": true,
   "description": "A chess incremental game: learn how the pieces move, hire students to automate what you've mastered, and climb from Novice to World Champion.",
   "author": "KCMKiwa",
@@ -20,6 +20,9 @@
     "desktop:dist": "npm run desktop:build && electron-builder --dir",
     "desktop:dist:win": "npm run desktop:build && electron-builder --win dir --x64",
     "desktop:dist:linux": "npm run desktop:build && electron-builder --linux dir --x64",
+    "desktop:release:linux": "npm run desktop:build && node desktop/scripts/release.cjs linux",
+    "desktop:release:win": "npm run desktop:build && node desktop/scripts/release.cjs win",
+    "desktop:release:mac": "npm run desktop:build && node desktop/scripts/release.cjs mac",
     "desktop:smoke": "node desktop/scripts/smoke.cjs"
   },
   "dependencies": {
@@ -121,7 +124,14 @@
         }
       ],
       "icon": "build/icon.png",
-      "category": "public.app-category.games"
+      "category": "public.app-category.games",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "notarize": false,
+      "timestamp": "none"
+    },
+    "dmg": {
+      "writeUpdateInfo": false
     }
   }
 }

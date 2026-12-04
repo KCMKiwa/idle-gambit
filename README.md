@@ -28,6 +28,42 @@ Created with the [Software Factory](https://github.com/KCMKiwa/software-factory)
 The "Next goal" line above the board always says what to do next. Keys: `1`–`5` side tabs,
 `H` hint, `N` lesson notes, `M` mute, `Esc` closes dialogs.
 
+## Download and run
+
+Every GitHub release lists ready-made files under *Assets*. Download the one for your system
+(`<version>` is the release number, for example `1.0.1`):
+
+| System | File | How to start it |
+| --- | --- | --- |
+| Windows 10 or 11, 64-bit | `Idle-Gambit-<version>-windows-x64.zip` | Unzip it (right-click → *Extract All*), open the folder and run `Idle Gambit.exe`. Keep all files together. |
+| macOS on Apple Silicon (M1 or newer) | `Idle-Gambit-<version>-macos-apple-silicon.dmg` | Open the DMG, drag *Idle Gambit* to *Applications*, start it from there. |
+| macOS on an Intel Mac | `Idle-Gambit-<version>-macos-intel.dmg` | As above. |
+| Linux, 64-bit | `Idle-Gambit-<version>-linux-x64.AppImage` | `chmod +x Idle-Gambit-<version>-linux-x64.AppImage`, then run it. |
+| Linux, 64-bit, without AppImage | `Idle-Gambit-<version>-linux-x64.tar.gz` | `tar -xzf Idle-Gambit-<version>-linux-x64.tar.gz`, then run `idle-gambit` in the new folder. |
+
+None of the files is signed by a certificate, so the first start needs one extra step:
+
+- **Windows**: SmartScreen may show "Windows protected your PC". Click *More info*, then
+  *Run anyway*. The zip holds the game's files directly (no folder inside); *Extract All* puts
+  them into a folder named after the zip.
+- **macOS**: the app is not notarised by Apple (it only has an ad-hoc signature), so macOS blocks
+  the first start. Open *System Settings → Privacy & Security*, scroll down to the message about
+  Idle Gambit and click *Open Anyway*, then confirm. Or run once in Terminal:
+  `xattr -dr com.apple.quarantine "/Applications/Idle Gambit.app"`. The app needs macOS 13 or
+  newer.
+- **Linux**: an AppImage needs FUSE 2 (the `libfuse2` package; on Ubuntu 24.04 `libfuse2t64`).
+  Without it, start it as `./Idle-Gambit-<version>-linux-x64.AppImage --appimage-extract-and-run`
+  or use the tar.gz. If the game does not start and prints a message about the sandbox (Ubuntu
+  23.10 and newer restrict the user namespaces Electron's sandbox uses), start it with
+  `--no-sandbox`.
+
+Status of 1.0.1: both Linux files were started and played through by the smoke test (in a Linux
+container). The Windows and macOS files are built by the release workflow on GitHub's runners,
+which runs the smoke test against the unpacked Windows app and the Apple Silicon app before the
+upload; the Intel app is built there but not started. Nobody has started the downloads on a
+Windows PC or a Mac yet (unverified). Progress is saved on disk (see "Where the save lives"
+below), separately from the browser version.
+
 ## Getting started
 
 ```bash
@@ -65,14 +101,22 @@ instead of staying small; the browser version is not zoomed.
 | `npm run desktop:dist`       | `desktop:build`, then the unpacked app for the current OS in `release/`      |
 | `npm run desktop:dist:win`   | Unpacked Windows x64 app in `release/win-unpacked/` (works on Linux too)      |
 | `npm run desktop:dist:linux` | Unpacked Linux x64 app in `release/linux-unpacked/`                          |
+| `npm run desktop:release:linux` | `desktop:build`, then the Linux download files `release/Idle-Gambit-<version>-linux-x64.AppImage` and `.tar.gz` (and `release/linux-unpacked/`) |
+| `npm run desktop:release:win` | `desktop:build`, then `release/Idle-Gambit-<version>-windows-x64.zip` (and `release/win-unpacked/`); works on Linux too |
+| `npm run desktop:release:mac` | macOS only: `desktop:build`, then `release/Idle-Gambit-<version>-macos-apple-silicon.dmg` and `-macos-intel.dmg` (and `release/mac-arm64/`, `release/mac/`), ad-hoc signed |
+| `node desktop/scripts/release-files.cjs <linux\|win\|mac>` | Prints the paths of that system's download files; fails if one is missing or under 30 MB |
 | `npm run desktop:smoke`      | End-to-end test: play, quit, relaunch, find the save (run `desktop:build` first; `-- <executable>` tests a packaged build) |
 
 On Linux without a display, run Electron through `xvfb-run -a` (for example
-`xvfb-run -a npm run desktop:smoke`); as root the scripts add `--no-sandbox`. The smoke test
-needs Playwright, which is not a project dependency. Builds are unpacked folders (electron-builder
-`dir` target), which is what a Steam depot takes; nothing is signed, and a macOS build has to be
-made on a Mac. The icon is `build/icon.png`, rendered from `build/icon.svg` with
-`node desktop/scripts/icon.cjs`.
+`xvfb-run -a npm run desktop:smoke`); when Chromium's sandbox cannot start (as root, or with user
+namespaces switched off) the scripts add `--no-sandbox`. The smoke test needs Playwright, which
+is not a project dependency (`npm install --no-save playwright`). The `desktop:dist*` builds are
+unpacked folders (electron-builder `dir` target), which is what a Steam depot takes; the
+`desktop:release:*` scripts make the files for a GitHub release (see "Download and run"). Only the
+macOS app is signed, ad-hoc and without notarisation; macOS files have to be made on a Mac (on
+Linux the script only checks the configuration and fails). The icon is `build/icon.png`, rendered
+from `build/icon.svg` with `node desktop/scripts/icon.cjs`; electron-builder converts it to the
+Windows and macOS icon formats.
 
 Steam: the main process starts Steamworks with the app id from `STEAM_APP_ID`, a `steam_appid.txt`
 next to the executable (in development also in the repository root), `desktop/steam-config.cjs`, or
@@ -132,7 +176,8 @@ The results of both workflows are also stored as JSON in the `factory-status` br
 
 What is in this repo:
 
-- An Electron desktop shell with saves on disk, fullscreen and unpacked Windows/Linux builds (see Desktop build).
+- An Electron desktop shell with saves on disk, fullscreen and unpacked Windows/Linux builds (see Desktop build),
+  plus download files for Windows, macOS and Linux for GitHub releases (see Download and run).
 - Steamworks through `steamworks.js` in the main process (`desktop/steam.cjs`): started in try/catch, Steam
   overlay, the 21 achievements mapped to Steam API names (`first-solve` → `FIRST_SOLVE`) and unlocked with
   catch-up for unlocks earned offline, and an opt-in "relaunch through Steam" guard. Without Steam (not
