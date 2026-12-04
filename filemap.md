@@ -2,6 +2,7 @@
 
 - `docs/SPEC.md` — game design, rules, economy, visual design; the source of truth
 - `docs/PLAN.md` — task list and status
+- `docs/readme/` — animated SVG art for README.md (hero, rival ladder, divider, footer), drawn from the game's piece sprites and palette
 - `next.config.ts` — Next config; `DESKTOP_BUILD=1` switches to the static export in `out/` (no Cache Components / Partial Prefetching there)
 - `desktop/` — Electron shell (SPEC §11), plain CommonJS without a build step; `npm run desktop:*`
   - `main.cjs` — main process: `app://game/` protocol on `out/` (CSP, 404), the window (size/fullscreen memory, F11 / Alt+Enter, no menu, zoom to the 1280×720 virtual resolution), single instance, navigation and permission lock, bridge IPC

@@ -1,34 +1,84 @@
-# Idle Gambit
+<!-- Animated art in docs/readme/ is drawn from the game's own sprites and palette (src/components/art, src/app/globals.css). -->
+<p align="center">
+  <img src="docs/readme/hero.svg" width="100%" alt="Idle Gambit: a pixel-art chess incremental game">
+</p>
 
-A chess incremental game: learn how the pieces move, hire students to automate what you've mastered, and climb from Novice to World Champion.
+<p align="center">
+  <a href="https://github.com/KCMKiwa/idle-gambit/releases"><img alt="Release" src="https://img.shields.io/github/v/release/KCMKiwa/idle-gambit?style=for-the-badge&labelColor=1a1423&color=ffc94a&label=release"></a> <a href="https://github.com/KCMKiwa/idle-gambit/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/KCMKiwa/idle-gambit/ci.yml?branch=main&style=for-the-badge&labelColor=1a1423&color=5fd36a&label=CI"></a> <img alt="platforms" src="https://img.shields.io/badge/platforms-Win%20%C2%B7%20macOS%20%C2%B7%20Linux%20%C2%B7%20Web-b06cff?style=for-the-badge&labelColor=1a1423"> <img alt="Steam" src="https://img.shields.io/badge/Steam-ready-5db7ff?style=for-the-badge&labelColor=1a1423&logo=steam&logoColor=fff4dc">
+</p>
+
+<p align="center">
+  <b>A chess incremental game:</b> learn how the pieces move, hire students to automate what you've mastered,<br>
+  and climb from <b>Novice</b> to <b>World Champion</b>.
+</p>
+
+<p align="center">
+  <a href="#-download-and-run"><b>▶ Download</b></a> &nbsp;·&nbsp;
+  <a href="#-how-to-play"><b>♞ How to play</b></a> &nbsp;·&nbsp;
+  <a href="#-getting-started"><b>⚙ Build from source</b></a> &nbsp;·&nbsp;
+  <a href="#-steam-readiness"><b>◆ Steam</b></a>
+</p>
+
+<p align="center"><img src="docs/readme/divider.svg" width="100%" alt=""></p>
+
+## ♟ The opening
 
 You found a chess academy knowing nothing. You learn chess one concept at a time by solving
 bite-size exercises on a real board, from how a pawn moves to castling, en passant and knight
 forks. Whatever you have learned, you can teach: students drill that lesson for you and earn
-Insight while you are away. **Goal:** beat seven rivals in timed duels, earn the
-Grandmaster title, then defeat the World Champion (Elo 2800). The game continues after that.
+**Insight** while you are away.
 
-It looks and plays like a pixel arcade game: pixel-art pieces and characters on a dark stage, an
-animated board (sliding pieces, captures that burst into pixels, CHECK! and CHECKMATE! stamps,
-coins that fly to the Insight counter), speed grades for fast answers (Brilliant !! within 2 s pays
-×2, Great ! within 5 s ×1.5), rival duels with hearts and a burning fuse, a Golden Knight that
-hops across the screen every few minutes (Blitz: production ×7 for 30 s, or a lump of Insight),
-short ceremonies for titles, achievements and Promotion, and an optional CRT filter.
+> [!TIP]
+> **Goal:** beat seven rivals in timed duels, earn the Grandmaster title, then defeat the
+> **World Champion (Elo 2800)**. The game continues after that.
 
-Created with the [Software Factory](https://github.com/KCMKiwa/software-factory).
+<p align="center">
+  <img src="docs/readme/ladder.svg" width="100%" alt="The rival ladder: Pete the Pawn-Pusher (600) to The World Champion (2800)">
+</p>
 
-## How to play
+## ✨ Pixel arcade feel
 
-1. Solve exercises on the board (click a white piece, then a square) to earn Insight and mastery.
-2. Five solves of a lesson by hand let you hire students for it in the **Academy** tab.
-3. Insight raises your Elo; buy **Upgrades**, unlock new lessons and hire coaches.
-4. At a rival's Elo, play the match in the **Rivals** tab: each title doubles all production.
-5. From Candidate Master on, **Promotion** restarts the run for Crowns, permanent bonuses.
+It looks and plays like a pixel arcade game: pixel-art pieces and characters on a dark stage.
 
-The "Next goal" line above the board always says what to do next. Keys: `1`–`5` side tabs,
-`H` hint, `N` lesson notes, `M` mute, `Esc` closes dialogs.
+| | |
+| --- | --- |
+| 🎯 **Animated board** | Sliding pieces, captures that burst into pixels, **CHECK!** and **CHECKMATE!** stamps, coins that fly to the Insight counter |
+| ⚡ **Speed grades** | **Brilliant !!** within 2 s pays ×2, **Great !** within 5 s pays ×1.5 |
+| ⚔️ **Rival duels** | Timed matches with hearts and a burning fuse |
+| 🐴 **Golden Knight** | Hops across the screen every few minutes: **Blitz** (production ×7 for 30 s) or a lump of Insight |
+| 👑 **Ceremonies** | Short scenes for titles, achievements and Promotion |
+| 📺 **CRT filter** | Optional, for the full arcade glow |
+| 🔊 **Synth sound** | A tiny WebAudio synth, no audio files and no network at runtime |
 
-## Download and run
+<table>
+  <tr><td width="50%" align="center"><img src="steam/store/screenshots/01-title.png" width="100%" alt="Title screen"><br><sub><b>Title screen</b></sub></td><td width="50%" align="center"><img src="steam/store/screenshots/02-checkmate.png" alt="Checkmate!"><br><sub><b>Checkmate!</b></sub></td></tr>
+  <tr><td width="50%" align="center"><img src="steam/store/screenshots/03-academy.png" width="100%" alt="The Academy"><br><sub><b>The Academy</b></sub></td><td width="50%" align="center"><img src="steam/store/screenshots/04-rival-duel.png" alt="Rival duel"><br><sub><b>Rival duel</b></sub></td></tr>
+  <tr><td width="50%" align="center"><img src="steam/store/screenshots/05-golden-knight.png" width="100%" alt="The Golden Knight"><br><sub><b>The Golden Knight</b></sub></td><td width="50%" align="center"><img src="steam/store/screenshots/07-promotion-ceremony.png" alt="Promotion ceremony"><br><sub><b>Promotion ceremony</b></sub></td></tr>
+</table>
+
+<p align="center"><img src="docs/readme/divider.svg" width="100%" alt=""></p>
+
+## ♞ How to play
+
+1. **Solve** exercises on the board (click a white piece, then a square) to earn Insight and mastery.
+2. **Teach**: five solves of a lesson by hand let you hire students for it in the **Academy** tab.
+3. **Grow**: Insight raises your Elo; buy **Upgrades**, unlock new lessons and hire coaches.
+4. **Duel**: at a rival's Elo, play the match in the **Rivals** tab. Each title doubles all production.
+5. **Promote**: from Candidate Master on, **Promotion** restarts the run for **Crowns**, permanent bonuses.
+
+The "Next goal" line above the board always says what to do next.
+
+| Key | Action |
+| :-: | --- |
+| <kbd>1</kbd>–<kbd>5</kbd> | Side tabs |
+| <kbd>H</kbd> | Hint |
+| <kbd>N</kbd> | Lesson notes |
+| <kbd>M</kbd> | Mute |
+| <kbd>Esc</kbd> | Close dialogs |
+
+<p align="center"><img src="docs/readme/divider.svg" width="100%" alt=""></p>
+
+## ▶ Download and run
 
 Every GitHub release lists ready-made files under *Assets*. Download the one for your system
 (`<version>` is the release number, for example `1.0.1`):
@@ -64,7 +114,9 @@ upload; the Intel app is built there but not started. Nobody has started the dow
 Windows PC or a Mac yet (unverified). Progress is saved on disk (see "Where the save lives"
 below), separately from the browser version.
 
-## Getting started
+<p align="center"><img src="docs/readme/divider.svg" width="100%" alt=""></p>
+
+## ⚙ Getting started
 
 ```bash
 npm install
@@ -74,7 +126,7 @@ npm run dev
 Then open <http://localhost:3000>. Progress is saved in the browser (`localStorage`); export and
 import a save string in Settings.
 
-## Commands
+### Commands
 
 | Command             | What it does                                 |
 | ------------------- | -------------------------------------------- |
@@ -85,7 +137,8 @@ import a save string in Settings.
 | `npm run build`     | Create a production build                    |
 | `npm run check`     | All of the above in order (like the CI pipeline) |
 
-## Desktop build
+<details>
+<summary><b>🖥 Desktop build (Electron)</b></summary>
 
 The Steam version is the same game in its own Electron window (`desktop/`, SPEC §11). The shell
 serves a static export of the game from `app://game/` and keeps saves as files on disk. The window
@@ -137,7 +190,10 @@ game closes. `save.bak.json` is the previous save and is used when `save.json` i
 fullscreen are kept in `window.json` one folder up. A browser save from `localStorage` is taken
 over once when there is no save on disk. Export/import in Settings works as in the browser.
 
-## Project structure
+</details>
+
+<details>
+<summary><b>🗂 Project structure</b></summary>
 
 ```
 desktop/            Electron shell: main process, preload bridge, Steamworks (steam.cjs), lib/ helpers, scripts/
@@ -159,7 +215,10 @@ filemap.md          Where everything lives
 Game logic in `src/lib` is pure and deterministic and has tests next to the code; components
 only call selectors and dispatch reducer actions.
 
-## Pipeline
+</details>
+
+<details>
+<summary><b>🚀 Pipeline</b></summary>
 
 - **CI** (`.github/workflows/ci.yml`): runs on every push and pull request. Lint, typecheck, tests and build.
 - **Deploy** (`.github/workflows/deploy.yml`): deploys to Vercel (production), but only when `main` is pushed to the `production` branch:
@@ -172,7 +231,12 @@ only call selectors and dispatch reducer actions.
 
 The results of both workflows are also stored as JSON in the `factory-status` branch.
 
-## Steam readiness
+</details>
+
+## ◆ Steam readiness
+
+<details>
+<summary><b>What is in this repo, and what the publisher still has to do</b></summary>
 
 What is in this repo:
 
@@ -207,6 +271,17 @@ What the publisher still has to do (not doable from this repo, see `steam/README
   (not testable here), submit for review and release.
 - Controller support is not implemented (relevant for a Steam Deck rating).
 
-## Stack
+</details>
+
+## 🧰 Stack
+
+<p>
+  <img alt="Next.js" src="https://img.shields.io/badge/Next.js-16-0f0a14?style=for-the-badge&labelColor=1a1423&logo=nextdotjs&logoColor=fff4dc"> <img alt="React" src="https://img.shields.io/badge/React-19-0f0a14?style=for-the-badge&labelColor=1a1423&logo=react&logoColor=fff4dc"> <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-strict-0f0a14?style=for-the-badge&labelColor=1a1423&logo=typescript&logoColor=fff4dc"> <img alt="Tailwind" src="https://img.shields.io/badge/Tailwind-4-0f0a14?style=for-the-badge&labelColor=1a1423&logo=tailwindcss&logoColor=fff4dc"> <img alt="Electron" src="https://img.shields.io/badge/Electron-desktop-0f0a14?style=for-the-badge&labelColor=1a1423&logo=electron&logoColor=fff4dc"> <img alt="Vitest" src="https://img.shields.io/badge/Vitest-tested-0f0a14?style=for-the-badge&labelColor=1a1423&logo=vitest&logoColor=fff4dc">
+</p>
 
 Next.js (App Router), React 19, TypeScript, Tailwind CSS, ESLint, Vitest + Testing Library, Dependabot.
+Created with the [Software Factory](https://github.com/KCMKiwa/software-factory).
+
+<p align="center">
+  <img src="docs/readme/footer.svg" width="100%" alt="Your move">
+</p>
