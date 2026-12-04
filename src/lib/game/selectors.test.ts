@@ -12,6 +12,7 @@ import {
   elo,
   eloProgress,
   globalMultiplier,
+  hasProgress,
   hireQuote,
   lessonProduction,
   lessonStatus,
@@ -291,5 +292,22 @@ describe("tables", () => {
     expect(RIVALS[7].allowedMistakes).toBe(2);
     expect(RIVALS[6].pool).toHaveLength(13);
     for (const r of RIVALS) for (const id of r.pool) expect(LESSON_BY_ID[id].requiresTitle).toBeLessThan(r.index);
+  });
+});
+
+describe("hasProgress", () => {
+  it("is false for a fresh save, also after time has passed", () => {
+    expect(hasProgress(make())).toBe(false);
+    expect(hasProgress(make((s) => (s.stats.timePlayedMs = 60_000)))).toBe(false);
+  });
+
+  it("is true once anything was earned, solved, missed, hired or promoted", () => {
+    expect(hasProgress(make((s) => (s.insight = 1)))).toBe(true);
+    expect(hasProgress(make((s) => (s.stats.totalInsight = 5)))).toBe(true);
+    expect(hasProgress(make((s) => (s.stats.manualSolves = 1)))).toBe(true);
+    expect(hasProgress(make((s) => (s.stats.mistakes = 1)))).toBe(true);
+    expect(hasProgress(make((s) => (s.stats.studentsHired = 1)))).toBe(true);
+    expect(hasProgress(make((s) => (s.stats.promotions = 1)))).toBe(true);
+    expect(hasProgress(make((s) => (s.crownsEarned = 3)))).toBe(true);
   });
 });

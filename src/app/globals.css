@@ -40,6 +40,9 @@
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* Bundled Noto Sans Symbols 2 first (next/font/local in layout.tsx), then system symbol fonts. */
+  --font-chess:
+    var(--font-chess-face), "Segoe UI Symbol", "Noto Sans Symbols 2", "DejaVu Sans", "Apple Symbols", sans-serif;
   --radius-panel: 10px;
   --radius-control: 8px;
 }
@@ -54,6 +57,54 @@ body {
   color: var(--text);
   font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
+}
+
+/* Desktop feel: UI chrome is not selectable or draggable and keeps the arrow cursor; text
+   fields stay selectable and editable as usual. */
+body {
+  cursor: default;
+  -webkit-user-select: none;
+  user-select: none;
+}
+input,
+textarea,
+[contenteditable="true"] {
+  -webkit-user-select: text;
+  user-select: text;
+}
+input:not([type="range"], [type="checkbox"], [type="radio"], [type="button"], [type="submit"]),
+textarea {
+  cursor: text;
+}
+img,
+svg,
+a,
+button {
+  -webkit-user-drag: none;
+}
+
+/* Thin themed scrollbars: transparent track, hairline thumb, muted on hover. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+*:hover {
+  scrollbar-color: var(--muted) transparent;
+}
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--line);
+  border-radius: 8px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--muted);
 }
 
 :focus-visible {

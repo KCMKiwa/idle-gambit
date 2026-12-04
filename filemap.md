@@ -6,13 +6,21 @@
 - `desktop/` — Electron shell (SPEC §11), plain CommonJS without a build step; `npm run desktop:*`
   - `main.cjs` — main process: `app://game/` protocol on `out/` (CSP, 404), the window (size/fullscreen memory, F11 / Alt+Enter, no menu), single instance, navigation and permission lock, bridge IPC
   - `preload.cjs` — exposes `window.idleGambit` (sandboxed; repeats the IPC channel names of `lib/ipc.cjs`)
-  - `steam.cjs` — Steam seam called by `main.cjs`: `init`, `isAvailable`, `unlock`, `shutdown` (no-ops until task 6)
-  - `lib/` — pure helpers, each with a `*.test.ts`: `static-files.cjs` (path-traversal-safe lookup in `out/`, MIME types), `atomic-file.cjs` (temp file + fsync + rename), `save-store.cjs` (`save.json`, `save.bak.json`, `save.unreadable.json`), `window-state.cjs` (`window.json` validation), `ipc.cjs` (channel names, argument checks)
+  - `steam.cjs` — Steamworks for `main.cjs` (`steamworks.js`): `relaunchThroughSteam`, `init` (app id, overlay), `isAvailable`, `unlock`, `shutdown`; never throws
+  - `steam-config.cjs` — release settings: Steam `appId` (null until the publisher has one) and the opt-in `relaunchThroughSteam`
+  - `lib/` — pure helpers, each with a `*.test.ts`: `static-files.cjs` (path-traversal-safe lookup in `out/`, MIME types), `atomic-file.cjs` (temp file + fsync + rename), `save-store.cjs` (`save.json`, `save.bak.json`, `save.unreadable.json`), `window-state.cjs` (`window.json` validation), `ipc.cjs` (channel names, argument checks), `steam-achievements.cjs` (game id → Steam API name, the 21 ids), `steam-app-id.cjs` (app id resolution: `STEAM_APP_ID`, `steam_appid.txt`, config, 480 in development), `steam-client.cjs` (Steam session over an injectable `steamworks.js`: init, overlay, unlock queue, relaunch check)
   - `scripts/` — npm script entry points (not packaged): `build.cjs` (static export), `dev.cjs`, `start.cjs`, `smoke.cjs` (Playwright end-to-end test), `icon.cjs` (renders the icon), `shared.cjs`
+- `steam/` — Steam release kit for the publisher (not packaged)
+  - `README.md` — release guide: partner account, ids, builds, SteamPipe, launch options, achievements, cloud, store, review, Steam Deck, signing
+  - `achievements.md` — achievements table for Steamworks, generated (`node steam/scripts/achievements.cjs`; `desktop/lib/steam-achievements.test.ts` fails when stale)
+  - `cloud.md` — Auto-Cloud root/subdirectory/pattern per OS; `store/description.md` — store text, tags, system requirements
+  - `scripts/` — `app_build.vdf`, `depot_build_windows.vdf`, `depot_build_linux.vdf` (SteamPipe, placeholders), `README.md` (`steamcmd` command), `achievements.cjs` (table renderer)
 - `build/icon.svg`, `build/icon.png` — app icon (source and 1024 px render) for the window and the builds
-- `src/app/layout.tsx` — html shell, metadata
+- `public/licenses/` — third-party licence texts shipped with the game (`NotoSansSymbols2-OFL.txt`)
+- `src/app/layout.tsx` — html shell, metadata, the bundled chess font (`next/font/local`, CSS variable `--font-chess-face`)
+- `src/app/fonts/NotoSansSymbols2-symbols.woff2` — Noto Sans Symbols 2 "symbols" subset from `@fontsource/noto-sans-symbols-2` (holds the chess pieces U+2654–U+265F)
 - `src/app/page.tsx` — renders the game root
-- `src/app/globals.css` — Tailwind import, theme variables, shared animations
+- `src/app/globals.css` — Tailwind import, theme variables (`font-chess` utility), desktop feel (no selection/drag on chrome, themed scrollbars), shared animations
 - `src/lib/site.ts` — project name and description
 - `src/lib/desktop.ts` — `DesktopBridge` contract with the shell and `getDesktop()` (null in a browser); `desktop.fake.ts` — fake bridge for tests
 - `src/lib/lessonIds.ts` — the 13 lesson ids; shared contract, change only with the spec
@@ -39,7 +47,7 @@
   - `constants.ts` — balance numbers and tables: lessons, rivals/titles, upgrades, Crown upgrades
   - `math.ts` — pure formulas: Elo, mastery, student costs / buy max, milestones, Crowns
   - `state.ts` — `createInitialState`, run-start Crown bonuses
-  - `selectors.ts` — derived values for every panel (production, costs, combo, rivals, upgrades, Promotion)
+  - `selectors.ts` — derived values for every panel (production, costs, combo, rivals, upgrades, Promotion, `hasProgress` for the title screen)
   - `reducer.ts` — `reduce(state, action)`: tick/offline, automation, purchases, matches, Promotion
   - `achievements.ts` — achievement table and checks
   - `sanitize.ts` — validation of untrusted save data
@@ -49,12 +57,13 @@
   - `guide.ts` — `nextGoal` (the "Next goal" banner text) and `tabAlerts` (brass dots on the side tabs)
 - `src/lib/sfx.ts` — WebAudio sound effects (lazy AudioContext, never throws)
 - `src/components/` — React UI (`Game.tsx` is the client root)
-  - `Game.tsx` — reducer, boot (load + offline), 100 ms tick, autosave, keyboard, layout, open panel/modal
+  - `Game.tsx` — reducer, boot (load + offline), 100 ms tick, autosave, keyboard (`Esc` pause menu), title screen, layout, open panel/modal
   - `testing.ts` — `makeState` helper for component tests
-  - `shell/` — `TopBar`, `GoalBanner`, `SidePanel` (tabs), `Toasts`, and the modals `SettingsModal`,
-    `OfflineModal`, `VictoryModal`, `PromoteModal`
+  - `shell/` — `TopBar`, `GoalBanner`, `SidePanel` (tabs), `Toasts`, `TitleScreen` (launch menu: Continue/Start,
+    Settings, Credits, New game, Quit), and the modals `SettingsModal`, `OfflineModal`, `VictoryModal`,
+    `PromoteModal`, `PauseMenu` (`Esc` menu), `CreditsModal`
   - `panels/` — side tabs: `AcademyTab`, `UpgradesTab`, `RivalsTab`, `PromotionTab`, `RecordsTab`
-  - `ui/` — `Button`, `Modal`, `Switch`, `ProgressBar`, `Chip`, `glyph.ts` (U+FE0E chess glyphs)
+  - `ui/` — `Button` (sizes sm/md/lg), `Modal`, `Switch`, `ProgressBar`, `Chip`, `glyph.ts` (U+FE0E chess glyphs)
   - `training/` — training board, lesson card and rival match
     - `Board.tsx` — memoised SVG chess board (White at the bottom) with a focusable button grid; read-only mode for diagrams
     - `TrainingPanel.tsx` — lesson chips, prompt, board, feedback, combo/mastery, Hint/Notes, Analysis Engine demo

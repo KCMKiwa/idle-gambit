@@ -259,6 +259,23 @@ export function manualRewardPreview(state: GameState, id: LessonId): RewardPrevi
   };
 }
 
+/**
+ * Whether the save holds any progress worth continuing (title screen: "Continue" vs "Start").
+ * Time alone does not count: a fresh game keeps ticking under the title screen.
+ */
+export function hasProgress(state: GameState): boolean {
+  const { stats } = state;
+  return (
+    state.insight > 0 ||
+    stats.totalInsight > 0 ||
+    stats.manualSolves > 0 ||
+    stats.mistakes > 0 ||
+    stats.studentsHired > 0 ||
+    stats.promotions > 0 ||
+    state.crownsEarned > 0
+  );
+}
+
 // ================================================================ Elo, titles, rivals
 
 export function elo(state: GameState): number {

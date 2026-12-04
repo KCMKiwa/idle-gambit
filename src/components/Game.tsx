@@ -9,7 +9,10 @@ import {
   clearSave,
   createInitialState,
   crownsOnPromote,
+  currentTitle,
+  elo,
   eloProgress,
+  hasProgress,
   loadGameAsync,
   nextGoal,
   reduce,
@@ -32,11 +35,14 @@ import { PromotionTab } from "@/components/panels/PromotionTab";
 import { RecordsTab } from "@/components/panels/RecordsTab";
 import { RivalsTab } from "@/components/panels/RivalsTab";
 import { UpgradesTab } from "@/components/panels/UpgradesTab";
+import { CreditsModal } from "@/components/shell/CreditsModal";
 import { GoalBanner } from "@/components/shell/GoalBanner";
 import { OfflineModal } from "@/components/shell/OfflineModal";
+import { PauseMenu } from "@/components/shell/PauseMenu";
 import { PromoteModal } from "@/components/shell/PromoteModal";
 import { SettingsModal } from "@/components/shell/SettingsModal";
 import { SIDE_TABS, SidePanel, type SideTabAlerts, type SideTabId } from "@/components/shell/SidePanel";
+import { TitleScreen, type TitleProgress } from "@/components/shell/TitleScreen";
 import { Toasts } from "@/components/shell/Toasts";
 import { TopBar } from "@/components/shell/TopBar";
 import { VictoryModal } from "@/components/shell/VictoryModal";
@@ -45,7 +51,7 @@ import { KNIGHT } from "@/components/ui/glyph";
 export const TICK_MS = 100;
 export const AUTOSAVE_MS = 15_000;
 
-type ModalId = "settings" | "promote";
+type ModalId = "settings" | "promote" | "pause" | "credits";
 
 interface Root {
   game: GameState;
@@ -82,7 +88,7 @@ function LoadingShell() {
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center gap-3" aria-busy="true">
       <div className="flex items-center gap-2">
-        <span aria-hidden="true" className="font-serif text-3xl leading-none text-brass">
+        <span aria-hidden="true" className="font-chess text-3xl leading-none text-brass">
           {KNIGHT}
         </span>
         <span className="font-serif text-2xl text-text">Idle Gambit</span>
@@ -101,6 +107,10 @@ export function Game() {
   const [activeMatch, setActiveMatch] = useState<RivalId | null>(null);
   const [tab, setTab] = useState<SideTabId>("academy");
   const [modal, setModal] = useState<ModalId | null>(null);
+  /** Where closing settings / credits returns to: the pause menu when opened from it. */
+  const [modalReturn, setModalReturn] = useState<ModalId | null>(null);
+  /** The title screen: shown once per launch after the save has loaded, and via "Back to title". */
+  const [titleOpen, setTitleOpen] = useState(true);
   const [victoryOpen, setVictoryOpen] = useState(false);
 
   const stateRef = useRef<GameState>(state);
@@ -181,8 +191,37 @@ export function Game() {
   const toggleMute = useCallback(() => {
     dispatch({ type: "setSetting", key: "muted", value: !stateRef.current.settings.muted });
   }, []);
-  const openSettings = useCallback(() => setModal("settings"), []);
+  const openSettings = useCallback(() => {
+    setModalReturn(null);
+    setModal("settings");
+  }, []);
+  const openCredits = useCallback(() => {
+    setModalReturn(null);
+    setModal("credits");
+  }, []);
   const closeModal = useCallback(() => setModal(null), []);
+  /** Settings and credits close back to the pause menu when they were opened from it. */
+  const closeSubModal = useCallback(() => {
+    setModal(modalReturn);
+    setModalReturn(null);
+  }, [modalReturn]);
+  const pauseTo = useCallback((next: ModalId) => {
+    setModalReturn("pause");
+    setModal(next);
+  }, []);
+  const backToTitle = useCallback(() => {
+    setModal(null);
+    setModalReturn(null);
+    setTitleOpen(true);
+  }, []);
+  const dismissTitle = useCallback(() => setTitleOpen(false), []);
+  /** Desktop only: save synchronously, then ask the shell to quit. */
+  const quit = useCallback(() => {
+    const desktop = getDesktop();
+    if (!desktop) return;
+    if (loadedRef.current) saveGameOnExit(stateRef.current);
+    desktop.quit();
+  }, []);
   const openVictory = useCallback(() => setVictoryOpen(true), []);
   const dismissOffline = useCallback(() => dispatch({ type: "dismissOffline" }), []);
   const selectLesson = useCallback((id: LessonId) => setActiveLesson(id), []);
@@ -193,6 +232,7 @@ export function Game() {
     dispatch({ type: "applyOffline", now });
     setActiveMatch(null);
     setModal(null);
+    setModalReturn(null);
   }, []);
 
   const hardReset = useCallback(() => {
@@ -202,6 +242,7 @@ export function Game() {
     setActiveMatch(null);
     setVictoryOpen(false);
     setModal(null);
+    setModalReturn(null);
     setTab("academy");
   }, []);
 
@@ -211,8 +252,9 @@ export function Game() {
   }, []);
 
   // ---------------------------------------------------------------- what is open
-  const offlineOpen = state.offline !== null;
-  const anyOverlay = activeMatch !== null || modal !== null || victoryOpen || offlineOpen;
+  // The offline report and toasts wait until the title screen is gone.
+  const offlineOpen = !titleOpen && state.offline !== null;
+  const anyOverlay = titleOpen || activeMatch !== null || modal !== null || victoryOpen || offlineOpen;
 
   // ---------------------------------------------------------------- keyboard
   const overlayRef = useRef(anyOverlay);
@@ -224,11 +266,16 @@ export function Game() {
     if (!loaded) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+      // The title screen, the game's own overlays and any open modal block the shortcuts. Esc
+      // closes an open modal (Modal handles it), so here it only ever opens the pause menu.
       if (isTyping(e.target) || overlayRef.current) return;
       // Dialogs opened by other components (e.g. the lesson intro) also block the shortcuts.
       if (document.querySelector('[aria-modal="true"]')) return;
       const n = Number(e.key);
-      if (Number.isInteger(n) && n >= 1 && n <= SIDE_TABS.length) {
+      if (e.key === "Escape") {
+        setModalReturn(null);
+        setModal("pause");
+      } else if (Number.isInteger(n) && n >= 1 && n <= SIDE_TABS.length) {
         setTab(SIDE_TABS[n - 1].id);
       } else if (e.key === "m" || e.key === "M") {
         toggleMute();
@@ -252,53 +299,80 @@ export function Game() {
 
   if (!loaded) return <LoadingShell />;
 
+  // Client-only from here on (the loading shell is what the server renders).
+  const desktop = getDesktop();
+  const version = desktop?.version ?? null;
+  const onQuit = desktop ? quit : null;
+  const titleProgress: TitleProgress | null = hasProgress(state)
+    ? { elo: elo(state), title: currentTitle(state).name, playedMs: state.stats.timePlayedMs }
+    : null;
+
   return (
     <div className="flex min-h-dvh flex-col lg:h-dvh lg:overflow-hidden">
-      <TopBar
-        insight={state.insight}
-        perSecond={totalProduction(state)}
-        elo={progress.elo}
-        titleName={progress.title.name}
-        eloFraction={progress.fraction}
-        nextRivalName={progress.nextRival?.name ?? null}
-        nextRivalElo={progress.toElo}
-        showCrowns={showCrowns(state)}
-        crowns={state.crowns}
-        muted={state.settings.muted}
-        onToggleMute={toggleMute}
-        onOpenSettings={openSettings}
-      />
+      {/* Inert under the title screen: no focus or clicks reach the game, which keeps ticking. */}
+      <div className="contents" inert={titleOpen}>
+        <TopBar
+          insight={state.insight}
+          perSecond={totalProduction(state)}
+          elo={progress.elo}
+          titleName={progress.title.name}
+          eloFraction={progress.fraction}
+          nextRivalName={progress.nextRival?.name ?? null}
+          nextRivalElo={progress.toElo}
+          showCrowns={showCrowns(state)}
+          crowns={state.crowns}
+          muted={state.settings.muted}
+          onToggleMute={toggleMute}
+          onOpenSettings={openSettings}
+        />
 
-      <main className="grid flex-1 grid-cols-1 gap-4 p-4 lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_460px]">
-        <div className="flex min-w-0 flex-col gap-4 lg:min-h-0">
-          <GoalBanner text={goal.text} extra={goal.extra} />
-          <div className="rounded-[10px] border border-line bg-panel p-4 lg:min-h-0 lg:flex-1 lg:overflow-auto">
-            <TrainingPanel
-              state={state}
-              dispatch={dispatch}
-              activeLesson={activeLesson}
-              onSelectLesson={selectLesson}
-              paused={anyOverlay}
-            />
+        <main className="grid flex-1 grid-cols-1 gap-4 p-4 lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_460px]">
+          <div className="flex min-w-0 flex-col gap-4 lg:min-h-0">
+            <GoalBanner text={goal.text} extra={goal.extra} />
+            <div className="rounded-[10px] border border-line bg-panel p-4 lg:min-h-0 lg:flex-1 lg:overflow-auto">
+              <TrainingPanel
+                state={state}
+                dispatch={dispatch}
+                activeLesson={activeLesson}
+                onSelectLesson={selectLesson}
+                paused={anyOverlay}
+              />
+            </div>
           </div>
-        </div>
 
-        <SidePanel active={tab} alerts={alerts} onChange={setTab}>
-          {tab === "academy" ? (
-            <AcademyTab state={state} act={act} activeLesson={activeLesson} onSelectLesson={selectLesson} />
-          ) : tab === "upgrades" ? (
-            <UpgradesTab state={state} act={act} />
-          ) : tab === "rivals" ? (
-            <RivalsTab state={state} now={now} onPlayMatch={setActiveMatch} />
-          ) : tab === "promotion" ? (
-            <PromotionTab state={state} act={act} onPromote={() => setModal("promote")} />
-          ) : (
-            <RecordsTab state={state} />
-          )}
-        </SidePanel>
-      </main>
+          <SidePanel active={tab} alerts={alerts} onChange={setTab}>
+            {tab === "academy" ? (
+              <AcademyTab state={state} act={act} activeLesson={activeLesson} onSelectLesson={selectLesson} />
+            ) : tab === "upgrades" ? (
+              <UpgradesTab state={state} act={act} />
+            ) : tab === "rivals" ? (
+              <RivalsTab state={state} now={now} onPlayMatch={setActiveMatch} />
+            ) : tab === "promotion" ? (
+              <PromotionTab state={state} act={act} onPromote={() => setModal("promote")} />
+            ) : (
+              <RecordsTab state={state} />
+            )}
+          </SidePanel>
+        </main>
+      </div>
 
-      <Toasts toasts={state.toasts} settings={state.settings} dispatch={dispatch} onVictory={openVictory} />
+      {titleOpen ? null : (
+        <Toasts toasts={state.toasts} settings={state.settings} dispatch={dispatch} onVictory={openVictory} />
+      )}
+
+      {titleOpen ? (
+        <TitleScreen
+          progress={titleProgress}
+          version={version}
+          covered={modal !== null}
+          reducedMotion={state.settings.reducedMotion}
+          onContinue={dismissTitle}
+          onSettings={openSettings}
+          onCredits={openCredits}
+          onNewGame={hardReset}
+          onQuit={onQuit}
+        />
+      ) : null}
 
       {activeMatch !== null ? (
         <MatchModal state={state} rivalId={activeMatch} dispatch={dispatch} onClose={() => setActiveMatch(null)} />
@@ -306,7 +380,7 @@ export function Game() {
         <SettingsModal
           state={state}
           dispatch={dispatch}
-          onClose={closeModal}
+          onClose={closeSubModal}
           onImport={importState}
           onHardReset={hardReset}
         />
@@ -316,9 +390,19 @@ export function Game() {
           onConfirm={confirmPromote}
           onClose={closeModal}
         />
+      ) : modal === "credits" ? (
+        <CreditsModal version={version} onClose={closeSubModal} />
+      ) : modal === "pause" ? (
+        <PauseMenu
+          onResume={closeModal}
+          onSettings={() => pauseTo("settings")}
+          onCredits={() => pauseTo("credits")}
+          onBackToTitle={backToTitle}
+          onQuit={onQuit}
+        />
       ) : victoryOpen ? (
         <VictoryModal stats={state.stats} onClose={() => setVictoryOpen(false)} />
-      ) : state.offline !== null ? (
+      ) : offlineOpen && state.offline !== null ? (
         <OfflineModal report={state.offline} onClose={dismissOffline} />
       ) : null}
     </div>

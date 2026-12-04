@@ -84,7 +84,6 @@ function freshSession(ex: Exercise, feedback: Feedback | null): Session {
   return { ex, selected: autoSelect(ex), hinted: false, hintShown: false, reveal: null, feedback };
 }
 
-const PIECE_FONT = '"Segoe UI Symbol", "Noto Sans Symbols 2", "DejaVu Sans", "Apple Symbols", sans-serif';
 
 function Meter({ label, fraction, className = "" }: { label: string; fraction: number; className?: string }) {
   const pct = Math.round(Math.min(1, Math.max(0, fraction)) * 100);
@@ -306,7 +305,7 @@ export function TrainingPanel({
                     if (!locked && !active) onSelectLesson(id);
                   }}
                 >
-                  <span aria-hidden="true" className="text-sm leading-none" style={{ fontFamily: PIECE_FONT }}>
+                  <span aria-hidden="true" className="font-chess text-sm leading-none">
                     {`${content.icon}\uFE0E`}
                   </span>
                   {content.name}

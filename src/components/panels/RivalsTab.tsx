@@ -35,7 +35,7 @@ function PoolIcons({ state, pool }: { state: GameState; pool: readonly LessonId[
             key={id}
             title={label}
             aria-label={label}
-            className={`flex h-6 w-6 items-center justify-center rounded-[6px] border border-line bg-raised font-serif text-base leading-none ${
+            className={`flex h-6 w-6 items-center justify-center rounded-[6px] border border-line bg-raised font-chess text-base leading-none ${
               learned ? "text-text" : "text-muted opacity-60"
             }`}
           >

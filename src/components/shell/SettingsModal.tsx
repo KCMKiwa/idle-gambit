@@ -46,7 +46,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-/** Sound, timers, motion, fullscreen, export/import and hard reset. */
+/** Sound, timers, motion, display (fullscreen), export/import and hard reset. */
 export function SettingsModal({ state, dispatch, onClose, onImport, onHardReset }: SettingsModalProps) {
   const { settings } = state;
   const volumeId = useId();
@@ -58,6 +58,8 @@ export function SettingsModal({ state, dispatch, onClose, onImport, onHardReset 
   const [importError, setImportError] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(() => fullscreenElement() !== null);
+  // The desktop shell toggles fullscreen with F11 / Alt+Enter as well.
+  const [onDesktop] = useState(() => getDesktop() !== null);
 
   useEffect(() => {
     const desktop = getDesktop();
@@ -141,8 +143,12 @@ export function SettingsModal({ state, dispatch, onClose, onImport, onHardReset 
             checked={settings.reducedMotion}
             onChange={(v) => dispatch({ type: "setSetting", key: "reducedMotion", value: v })}
           />
-          <Switch label="Fullscreen" checked={isFullscreen} onChange={() => void toggleFullscreen()} />
         </div>
+      </Section>
+
+      <Section title="Display">
+        <Switch label="Fullscreen" checked={isFullscreen} onChange={() => void toggleFullscreen()} />
+        {onDesktop ? <p className="mt-1 text-xs text-muted">F11 or Alt+Enter</p> : null}
       </Section>
 
       <Section title="Export save">

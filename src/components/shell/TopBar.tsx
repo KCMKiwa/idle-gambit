@@ -70,7 +70,7 @@ export const TopBar = memo(function TopBar(props: TopBarProps) {
   return (
     <header className="flex shrink-0 flex-wrap items-center gap-x-6 gap-y-2 border-b border-line bg-panel px-4 py-2 lg:h-16 lg:flex-nowrap lg:py-0">
       <div className="order-1 flex items-center gap-2">
-        <span aria-hidden="true" className="font-serif text-2xl leading-none text-brass">
+        <span aria-hidden="true" className="font-chess text-2xl leading-none text-brass">
           {KNIGHT}
         </span>
         <h1 className="font-serif text-xl whitespace-nowrap text-text">Idle Gambit</h1>
@@ -105,7 +105,7 @@ export const TopBar = memo(function TopBar(props: TopBarProps) {
           <div className="shrink-0" aria-label="Crowns">
             <div className={LABEL}>Crowns</div>
             <div className="flex items-center gap-1 text-xl leading-7 font-semibold text-brass">
-              <span aria-hidden="true" className="font-serif">
+              <span aria-hidden="true" className="font-chess">
                 {QUEEN}
               </span>
               <span>{formatNumber(crowns)}</span>

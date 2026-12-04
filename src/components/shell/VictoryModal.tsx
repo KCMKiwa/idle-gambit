@@ -23,7 +23,7 @@ export function VictoryModal({ stats, onClose }: VictoryModalProps) {
       }
     >
       <div className="flex flex-col items-center gap-3 text-center">
-        <span aria-hidden="true" className="font-serif text-6xl leading-none text-brass">
+        <span aria-hidden="true" className="font-chess text-6xl leading-none text-brass">
           {glyph("♚")}
         </span>
         <p className="font-serif text-2xl text-text">You defeated the World Champion.</p>

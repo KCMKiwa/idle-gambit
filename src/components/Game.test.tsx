@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitForElementToBeRemoved, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { installFakeDesktop, uninstallFakeDesktop } from "@/lib/desktop.fake";
 import { SAVE_KEY, serialize } from "@/lib/game";
@@ -39,6 +39,18 @@ async function booted(): Promise<HTMLElement> {
   return insight;
 }
 
+const titleScreen = () => screen.queryByRole("region", { name: "Title screen" });
+
+/** Boots and leaves the title screen through its primary button (after the fade). */
+async function play(): Promise<HTMLElement> {
+  const insight = await booted();
+  const title = titleScreen();
+  expect(title).not.toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: /^(Start|Continue)$/ }));
+  await waitForElementToBeRemoved(title);
+  return insight;
+}
+
 describe("Game", () => {
   it("loads the save from localStorage and shows its Insight", async () => {
     const saved = makeState((s) => {
@@ -49,14 +61,14 @@ describe("Game", () => {
     });
     localStorage.setItem(SAVE_KEY, serialize(saved));
     render(<Game />);
-    expect(await booted()).toHaveTextContent("4,321");
+    expect(await play()).toHaveTextContent("4,321");
     expect(screen.getByRole("region", { name: "Training" })).toHaveTextContent("Training pawn running");
     expect(screen.getByRole("region", { name: "Next goal" })).toHaveTextContent("Unlock The Rook");
   });
 
   it("starts fresh without a save, switches tabs by keyboard and toggles mute", async () => {
     render(<Game />);
-    expect(await booted()).toHaveTextContent("0");
+    expect(await play()).toHaveTextContent("0");
     expect(screen.getByRole("tab", { name: "Academy" })).toHaveAttribute("aria-selected", "true");
     fireEvent.keyDown(window, { key: "3" });
     expect(screen.getByRole("tab", { name: "Rivals" })).toHaveAttribute("aria-selected", "true");
@@ -66,7 +78,7 @@ describe("Game", () => {
 
   it("opens settings, pauses training and blocks shortcuts while a modal is open", async () => {
     render(<Game />);
-    await booted();
+    await play();
     fireEvent.click(screen.getByRole("button", { name: "Settings" }));
     expect(screen.getByRole("dialog", { name: "Settings" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Training" })).toHaveTextContent("paused");
@@ -101,6 +113,128 @@ describe("Game", () => {
     render(<Game />);
     window.dispatchEvent(new Event("pagehide"));
     expect(localStorage.getItem(SAVE_KEY)).toBeNull();
+  });
+});
+
+describe("Title screen and pause menu", () => {
+  const withProgress = () =>
+    makeState((s) => {
+      s.insight = 500;
+      s.lessons.pawn.mastery = 5;
+      s.lessons.pawn.students = 10;
+      s.stats.studentsHired = 10;
+      s.stats.timePlayedMs = 72 * 60_000;
+      s.lastSeen = Date.now();
+    });
+
+  it("shows Start for a fresh save and Continue with the summary for a save with progress", async () => {
+    const first = render(<Game />);
+    await booted();
+    expect(screen.getByRole("button", { name: "Start" })).toHaveFocus();
+    expect(screen.queryByTestId("title-summary")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Quit" })).not.toBeInTheDocument();
+    first.unmount();
+
+    localStorage.setItem(SAVE_KEY, serialize(withProgress()));
+    render(<Game />);
+    await booted();
+    expect(screen.getByRole("button", { name: "Continue" })).toHaveFocus();
+    expect(screen.getByTestId("title-summary")).toHaveTextContent(/^Elo \d+ · .+ · 1h 12m played$/);
+  });
+
+  it("pauses training and keeps the shortcuts and Esc off while the title screen is up", async () => {
+    render(<Game />);
+    await booted();
+    expect(screen.getByRole("region", { name: "Training" })).toHaveTextContent("paused");
+    fireEvent.keyDown(window, { key: "Escape" });
+    fireEvent.keyDown(window, { key: "3" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Academy" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("holds the offline report back until the title screen is gone", async () => {
+    const saved = withProgress();
+    saved.lastSeen = Date.now() - 2 * 3_600_000;
+    localStorage.setItem(SAVE_KEY, serialize(saved));
+    render(<Game />);
+    await booted();
+    expect(screen.queryByRole("dialog", { name: "While you were away" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(await screen.findByRole("dialog", { name: "While you were away" })).toBeInTheDocument();
+  });
+
+  it("asks before New game erases the save, then stays on the title screen", async () => {
+    localStorage.setItem(SAVE_KEY, serialize(withProgress()));
+    render(<Game />);
+    await booted();
+    fireEvent.click(screen.getByRole("button", { name: "New game" }));
+    expect(screen.getByRole("dialog", { name: "Start a new game?" })).toBeInTheDocument();
+    expect(screen.getByTestId("insight-value")).toHaveTextContent("500");
+    fireEvent.click(screen.getByRole("button", { name: "Erase and start over" }));
+    expect(screen.getByTestId("insight-value")).toHaveTextContent(/^0$/);
+    expect(localStorage.getItem(SAVE_KEY)).toBeNull();
+    expect(titleScreen()).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Start" })).toHaveFocus();
+  });
+
+  it("opens settings and credits from the title screen and returns to it", async () => {
+    render(<Game />);
+    await booted();
+    const credits = screen.getByRole("button", { name: "Credits" });
+    credits.focus();
+    fireEvent.click(credits);
+    expect(screen.getByRole("dialog", { name: "Credits" })).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(titleScreen()).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Credits" })).toHaveFocus();
+    fireEvent.click(within(titleScreen() as HTMLElement).getByRole("button", { name: "Settings" }));
+    expect(screen.getByRole("dialog", { name: "Settings" })).toBeInTheDocument();
+  });
+
+  it("opens and closes the pause menu with Esc, pausing training meanwhile", async () => {
+    render(<Game />);
+    await play();
+    expect(screen.getByRole("region", { name: "Training" })).toHaveTextContent("running");
+    fireEvent.keyDown(window, { key: "Escape" });
+    const menu = screen.getByRole("dialog", { name: "Menu" });
+    expect(screen.getByRole("button", { name: "Resume" })).toHaveFocus();
+    expect(menu).not.toHaveTextContent("Quit to desktop");
+    expect(screen.getByRole("region", { name: "Training" })).toHaveTextContent("paused");
+    fireEvent.keyDown(window, { key: "2" });
+    expect(screen.getByRole("tab", { name: "Academy" })).toHaveAttribute("aria-selected", "true");
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "Menu" })).not.toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Training" })).toHaveTextContent("running");
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    fireEvent.click(screen.getByRole("button", { name: "Resume" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("goes from the pause menu to credits and settings and back to the menu", async () => {
+    render(<Game />);
+    await play();
+    fireEvent.keyDown(window, { key: "Escape" });
+    fireEvent.click(screen.getByRole("button", { name: "Credits" }));
+    expect(screen.getByRole("dialog", { name: "Credits" })).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "Escape" });
+    const menu = screen.getByRole("dialog", { name: "Menu" });
+    fireEvent.click(within(menu).getByRole("button", { name: "Settings" }));
+    expect(screen.getByRole("dialog", { name: "Settings" })).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.getByRole("dialog", { name: "Menu" })).toBeInTheDocument();
+  });
+
+  it("returns to the title screen from the pause menu", async () => {
+    render(<Game />);
+    await play();
+    fireEvent.keyDown(window, { key: "Escape" });
+    fireEvent.click(screen.getByRole("button", { name: "Back to title" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(titleScreen()).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Start" })).toHaveFocus();
+    expect(screen.getByRole("region", { name: "Training" })).toHaveTextContent("paused");
   });
 });
 
@@ -144,5 +278,21 @@ describe("Game in the desktop shell", () => {
     expect(await booted()).toHaveTextContent("0");
     expect(desktop.backupSave).toHaveBeenCalledWith("{corrupt");
     expect(desktop.unlockAchievements).not.toHaveBeenCalled();
+  });
+
+  it("offers Quit on the title screen and in the pause menu, saving first", async () => {
+    const desktop = installFakeDesktop(null);
+    render(<Game />);
+    await booted();
+    expect(screen.getByText(`v${desktop.version}`)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Quit" }));
+    expect(desktop.quit).toHaveBeenCalledTimes(1);
+    expect(desktop.writeSaveSync).toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    await waitForElementToBeRemoved(titleScreen());
+    fireEvent.keyDown(window, { key: "Escape" });
+    fireEvent.click(screen.getByRole("button", { name: "Quit to desktop" }));
+    expect(desktop.quit).toHaveBeenCalledTimes(2);
   });
 });

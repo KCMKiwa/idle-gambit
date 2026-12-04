@@ -55,7 +55,12 @@ export const PIECE_GLYPHS: Record<PieceType, string> = {
   p: "♟\uFE0E",
 };
 
-const PIECE_FONT = '"Segoe UI Symbol", "Noto Sans Symbols 2", "DejaVu Sans", "Apple Symbols", sans-serif';
+/**
+ * The bundled Noto Sans Symbols 2 pieces sit about 0.11 of a square above the em-box centre that
+ * `dominant-baseline="central"` puts on the square centre; this moves their ink back to the
+ * middle (measured in Chromium for all six glyphs: within ±0.015 of a square afterwards).
+ */
+export const PIECE_DY = 0.11;
 
 /** Five-pointed star around (0, 0): outer radius 0.34, inner 0.15 (board units). */
 const STAR_OFFSETS = Array.from({ length: 10 }, (_, i) => {
@@ -233,9 +238,9 @@ function BoardImpl({
             <text
               key={`p${sq}`}
               x={x(sq) + 0.5}
-              y={y(sq) + 0.5}
+              y={y(sq) + 0.5 + PIECE_DY}
               fontSize={0.8}
-              fontFamily={PIECE_FONT}
+              className="font-chess"
               textAnchor="middle"
               dominantBaseline="central"
               fill={white ? "var(--piece-white)" : "var(--piece-black)"}

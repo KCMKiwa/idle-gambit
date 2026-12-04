@@ -10,8 +10,8 @@ is already in place. Status is updated as tasks are accepted.
 | 3 | Game shell UI | careful | 2 | done |
 | 4 | Training board and matches | careful | 1, 2 | done |
 | 5 | Desktop shell and packaging | heavy | 4 | done |
-| 6 | Steam integration and release kit | careful | 5 | open |
-| 7 | Title screen and desktop polish | careful | 5 | open |
+| 6 | Steam integration and release kit | careful | 5 | done |
+| 7 | Title screen and desktop polish | careful | 5 | done |
 
 ## 1. Chess engine and exercises
 

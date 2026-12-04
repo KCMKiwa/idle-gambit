@@ -103,7 +103,7 @@ export const Toasts = memo(function Toasts({ toasts, settings, dispatch, onVicto
             data-kind={t.kind}
             className={`pointer-events-auto flex transition-[opacity,translate] duration-150 ease-out starting:translate-y-1 starting:opacity-0 items-start gap-3 rounded-[10px] border px-4 py-3 ${style.className}`}
           >
-            <span aria-hidden="true" className="font-serif text-2xl leading-none text-brass">
+            <span aria-hidden="true" className="font-chess text-2xl leading-none text-brass">
               {style.icon}
             </span>
             <div className="min-w-0">

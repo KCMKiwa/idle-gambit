@@ -20,7 +20,9 @@ export function Modal({ title, children, onClose, footer, size = "md" }: ModalPr
   const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    panelRef.current?.focus();
+    // Keep a child's `autoFocus` (e.g. the pause menu's Resume); otherwise focus the dialog.
+    const panel = panelRef.current;
+    if (panel && !panel.contains(document.activeElement)) panel.focus();
   }, []);
 
   useEffect(() => {

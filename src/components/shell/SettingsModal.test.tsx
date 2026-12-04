@@ -70,6 +70,8 @@ describe("SettingsModal", () => {
     document.documentElement.requestFullscreen = requestFullscreen;
     setup();
     const toggle = screen.getByRole("switch", { name: "Fullscreen" });
+    expect(screen.getByRole("heading", { name: "Display" })).toBeInTheDocument();
+    expect(screen.getByText("F11 or Alt+Enter")).toBeInTheDocument();
     await waitFor(() => expect(desktop.isFullscreen).toHaveBeenCalled());
     await waitFor(() => expect(toggle).toHaveAttribute("aria-checked", "false"));
     fireEvent.click(toggle);
@@ -85,6 +87,7 @@ describe("SettingsModal", () => {
     const requestFullscreen = vi.fn(async () => {});
     document.documentElement.requestFullscreen = requestFullscreen;
     setup();
+    expect(screen.queryByText("F11 or Alt+Enter")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("switch", { name: "Fullscreen" }));
     await waitFor(() => expect(requestFullscreen).toHaveBeenCalledTimes(1));
   });

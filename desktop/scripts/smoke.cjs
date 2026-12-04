@@ -70,6 +70,10 @@ async function launch(electron, userData) {
   });
   page.on("pageerror", (err) => problems.push(`page error: ${err.message}`));
   await page.locator('[data-testid="insight-value"]').waitFor();
+  // Every launch opens on the title screen: "Start" for a fresh save, "Continue" otherwise.
+  const enter = page.getByRole("button", { name: /^(Start|Continue)$/ });
+  await enter.click();
+  await enter.waitFor({ state: "detached" });
   return { app, page, exited };
 }
 

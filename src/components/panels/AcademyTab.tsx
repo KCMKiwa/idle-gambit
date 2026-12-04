@@ -31,7 +31,7 @@ function Icon({ id, dim = false }: { id: LessonId; dim?: boolean }) {
   return (
     <span
       aria-hidden="true"
-      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] border border-line bg-raised font-serif text-2xl leading-none ${
+      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] border border-line bg-raised font-chess text-2xl leading-none ${
         dim ? "text-muted" : "text-text"
       }`}
     >

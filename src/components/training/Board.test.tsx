@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { parseFen, parseSquare } from "@/lib/chess";
-import { Board, PIECE_GLYPHS } from "./Board";
+import { Board, PIECE_DY, PIECE_GLYPHS } from "./Board";
 
 const pos = parseFen("4k3/8/8/8/8/8/8/2B1K3 w - - 0 1");
 
@@ -16,7 +16,8 @@ describe("Board", () => {
     expect(bishop?.textContent).toBe(PIECE_GLYPHS.b);
     expect(bishop?.textContent).toBe("♝\uFE0E");
     expect(bishop?.getAttribute("x")).toBe("2.5");
-    expect(bishop?.getAttribute("y")).toBe("7.5");
+    // Bottom row, nudged down so the bundled font's ink sits in the middle of the square.
+    expect(Number(bishop?.getAttribute("y"))).toBeCloseTo(7.5 + PIECE_DY);
     expect(container.querySelector('[data-piece="bk"]')?.getAttribute("fill")).toBe("var(--piece-black)");
     expect(screen.getAllByTestId("marker")).toHaveLength(2);
   });

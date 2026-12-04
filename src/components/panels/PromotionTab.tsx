@@ -40,7 +40,7 @@ export function PromotionTab({ state, act, onPromote }: PromotionTabProps) {
   if (!p.unlocked) {
     return (
       <div className="flex flex-col items-center gap-3 py-8 text-center">
-        <span aria-hidden="true" className="font-serif text-5xl leading-none text-muted">
+        <span aria-hidden="true" className="font-chess text-5xl leading-none text-muted">
           {QUEEN}
         </span>
         <h2 className="font-serif text-xl text-text">Promotion</h2>
@@ -86,7 +86,7 @@ export function PromotionTab({ state, act, onPromote }: PromotionTabProps) {
         <div className="mb-2 flex items-baseline justify-between gap-2">
           <h2 className="font-serif text-base text-text">Crown upgrades</h2>
           <span className="text-sm text-brass">
-            <span aria-hidden="true" className="font-serif">
+            <span aria-hidden="true" className="font-chess">
               {QUEEN}
             </span>{" "}
             {formatNumber(p.crowns)} <span className="text-muted">to spend</span>
@@ -109,7 +109,7 @@ export function PromotionTab({ state, act, onPromote }: PromotionTabProps) {
                     className="shrink-0"
                     aria-label={`Buy ${row.def.name} for ${formatNumber(row.def.cost)} Crowns`}
                   >
-                    Buy · <span className="font-serif">{QUEEN}</span> {formatNumber(row.def.cost)}
+                    Buy · <span className="font-chess">{QUEEN}</span> {formatNumber(row.def.cost)}
                   </Button>
                 ) : (
                   <Chip tone="good">Owned</Chip>
