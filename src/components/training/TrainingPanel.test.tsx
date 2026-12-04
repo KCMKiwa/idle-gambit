@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ENGINE_INTERVAL_MS, ENGINE_PAUSE_MS, createInitialState, type GameAction, type GameState } from "@/lib/game";
 import type { LessonId } from "@/lib/lessonIds";
 import type { Exercise } from "@/lib/puzzles";
+import { playSfx } from "@/lib/sfx";
 import { NEXT_EXERCISE_MS } from "./exercise";
 import { playMove, squareButton, wrongTarget } from "./test-helpers";
 import { TrainingPanel } from "./TrainingPanel";
@@ -33,11 +34,14 @@ function setup(opts: { state?: GameState; paused?: boolean; lesson?: LessonId } 
   return { ...utils, dispatch, onSelectLesson, exercises, current, props };
 }
 
+vi.mock("@/lib/sfx", () => ({ playSfx: vi.fn() }));
+
 const actions = (dispatch: ReturnType<typeof vi.fn>) => dispatch.mock.calls.map((c) => c[0] as GameAction);
 
 describe("TrainingPanel", () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    vi.mocked(playSfx).mockClear();
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -52,6 +56,7 @@ describe("TrainingPanel", () => {
     playMove(sol.from, sol.to);
 
     expect(actions(dispatch)).toEqual([{ type: "solve", lessonId: "pawn", hinted: false }]);
+    expect(vi.mocked(playSfx).mock.calls.map((c) => c[0])).toEqual(["correct"]);
     expect(screen.getByText(ex.explain)).toBeInTheDocument();
     expect(screen.getByTestId("ring-good")).toBeInTheDocument();
 
@@ -69,6 +74,7 @@ describe("TrainingPanel", () => {
     playMove(sol.from, wrongTarget(ex));
 
     expect(actions(dispatch)).toEqual([{ type: "mistake" }]);
+    expect(vi.mocked(playSfx).mock.calls.map((c) => c[0])).toEqual(["wrong"]);
     const feedback = document.querySelector('[aria-live="polite"]');
     expect(feedback).toHaveClass("text-bad");
     expect(feedback?.textContent).not.toBe("");
@@ -155,10 +161,12 @@ describe("TrainingPanel", () => {
       act(() => vi.advanceTimersByTime(ENGINE_INTERVAL_MS));
       expect(actions(dispatch)).toEqual([{ type: "solve", lessonId: "pawn", source: "engine" }]);
       expect(screen.getByText("Analysis Engine demonstrating")).toBeInTheDocument();
+      expect(playSfx).not.toHaveBeenCalled();
       act(() => vi.advanceTimersByTime(NEXT_EXERCISE_MS));
       expect(exercises).toHaveLength(2);
       act(() => vi.advanceTimersByTime(ENGINE_INTERVAL_MS - NEXT_EXERCISE_MS));
       expect(actions(dispatch).filter((a) => a.type === "solve")).toHaveLength(2);
+      expect(playSfx).not.toHaveBeenCalled();
     });
 
     it("waits after manual board input", () => {

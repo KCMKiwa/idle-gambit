@@ -14,7 +14,7 @@ describe("Board", () => {
     expect(pieces).toHaveLength(3);
     const bishop = container.querySelector('[data-piece="wb"]');
     expect(bishop?.textContent).toBe(PIECE_GLYPHS.b);
-    expect(bishop?.textContent).toBe("♝︎");
+    expect(bishop?.textContent).toBe("♝\uFE0E");
     expect(bishop?.getAttribute("x")).toBe("2.5");
     expect(bishop?.getAttribute("y")).toBe("7.5");
     expect(container.querySelector('[data-piece="bk"]')?.getAttribute("fill")).toBe("var(--piece-black)");

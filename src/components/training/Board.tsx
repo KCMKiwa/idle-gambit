@@ -47,12 +47,12 @@ const GRID_ORDER = Array.from({ length: 64 }, (_, i) => (7 - Math.floor(i / 8)) 
 
 /** Filled glyphs for both colours, text presentation forced with U+FE0E. */
 export const PIECE_GLYPHS: Record<PieceType, string> = {
-  k: "♚︎",
-  q: "♛︎",
-  r: "♜︎",
-  b: "♝︎",
-  n: "♞︎",
-  p: "♟︎",
+  k: "♚\uFE0E",
+  q: "♛\uFE0E",
+  r: "♜\uFE0E",
+  b: "♝\uFE0E",
+  n: "♞\uFE0E",
+  p: "♟\uFE0E",
 };
 
 const PIECE_FONT = '"Segoe UI Symbol", "Noto Sans Symbols 2", "DejaVu Sans", "Apple Symbols", sans-serif';

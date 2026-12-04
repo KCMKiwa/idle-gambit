@@ -67,6 +67,7 @@ describe("MatchModal", () => {
       expect(screen.getByText(`Question ${i + 1} / ${pete.questions}`)).toBeInTheDocument();
       answerCorrectly(current());
       expect(screen.getByTestId("ring-good")).toBeInTheDocument();
+      expect(screen.queryByText("The board shows a correct move.")).not.toBeInTheDocument();
       act(() => vi.advanceTimersByTime(NEXT_QUESTION_MS));
     }
 
@@ -86,6 +87,7 @@ describe("MatchModal", () => {
     fireEvent.click(screen.getByRole("button", { name: "Start match" }));
     act(() => vi.advanceTimersByTime(matchTimerSeconds(state) * 1000 + 200));
     expect(screen.getByText(/^Time is up\./)).toBeInTheDocument();
+    expect(screen.getByText("The board shows a correct move.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
 
     for (let i = 1; i < pete.questions; i++) {
@@ -100,6 +102,7 @@ describe("MatchModal", () => {
     const { questions, current, results } = setup();
     fireEvent.click(screen.getByRole("button", { name: "Start match" }));
     answerWrong(current());
+    expect(screen.getByText("The board shows a correct move.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
     answerWrong(current());
     expect(results()).toHaveLength(0);

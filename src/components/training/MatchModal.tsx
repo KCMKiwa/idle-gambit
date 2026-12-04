@@ -332,7 +332,7 @@ export function MatchModal({ state, rivalId, dispatch, onClose, seed, onExercise
           <span className="w-8 text-right text-xs text-muted tabular-nums">{Math.ceil(remaining / 1000)} s</span>
         </div>
         <p className="font-serif text-xl leading-7 text-text">{ex.prompt}</p>
-        <div className="mx-auto w-[min(100%,max(14rem,calc(100dvh-22rem)))]">
+        <div className="mx-auto w-[min(100%,max(14rem,calc(100dvh-24rem)))]">
           <Board
             position={answered ? answered.reveal.position : ex.position}
             markers={ex.markers}
@@ -343,12 +343,14 @@ export function MatchModal({ state, rivalId, dispatch, onClose, seed, onExercise
             label="Match board"
           />
         </div>
-        <p
-          aria-live="polite"
-          className={`min-h-10 text-sm leading-5 ${answered?.correct ? "text-good" : "text-bad"}`}
-        >
-          {answered?.message ?? ""}
-        </p>
+        <div className="flex min-h-14 flex-col gap-1">
+          <p aria-live="polite" className={`text-sm leading-5 ${answered?.correct ? "text-good" : "text-bad"}`}>
+            {answered?.message ?? ""}
+          </p>
+          {answered && !answered.correct ? (
+            <p className="text-xs text-muted">The board shows a correct move.</p>
+          ) : null}
+        </div>
       </div>
     </Modal>
   );

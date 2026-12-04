@@ -217,7 +217,6 @@ export function TrainingPanel({
     const move = ex.solutions[0];
     const amount = manualRewardPreview(state, ex.lessonId).engine;
     dispatch({ type: "solve", lessonId: ex.lessonId, source: "engine" });
-    playSfx("correct", state.settings);
     setEngineActive(true);
     showSolved(ex, move, checkAnswer(ex, move).message, amount);
   });
@@ -281,7 +280,7 @@ export function TrainingPanel({
   const feedback = session?.feedback ?? null;
 
   return (
-    <section aria-label="Training" className="flex h-full min-h-0 flex-col gap-2">
+    <section aria-label="Training" className="flex h-full min-h-0 flex-col gap-2 lg:gap-4">
       <nav aria-label="Lessons" className="shrink-0">
         <ul className="flex flex-wrap gap-1">
           {LESSON_IDS.map((id) => {
@@ -308,7 +307,7 @@ export function TrainingPanel({
                   }}
                 >
                   <span aria-hidden="true" className="text-sm leading-none" style={{ fontFamily: PIECE_FONT }}>
-                    {`${content.icon}︎`}
+                    {`${content.icon}\uFE0E`}
                   </span>
                   {content.name}
                 </button>
@@ -318,67 +317,77 @@ export function TrainingPanel({
         </ul>
       </nav>
 
-      <div className="relative flex shrink-0 items-center justify-between gap-3">
-        <p className="min-h-7 font-serif text-xl leading-7 text-text">{session?.ex.prompt ?? " "}</p>
-        <div className="flex shrink-0 items-center gap-3">
-          {engineOn && engineActive ? (
-            <span className="rounded-[8px] border border-info/50 px-2 py-0.5 text-xs text-info">
-              Analysis Engine demonstrating
-            </span>
-          ) : null}
-          <span className="text-sm text-brass tabular-nums">+{formatNumber(reward)} Insight</span>
+      {/* Below lg: one stacked column (prompt, board, feedback, footer, via `order`).
+          From lg: the board on the left, a 280 px info column on the right. */}
+      <div className="flex flex-col gap-2 lg:min-h-0 lg:flex-1 lg:flex-row lg:gap-4">
+        <div className="order-2 flex w-full justify-center lg:order-none lg:min-h-0 lg:min-w-0 lg:flex-1 lg:items-start lg:[container-type:size]">
+          <div className="w-full max-w-[75dvh] lg:w-[min(100cqw,100cqh)] lg:max-w-none" data-testid="board-frame">
+            {view ? (
+              <Board
+                position={view.position}
+                markers={view.markers}
+                selected={view.selected}
+                lastMove={view.lastMove}
+                dots={view.dots}
+                ring={view.ring}
+                pulse={view.pulse}
+                shake={shake}
+                onSquareClick={onSquareClick}
+                label="Training board"
+              />
+            ) : (
+              <Board position={EMPTY_POSITION} label="Training board" />
+            )}
+          </div>
         </div>
-        {float ? (
-          <span
-            key={float.key}
-            aria-hidden="true"
-            className={`pointer-events-none absolute -top-3 right-0 text-sm font-semibold text-brass tabular-nums ${styles.floatUp}`}
+
+        <div className="contents lg:flex lg:w-[280px] lg:shrink-0 lg:flex-col lg:gap-3 lg:overflow-hidden">
+          <div className="order-1 flex flex-col gap-1 lg:order-none lg:gap-2">
+            <p className="min-h-7 font-serif text-xl leading-7 text-text lg:text-[22px] lg:leading-8">
+              {session?.ex.prompt ?? "\u00a0"}
+            </p>
+            <div className="flex flex-col items-start gap-1 lg:gap-2">
+              <span className="relative text-sm text-brass tabular-nums">
+                +{formatNumber(reward)} Insight
+                {float ? (
+                  <span
+                    key={float.key}
+                    aria-hidden="true"
+                    className={`pointer-events-none absolute top-0 left-full ml-2 text-sm font-semibold whitespace-nowrap text-brass tabular-nums ${styles.floatUp}`}
+                  >
+                    +{formatNumber(float.amount)}
+                  </span>
+                ) : null}
+              </span>
+              {engineOn && engineActive ? (
+                <span className="rounded-[8px] border border-info/50 px-2 py-0.5 text-xs text-info">
+                  Analysis Engine demonstrating
+                </span>
+              ) : null}
+            </div>
+          </div>
+
+          <p
+            aria-live="polite"
+            className={`order-3 h-15 shrink-0 overflow-hidden text-sm leading-5 line-clamp-3 sm:h-10 sm:line-clamp-2 lg:order-none lg:h-24 lg:overflow-y-auto lg:line-clamp-none ${
+              feedback?.tone === "bad" ? "text-bad" : "text-good"
+            }`}
           >
-            +{formatNumber(float.amount)}
-          </span>
-        ) : null}
-      </div>
+            {feedback?.text ?? ""}
+          </p>
 
-      <div className="flex w-full flex-1 items-center justify-center sm:min-h-[40dvh] sm:[container-type:size]">
-        <div className="w-full sm:w-[min(100cqw,100cqh)]">
-          {view ? (
-            <Board
-              position={view.position}
-              markers={view.markers}
-              selected={view.selected}
-              lastMove={view.lastMove}
-              dots={view.dots}
-              ring={view.ring}
-              pulse={view.pulse}
-              shake={shake}
-              onSquareClick={onSquareClick}
-              label="Training board"
-            />
-          ) : (
-            <Board position={EMPTY_POSITION} label="Training board" />
-          )}
-        </div>
-      </div>
-
-      <p
-        aria-live="polite"
-        className={`h-15 shrink-0 overflow-hidden text-sm leading-5 line-clamp-3 sm:h-10 sm:line-clamp-2 ${
-          feedback?.tone === "bad" ? "text-bad" : "text-good"
-        }`}
-      >
-        {feedback?.text ?? ""}
-      </p>
-
-      <div className="flex shrink-0 flex-wrap items-center gap-x-6 gap-y-3">
-        <Meter label={`Combo ${formatMultiplier(combo.multiplier)}`} fraction={combo.fraction} className="w-32" />
-        <Meter label={masteryText} fraction={mastery.fraction} className="min-w-44" />
-        <div className="ml-auto flex gap-2">
-          <Button size="sm" onClick={hint} aria-keyshortcuts="H" disabled={!session}>
-            Hint
-          </Button>
-          <Button size="sm" onClick={() => setNotesOpen(true)} aria-keyshortcuts="N">
-            Lesson notes
-          </Button>
+          <div className="order-4 flex flex-wrap items-center gap-x-6 gap-y-3 lg:order-none lg:mt-auto lg:flex-col lg:flex-nowrap lg:items-stretch lg:gap-3">
+            <Meter label={`Combo ${formatMultiplier(combo.multiplier)}`} fraction={combo.fraction} className="w-32 lg:w-full" />
+            <Meter label={masteryText} fraction={mastery.fraction} className="min-w-44 lg:w-full" />
+            <div className="ml-auto flex gap-2 lg:ml-0 lg:grid lg:grid-cols-2">
+              <Button size="sm" onClick={hint} aria-keyshortcuts="H" disabled={!session}>
+                Hint
+              </Button>
+              <Button size="sm" onClick={() => setNotesOpen(true)} aria-keyshortcuts="N">
+                Lesson notes
+              </Button>
+            </div>
+          </div>
         </div>
       </div>
 
