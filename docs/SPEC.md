@@ -21,11 +21,11 @@ player solved that lesson by hand, and rival matches are timed exams on the less
 
 - No full game of chess against an AI, no multiplayer, no accounts, no backend.
 - No real Elo/rating calculation; Elo is a progress number.
-- No Steam SDK integration in this repo (see §11 for what "Steam ready" means here).
+- No rewrite in a game engine: the desktop build wraps the web game (§11).
 
 ## 3. Stack
 
-Next.js 16.4 (App Router, see `AGENTS.md`: read `node_modules/next/dist/docs/` before using Next
+Electron desktop shell (§11) around Next.js 16.4 (App Router, see `AGENTS.md`: read `node_modules/next/dist/docs/` before using Next
 APIs), React 19, TypeScript strict, Tailwind 4, Vitest + Testing Library. No further runtime
 dependencies. The whole game is one client component tree rendered by `src/app/page.tsx`.
 All state is local (`localStorage`). UI language: English.
@@ -263,9 +263,46 @@ beating rival 1, and (by save editing or simulation) every later system works: a
 generate valid exercises, matches, Promotion, Crown upgrades, offline progress, export/import,
 achievements, victory screen. No console errors. Layout holds at 1280×720 and 390×844.
 
-## 11. "Steam ready"
+## 11. Desktop game (the product)
 
-In this repo: complete save system with export/import, settings, fullscreen, keyboard support,
-stable achievement ids, no network access at runtime, no external assets, 1280×720 layout.
-Outside this repo (documented in the README, not implemented): a desktop wrapper (Electron or
-Tauri), Steamworks integration (achievements, cloud saves) and store assets.
+Idle Gambit ships as a **desktop game for Steam** (Windows first, Linux/Steam Deck second, macOS
+possible). The browser build stays as the development target and an optional demo. The same
+approach is used by other incremental games on Steam: the game is written with web technology
+and runs inside its own Electron window, with no browser UI.
+
+**Shell (`desktop/`, plain CommonJS, no build step).**
+- `DESKTOP_BUILD=1 next build` produces a static export in `out/`. The main process serves it
+  through a privileged custom protocol `app://game/` (path-traversal safe); in development it
+  loads `http://localhost:3000` instead.
+- One window: 1280×720 default, minimum 1024×640, background `#0e1412`, no menu bar, title
+  "Idle Gambit". Size, position and fullscreen state are remembered. `F11` and `Alt+Enter`
+  toggle fullscreen. Single-instance lock. `contextIsolation` on, `sandbox` on, no Node in the
+  renderer, navigation and new windows blocked.
+- Preload exposes the bridge `window.idleGambit` (typed in `src/lib/desktop.ts`, the contract
+  between shell and game): platform and version, save load/write (async) and a synchronous write
+  for shutdown, fullscreen get/set, quit, Steam availability, achievement unlock.
+- Saves live on disk: `<userData>/saves/save.json`, written atomically (temp file + rename) with
+  a rolling `save.bak.json`. The game talks to storage through one adapter: the bridge when
+  present, `localStorage` in a browser. Steam Auto-Cloud syncs that folder.
+
+**Steam (`steamworks.js` in the main process).** Initialised in try/catch; without Steam the game
+runs normally. App id from `steam_appid.txt` / `STEAM_APP_ID` (480 during development). Steam
+overlay enabled. Every achievement id maps to a Steam API name (`first-solve` → `FIRST_SOLVE`);
+the game sends all earned ids on load and each new one when earned, so unlocks made offline
+catch up.
+
+**Packaging.** `electron-builder` produces unpacked app folders (`dir` target), which is what a
+Steam depot wants: no installer. Scripts: `desktop:dev`, `desktop:build`, `desktop:start`,
+`desktop:dist` (current OS), `desktop:dist:win`, `desktop:dist:linux`, `desktop:smoke`.
+
+**In-game presentation for a desktop release.** Title screen (Continue / New game, Settings,
+Credits, Quit), `Esc` pause menu, display settings wired to the bridge, credits with licences,
+and a bundled chess-piece font so pieces look identical on every OS.
+
+**Release kit (`steam/`).** Step-by-step release guide, SteamPipe build scripts with placeholders
+for app and depot ids, the achievements table for Steamworks, Auto-Cloud settings, store page
+text, screenshots.
+
+**Needs the publisher (not doable from this repo):** a Steamworks partner account and app id,
+entering the store page and achievements in Steamworks, uploading builds with `steamcmd`,
+code signing, capsule artwork by an artist.

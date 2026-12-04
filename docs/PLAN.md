@@ -9,6 +9,9 @@ is already in place. Status is updated as tasks are accepted.
 | 2 | Game economy and saves | careful | – | done |
 | 3 | Game shell UI | careful | 2 | done |
 | 4 | Training board and matches | careful | 1, 2 | done |
+| 5 | Desktop shell and packaging | heavy | 4 | open |
+| 6 | Steam integration and release kit | careful | 5 | open |
+| 7 | Title screen and desktop polish | careful | 5 | open |
 
 ## 1. Chess engine and exercises
 
@@ -40,3 +43,22 @@ Build `Board`, `TrainingPanel`, `LessonCard` (intro modal) and `MatchModal` (riv
 of `puzzles` and the reducer, plus the Analysis Engine auto-solver and the victory modal trigger
 (SPEC §6, §8, §9). Verified by `npm run check`, component tests, and a Playwright smoke run
 against `npm run dev`: solve pawn exercises, hire a student, win the first match.
+
+## 5. Desktop shell and packaging
+
+Build the Electron shell in `desktop/` (SPEC §11): static export, `app://` protocol, window
+handling, preload bridge, disk saves with the storage adapter in the game, packaging scripts and
+an end-to-end smoke test that launches the packaged-style app, plays, quits and finds the save
+again. Verified by `npm run check`, `npm run desktop:smoke` and an unpacked Linux build that starts.
+
+## 6. Steam integration and release kit
+
+`steamworks.js` in the main process (init, overlay, achievements), packaging of its native
+binaries, and the `steam/` release kit: release guide, SteamPipe scripts, achievements table,
+Auto-Cloud settings, store text. Verified by unit tests for the id mapping and the no-Steam path,
+`npm run check`, and the smoke test still passing without Steam.
+
+## 7. Title screen and desktop polish
+
+Title screen, `Esc` pause menu, display settings and quit wired to the bridge, credits, bundled
+chess font. Verified by `npm run check`, component tests and screenshots of the Electron window.
