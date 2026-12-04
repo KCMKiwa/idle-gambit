@@ -1,26 +1,37 @@
 @import "tailwindcss";
 
-/* Theme tokens (docs/SPEC.md §9). Dark only: a chess club at night. */
+/* Theme tokens (docs/SPEC.md §9): a pixel arcade chess club on a dark stage. The token names
+   are the contract with every component; only the values belong to the art direction. */
 :root {
-  --bg: #0e1412;
-  --panel: #151d1a;
-  --raised: #1c2622;
-  --line: #2a3731;
-  --text: #ece7da;
-  --muted: #9aa79f;
-  --brass: #d8b25a;
-  --brass-strong: #e8c574;
-  --on-brass: #1b1608;
-  --good: #6fcf8f;
-  --bad: #e8705c;
-  --info: #7fb4d8;
-  --board-light: #e9d9b5;
-  --board-dark: #7a9a6b;
-  --board-select: #f2d16b;
-  --piece-white: #fbf7ec;
-  --piece-white-stroke: #1a1a1a;
-  --piece-black: #1d1d1f;
-  --piece-black-stroke: #e9e2d0;
+  --bg: #1a1423;
+  --bg-checker: #211a2d;
+  --panel: #2b2238;
+  --raised: #3a2f4b;
+  --line: #51426a;
+  --ink: #0f0a14;
+  --text: #fff4dc;
+  --muted: #b9a9c9;
+  --brass: #ffc94a;
+  --brass-strong: #ffdb7a;
+  --brass-dark: #c98a1b;
+  --on-brass: #2a1a05;
+  --good: #5fd36a;
+  --good-dark: #2f9a45;
+  --bad: #ff5d5d;
+  --bad-dark: #c2343f;
+  --info: #5db7ff;
+  --info-dark: #2f7fd0;
+  --crown: #b06cff;
+  --crown-dark: #7a3fd0;
+  --wood: #a0683c;
+  --wood-dark: #5c3a20;
+  --board-light: #f6e7c1;
+  --board-dark: #5aa469;
+  --board-select: #ffd84a;
+  --piece-white: #fff4dc;
+  --piece-white-stroke: #0f0a14;
+  --piece-black: #2a1850;
+  --piece-black-stroke: #d9c2ff;
   color-scheme: dark;
 }
 
@@ -29,22 +40,33 @@
   --color-panel: var(--panel);
   --color-raised: var(--raised);
   --color-line: var(--line);
+  --color-ink: var(--ink);
   --color-text: var(--text);
   --color-muted: var(--muted);
   --color-brass: var(--brass);
   --color-brass-strong: var(--brass-strong);
+  --color-brass-dark: var(--brass-dark);
   --color-on-brass: var(--on-brass);
   --color-good: var(--good);
+  --color-good-dark: var(--good-dark);
   --color-bad: var(--bad);
+  --color-bad-dark: var(--bad-dark);
   --color-info: var(--info);
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --color-info-dark: var(--info-dark);
+  --color-crown: var(--crown);
+  --color-crown-dark: var(--crown-dark);
+  --color-wood: var(--wood);
+  --color-wood-dark: var(--wood-dark);
+  /* One typeface for everything: the bundled Pixelify Sans (next/font/local in layout.tsx).
+     `font-serif` maps to it as well, so the old heading classes keep working. */
+  --font-sans: var(--font-pixel-face), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-serif: var(--font-pixel-face), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   /* Bundled Noto Sans Symbols 2 first (next/font/local in layout.tsx), then system symbol fonts. */
   --font-chess:
     var(--font-chess-face), "Segoe UI Symbol", "Noto Sans Symbols 2", "DejaVu Sans", "Apple Symbols", sans-serif;
-  --radius-panel: 10px;
-  --radius-control: 8px;
+  --radius-panel: 6px;
+  --radius-control: 6px;
 }
 
 html,
@@ -52,8 +74,11 @@ body {
   height: 100%;
 }
 
+/* The stage: flat dark violet with a faint 32 px checker (hard stops, no blending). */
 body {
-  background: var(--bg);
+  background-color: var(--bg);
+  background-image: conic-gradient(var(--bg-checker) 25%, transparent 0 50%, var(--bg-checker) 0 75%, transparent 0);
+  background-size: 64px 64px;
   color: var(--text);
   font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
@@ -83,7 +108,7 @@ button {
   -webkit-user-drag: none;
 }
 
-/* Thin themed scrollbars: transparent track, hairline thumb, muted on hover. */
+/* Thin themed scrollbars: transparent track, line-coloured thumb, muted on hover. */
 * {
   scrollbar-width: thin;
   scrollbar-color: var(--line) transparent;
@@ -101,15 +126,502 @@ button {
 }
 ::-webkit-scrollbar-thumb {
   background: var(--line);
-  border-radius: 8px;
+  border-radius: 2px;
 }
 ::-webkit-scrollbar-thumb:hover {
   background: var(--muted);
 }
 
 :focus-visible {
-  outline: 2px solid var(--brass);
+  outline: 3px solid var(--brass);
   outline-offset: 2px;
+}
+
+/* ------------------------------------------------------------------------------------------
+   The chunky kit (SPEC §9 "Shape"): 3 px ink outlines, 6 px radius, hard offset shadows, no
+   blur and no blending. In the components layer, so Tailwind utilities on the same element win
+   (`ig-panel p-4 bg-raised`). Plain global classes: the build gives CSS files no class map.
+   ------------------------------------------------------------------------------------------ */
+@layer components {
+  /* The stage checker for any element that covers the body (title screen, scenes). */
+  .ig-stage {
+    background-color: var(--bg);
+    background-image: conic-gradient(var(--bg-checker) 25%, transparent 0 50%, var(--bg-checker) 0 75%, transparent 0);
+    background-size: 64px 64px;
+  }
+
+  /* Outlined panel. Leave 6 px below it for the shadow. */
+  .ig-panel {
+    background-color: var(--panel);
+    border: 3px solid var(--ink);
+    border-radius: 6px;
+    box-shadow: 0 6px 0 var(--ink);
+  }
+  .ig-panel-raised {
+    background-color: var(--raised);
+  }
+  /* Wooden panel (board frame, desks): a darker lip along the bottom edge. */
+  .ig-panel-wood {
+    background-color: var(--wood);
+    box-shadow:
+      inset 0 3px 0 rgb(255 255 255 / 0.18),
+      inset 0 -4px 0 var(--wood-dark),
+      0 6px 0 var(--ink);
+  }
+  .ig-panel-flat {
+    box-shadow: none;
+  }
+  /* Sunken well for counters and readouts. */
+  .ig-inset {
+    background-color: var(--bg);
+    border: 3px solid var(--ink);
+    border-radius: 6px;
+    box-shadow: inset 0 3px 0 rgb(0 0 0 / 0.4);
+  }
+
+  /* Physical button: the face sits 4 px above its ink shadow and goes down on :active.
+     Tone = the three variables; `ig-btn` alone is the neutral (raised) button. */
+  .ig-btn {
+    --btn-face: var(--raised);
+    --btn-face-hover: var(--line);
+    --btn-lip: var(--panel);
+    --btn-text: var(--text);
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 0 16px 4px;
+    border: 3px solid var(--ink);
+    border-radius: 6px;
+    background-color: var(--btn-face);
+    color: var(--btn-text);
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    box-shadow:
+      inset 0 2px 0 rgb(255 255 255 / 0.28),
+      inset 0 -4px 0 var(--btn-lip),
+      0 4px 0 var(--ink);
+    transition:
+      transform 60ms steps(2, end),
+      box-shadow 60ms steps(2, end);
+  }
+  .ig-btn:hover {
+    background-color: var(--btn-face-hover);
+  }
+  .ig-btn:active,
+  .ig-btn.ig-btn-down {
+    transform: translateY(4px);
+    box-shadow:
+      inset 0 2px 0 rgb(0 0 0 / 0.18),
+      inset 0 -2px 0 var(--btn-lip),
+      0 0 0 var(--ink);
+  }
+  /* Keeps the pointer on the button while it is down, so a click on its top edge still counts. */
+  .ig-btn:active::before {
+    content: "";
+    position: absolute;
+    inset: -7px -3px -3px;
+  }
+  .ig-btn:disabled,
+  .ig-btn[aria-disabled="true"] {
+    --btn-face: var(--panel);
+    --btn-face-hover: var(--panel);
+    --btn-lip: var(--bg);
+    --btn-text: var(--muted);
+    pointer-events: none;
+    cursor: default;
+    transform: translateY(2px);
+    box-shadow:
+      inset 0 -2px 0 var(--btn-lip),
+      0 2px 0 var(--ink);
+  }
+  .ig-btn-brass {
+    --btn-face: var(--brass);
+    --btn-face-hover: var(--brass-strong);
+    --btn-lip: var(--brass-dark);
+    --btn-text: var(--on-brass);
+  }
+  .ig-btn-good {
+    --btn-face: var(--good);
+    --btn-face-hover: #7fe389;
+    --btn-lip: var(--good-dark);
+    --btn-text: #0b2a10;
+  }
+  .ig-btn-bad {
+    --btn-face: var(--bad);
+    --btn-face-hover: #ff8080;
+    --btn-lip: var(--bad-dark);
+    --btn-text: #2c0709;
+  }
+  .ig-btn-info {
+    --btn-face: var(--info);
+    --btn-face-hover: #86caff;
+    --btn-lip: var(--info-dark);
+    --btn-text: #06213a;
+  }
+  .ig-btn-crown {
+    --btn-face: var(--crown);
+    --btn-face-hover: #c48dff;
+    --btn-lip: var(--crown-dark);
+    --btn-text: #1c0a36;
+  }
+  .ig-btn-wood {
+    --btn-face: var(--wood);
+    --btn-face-hover: #b47a4a;
+    --btn-lip: var(--wood-dark);
+    --btn-text: var(--text);
+  }
+  .ig-btn-sm {
+    min-height: 32px;
+    padding: 0 10px 4px;
+    font-size: 15px;
+  }
+  .ig-btn-lg {
+    min-height: 52px;
+    padding: 0 24px 4px;
+    font-size: 20px;
+  }
+  /* Square button for one icon; combine with a size. */
+  .ig-btn-icon {
+    aspect-ratio: 1;
+    padding: 0 0 4px;
+  }
+
+  /* Segmented progress bar: <div class="ig-bar"><div class="ig-bar-fill" style="transform: scaleX(v)"></div></div>.
+     `--bar-color` sets the fill, `--bar-seg` the segment width. */
+  .ig-bar {
+    position: relative;
+    height: 18px;
+    overflow: hidden;
+    background-color: var(--bg);
+    border: 3px solid var(--ink);
+    border-radius: 6px;
+  }
+  .ig-bar-fill {
+    width: 100%;
+    height: 100%;
+    transform-origin: left center;
+    background-color: var(--bar-color, var(--brass));
+    box-shadow:
+      inset 0 3px 0 rgb(255 255 255 / 0.4),
+      inset 0 -3px 0 rgb(0 0 0 / 0.22);
+  }
+  .ig-bar::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image: repeating-linear-gradient(
+      90deg,
+      transparent 0 calc(var(--bar-seg, 12px) - 2px),
+      var(--ink) calc(var(--bar-seg, 12px) - 2px) var(--bar-seg, 12px)
+    );
+  }
+
+  /* Ink outline for text that sits on art (stamps, counters, headings on the stage). */
+  .ig-text-outline {
+    text-shadow:
+      2px 0 0 var(--ink),
+      -2px 0 0 var(--ink),
+      0 2px 0 var(--ink),
+      0 -2px 0 var(--ink),
+      2px 2px 0 var(--ink),
+      -2px 2px 0 var(--ink),
+      2px -2px 0 var(--ink),
+      -2px -2px 0 var(--ink),
+      0 4px 0 var(--ink),
+      2px 4px 0 var(--ink),
+      -2px 4px 0 var(--ink);
+  }
+
+  /* Pixel art: never smooth a scaled bitmap or canvas; sprites are SVG with crisp edges. */
+  .ig-pixel {
+    image-rendering: pixelated;
+  }
+  .ig-sprite {
+    display: block;
+    flex: none;
+    overflow: visible;
+    shape-rendering: crispEdges;
+  }
+}
+
+/* Characters (src/components/art/Character.tsx): the open eyes hide for a moment every few
+   seconds and the closed ones show. Off under reduced motion (the eyes stay open). */
+@keyframes ig-blink-open {
+  0%,
+  94% {
+    visibility: visible;
+  }
+  95%,
+  100% {
+    visibility: hidden;
+  }
+}
+@keyframes ig-blink-shut {
+  0%,
+  94% {
+    visibility: hidden;
+  }
+  95%,
+  100% {
+    visibility: visible;
+  }
+}
+.ig-eyes-open {
+  animation: ig-blink-open 3.6s steps(1, end) infinite;
+  animation-delay: var(--blink-delay, 0s);
+}
+.ig-eyes-shut {
+  visibility: hidden;
+  animation: ig-blink-shut 3.6s steps(1, end) infinite;
+  animation-delay: var(--blink-delay, 0s);
+}
+
+/* FX layer (src/components/fx/): one canvas for particles and a DOM layer for text, both above
+   every modal and never in the way of the pointer. Lifetimes are timers in FxProvider; the
+   animations only decorate. `ig-fx-still` is the reduced-motion form: no movement at all. */
+.ig-fx-canvas,
+.ig-fx-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  pointer-events: none;
+}
+.ig-fx-canvas {
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+.ig-fx-layer {
+  overflow: hidden;
+  --fx-color: var(--text);
+  --fx-on: var(--ink);
+}
+.ig-tone-good {
+  --fx-color: var(--good);
+  --fx-on: #0b2a10;
+}
+.ig-tone-bad {
+  --fx-color: var(--bad);
+  --fx-on: #2c0709;
+}
+.ig-tone-brass {
+  --fx-color: var(--brass);
+  --fx-on: var(--on-brass);
+}
+.ig-tone-info {
+  --fx-color: var(--info);
+  --fx-on: #06213a;
+}
+.ig-tone-crown {
+  --fx-color: var(--crown);
+  --fx-on: #1c0a36;
+}
+.ig-tone-plain {
+  --fx-color: var(--text);
+  --fx-on: var(--ink);
+}
+
+@keyframes ig-fx-float {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -60%) scale(0.5);
+  }
+  14% {
+    opacity: 1;
+    transform: translate(-50%, -130%) scale(1.25);
+  }
+  28% {
+    transform: translate(-50%, -150%) scale(1);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -290%) scale(1);
+  }
+}
+.ig-fx-float {
+  position: absolute;
+  color: var(--fx-color);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  transform: translate(-50%, -150%);
+  animation: ig-fx-float 900ms ease-out forwards;
+}
+
+@keyframes ig-fx-stamp {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(-7deg) scale(2.8);
+  }
+  12% {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(-7deg) scale(0.9);
+  }
+  20% {
+    transform: translate(-50%, -50%) rotate(-7deg) scale(1.08);
+  }
+  28%,
+  82% {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(-7deg) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -80%) rotate(-7deg) scale(1);
+  }
+}
+.ig-fx-stamp {
+  position: absolute;
+  padding: 6px 14px 8px;
+  border: 3px solid var(--ink);
+  border-radius: 6px;
+  background-color: var(--fx-color);
+  color: var(--fx-on);
+  box-shadow:
+    inset 0 3px 0 rgb(255 255 255 / 0.35),
+    inset 0 -4px 0 rgb(0 0 0 / 0.2),
+    0 6px 0 var(--ink);
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  transform: translate(-50%, -50%) rotate(-7deg);
+  animation: ig-fx-stamp 1200ms ease-out forwards;
+}
+
+@keyframes ig-fx-banner {
+  0% {
+    clip-path: inset(0 50% 0 50%);
+  }
+  14%,
+  86% {
+    clip-path: inset(0 0 0 0);
+  }
+  100% {
+    clip-path: inset(0 50% 0 50%);
+  }
+}
+@keyframes ig-fx-banner-text {
+  0%,
+  8% {
+    opacity: 0;
+    transform: scale(1.8);
+  }
+  18% {
+    opacity: 1;
+    transform: scale(0.94);
+  }
+  24%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.ig-fx-banner {
+  position: absolute;
+  top: 26%;
+  right: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 112px;
+  padding: 18px 24px 22px;
+  border-block: 4px solid var(--ink);
+  background-color: var(--fx-color);
+  color: var(--fx-on);
+  box-shadow:
+    inset 0 6px 0 rgb(255 255 255 / 0.35),
+    inset 0 -8px 0 rgb(0 0 0 / 0.2),
+    0 8px 0 var(--ink);
+  animation: ig-fx-banner 2600ms steps(24, end) forwards;
+}
+/* A row of ink squares along both edges: the ribbon's trim. */
+.ig-fx-banner::before,
+.ig-fx-banner::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 6px;
+  background-image: repeating-linear-gradient(90deg, var(--ink) 0 6px, transparent 6px 18px);
+  opacity: 0.45;
+}
+.ig-fx-banner::before {
+  top: 12px;
+}
+.ig-fx-banner::after {
+  bottom: 14px;
+}
+.ig-fx-banner-text {
+  font-size: clamp(30px, 5vw, 56px);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.06em;
+  text-align: center;
+  text-transform: uppercase;
+  animation: ig-fx-banner-text 2600ms ease-out forwards;
+}
+
+@keyframes ig-fx-flash {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 0;
+  }
+}
+.ig-fx-flash {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  animation: ig-fx-flash 280ms steps(5, end) forwards;
+}
+
+/* The target of flying coins bumps when one lands (class set and removed by FxProvider). */
+@keyframes ig-fx-pulse {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.18);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.ig-fx-pulse {
+  animation: ig-fx-pulse 160ms ease-out;
+}
+
+.ig-fx-still,
+.ig-fx-still .ig-fx-banner-text {
+  animation: none !important;
+  opacity: 1;
+}
+
+/* CRT filter (src/components/fx/CrtOverlay.tsx): a 1 px scanline every 3 px and a soft vignette.
+   Two static backgrounds on one fixed layer; nothing animates. */
+.ig-crt {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  pointer-events: none;
+  background-image:
+    radial-gradient(ellipse at center, transparent 60%, rgb(10 5 16 / 0.36) 100%),
+    repeating-linear-gradient(to bottom, transparent 0 2px, rgb(8 4 14 / 0.16) 2px 3px);
 }
 
 /* Motion for the training board and the match (SPEC §9: 120–180 ms ease-out for feedback).
@@ -216,4 +728,34 @@ html.reduced-motion *::before,
 html.reduced-motion *::after {
   animation-duration: 0.001ms !important;
   transition-duration: 0.001ms !important;
+}
+
+/* Under reduced motion the looping and the FX animations are removed outright (a 0.001 ms
+   loop would flicker, a 0.001 ms fade would hide the text): eyes stay open, text effects stand
+   still for their lifetime, the flash is not shown. */
+@media (prefers-reduced-motion: reduce) {
+  .ig-eyes-open,
+  .ig-eyes-shut,
+  .ig-fx-float,
+  .ig-fx-stamp,
+  .ig-fx-banner,
+  .ig-fx-banner-text,
+  .ig-fx-pulse {
+    animation: none !important;
+  }
+  .ig-fx-flash {
+    display: none;
+  }
+}
+html.reduced-motion .ig-eyes-open,
+html.reduced-motion .ig-eyes-shut,
+html.reduced-motion .ig-fx-float,
+html.reduced-motion .ig-fx-stamp,
+html.reduced-motion .ig-fx-banner,
+html.reduced-motion .ig-fx-banner-text,
+html.reduced-motion .ig-fx-pulse {
+  animation: none !important;
+}
+html.reduced-motion .ig-fx-flash {
+  display: none;
 }

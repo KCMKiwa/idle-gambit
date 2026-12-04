@@ -29,6 +29,7 @@ export function CreditsModal({ version, onClose }: CreditsModalProps) {
         <li>Design and development: KCMKiwa</li>
         <li>Built with Electron, Next.js, React and Tailwind CSS (MIT licences)</li>
         <li>Chess piece glyphs: Noto Sans Symbols 2, SIL Open Font License 1.1</li>
+        <li>Typeface: Pixelify Sans, SIL Open Font License 1.1</li>
       </ul>
       <p className="mt-4 text-xs text-muted">The full licence texts ship with the game.</p>
     </Modal>

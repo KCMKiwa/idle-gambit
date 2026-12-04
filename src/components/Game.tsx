@@ -28,6 +28,7 @@ import {
 } from "@/lib/game";
 import { getDesktop } from "@/lib/desktop";
 import { playSfx } from "@/lib/sfx";
+import { FxProvider } from "@/components/fx";
 import { MatchModal } from "@/components/training/MatchModal";
 import { TrainingPanel } from "@/components/training/TrainingPanel";
 import { AcademyTab } from "@/components/panels/AcademyTab";
@@ -307,104 +308,108 @@ export function Game() {
     ? { elo: elo(state), title: currentTitle(state).name, playedMs: state.stats.timePlayedMs }
     : null;
 
+  // FxProvider: the effects layer (canvas + text) every component reaches through `useFx()`.
+  // `data-fx-stage` marks what `fx.shake()` moves.
   return (
-    <div className="flex min-h-dvh flex-col lg:h-dvh lg:overflow-hidden">
-      {/* Inert under the title screen: no focus or clicks reach the game, which keeps ticking. */}
-      <div className="contents" inert={titleOpen}>
-        <TopBar
-          insight={state.insight}
-          perSecond={totalProduction(state)}
-          elo={progress.elo}
-          titleName={progress.title.name}
-          eloFraction={progress.fraction}
-          nextRivalName={progress.nextRival?.name ?? null}
-          nextRivalElo={progress.toElo}
-          showCrowns={showCrowns(state)}
-          crowns={state.crowns}
-          muted={state.settings.muted}
-          onToggleMute={toggleMute}
-          onOpenSettings={openSettings}
-        />
+    <FxProvider>
+      <div data-fx-stage className="flex min-h-dvh flex-col lg:h-dvh lg:overflow-hidden">
+        {/* Inert under the title screen: no focus or clicks reach the game, which keeps ticking. */}
+        <div className="contents" inert={titleOpen}>
+          <TopBar
+            insight={state.insight}
+            perSecond={totalProduction(state)}
+            elo={progress.elo}
+            titleName={progress.title.name}
+            eloFraction={progress.fraction}
+            nextRivalName={progress.nextRival?.name ?? null}
+            nextRivalElo={progress.toElo}
+            showCrowns={showCrowns(state)}
+            crowns={state.crowns}
+            muted={state.settings.muted}
+            onToggleMute={toggleMute}
+            onOpenSettings={openSettings}
+          />
 
-        <main className="grid flex-1 grid-cols-1 gap-4 p-4 lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_460px]">
-          <div className="flex min-w-0 flex-col gap-4 lg:min-h-0">
-            <GoalBanner text={goal.text} extra={goal.extra} />
-            <div className="rounded-[10px] border border-line bg-panel p-4 lg:min-h-0 lg:flex-1 lg:overflow-auto">
-              <TrainingPanel
-                state={state}
-                dispatch={dispatch}
-                activeLesson={activeLesson}
-                onSelectLesson={selectLesson}
-                paused={anyOverlay}
-              />
+          <main className="grid flex-1 grid-cols-1 gap-4 p-4 lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_460px]">
+            <div className="flex min-w-0 flex-col gap-4 lg:min-h-0">
+              <GoalBanner text={goal.text} extra={goal.extra} />
+              <div className="rounded-[10px] border border-line bg-panel p-4 lg:min-h-0 lg:flex-1 lg:overflow-auto">
+                <TrainingPanel
+                  state={state}
+                  dispatch={dispatch}
+                  activeLesson={activeLesson}
+                  onSelectLesson={selectLesson}
+                  paused={anyOverlay}
+                />
+              </div>
             </div>
-          </div>
 
-          <SidePanel active={tab} alerts={alerts} onChange={setTab}>
-            {tab === "academy" ? (
-              <AcademyTab state={state} act={act} activeLesson={activeLesson} onSelectLesson={selectLesson} />
-            ) : tab === "upgrades" ? (
-              <UpgradesTab state={state} act={act} />
-            ) : tab === "rivals" ? (
-              <RivalsTab state={state} now={now} onPlayMatch={setActiveMatch} />
-            ) : tab === "promotion" ? (
-              <PromotionTab state={state} act={act} onPromote={() => setModal("promote")} />
-            ) : (
-              <RecordsTab state={state} />
-            )}
-          </SidePanel>
-        </main>
+            <SidePanel active={tab} alerts={alerts} onChange={setTab}>
+              {tab === "academy" ? (
+                <AcademyTab state={state} act={act} activeLesson={activeLesson} onSelectLesson={selectLesson} />
+              ) : tab === "upgrades" ? (
+                <UpgradesTab state={state} act={act} />
+              ) : tab === "rivals" ? (
+                <RivalsTab state={state} now={now} onPlayMatch={setActiveMatch} />
+              ) : tab === "promotion" ? (
+                <PromotionTab state={state} act={act} onPromote={() => setModal("promote")} />
+              ) : (
+                <RecordsTab state={state} />
+              )}
+            </SidePanel>
+          </main>
+        </div>
+
+        {titleOpen ? null : (
+          <Toasts toasts={state.toasts} settings={state.settings} dispatch={dispatch} onVictory={openVictory} />
+        )}
+
+        {titleOpen ? (
+          <TitleScreen
+            progress={titleProgress}
+            version={version}
+            covered={modal !== null}
+            reducedMotion={state.settings.reducedMotion}
+            onContinue={dismissTitle}
+            onSettings={openSettings}
+            onCredits={openCredits}
+            onNewGame={hardReset}
+            onQuit={onQuit}
+          />
+        ) : null}
+
+        {activeMatch !== null ? (
+          <MatchModal state={state} rivalId={activeMatch} dispatch={dispatch} onClose={() => setActiveMatch(null)} />
+        ) : modal === "settings" ? (
+          <SettingsModal
+            state={state}
+            dispatch={dispatch}
+            onClose={closeSubModal}
+            onImport={importState}
+            onHardReset={hardReset}
+          />
+        ) : modal === "promote" ? (
+          <PromoteModal
+            crownsGain={crownsOnPromote(state)}
+            onConfirm={confirmPromote}
+            onClose={closeModal}
+          />
+        ) : modal === "credits" ? (
+          <CreditsModal version={version} onClose={closeSubModal} />
+        ) : modal === "pause" ? (
+          <PauseMenu
+            onResume={closeModal}
+            onSettings={() => pauseTo("settings")}
+            onCredits={() => pauseTo("credits")}
+            onBackToTitle={backToTitle}
+            onQuit={onQuit}
+          />
+        ) : victoryOpen ? (
+          <VictoryModal stats={state.stats} onClose={() => setVictoryOpen(false)} />
+        ) : offlineOpen && state.offline !== null ? (
+          <OfflineModal report={state.offline} onClose={dismissOffline} />
+        ) : null}
       </div>
-
-      {titleOpen ? null : (
-        <Toasts toasts={state.toasts} settings={state.settings} dispatch={dispatch} onVictory={openVictory} />
-      )}
-
-      {titleOpen ? (
-        <TitleScreen
-          progress={titleProgress}
-          version={version}
-          covered={modal !== null}
-          reducedMotion={state.settings.reducedMotion}
-          onContinue={dismissTitle}
-          onSettings={openSettings}
-          onCredits={openCredits}
-          onNewGame={hardReset}
-          onQuit={onQuit}
-        />
-      ) : null}
-
-      {activeMatch !== null ? (
-        <MatchModal state={state} rivalId={activeMatch} dispatch={dispatch} onClose={() => setActiveMatch(null)} />
-      ) : modal === "settings" ? (
-        <SettingsModal
-          state={state}
-          dispatch={dispatch}
-          onClose={closeSubModal}
-          onImport={importState}
-          onHardReset={hardReset}
-        />
-      ) : modal === "promote" ? (
-        <PromoteModal
-          crownsGain={crownsOnPromote(state)}
-          onConfirm={confirmPromote}
-          onClose={closeModal}
-        />
-      ) : modal === "credits" ? (
-        <CreditsModal version={version} onClose={closeSubModal} />
-      ) : modal === "pause" ? (
-        <PauseMenu
-          onResume={closeModal}
-          onSettings={() => pauseTo("settings")}
-          onCredits={() => pauseTo("credits")}
-          onBackToTitle={backToTitle}
-          onQuit={onQuit}
-        />
-      ) : victoryOpen ? (
-        <VictoryModal stats={state.stats} onClose={() => setVictoryOpen(false)} />
-      ) : offlineOpen && state.offline !== null ? (
-        <OfflineModal report={state.offline} onClose={dismissOffline} />
-      ) : null}
-    </div>
+    </FxProvider>
   );
 }

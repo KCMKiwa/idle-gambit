@@ -12,6 +12,7 @@ describe("CreditsModal", () => {
     expect(dialog).toHaveTextContent("Design and development: KCMKiwa");
     expect(dialog).toHaveTextContent("Built with Electron, Next.js, React and Tailwind CSS (MIT licences)");
     expect(dialog).toHaveTextContent("Chess piece glyphs: Noto Sans Symbols 2, SIL Open Font License 1.1");
+    expect(dialog).toHaveTextContent("Typeface: Pixelify Sans, SIL Open Font License 1.1");
     expect(dialog).toHaveTextContent("The full licence texts ship with the game.");
     fireEvent.click(screen.getAllByRole("button", { name: /close/i })[0]);
     expect(onClose).toHaveBeenCalled();

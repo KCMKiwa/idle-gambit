@@ -16,6 +16,22 @@ const chessFont = localFont({
   adjustFontFallback: false,
 });
 
+// The UI typeface: Pixelify Sans (@fontsource/pixelify-sans, SIL OFL 1.1), latin subset, the four
+// static weights the design uses (SPEC §9: body 400–500, headings 600–700). Bundled the same
+// way as the chess font: no network, root-relative URLs that the app:// protocol serves.
+// globals.css maps `--font-sans` and `--font-serif` to it.
+const pixelFont = localFont({
+  src: [
+    { path: "./fonts/PixelifySans-latin-400.woff2", weight: "400", style: "normal" },
+    { path: "./fonts/PixelifySans-latin-500.woff2", weight: "500", style: "normal" },
+    { path: "./fonts/PixelifySans-latin-600.woff2", weight: "600", style: "normal" },
+    { path: "./fonts/PixelifySans-latin-700.woff2", weight: "700", style: "normal" },
+  ],
+  display: "block",
+  variable: "--font-pixel-face",
+  adjustFontFallback: false,
+});
+
 export const metadata: Metadata = {
   title: site.name,
   description: site.description,
@@ -23,7 +39,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0e1412",
+  themeColor: "#1a1423",
   colorScheme: "dark",
   width: "device-width",
   initialScale: 1,
@@ -31,7 +47,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`h-full antialiased ${chessFont.variable}`}>
+    <html lang="en" className={`h-full antialiased ${chessFont.variable} ${pixelFont.variable}`}>
       <body className="min-h-full">{children}</body>
     </html>
   );

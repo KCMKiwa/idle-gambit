@@ -17,11 +17,12 @@
   - `store/screenshots/` — six 1920×1080 store screenshots (`01-title.png` … `06-promotion.png`), generated
   - `scripts/` — `app_build.vdf`, `depot_build_windows.vdf`, `depot_build_linux.vdf` (SteamPipe, placeholders), `README.md` (`steamcmd` command), `achievements.cjs` (table renderer), `screenshots.cjs` (store screenshots: Electron via Playwright on patched fresh saves; `xvfb-run -a -s "-screen 0 1920x1080x24" node steam/scripts/screenshots.cjs` after `npm run desktop:build`)
 - `build/icon.svg`, `build/icon.png` — app icon (source and 1024 px render) for the window and the builds
-- `public/licenses/` — third-party licence texts shipped with the game (`NotoSansSymbols2-OFL.txt`)
-- `src/app/layout.tsx` — html shell, metadata, the bundled chess font (`next/font/local`, CSS variable `--font-chess-face`)
+- `public/licenses/` — third-party licence texts shipped with the game (`NotoSansSymbols2-OFL.txt`, `PixelifySans-OFL.txt`)
+- `src/app/layout.tsx` — html shell, metadata, the bundled fonts through `next/font/local`: the UI typeface Pixelify Sans (CSS variable `--font-pixel-face`) and the chess font (`--font-chess-face`)
+- `src/app/fonts/PixelifySans-latin-{400,500,600,700}.woff2` — Pixelify Sans latin subset, four static weights, from `@fontsource/pixelify-sans`
 - `src/app/fonts/NotoSansSymbols2-symbols.woff2` — Noto Sans Symbols 2 "symbols" subset from `@fontsource/noto-sans-symbols-2` (holds the chess pieces U+2654–U+265F)
 - `src/app/page.tsx` — renders the game root
-- `src/app/globals.css` — Tailwind import, theme variables (`font-chess` utility), desktop feel (no selection/drag on chrome, themed scrollbars), shared animations, the training `ig-*` keyframes (shake, ring, hint pulse, float-up)
+- `src/app/globals.css` — Tailwind import, theme tokens (SPEC §9 palette, `font-sans`/`font-serif` = the pixel font, `font-chess`), the stage checker, desktop feel (no selection/drag on chrome, themed scrollbars), the chunky kit (`ig-panel*`, `ig-inset`, `ig-btn*`, `ig-bar`, `ig-text-outline`, `ig-pixel`, `ig-sprite`, `ig-stage`), character blink, the FX layer and CRT classes (`ig-fx-*`, `ig-tone-*`, `ig-crt`), the training `ig-*` keyframes (shake, ring, hint pulse, float-up), reduced-motion rules
 - `src/lib/site.ts` — project name and description
 - `src/lib/desktop.ts` — `DesktopBridge` contract with the shell and `getDesktop()` (null in a browser); `desktop.fake.ts` — fake bridge for tests
 - `src/lib/lessonIds.ts` — the 13 lesson ids; shared contract, change only with the spec
@@ -56,14 +57,28 @@
   - `format.ts` — `formatNumber`, `formatDuration`, rates and multipliers
   - `simulate.ts` — scripted player for the pacing test (`simulate.test.ts`)
   - `guide.ts` — `nextGoal` (the "Next goal" banner text) and `tabAlerts` (brass dots on the side tabs)
-- `src/lib/sfx.ts` — WebAudio sound effects (lazy AudioContext, never throws)
+- `src/lib/sfx.ts` — WebAudio sound effects (lazy AudioContext, never throws): UI, board (`move`, `capture`, `check`, `mate`), rewards (`coin` with a pitch step, `brilliant`, `combo`, `comboBreak`, `golden`), `heartBreak`, `ceremony`
 - `src/components/` — React UI (`Game.tsx` is the client root)
-  - `Game.tsx` — reducer, boot (load + offline), 100 ms tick, autosave, keyboard (`Esc` pause menu), title screen, layout, open panel/modal
+  - `Game.tsx` — reducer, boot (load + offline), 100 ms tick, autosave, keyboard (`Esc` pause menu), title screen, layout, open panel/modal; mounts `FxProvider` around the game (`data-fx-stage` = what a shake moves)
   - `testing.ts` — `makeState` helper for component tests
   - `shell/` — `TopBar`, `GoalBanner`, `SidePanel` (tabs), `Toasts`, `TitleScreen` (launch menu: Continue/Start,
     Settings, Credits, New game, Quit), and the modals `SettingsModal`, `OfflineModal`, `VictoryModal`,
     `PromoteModal`, `PauseMenu` (`Esc` menu), `CreditsModal`
   - `panels/` — side tabs: `AcademyTab`, `UpgradesTab`, `RivalsTab`, `PromotionTab`, `RecordsTab`
+  - `art/` — pixel art as data, drawn as crisp SVG (SPEC §9); public API in `index.ts`
+    - `sprite.ts` — `SpriteData` / `Palette`, `sprite()`, cached path building (`spriteLayers`), `spritePixels`, `spriteColors`, `spriteHalo`, `outlineGaps`
+    - `Sprite.tsx` — `Sprite` (one pixel map at an integer scale, optional halo / flip / label) and `SpritePaths` (a layer inside another SVG)
+    - `pieces.ts`, `PieceSprite.tsx` — the six 16×16 chess pieces, the white and black palettes, `piecePixels` / `pieceColors` for capture effects
+    - `icons.ts`, `Icon.tsx` — the 12×12 icon set and its palette (`IconName`)
+    - `characters.ts`, `Character.tsx` — pieces with faces: 24×24 bodies, faces per mood, accessories, `RIVAL_CHARACTERS`, `STAFF_CHARACTERS` (student, coach, manager), the `Character` component (blinks through CSS)
+    - `art.test.tsx` — data is rectangular and inside its palette, outlines are closed, every piece / icon / character renders
+  - `fx/` — the effects layer (SPEC §9a); public API in `index.ts`
+    - `types.ts` — `FxApi` and its argument types (the contract for callers)
+    - `FxProvider.tsx` — `FxProvider`, `useFx()` (no-op without a provider), text effects as DOM with timers, coins, shake, flash, reduced-motion handling
+    - `particles.ts` — pure particle model: burst presets, sprite shatter, coin arcs, stepping (`particles.test.ts`)
+    - `engine.ts` — the full-window canvas: device-pixel aware drawing, frame loop that sleeps when nothing is alive
+    - `CrtOverlay.tsx` — scanlines and vignette (`ig-crt`); not mounted yet
+    - `fx.test.tsx` — no-op without a provider, text effects come and go on timers, reduced motion, coins, canvas sleep
   - `ui/` — `Button` (sizes sm/md/lg), `Modal`, `Switch`, `ProgressBar`, `Chip`, `glyph.ts` (U+FE0E chess glyphs)
   - `training/` — training board, lesson card and rival match
     - `Board.tsx` — memoised SVG chess board (White at the bottom) with a focusable button grid; read-only mode for diagrams
