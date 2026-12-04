@@ -80,6 +80,23 @@ describe("MasterClass chapter list", () => {
     expect(within(screen.getByTestId("chapter-endgames")).getByText("Endgames")).toBeInTheDocument();
   });
 
+  it("cards fill their grid cell (a row's cards share one height) and end with the kind line", () => {
+    setup(stateAt(4));
+    for (const id of ["safety", "italian", "endgames"] as const) {
+      const cell = screen.getByTestId(`chapter-cell-${id}`);
+      const card = screen.getByTestId(`chapter-${id}`);
+      // The cell is a flex box the card stretches across; the text column stretches down the card.
+      expect(cell).toHaveClass("flex");
+      expect(card.parentElement).toBe(cell);
+      expect(card).toHaveClass("self-stretch");
+      const kind = within(card).getByTestId("chapter-kind");
+      const column = kind.parentElement as HTMLElement;
+      expect(column).toHaveClass("self-stretch");
+      expect(column.lastElementChild).toBe(kind);
+      expect(kind).toHaveClass("mt-auto");
+    }
+  });
+
   it("a locked chapter does not open", () => {
     setup(stateAt(4));
     fireEvent.click(screen.getByTestId("chapter-endgames"));

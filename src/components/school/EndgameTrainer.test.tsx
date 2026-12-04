@@ -5,7 +5,7 @@ import { playMove } from "@/components/training/test-helpers";
 import { parseFen, parseSquare } from "@/lib/chess";
 import { type GameAction, type GameState } from "@/lib/game";
 import { mulberry32 } from "@/lib/puzzles";
-import { ENDGAME_INFO, type EndgameKind, type EndgameSetup } from "@/lib/school";
+import { CHAPTERS, ENDGAME_INFO, type EndgameKind, type EndgameSetup } from "@/lib/school";
 import { EndgameTrainer, failureText } from "./EndgameTrainer";
 import { DEFEND_MS } from "./view";
 
@@ -76,6 +76,18 @@ describe("EndgameTrainer", () => {
     fireEvent.click(screen.getByTestId("endgame-KRvK"));
     expect(screen.getByTestId("method").textContent).toContain(ENDGAME_INFO.KRvK.method);
     expect(screen.getByTestId("move-counter").textContent).toBe("0 / 25");
+  });
+
+  it("the queen endgame shows its own tip and method, not the chapter's rook tip", () => {
+    setup();
+    fireEvent.click(screen.getByTestId("endgame-KQvK"));
+    expect(screen.getByTestId("method").textContent).toContain(ENDGAME_INFO.KQvK.method);
+    // The coach shows the prompt first and the tip once a move is played.
+    uci("b1c1");
+    const view = document.body.textContent ?? "";
+    expect(view).toContain(ENDGAME_INFO.KQvK.tip);
+    expect(view).not.toContain(CHAPTERS.endgames.tip);
+    expect(view).not.toMatch(/rook/i);
   });
 
   it("winning all three dispatches chapterRound once", () => {

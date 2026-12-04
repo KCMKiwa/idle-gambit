@@ -17,7 +17,7 @@ import {
   multiplierBreakdown,
 } from "./selectors";
 import { createInitialState } from "./state";
-import type { GameAction, GameState } from "./types";
+import type { GameAction, GameState, RivalId } from "./types";
 
 const NOW = 1_000_000;
 const HOUR = 3_600_000;
@@ -105,7 +105,7 @@ describe("exam titles count as checkmates by hand", () => {
       edit(s);
     });
   }
-  const win = (s: GameState, rivalId: string) =>
+  const win = (s: GameState, rivalId: RivalId) =>
     reduce(s, { type: "matchResult", rivalId, won: true, mistakes: 0, now: NOW });
 
   it("5 × the rival's index for exam rivals, 0 for game rivals", () => {

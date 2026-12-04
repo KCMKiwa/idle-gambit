@@ -172,6 +172,16 @@ describe("TutorialCoach", () => {
       expect(screen.getByTestId("tutorial-count").textContent).toBe(`3 / ${TUTORIAL_STEPS.length}`);
     });
 
+    it("ignores a hidden board (the lessons kept mounted behind another mode)", () => {
+      const board = addAnchor(TUTORIAL_ANCHOR.board, { left: 0, top: 0, width: 0, height: 0 }, "div");
+      const sel = document.createElement("span");
+      sel.className = "ig-bd-sq-selected";
+      board.el.appendChild(sel);
+      setup(atStep("selectPiece"));
+      expect(ring()).toBeNull();
+      expect(screen.getByTestId("tutorial-coach")).toHaveAttribute("data-step", "selectPiece");
+    });
+
     it("lets clicks through: the ring takes no pointer events and the bubble stays off the anchor", () => {
       addAnchor(TUTORIAL_ANCHOR.board, { left: 16, top: 100, width: 500, height: 600 }, "div");
       setup(atStep("selectPiece"));

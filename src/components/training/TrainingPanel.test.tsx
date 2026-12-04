@@ -672,6 +672,67 @@ describe("TrainingPanel", () => {
       expect(actions(dispatch)).toContainEqual({ type: "solve", lessonId: "pawn", source: "engine" });
     });
 
+    it("keeps solving in the background (another mode shown): no keys, no clicks, no effects", () => {
+      const { dispatch, exercises, props, rerender, current } = setup({ state: engineState() });
+      rerender(<TrainingPanel {...props} background />);
+      fx.clearStamps.mockClear();
+      const first = current();
+      wait(ENGINE_INTERVAL_MS);
+      expect(actions(dispatch)).toEqual([{ type: "solve", lessonId: "pawn", source: "engine" }]);
+      wait(NEXT_EXERCISE_MS);
+      expect(exercises.length).toBeGreaterThan(1);
+      wait(ENGINE_INTERVAL_MS * 4);
+      const engineSolves = actions(dispatch).filter((a) => a.type === "solve" && a.source === "engine");
+      // One per ENGINE_INTERVAL_MS, as on the stage.
+      expect(engineSolves).toHaveLength(5);
+      // Nothing flies, sounds or stamps from the hidden board; the shown mode's stamps stay.
+      expect(fx.coins).not.toHaveBeenCalled();
+      expect(fx.burst).not.toHaveBeenCalled();
+      expect(fx.floatText).not.toHaveBeenCalled();
+      expect(fx.stamp).not.toHaveBeenCalled();
+      expect(fx.clearStamps).not.toHaveBeenCalled();
+      expect(playSfx).not.toHaveBeenCalled();
+      expect(document.querySelector(".ig-float-up")).not.toBeInTheDocument();
+      // Keys and board clicks do nothing.
+      fireEvent.keyDown(window, { key: "h" });
+      fireEvent.keyDown(window, { key: "n" });
+      expect(screen.queryByTestId("hint-pulse")).not.toBeInTheDocument();
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      const before = dispatch.mock.calls.length;
+      const ex = current();
+      expect(ex).not.toBe(first);
+      playMove(ex.solutions[0].from, wrongTarget(ex));
+      expect(dispatch.mock.calls.length).toBe(before);
+      expect(actions(dispatch).some((a) => a.type === "mistake")).toBe(false);
+
+      // Back on the stage: a normal board that answers clicks, effects and sounds again.
+      rerender(<TrainingPanel {...props} background={false} />);
+      wait(NEXT_EXERCISE_MS);
+      dispatch.mockClear();
+      const shown = current();
+      playMove(shown.solutions[0].from, shown.solutions[0].to);
+      expect(actions(dispatch)[0]).toMatchObject({ type: "solve", lessonId: "pawn" });
+      expect(sounds()).toContain("correct");
+    });
+
+    it("drops the effects of a manual solve when it goes to the background mid-reveal", () => {
+      const { props, rerender, solve } = setup();
+      solve();
+      rerender(<TrainingPanel {...props} background />);
+      expect(fx.clearStamps).toHaveBeenCalled();
+      wait(LAND_MS + NEXT_EXERCISE_MS);
+      expect(fx.coins).not.toHaveBeenCalled();
+      expect(fx.floatText).not.toHaveBeenCalled();
+    });
+
+    it("does not open the lesson card in the background", () => {
+      const state = makeState((s) => (s.introSeen = []));
+      const { props, rerender } = setup({ state });
+      expect(screen.getByRole("dialog")).toBeInTheDocument();
+      rerender(<TrainingPanel {...props} background />);
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+
     it("stays quiet while paused", () => {
       const { dispatch } = setup({ state: engineState(), paused: true });
       wait(ENGINE_INTERVAL_MS * 5);

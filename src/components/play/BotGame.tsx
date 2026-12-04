@@ -165,7 +165,7 @@ function sliced(run: () => boolean, firstDelay = 0): () => void {
 function CapturedRow({ pieces, plus, label }: { pieces: readonly Piece[]; plus: number; label: string }) {
   return (
     <div className="flex min-h-8 items-center gap-2" aria-label={`${label}: ${pieces.length === 0 ? "nothing" : pieces.length}${plus > 0 ? `, +${plus}` : ""}`} role="group">
-      <span className="w-[72px] shrink-0 text-[15px] text-muted">{label}</span>
+      <span className="shrink-0 text-[15px] text-muted">{label}</span>
       <span className="flex min-w-0 flex-1 flex-wrap items-center" data-testid="captured">
         {pieces.map((p, i) => (
           <span key={i} className="ig-play-captured" aria-hidden="true">
@@ -311,6 +311,8 @@ export function BotGame({
   function applyMove(p: Play, move: Move, who: "player" | "bot"): Play {
     const before = p.game.position;
     const game = playMove(p.game, move);
+    // The bot answers MIN_REPLY_MS after the player's move at the earliest.
+    if (who === "player") movedAt.current = Date.now();
     const status = gameStatus(game);
     motionId.current += 1;
     const event = describeMove(before, game.moves[game.moves.length - 1].move);
@@ -445,14 +447,12 @@ export function BotGame({
       setPlay({ ...p, promo: { from: p.selected, to: sq } });
       return;
     }
-    movedAt.current = Date.now();
     setPlay(applyMove(p, moves[0], "player"));
   }
 
   function promote(type: PromotionType) {
     const p = play;
     if (paused || !p.promo) return;
-    movedAt.current = Date.now();
     setPlay(applyMove(p, { from: p.promo.from, to: p.promo.to, promotion: type }, "player"));
   }
 
@@ -669,8 +669,8 @@ export function BotGame({
           {strengthLine(BOTS[bot].elo)} · you play {colorName(playerColor)}
         </p>
 
-        <CapturedRow pieces={botTook} plus={-playerAhead} label={`${name.replace(/^The /, "")}`} />
-        <ol ref={listRef} className="ig-inset ig-scroll grid min-h-[72px] grid-cols-[2.25rem_1fr_1fr] content-start gap-x-1 overflow-y-auto px-2 py-1 text-[15px] tabular-nums lg:flex-1" aria-label="Moves" data-testid="move-list">
+        <CapturedRow pieces={botTook} plus={-playerAhead} label={`${name.replace(/^The /, "")} took`} />
+        <ol ref={listRef} className="ig-inset grid min-h-[72px] grid-cols-[2.25rem_1fr_1fr] content-start gap-x-1 overflow-y-auto px-2 py-1 text-[15px] tabular-nums lg:flex-1" aria-label="Moves" data-testid="move-list">
           {rows.length === 0 ? <li className="col-span-3 text-muted">No moves yet</li> : null}
           {rows.map((r, i) => {
             const last = i === rows.length - 1;
@@ -684,7 +684,7 @@ export function BotGame({
             );
           })}
         </ol>
-        <CapturedRow pieces={playerTook} plus={playerAhead} label="You" />
+        <CapturedRow pieces={playerTook} plus={playerAhead} label="You took" />
 
         <p className={`text-[15px] font-semibold ${inCheck ? "text-bad" : end ? "text-brass" : "text-text"}`} data-testid="game-status" aria-live="polite">
           {status}

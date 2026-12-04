@@ -282,7 +282,7 @@ export function EndgameTrainer({ state, dispatch, paused, rng, generate = genera
         </div>
 
         <div className="order-3 flex flex-col gap-2 lg:order-none">
-          <Coach feedback={feedback} tip={CHAPTERS.endgames.tip} beat={`${play.serial}-${whiteMoves}-${outcome}`} compact />
+          <Coach feedback={feedback} tip={ENDGAME_INFO[setup.kind].tip} beat={`${play.serial}-${whiteMoves}-${outcome}`} compact />
           <p className="ig-inset px-3 py-2 text-[15px] leading-snug text-text" data-testid="method">
             <span className="font-semibold text-brass">Method: </span>
             {setup.method}

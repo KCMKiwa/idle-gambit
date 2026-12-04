@@ -3448,3 +3448,60 @@ html.reduced-motion .ig-tut-bubble {
   animation: none !important;
 }
 /* END intro */
+
+/* ==========================================================================================
+   BEGIN Play (src/components/play/): sparring and the rival games. Class names start with ig-play-.
+   ========================================================================================== */
+/* Captured pieces overlap a little so a full row fits the info column. */
+.ig-play-captured {
+  display: block;
+  margin-right: -12px;
+}
+.ig-play-captured:last-child {
+  margin-right: 0;
+}
+/* The bot's bubble sits under its name, next to the character. */
+.ig-play-speech {
+  flex: none;
+  margin-bottom: 4px;
+}
+/* A card over the board (promotion picker, result). */
+.ig-play-over {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  background-color: rgb(15 10 20 / 0.45);
+}
+/* The hint's squares in blue, so they never read as the last move. */
+.ig-play-board .ig-bd-sq-highlight {
+  background-color: var(--info);
+  opacity: 0.55;
+}
+/* Review: the played move red, the better move green. */
+.ig-play-review .ig-bd-sq-moved {
+  background-color: var(--bad);
+  opacity: 0.6;
+}
+.ig-play-review .ig-bd-sq-highlight {
+  background-color: var(--good);
+  opacity: 0.6;
+}
+.ig-play-key {
+  display: inline-block;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border: 3px solid var(--ink);
+  border-radius: 3px;
+}
+.ig-play-key-bad {
+  background-color: var(--bad);
+}
+.ig-play-key-good {
+  background-color: var(--good);
+}
+/* END Play (src/components/play) */

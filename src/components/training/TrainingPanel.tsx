@@ -78,6 +78,12 @@ export interface TrainingPanelProps {
   onSelectLesson: (id: LessonId) => void;
   /** True while a match or another modal is open: no engine auto-solve, no keyboard shortcuts. */
   paused: boolean;
+  /**
+   * The panel stays mounted (hidden) while another mode is on the centre stage: no keyboard or
+   * pointer input, no effects, no sounds, no lesson card, but the Analysis Engine keeps solving at
+   * its normal rate (its income must not stop in the other modes). Default false.
+   */
+  background?: boolean;
   /** RNG seed for the exercises (tests). Default: the clock, read once after mount. */
   seed?: number;
   /** Called with every new exercise (test hook). */
@@ -327,6 +333,7 @@ export function TrainingPanel({
   activeLesson,
   onSelectLesson,
   paused,
+  background = false,
   seed,
   onExercise,
 }: TrainingPanelProps) {
@@ -347,6 +354,8 @@ export function TrainingPanel({
   /** Answer clock: time the current exercise has been answerable, without pauses. */
   const clock = useRef<{ active: number; since: number | null }>({ active: 0, since: null });
   const pausedRef = useRef(true);
+  /** Hidden behind another mode: no stamps are cleared (they belong to the shown mode). */
+  const backgroundRef = useRef(background);
 
   const [session, setSession] = useState<Session | null>(null);
   const [shake, setShake] = useState(0);
@@ -356,9 +365,23 @@ export function TrainingPanel({
   const [notesOpen, setNotesOpen] = useState(false);
 
   const introPending = !state.introSeen.includes(activeLesson);
-  const cardOpen = !paused && (introPending || notesOpen);
-  const inputPaused = paused || cardOpen;
-  const engineOn = hasEngine(state) && !inputPaused;
+  const cardOpen = !paused && !background && (introPending || notesOpen);
+  const inputPaused = paused || background || cardOpen;
+  // In the background the open notes do not stop the engine (they are not shown); an unseen
+  // lesson still waits for its card, as on the stage.
+  const engineOn = hasEngine(state) && !paused && !(background ? introPending : cardOpen);
+
+  // Hidden: effects still on their way (coins to the top bar, stamps on the board) would start
+  // from an invisible board, so they are dropped (the rewards were dispatched already), and the
+  // board's stamps go, as when the panel was unmounted.
+  const dropEffects = useEffectEvent(() => {
+    beats.clear();
+    fx.clearStamps();
+  });
+  useLayoutEffect(() => {
+    backgroundRef.current = background;
+    if (background) dropEffects();
+  }, [background]);
 
   // The answer clock stands still while the game is paused or a lesson card is open.
   useEffect(() => {
@@ -387,6 +410,10 @@ export function TrainingPanel({
     setSession(freshSession(ex, serial.current));
     return () => {
       clearTimeout(nextTimer.current);
+      if (backgroundRef.current) {
+        beats.clear();
+        return;
+      }
       beats.skip();
       // Another lesson: the old exercise's stamps go with it.
       fx.clearStamps();
@@ -403,7 +430,7 @@ export function TrainingPanel({
 
   /** The next exercise: a clean board, no feedback (and no stamps) from the last one. */
   function loadNext(lessonId: LessonId) {
-    fx.clearStamps();
+    if (!backgroundRef.current) fx.clearStamps();
     rngRef.current ??= mulberry32(seed ?? Date.now());
     const ex = generateExercise(lessonId, rngRef.current);
     serial.current += 1;
@@ -545,7 +572,7 @@ export function TrainingPanel({
   }
 
   function handleSquare(sq: number) {
-    if (!session) return;
+    if (!session || background) return;
     if (session.reveal) {
       // A second click skips to the next exercise (not the tail of a double click).
       if (Date.now() - solvedAt.current < SKIP_GUARD_MS) return;
@@ -569,7 +596,7 @@ export function TrainingPanel({
   }
 
   function hint() {
-    if (!session || session.reveal) return;
+    if (!session || session.reveal || background) return;
     noteInput();
     setSession((s) =>
       s && s.ex === session.ex
@@ -599,6 +626,8 @@ export function TrainingPanel({
     motionId.current += 1;
     const reveal = revealMove(ex, move, "good", true, motionId.current);
     showReveal(ex, reveal, { tone: "good", text: checkAnswer(ex, move).message, tags: [] });
+    // Hidden behind another mode: the solve and the next exercise only, no sound, no effects.
+    if (background) return;
 
     const root = boardRef.current;
     const event = reveal.motion?.event;

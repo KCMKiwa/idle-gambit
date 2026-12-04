@@ -17,8 +17,8 @@ import { makeState, setChapters, skipTutorial } from "@/components/testing";
 import { Game } from "./Game";
 
 vi.mock("@/components/training/TrainingPanel", () => ({
-  TrainingPanel: ({ activeLesson, paused }: { activeLesson: string; paused: boolean }) => (
-    <section aria-label="Training">
+  TrainingPanel: ({ activeLesson, paused, background }: { activeLesson: string; paused: boolean; background?: boolean }) => (
+    <section aria-label="Training" data-background={background ? "true" : "false"}>
       Training {activeLesson} {paused ? "paused" : "running"}
     </section>
   ),
@@ -551,13 +551,21 @@ describe("Version 2: intro, tutorial, modes, Road, rival games, endings", () => 
     fireEvent.click(screen.getByRole("button", { name: /^Master Class/ }));
     expect(screen.getByRole("region", { name: "Master Class" })).toHaveTextContent("Master Class running");
     expect(screen.queryByRole("region", { name: "Training" })).toBeNull();
+    // The lessons stay mounted behind the other modes, hidden and in the background (the
+    // Analysis Engine keeps solving there).
+    const training = () => screen.getByRole("region", { name: "Training", hidden: true });
+    expect(training()).toHaveAttribute("data-background", "true");
+    expect(training().closest("[data-stage='lessons']")).toHaveAttribute("hidden");
     fireEvent.keyDown(window, { key: "F3" });
     expect(screen.getByRole("region", { name: "Play" })).toHaveTextContent("Play running clock");
+    expect(training()).toHaveAttribute("data-background", "true");
     fireEvent.keyDown(window, { key: "Escape" });
     expect(screen.getByRole("region", { name: "Play" })).toHaveTextContent("Play paused");
     fireEvent.keyDown(window, { key: "Escape" });
     fireEvent.keyDown(window, { key: "F1" });
     expect(screen.getByRole("region", { name: "Training" })).toHaveTextContent("running");
+    expect(training()).toHaveAttribute("data-background", "false");
+    expect(training().closest("[data-stage='lessons']")).not.toHaveAttribute("hidden");
     // The keys do nothing while an overlay is open.
     fireEvent.keyDown(window, { key: "Escape" });
     fireEvent.keyDown(window, { key: "F2" });

@@ -14,6 +14,8 @@ interface EndgameInfo {
   moveLimit: number;
   pieces: PieceType[];
   method: string;
+  /** One short tip that fits this endgame only (the trainer shows it beside the method). */
+  tip: string;
   fallback: string;
 }
 
@@ -24,6 +26,7 @@ export const ENDGAME_INFO: Record<EndgameKind, EndgameInfo> = {
     pieces: ["r", "r"],
     method:
       "The ladder: one rook guards a row, the other gives check on the next row, and the king must step back. Swap jobs and repeat until the king is on the edge. If the king comes close to a rook, move that rook far away along its row.",
+    tip: "Keep both rooks far from the black king. If it attacks one, slide that rook to the other side of the board.",
     fallback: "8/8/8/3k4/8/8/8/R3K2R w - - 0 1",
   },
   KQvK: {
@@ -32,6 +35,7 @@ export const ENDGAME_INFO: Record<EndgameKind, EndgameInfo> = {
     pieces: ["q"],
     method:
       "The box: put your queen a knight's jump away from the black king, and keep doing that as it moves, so its box gets smaller. Once it is stuck on the edge, bring your own king close and mate. Always leave the black king a move: a king with no move that is not in check is stalemate, a draw.",
+    tip: "Stay a knight's jump from the black king, and never take its last square before the mating move.",
     fallback: "8/8/8/3k4/8/8/8/2Q1K3 w - - 0 1",
   },
   KRvK: {
@@ -40,6 +44,7 @@ export const ENDGAME_INFO: Record<EndgameKind, EndgameInfo> = {
     pieces: ["r"],
     method:
       "The box: your rook cuts the black king into a box. Bring your king up to protect the rook, then make the box one line smaller at a time. When the kings stand face to face with one square between them, give check on the edge.",
+    tip: "Keep your rook guarded by your king and make the box one line smaller at a time.",
     fallback: "8/8/8/3k4/8/8/8/R3K3 w - - 0 1",
   },
 };

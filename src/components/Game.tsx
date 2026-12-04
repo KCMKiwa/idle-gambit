@@ -469,15 +469,18 @@ export function Game() {
                   <MasterClass state={state} dispatch={dispatch} paused={anyOverlay} />
                 ) : mode === "play" ? (
                   <PlayScreen state={state} dispatch={dispatch} now={now} paused={anyOverlay} />
-                ) : (
+                ) : null}
+                {/* Lessons stay mounted (hidden) in the other modes: the Analysis Engine keeps solving. */}
+                <div className="h-full" data-stage="lessons" hidden={mode !== "lessons"}>
                   <TrainingPanel
                     state={state}
                     dispatch={dispatch}
                     activeLesson={activeLesson}
                     onSelectLesson={selectLesson}
                     paused={anyOverlay}
+                    background={mode !== "lessons"}
                   />
-                )}
+                </div>
               </div>
               {/* The guided steps: a coach bubble in the lower left of the centre stage. */}
               <TutorialCoach state={state} dispatch={dispatch} hidden={anyOverlay} onOpenRoad={openRoad} />

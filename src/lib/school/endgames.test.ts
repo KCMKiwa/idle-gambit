@@ -15,6 +15,19 @@ describe("endgames", () => {
     }
   });
 
+  it("each endgame has its own short tip that fits its pieces", () => {
+    for (const k of ENDGAME_KINDS) {
+      expect(ENDGAME_INFO[k].tip.length).toBeGreaterThan(20);
+      expect(ENDGAME_INFO[k].tip.length).toBeLessThanOrEqual(120);
+      expect(ENDGAME_INFO[k].tip).not.toMatch(/—/);
+    }
+    expect(new Set(ENDGAME_KINDS.map((k) => ENDGAME_INFO[k].tip)).size).toBe(ENDGAME_KINDS.length);
+    // The queen endgame says nothing about rooks; the rook endgames talk about their rooks.
+    expect(ENDGAME_INFO.KQvK.tip).not.toMatch(/rook/i);
+    expect(ENDGAME_INFO.KRRvK.tip).toMatch(/rooks/);
+    expect(ENDGAME_INFO.KRvK.tip).toMatch(/rook/);
+  });
+
   for (const kind of ENDGAME_KINDS) {
     it(`${kind}: 300 seeds give legal, fair starting positions`, () => {
       const fens = new Set<string>();

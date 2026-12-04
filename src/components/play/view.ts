@@ -217,6 +217,8 @@ export const BOT_LINES: Readonly<Record<BotMoment, readonly string[]>> = {
   resigned: ["Good game. Come back any time!", "Thanks for the game!"],
 };
 
+export const ALL_BOT_LINES: readonly string[] = Object.values(BOT_LINES).flat();
+
 export function botLine(moment: BotMoment, n: number): string {
   const pool = BOT_LINES[moment];
   return pool[Math.abs(Math.floor(n)) % pool.length];

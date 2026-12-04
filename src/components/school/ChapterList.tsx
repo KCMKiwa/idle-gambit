@@ -24,10 +24,11 @@ export const ChapterList = memo(function ChapterList({ statuses, onOpen }: Chapt
           const content = CHAPTERS[id];
           const locked = !status.unlocked;
           return (
-            <li key={id}>
+            // A row's two cards share its height; the kind line sits at the bottom of each.
+            <li key={id} className="flex" data-testid={`chapter-cell-${id}`}>
               <button
                 type="button"
-                className={`ig-card flex w-full items-start gap-3 p-3 text-left ${locked ? "cursor-not-allowed opacity-60" : "cursor-pointer hover:outline-3 hover:outline-brass"}`}
+                className={`ig-card flex w-full items-start gap-3 self-stretch p-3 text-left ${locked ? "cursor-not-allowed opacity-60" : "cursor-pointer hover:outline-3 hover:outline-brass"}`}
                 aria-disabled={locked ? true : undefined}
                 aria-label={locked ? `${content.name}, locked: ${status.requirement}` : content.name}
                 data-testid={`chapter-${id}`}
@@ -39,7 +40,7 @@ export const ChapterList = memo(function ChapterList({ statuses, onOpen }: Chapt
                   <PieceSprite type={content.icon} color="w" scale={2} />
                   {locked ? <Icon name="lock" scale={2} className="absolute -right-2 -bottom-2" /> : null}
                 </span>
-                <span className="flex min-w-0 flex-1 flex-col gap-1">
+                <span className="flex min-w-0 flex-1 flex-col gap-1 self-stretch">
                   <span className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                     <span className="text-[17px] font-semibold text-text">{content.name}</span>
                     <span className="flex items-center gap-2">
@@ -50,7 +51,7 @@ export const ChapterList = memo(function ChapterList({ statuses, onOpen }: Chapt
                     </span>
                   </span>
                   <span className="text-[15px] leading-snug text-muted">{content.summary}</span>
-                  <span className="flex flex-wrap items-center gap-2 text-[15px]">
+                  <span className="mt-auto flex flex-wrap items-center gap-2 text-[15px]" data-testid="chapter-kind">
                     <span className="text-info">{kindLabel(id)}</span>
                     {locked ? (
                       <span className="flex items-center gap-1 text-bad" data-testid="chapter-lock">

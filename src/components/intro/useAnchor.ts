@@ -30,13 +30,17 @@ export const ANCHOR_POLL_MS = 300;
 
 const EMPTY: AnchorSnapshot = { anchor: null, rect: null, boardSelected: false, vw: 0, vh: 0 };
 
+/** On screen: a hidden element (display: none, a closed tab or mode kept in the DOM) has no size. */
+function onScreen(rect: DOMRect): boolean {
+  return rect.width > 0 && rect.height > 0;
+}
+
 function findAnchor(list: readonly TutorialAnchor[]): { anchor: TutorialAnchor; el: Element; rect: DOMRect } | null {
   for (const anchor of list) {
     const el = document.querySelector(anchorSelector(anchor));
     if (!el) continue;
     const rect = el.getBoundingClientRect();
-    // A hidden element (display: none, a closed tab kept in the DOM) has no size: not on screen.
-    if (rect.width > 0 && rect.height > 0) return { anchor, el, rect };
+    if (onScreen(rect)) return { anchor, el, rect };
   }
   return null;
 }
@@ -77,7 +81,8 @@ function createAnchorStore(): AnchorStore {
               height: Math.round(found.rect.height),
             }
           : null,
-        boardSelected: !!board?.querySelector(".ig-bd-sq-selected"),
+        // Only a board on screen counts (the lessons stay mounted, hidden, in the other modes).
+        boardSelected: !!board && onScreen(board.getBoundingClientRect()) && !!board.querySelector(".ig-bd-sq-selected"),
         vw: window.innerWidth,
         vh: window.innerHeight,
       };
