@@ -10,7 +10,7 @@ import { Board, F_CAPTURE, F_EP, PAWN, toMove } from "./board";
 import { bookMoves } from "./book";
 import { VALUE, evaluate } from "./evaluate";
 import { BOTS } from "./profiles";
-import { boardForGame, createBoardSearch } from "./search";
+import { boardForGame, createBoardSearch, runToEnd } from "./search";
 import type { Search } from "./search";
 import { see } from "./see";
 
@@ -148,8 +148,9 @@ const sameAs = (a: Move, b: Move) => a.from === b.from && a.to === b.to && (a.pr
 /**
  * Starts thinking about the bot's move. Throws when the side to move has no legal move.
  * Order of the rules: a single legal move; the opening book; a mate in one (if noticed); a random
- * move; a blunder (a move judged without the opponent's reply, or with only its captures); the
- * search, from whose best moves within the profile's window a weaker one may be chosen.
+ * move; then the search, whose result a blunder may replace (a move judged without the opponent's
+ * reply, or with only the captures after it) or from whose best moves within the profile's window
+ * a weaker one may be chosen. The reason is "best" whenever the move equals the search's best.
  */
 export function createBotMove(game: Game, botId: BotId, rng: Rng): BotThinking {
   const p = BOTS[botId];
@@ -193,14 +194,14 @@ export function createBotMove(game: Game, botId: BotId, rng: Rng): BotThinking {
   if (rolls[4] < p.random) {
     return finished({ move: plausibleRandom(game, candidates.map(toMove), rolls[9]), reason: "random" });
   }
-  if (rolls[5] < p.hang) {
-    return finished({ move: toMove(naiveBest(board, candidates, bias)), reason: "blunder" });
-  }
-
-  const missThreat = rolls[6] < p.missThreat;
-  const wantTop = !missThreat && rolls[7] < p.topN;
+  // The search always runs (its best move names the reason); a blunder replaces its result by the
+  // move a careless look prefers: no reply at all ("hang"), or only the captures after the own move
+  // ("missThreat").
+  const hang = rolls[5] < p.hang;
+  const missThreat = !hang && rolls[6] < p.missThreat;
+  const wantTop = !hang && !missThreat && rolls[7] < p.topN;
   const search: Search = createBoardSearch(board, {
-    maxDepth: missThreat ? 1 : p.depth,
+    maxDepth: p.depth,
     maxNodes: p.nodes,
     margin: wantTop ? p.topWindow : 0,
     exclude: unseen,
@@ -209,9 +210,15 @@ export function createBotMove(game: Game, botId: BotId, rng: Rng): BotThinking {
   let choice: BotMove | null = null;
   const conclude = () => {
     const res = search.result();
-    const fallback = toMove(candidates[0]);
-    if (missThreat) {
-      choice = { move: res.move ?? fallback, reason: "blunder" };
+    const best = res.move ?? toMove(candidates[0]);
+    let careless: Move | null = null;
+    if (hang) careless = toMove(naiveBest(board, candidates, bias));
+    else if (missThreat && p.depth > 1) {
+      const shallow = createBoardSearch(board, { maxDepth: 1, maxNodes: p.nodes, exclude: unseen, rootBias: bias });
+      careless = runToEnd(shallow).move;
+    }
+    if (careless) {
+      choice = { move: careless, reason: sameAs(careless, best) ? "best" : "blunder" };
       return;
     }
     const top = res.lines.slice(0, Math.max(1, p.topCount));
@@ -220,7 +227,7 @@ export function createBotMove(game: Game, botId: BotId, rng: Rng): BotThinking {
       choice = { move: top[i].move, reason: i === 0 ? "best" : "topN" };
       return;
     }
-    choice = { move: res.move ?? fallback, reason: "best" };
+    choice = { move: best, reason: "best" };
   };
   return {
     step(maxNodes: number): boolean {

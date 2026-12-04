@@ -144,11 +144,13 @@ export interface CaptureThreat {
 /** The legal capture by `color` with the best SEE, or null when `color` has no capture. */
 export function bestCapture(pos: Position, color: Color): CaptureThreat | null {
   const p = withTurn(pos, color);
-  let best: CaptureThreat | null = null;
+  let best = null as CaptureThreat | null;
   forEachLegal(p, (m) => {
     if (!isCapture(p, m)) return;
     const gain = see(p, m);
-    if (!best || gain > best.gain) best = { move: m, gain };
+    // Equal gains: prefer the cheaper capturer (the natural way to take).
+    const cheaper = !!best && ORDER[p.board[m.from]!.type] < ORDER[p.board[best.move.from]!.type];
+    if (!best || gain > best.gain || (gain === best.gain && cheaper)) best = { move: m, gain };
   });
   return best;
 }

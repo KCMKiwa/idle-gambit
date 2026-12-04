@@ -90,6 +90,8 @@ export class Board {
   private readonly hLo = new Int32Array(STACK);
   private readonly hHi = new Int32Array(STACK);
   private hLen = 0;
+  /** Knights, bishops, rooks and queens per colour. */
+  readonly pieces = new Int8Array(2);
 
   static fromPosition(pos: Position, halfmoveClock = 0): Board {
     const b = new Board();
@@ -101,12 +103,15 @@ export class Board {
     this.sq.fill(0);
     this.king[0] = -1;
     this.king[1] = -1;
+    this.pieces[0] = 0;
+    this.pieces[1] = 0;
     for (let s = 0; s < 64; s++) {
       const p = pos.board[s];
       if (!p) continue;
       const code = TYPE_LETTERS.indexOf(p.type) | (p.color === "b" ? BLACK : 0);
       this.sq[s] = code;
       if (p.type === "k") this.king[p.color === "w" ? 0 : 1] = s;
+      else if (p.type !== "p") this.pieces[p.color === "w" ? 0 : 1] += 1;
     }
     this.side = pos.turn === "w" ? 0 : 1;
     const c = pos.castling;
@@ -405,8 +410,10 @@ export class Board {
       }
     }
     this.sCap[sp] = captured;
+    if (captured && (captured & 7) !== PAWN) this.pieces[us ^ 1] -= 1;
     const promo = (m >> 12) & 7;
     const placed = promo ? promo | (us ? BLACK : 0) : code;
+    if (promo) this.pieces[us] += 1;
     sq[to] = placed;
     sq[from] = 0;
     lo ^= Z_PIECE_LO[placed * 64 + to];
@@ -447,6 +454,8 @@ export class Board {
     const piece = (m >> 12) & 7 ? PAWN | (us ? BLACK : 0) : moved;
     sq[from] = piece;
     const captured = this.sCap[sp];
+    if (captured && (captured & 7) !== PAWN) this.pieces[us ^ 1] += 1;
+    if ((m >> 12) & 7) this.pieces[us] -= 1;
     if (m & F_EP) {
       sq[to] = 0;
       sq[us === 0 ? to - 8 : to + 8] = captured;
@@ -481,6 +490,19 @@ export class Board {
       return false;
     }
     return true;
+  }
+
+  /** The side to move has at least one legal move. */
+  hasLegalMove(): boolean {
+    const buf = new Int32Array(256);
+    const n = this.generate(buf, 0, false);
+    for (let i = 0; i < n; i++) {
+      if (this.makeLegal(buf[i])) {
+        this.unmake();
+        return true;
+      }
+    }
+    return false;
   }
 
   /** Legal moves of the side to move. */

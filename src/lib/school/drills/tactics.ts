@@ -173,7 +173,8 @@ function lineThrough(sq: number, d: number): Set<number> {
 function addExtras(rng: Rng, board: Board, count: number): boolean {
   for (let i = 0; i < count; i++) {
     const piece = pick(rng, [black("p"), black("p"), black("p"), black("n"), black("b"), white("p"), white("p"), white("n")]);
-    const ok = (s: number) => piece.type !== "p" || (rankOf(s) >= 1 && rankOf(s) <= 6);
+    // Pawns stay two steps away from promoting, so no promotion can decide the tactic.
+    const ok = (s: number) => piece.type !== "p" || (piece.color === "w" ? rankOf(s) >= 1 && rankOf(s) <= 5 : rankOf(s) >= 2 && rankOf(s) <= 6);
     if (placeRandom(rng, board, piece, ok) === null) return false;
   }
   return true;

@@ -32,7 +32,7 @@ export const ENDGAME_INFO: Record<EndgameKind, EndgameInfo> = {
     pieces: ["q"],
     method:
       "The box: put your queen a knight's jump away from the black king, and keep doing that as it moves, so its box gets smaller. Once it is stuck on the edge, bring your own king close and mate. Always leave the black king a move: a king with no move that is not in check is stalemate, a draw.",
-    fallback: "8/8/8/3k4/8/8/8/3QK3 w - - 0 1",
+    fallback: "8/8/8/3k4/8/8/8/2Q1K3 w - - 0 1",
   },
   KRvK: {
     name: "Rook against a king",

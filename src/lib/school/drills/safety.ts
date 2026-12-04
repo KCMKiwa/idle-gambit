@@ -56,7 +56,7 @@ export function freePieceCorrect(pos: Position, m: Move): string {
   const taken = pos.board[sq]!;
   const name = PIECE_NAMES[taken.type];
   if (recapturer(pos, m) === null) return `Free piece! Nothing guarded the ${name} on ${squareName(sq)}, so you won it for nothing.`;
-  return `You win material: the ${name} on ${squareName(sq)} is worth more than anything Black can win back on that square.`;
+  return `You win material: Black can take back on ${squareName(m.to)}, but after all the trades there you come out ahead.`;
 }
 
 export function freePieceWrong(pos: Position, m: Move): string {

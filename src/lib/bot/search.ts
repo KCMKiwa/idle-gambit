@@ -368,6 +368,8 @@ export class Engine {
     let best = -INF;
     let stand = -INF;
     if (!check) {
+      // Stalemate is easy to overlook in a quiet position: check for it when only king and pawns are left.
+      if (b.pieces[b.side] === 0 && !b.hasLegalMove()) return 0;
       stand = evaluate(b);
       if (stand >= beta || ply >= MAX_PLY - 2) return stand;
       if (stand > alpha) alpha = stand;

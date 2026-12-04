@@ -48,5 +48,4 @@ export {
   startLine,
 } from "./openings";
 export { ENDGAME_INFO, ENDGAME_KINDS, endgameOutcome, generateEndgame } from "./endgames";
-export { CHAPTER_GOALS, completedRounds, nextGoal, starsFor } from "./stars";
-export type { Stars } from "./stars";
+export { completedRounds } from "./rounds";

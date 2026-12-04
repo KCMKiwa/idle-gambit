@@ -47,6 +47,20 @@
   - `generate.ts` — `generateExercise` (bounded retries), hand-written fallbacks, `isValidExercise`
   - `answer.ts` — `checkAnswer` with mistake-specific messages, `legalTargets`
   - `generate.test.ts` — per-lesson invariants over 300 seeds, determinism, fallbacks, variety
+- `src/lib/school/` — Master Class content (SPEC §12.3), pure; public API in `index.ts` (import only from `@/lib/school`)
+  - `types.ts` — `ChapterContent`, `Drill` (the `Exercise` shape plus chapter, kind, mate-in-two continuations), line trainer and endgame types
+  - `chapters.ts` — `CHAPTERS`: name, sprite piece, summary, rules, tip, kind, demo diagram per chapter
+  - `material.ts` — piece values, `material`, `see` (static exchange evaluation with x-rays, pins and king legality), `bestCapture`, `moveRisk`
+  - `drill.ts` — `generateDrill` (bounded retries, hand-written `fallbackDrill`), `checkDrillAnswer`, `continueDrill` (mate in two)
+  - `drills/common.ts` — drill invariants (`isValidDrill`), placement helpers
+  - `drills/safety.ts` — free piece (SEE > 0 captures) and save the attacked piece (`savesMaterial`)
+  - `drills/tactics.ts` — pins and skewers: `tacticShape`, safe landing, exhaustive one-reply look-ahead (`refutation`)
+  - `drills/mates.ts` — mate patterns (back rank, ladder, supported queen), mate search with a geometric check pre-test, forced mate in two
+  - `drills/principles.ts` — `PRINCIPLES`: 27 curated early positions (move lists, accepted moves with reasons, specific bad-move texts) and the bad-move explainer
+  - `openings.ts` — `OPENINGS` (Italian, 1.e4 e5 as Black, 1.d4 d5 as Black) with ideas and notes; line trainer helpers (`startLine`, `expectedMove`, `applyPlayerMove`, `autoReply`, `isLineDone`)
+  - `endgames.ts` — `generateEndgame` (KRRvK, KQvK, KRvK starts), move limits, method texts, `endgameOutcome`
+  - `rounds.ts` — `completedRounds` (stars and thresholds live in `src/lib/game`)
+  - tests: `material.test.ts` (SEE cases), `drill.test.ts` (300 seeds per drill kind, brute-force mate checks), `principles.test.ts`, `openings.test.ts`, `endgames.test.ts`, `chapters.test.ts` (content, stars, public API)
 - `src/lib/game/` — economy: state, constants, reducer, selectors, save, achievements, formatting
   - `index.ts` — public API (the UI imports only from `@/lib/game`)
   - `types.ts` — `GameState` (incl. `chapters`, `play`, `tutorial`, `stats.checkmates`), `GameAction`, ids, toasts (incl. `mission`), offline report

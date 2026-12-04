@@ -105,7 +105,11 @@ describe("bad-move explanations", () => {
     expect(msg("start", "g1h3")).toMatch(/knight on the edge/);
     expect(msg("e4-e5", "d1h5")).toMatch(/queen out early/);
     expect(msg("e4-e5", "e1e2")).toMatch(/gives up castling/);
-    expect(msg("italian-bc5", "f3g5")).toMatch(/knight a second time/);
+    expect(msg("italian-castle", "f3g5")).toMatch(/knight a second time/);
+    // Here Ng5 would simply lose the knight to the queen on d8.
+    expect(msg("italian-bc5", "f3g5")).toBe(
+      "After that move, Black can take your knight on g5 with the queen on d8 and win material.",
+    );
     expect(msg("e4-e5-nf3-nc6", "f3e5")).toBe(
       "After that move, Black can take your knight on e5 with the knight on c6 and win material.",
     );

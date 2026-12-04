@@ -318,7 +318,6 @@ export const PRINCIPLES: readonly PrinciplePosition[] = [
       { move: "g5h4", reason: "Steps back and keeps an eye on the knight on f6." },
       { move: "g5f4", reason: "Steps back to a good diagonal." },
       { move: "g5f6", reason: "Trades bishop for knight. That is fine: Black takes back and nobody wins material." },
-      { move: "g5e7", reason: "Trades bishops. That is fine: Black takes back and nobody wins material." },
     ],
   },
   {
