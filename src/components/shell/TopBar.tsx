@@ -1,9 +1,11 @@
 "use client";
 
-import { memo } from "react";
+import { memo, useRef } from "react";
 import { formatNumber, formatRate } from "@/lib/game";
-import { KNIGHT, QUEEN } from "@/components/ui/glyph";
+import { Icon, PieceSprite } from "@/components/art";
+import { Button } from "@/components/ui/Button";
 import { ProgressBar } from "@/components/ui/ProgressBar";
+import { useRollingNumber } from "./useRollingNumber";
 
 export interface TopBarProps {
   /** Extra status chips rendered after the Crowns block (for example the Blitz timer). */
@@ -23,37 +25,22 @@ export interface TopBarProps {
   onOpenSettings: () => void;
 }
 
-const LABEL = "text-[11px] font-medium uppercase tracking-wider text-muted";
-
-function SpeakerIcon({ muted }: { muted: boolean }) {
+/** The Insight counter: rolls up and bumps on a jump, follows passive income tick by tick. */
+function InsightValue({ insight, perSecond }: { insight: number; perSecond: number }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useRollingNumber(ref, insight, perSecond, formatNumber);
   return (
-    <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
-      <path d="M3 8h3l4-3.5v11L6 12H3z" fill="currentColor" stroke="none" />
-      {muted ? (
-        <path d="M13 7.5l5 5m0-5l-5 5" strokeLinecap="round" />
-      ) : (
-        <path d="M13 7a4 4 0 010 6m2.5-8.5a7.5 7.5 0 010 11" strokeLinecap="round" />
-      )}
-    </svg>
+    <span
+      ref={ref}
+      className="ig-text-outline inline-block origin-left text-[28px] leading-none font-bold text-brass tabular-nums"
+      data-testid="insight-value"
+    >
+      {formatNumber(insight)}
+    </span>
   );
 }
 
-function GearIcon() {
-  return (
-    <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
-      <circle cx="10" cy="10" r="2.6" />
-      <path
-        d="M10 2.5v2.2m0 10.6v2.2M2.5 10h2.2m10.6 0h2.2M4.7 4.7l1.6 1.6m7.4 7.4l1.6 1.6M4.7 15.3l1.6-1.6m7.4-7.4l1.6-1.6"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-
-const ICON_BUTTON =
-  "flex h-10 w-10 items-center justify-center rounded-[8px] text-muted transition-colors duration-150 ease-out hover:bg-raised hover:text-text";
-
-/** Wordmark, currencies, Elo progress, mute and settings. 64 px high from `lg`, wraps below. */
+/** Wordmark, currencies, Elo progress, mute and settings. 76 px high from `lg`, wraps below. */
 export const TopBar = memo(function TopBar(props: TopBarProps) {
   const {
     insight,
@@ -71,33 +58,36 @@ export const TopBar = memo(function TopBar(props: TopBarProps) {
     onOpenSettings,
   } = props;
   return (
-    <header className="flex shrink-0 flex-wrap items-center gap-x-6 gap-y-2 border-b border-line bg-panel px-4 py-2 lg:h-16 lg:flex-nowrap lg:py-0">
+    <header className="relative z-10 flex shrink-0 flex-wrap items-center gap-x-5 gap-y-2 border-b-[3px] border-ink bg-panel px-4 py-2 shadow-[0_4px_0_rgb(15_10_20/0.55)] lg:h-[76px] lg:flex-nowrap lg:py-0">
       <div className="order-1 flex items-center gap-2">
-        <span aria-hidden="true" className="font-chess text-2xl leading-none text-brass">
-          {KNIGHT}
-        </span>
-        <h1 className="font-serif text-xl whitespace-nowrap text-text">Idle Gambit</h1>
+        <PieceSprite type="n" color="w" scale={2} flip className="-mt-1" />
+        <h1 className="ig-heading text-[22px] whitespace-nowrap uppercase">Idle Gambit</h1>
       </div>
 
-      <div className="order-3 flex w-full min-w-0 flex-wrap items-center gap-x-6 gap-y-2 lg:order-2 lg:w-auto lg:flex-1 lg:flex-nowrap">
-        <div className="min-w-0" aria-label="Insight">
-          <div className={LABEL}>Insight</div>
-          <div className="flex items-baseline gap-2 whitespace-nowrap">
-            <span className="text-2xl leading-7 font-semibold text-brass" data-testid="insight-value">
-              {formatNumber(insight)}
-            </span>
-            <span className="text-sm text-muted">+{formatRate(perSecond)}</span>
+      <div className="order-3 flex w-full min-w-0 flex-wrap items-center gap-x-4 gap-y-2 lg:order-2 lg:w-auto lg:flex-1 lg:flex-nowrap">
+        <div className="ig-inset flex min-w-[196px] shrink-0 items-center gap-2 py-1 pr-3 pl-2" aria-label="Insight" title="Insight">
+          <Icon name="insight" scale={3} />
+          <div className="flex min-w-0 flex-col gap-1">
+            <InsightValue insight={insight} perSecond={perSecond} />
+            <span className="text-[15px] leading-none whitespace-nowrap text-muted">+{formatRate(perSecond)}</span>
           </div>
         </div>
 
-        <div className="w-56 min-w-0 shrink-0 sm:w-64">
-          <div className="truncate text-sm text-text">
-            Elo <span className="font-semibold">{elo}</span>
-            <span className="text-muted"> · </span>
-            {titleName}
+        <div className="w-60 min-w-0 shrink-0 xl:w-72">
+          <div className="flex items-baseline gap-2 truncate text-[15px] leading-tight text-text">
+            <span>
+              Elo <span className="font-bold text-brass">{elo}</span>
+            </span>
+            <span className="truncate font-semibold">{titleName}</span>
           </div>
-          <ProgressBar value={eloFraction} label="Progress to the next rival" className="mt-1 h-1.5" />
-          <div className="mt-1 truncate text-xs text-muted">
+          <ProgressBar
+            value={eloFraction}
+            label="Progress to the next rival"
+            className="my-1 h-4"
+            color="var(--info)"
+            segment={10}
+          />
+          <div className="truncate text-[15px] leading-tight text-muted">
             {nextRivalName !== null && nextRivalElo !== null
               ? `Next: ${nextRivalName} at ${nextRivalElo}`
               : "Every rival beaten: you are the World Champion"}
@@ -105,34 +95,30 @@ export const TopBar = memo(function TopBar(props: TopBarProps) {
         </div>
 
         {showCrowns ? (
-          <div className="shrink-0" aria-label="Crowns">
-            <div className={LABEL}>Crowns</div>
-            <div className="flex items-center gap-1 text-xl leading-7 font-semibold text-brass">
-              <span aria-hidden="true" className="font-chess">
-                {QUEEN}
-              </span>
-              <span>{formatNumber(crowns)}</span>
-            </div>
+          <div className="ig-inset flex shrink-0 items-center gap-2 py-1 pr-3 pl-2" aria-label="Crowns" title="Crowns">
+            <Icon name="crown" scale={3} />
+            <span className="ig-text-outline text-[26px] leading-none font-bold text-crown tabular-nums">
+              {formatNumber(crowns)}
+            </span>
           </div>
         ) : null}
 
         {extra}
       </div>
 
-      <div className="order-2 ml-auto flex items-center gap-1 lg:order-3">
-        <button
-          type="button"
-          className={ICON_BUTTON}
+      <div className="order-2 ml-auto flex items-center gap-2 pb-1 lg:order-3">
+        <Button
+          icon
           aria-label={muted ? "Unmute sound" : "Mute sound"}
           aria-pressed={muted}
           title={muted ? "Unmute (M)" : "Mute (M)"}
           onClick={onToggleMute}
         >
-          <SpeakerIcon muted={muted} />
-        </button>
-        <button type="button" className={ICON_BUTTON} aria-label="Settings" title="Settings" onClick={onOpenSettings}>
-          <GearIcon />
-        </button>
+          <Icon name={muted ? "speakerMuted" : "speaker"} scale={2} />
+        </Button>
+        <Button icon aria-label="Settings" title="Settings" onClick={onOpenSettings}>
+          <Icon name="cog" scale={2} />
+        </Button>
       </div>
     </header>
   );

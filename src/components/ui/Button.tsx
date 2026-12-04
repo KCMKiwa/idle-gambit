@@ -1,34 +1,45 @@
 import type { ComponentProps } from "react";
 
-type Variant = "primary" | "secondary" | "ghost" | "danger";
+type Variant = "primary" | "secondary" | "ghost" | "danger" | "good" | "info" | "crown" | "wood";
 type Size = "sm" | "md" | "lg";
 
 /** All `<button>` props, `ref` included (React 19 passes it as a prop). */
 export interface ButtonProps extends ComponentProps<"button"> {
   variant?: Variant;
   size?: Size;
+  /** Square button for one icon (give it an `aria-label`). */
+  icon?: boolean;
 }
 
+/** Tone classes of the chunky kit (globals.css): the face sits 4 px high and presses down. */
 const VARIANTS: Record<Variant, string> = {
-  primary: "bg-brass text-on-brass font-semibold hover:bg-brass-strong",
-  secondary: "bg-raised text-text border border-line hover:border-muted",
-  ghost: "text-muted hover:text-text hover:bg-raised",
-  danger: "bg-raised text-bad border border-bad/50 hover:border-bad",
+  primary: "ig-btn-brass",
+  secondary: "",
+  ghost: "ig-btn-ghost",
+  danger: "ig-btn-bad",
+  good: "ig-btn-good",
+  info: "ig-btn-info",
+  crown: "ig-btn-crown",
+  wood: "ig-btn-wood",
 };
 
 const SIZES: Record<Size, string> = {
-  sm: "h-8 px-3 text-sm",
-  md: "h-10 px-4 text-sm",
-  lg: "h-12 px-6 text-base",
+  sm: "ig-btn-sm",
+  md: "",
+  lg: "ig-btn-lg",
 };
 
-/** The one button of the game. Disabled buttons stay readable at 40 % opacity. */
-export function Button({ variant = "secondary", size = "md", className = "", type = "button", ...rest }: ButtonProps) {
-  return (
-    <button
-      type={type}
-      className={`inline-flex items-center justify-center gap-2 rounded-[8px] whitespace-nowrap transition-[background-color,border-color,color,transform] duration-150 ease-out active:translate-y-px disabled:pointer-events-none disabled:opacity-40 ${VARIANTS[variant]} ${SIZES[size]} ${className}`}
-      {...rest}
-    />
-  );
+/** The one button of the game: a physical arcade button. Disabled buttons sink and turn grey. */
+export function Button({
+  variant = "secondary",
+  size = "md",
+  icon = false,
+  className = "",
+  type = "button",
+  ...rest
+}: ButtonProps) {
+  const classes = ["ig-btn", VARIANTS[variant], SIZES[size], icon ? "ig-btn-icon" : "", className]
+    .filter(Boolean)
+    .join(" ");
+  return <button type={type} className={classes} {...rest} />;
 }

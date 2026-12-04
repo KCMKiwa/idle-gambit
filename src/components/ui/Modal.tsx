@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, type ReactNode } from "react";
+import { Icon } from "@/components/art";
 
 export interface ModalProps {
   title: string;
@@ -10,12 +11,20 @@ export interface ModalProps {
   /** Buttons row at the bottom. */
   footer?: ReactNode;
   size?: "sm" | "md" | "lg";
+  /** Colour of the title: brass (default) or crown purple for prestige dialogs. */
+  tone?: "brass" | "crown" | "good" | "bad";
+  /** Art next to the title (a decorative icon or sprite). */
+  icon?: ReactNode;
 }
 
 const WIDTHS = { sm: "max-w-md", md: "max-w-xl", lg: "max-w-3xl" } as const;
+const TITLE_COLORS = { brass: "text-brass", crown: "text-crown", good: "text-good", bad: "text-bad" } as const;
 
-/** Centered dialog over a dimmed backdrop. Esc and a backdrop click close it when `onClose` is given. */
-export function Modal({ title, children, onClose, footer, size = "md" }: ModalProps) {
+/**
+ * Centered chunky dialog over the dark stage. It pops in (instant with reduced motion). Esc and a
+ * backdrop click close it when `onClose` is given.
+ */
+export function Modal({ title, children, onClose, footer, size = "md", tone = "brass", icon }: ModalProps) {
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
 
@@ -39,7 +48,7 @@ export function Modal({ title, children, onClose, footer, size = "md" }: ModalPr
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+      className="ig-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
       onMouseDown={(e) => {
         if (onClose && e.target === e.currentTarget) onClose();
       }}
@@ -50,25 +59,33 @@ export function Modal({ title, children, onClose, footer, size = "md" }: ModalPr
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={`flex max-h-[calc(100dvh-2rem)] w-full ${WIDTHS[size]} flex-col rounded-[10px] border border-line bg-panel outline-none`}
+        className={`ig-panel ig-pop flex max-h-[calc(100dvh-2.5rem)] w-full ${WIDTHS[size]} flex-col overflow-hidden outline-none`}
       >
-        <header className="flex items-center justify-between gap-4 border-b border-line px-5 py-4">
-          <h2 id={titleId} className="font-serif text-xl text-text">
-            {title}
-          </h2>
+        <header className="flex shrink-0 items-center justify-between gap-4 border-b-[3px] border-ink bg-raised py-3 pr-3 pl-5 shadow-[inset_0_3px_0_rgb(255_255_255/0.1)]">
+          <div className="flex min-w-0 items-center gap-3">
+            {icon ? <span aria-hidden="true" className="flex shrink-0 items-center">{icon}</span> : null}
+            <h2 id={titleId} className={`ig-heading min-w-0 text-[26px] leading-tight ${TITLE_COLORS[tone]}`}>
+              {title}
+            </h2>
+          </div>
           {onClose ? (
             <button
               type="button"
               aria-label="Close"
+              title="Close (Esc)"
               onClick={onClose}
-              className="-mr-2 flex h-8 w-8 items-center justify-center rounded-[8px] text-muted hover:bg-raised hover:text-text"
+              className="ig-btn ig-btn-sm ig-btn-icon shrink-0"
             >
-              ✕
+              <Icon name="cross" scale={2} />
             </button>
           ) : null}
         </header>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>
-        {footer ? <footer className="flex flex-wrap justify-end gap-2 border-t border-line px-5 py-4">{footer}</footer> : null}
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 text-[17px] leading-normal">{children}</div>
+        {footer ? (
+          <footer className="flex shrink-0 flex-wrap justify-end gap-3 border-t-[3px] border-ink bg-bg/60 px-5 pt-3 pb-4">
+            {footer}
+          </footer>
+        ) : null}
       </div>
     </div>
   );

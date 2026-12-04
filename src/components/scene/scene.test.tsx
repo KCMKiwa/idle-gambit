@@ -1,0 +1,277 @@
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { BLITZ_MS, createInitialState, type Toast } from "@/lib/game";
+import { playSfx } from "@/lib/sfx";
+import { BlitzChip } from "./BlitzChip";
+import { CeremonyLayer } from "./CeremonyLayer";
+import { CEREMONY_MS, ceremoniesFromToasts, enqueue, type CeremonyItem } from "./ceremonies";
+import { GOLDEN_HOPS, GOLDEN_MIN_GAP_MS, GOLDEN_STEP_MS, GoldenKnight, knightRoute } from "./GoldenKnight";
+
+vi.mock("@/lib/sfx", () => ({ playSfx: vi.fn() }));
+
+const settings = createInitialState(0).settings;
+const KNIGHT = { name: "Golden Knight: click for a bonus" };
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.mocked(playSfx).mockClear();
+  document.documentElement.classList.remove("reduced-motion");
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+function advance(ms: number) {
+  act(() => {
+    vi.advanceTimersByTime(ms);
+  });
+}
+
+describe("knightRoute", () => {
+  it("jumps like a knight, always forward, from the edge to outside the window", () => {
+    let seed = 1;
+    const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let run = 0; run < 20; run++) {
+      const route = knightRoute(rng, 1280, 720);
+      expect(route).toHaveLength(GOLDEN_HOPS + 1);
+      const dir = Math.sign(route[1].x - route[0].x);
+      const first = route[0].x;
+      const last = route[route.length - 1].x;
+      expect(dir === 1 ? last >= 1280 : last <= -64).toBe(true);
+      expect(dir === 1 ? first : first + 64).toBeGreaterThanOrEqual(dir === 1 ? 0 : 1280);
+      for (let i = 1; i < route.length; i++) {
+        expect(Math.sign(route[i].x - route[i - 1].x)).toBe(dir);
+        expect(route[i].y).toBeGreaterThanOrEqual(0);
+        expect(route[i].y).toBeLessThanOrEqual(720 - 64);
+      }
+    }
+  });
+});
+
+describe("GoldenKnight", () => {
+  const base = {
+    settings,
+    lumpAmount: 1234,
+    firstDelayMs: 1000,
+    rng: () => 0.25,
+  };
+
+  it("appears after the first delay of play and leaves after 12 s", () => {
+    render(<GoldenKnight {...base} active dispatch={vi.fn()} />);
+    advance(1000 - GOLDEN_STEP_MS);
+    expect(screen.queryByRole("button", KNIGHT)).toBeNull();
+    advance(GOLDEN_STEP_MS);
+    expect(screen.getByRole("button", KNIGHT)).toBeInTheDocument();
+    advance(11_000);
+    expect(screen.getByRole("button", KNIGHT)).toBeInTheDocument();
+    advance(1000);
+    expect(screen.queryByRole("button", KNIGHT)).toBeNull();
+    // The next one comes 3 to 6 minutes of play later (rng 0.25: 3 min 45 s).
+    advance(GOLDEN_MIN_GAP_MS);
+    expect(screen.queryByRole("button", KNIGHT)).toBeNull();
+    advance(45_000);
+    expect(screen.getByRole("button", KNIGHT)).toBeInTheDocument();
+  });
+
+  it("does not count time or show while paused, and a visible knight leaves when play pauses", () => {
+    const { rerender } = render(<GoldenKnight {...base} active={false} dispatch={vi.fn()} />);
+    advance(60_000);
+    expect(screen.queryByRole("button", KNIGHT)).toBeNull();
+    rerender(<GoldenKnight {...base} active dispatch={vi.fn()} />);
+    advance(1000);
+    expect(screen.getByRole("button", KNIGHT)).toBeInTheDocument();
+    rerender(<GoldenKnight {...base} active={false} dispatch={vi.fn()} />);
+    advance(GOLDEN_STEP_MS);
+    expect(screen.queryByRole("button", KNIGHT)).toBeNull();
+  });
+
+  it("stays away while any dialog is open", () => {
+    const dialog = document.createElement("div");
+    dialog.setAttribute("aria-modal", "true");
+    document.body.appendChild(dialog);
+    render(<GoldenKnight {...base} active dispatch={vi.fn()} />);
+    advance(5000);
+    expect(screen.queryByRole("button", KNIGHT)).toBeNull();
+    dialog.remove();
+    advance(1000);
+    expect(screen.getByRole("button", KNIGHT)).toBeInTheDocument();
+  });
+
+  it.each(["blitz", "lump"] as const)("a click dispatches the %s reward, plays the sound and leaves", (reward) => {
+    const dispatch = vi.fn();
+    render(<GoldenKnight {...base} active dispatch={dispatch} pickReward={() => reward} now={() => 777} />);
+    advance(1000);
+    fireEvent.click(screen.getByRole("button", KNIGHT));
+    expect(dispatch).toHaveBeenCalledWith({ type: "goldenKnight", reward, now: 777 });
+    expect(playSfx).toHaveBeenCalledWith("golden", settings);
+    expect(screen.queryByRole("button", KNIGHT)).toBeNull();
+  });
+
+  it.each([
+    [0.1, "blitz"],
+    [0.9, "lump"],
+  ])("picks the reward 50/50 from the RNG (%s gives %s)", (value, reward) => {
+    const dispatch = vi.fn();
+    render(<GoldenKnight {...base} active dispatch={dispatch} rng={() => value} />);
+    advance(1000);
+    fireEvent.click(screen.getByRole("button", KNIGHT));
+    expect(dispatch.mock.calls[0][0].reward).toBe(reward);
+  });
+
+  it("hops along its route; with reduced motion it stands still and blinks", () => {
+    const { unmount } = render(<GoldenKnight {...base} active dispatch={vi.fn()} />);
+    advance(1000);
+    const knight = screen.getByRole("button", KNIGHT);
+    expect(knight).toHaveAttribute("data-hop", "0");
+    advance(2000);
+    expect(Number(knight.getAttribute("data-hop"))).toBeGreaterThan(0);
+    unmount();
+    render(<GoldenKnight {...base} settings={{ ...settings, reducedMotion: true }} active dispatch={vi.fn()} />);
+    advance(1000);
+    const still = screen.getByRole("button", KNIGHT);
+    expect(still.querySelector(".ig-golden-blink")).not.toBeNull();
+    advance(5000);
+    expect(still).toHaveAttribute("data-hop", "0");
+  });
+});
+
+describe("BlitzChip", () => {
+  it("shows the multiplier, the seconds left and a bar that shrinks", () => {
+    const { rerender } = render(<BlitzChip remainingMs={BLITZ_MS} />);
+    const chip = screen.getByTestId("blitz-chip");
+    expect(chip).toHaveTextContent("BLITZ ×7");
+    expect(chip).toHaveTextContent("30s");
+    expect(chip.querySelector<HTMLElement>(".ig-bar-fill")!.style.transform).toBe("scaleX(1)");
+    rerender(<BlitzChip remainingMs={7_500} />);
+    expect(chip).toHaveTextContent("8s");
+    expect(chip.querySelector<HTMLElement>(".ig-bar-fill")!.style.transform).toBe("scaleX(0.25)");
+    rerender(<BlitzChip remainingMs={0} />);
+    expect(screen.queryByTestId("blitz-chip")).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------- ceremonies
+
+let toastId = 1;
+function toast(kind: Toast["kind"], refId: string, text = "x", detail?: string): Toast {
+  return { id: toastId++, kind, refId, text, ...(detail ? { detail } : {}) };
+}
+
+describe("ceremoniesFromToasts / enqueue", () => {
+  it("turns a title, Promotion and achievements into ceremonies in that order", () => {
+    const items = ceremoniesFromToasts([
+      toast("achievement", "first-solve"),
+      toast("title", "pete", "Title won: Club Rookie"),
+      toast("achievement", "title-1"),
+      toast("achievement", "solves-10"),
+      toast("promotion", "promotion", "Promotion! +3 Crowns"),
+    ]);
+    expect(items.map((i) => i.kind)).toEqual(["title", "promotion", "achievement"]);
+    expect(items[0]).toMatchObject({ title: "Club Rookie", rivalName: "Pete the Pawn-Pusher", conceded: false });
+    // The title's own achievement is left to its toast; the rest share one medal.
+    expect(items[2]).toMatchObject({ names: ["First Move", "Getting the Hang of It"] });
+  });
+
+  it("the World Champion becomes one champion ceremony; conceding rivals one title", () => {
+    const champ = ceremoniesFromToasts([
+      toast("title", "champion"),
+      toast("victory", "champion"),
+      toast("achievement", "world-champion"),
+    ]);
+    expect(champ).toEqual([expect.objectContaining({ kind: "champion", title: "World Champion" })]);
+    const conceded = ceremoniesFromToasts([
+      toast("title", "pete", "x", "Pete the Pawn-Pusher conceded. All production ×2."),
+      toast("title", "bianca", "x", "Bianca Bishop conceded. All production ×2."),
+    ]);
+    expect(conceded).toEqual([expect.objectContaining({ kind: "title", rivalId: "bianca", conceded: true })]);
+  });
+
+  it("queues without stacking and merges waiting achievement medals", () => {
+    const medal = (key: string, name: string): CeremonyItem => ({ kind: "achievement", key, names: [name] });
+    const title: CeremonyItem = { kind: "title", key: "t", rivalId: "pete", title: "Club Rookie", rivalName: "Pete", conceded: false };
+    let q = enqueue([], [medal("a", "A")]);
+    q = enqueue(q, [medal("b", "B")]); // the first is on screen: a new medal waits
+    q = enqueue(q, [title, medal("c", "C")]);
+    expect(q.map((i) => i.key)).toEqual(["a", "b", "t"]);
+    expect(q[1]).toMatchObject({ names: ["B", "C"] });
+  });
+});
+
+describe("CeremonyLayer", () => {
+  function Harness({ toasts, enabled = true, reduced = false }: { toasts: Toast[]; enabled?: boolean; reduced?: boolean }) {
+    const next = toasts.length ? Math.max(...toasts.map((t) => t.id)) + 1 : 1;
+    return (
+      <CeremonyLayer
+        toasts={toasts}
+        nextToastId={next}
+        settings={{ ...settings, reducedMotion: reduced }}
+        enabled={enabled}
+      />
+    );
+  }
+
+  it("ignores toasts present at mount and plays new ones one after the other", () => {
+    toastId = 1;
+    const old = [toast("achievement", "first-solve")];
+    const { rerender } = render(<Harness toasts={old} />);
+    expect(screen.queryByTestId("ceremony")).toBeNull();
+    const batch = [...old, toast("title", "pete"), toast("promotion", "promotion", "Promotion! +2 Crowns")];
+    rerender(<Harness toasts={batch} />);
+    expect(screen.getByTestId("ceremony")).toHaveTextContent("Club Rookie");
+    expect(playSfx).toHaveBeenCalledWith("ceremony", expect.anything());
+    advance(CEREMONY_MS.title);
+    expect(screen.getByTestId("ceremony")).toHaveTextContent("+2 Crowns");
+    advance(CEREMONY_MS.promotion);
+    expect(screen.queryByTestId("ceremony")).toBeNull();
+  });
+
+  it("a click or any key skips the current ceremony", () => {
+    toastId = 1;
+    const { rerender } = render(<Harness toasts={[]} />);
+    rerender(<Harness toasts={[toast("title", "pete")]} />);
+    rerender(<Harness toasts={[toast("title", "pete"), toast("title", "bianca")]} />);
+    fireEvent.click(screen.getByTestId("ceremony"));
+    expect(screen.getByTestId("ceremony")).toHaveTextContent("Club Player");
+    const key = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    act(() => {
+      window.dispatchEvent(key);
+    });
+    expect(key.defaultPrevented).toBe(true);
+    expect(screen.queryByTestId("ceremony")).toBeNull();
+  });
+
+  it("several achievements at once collapse into one medal", () => {
+    toastId = 1;
+    const { rerender } = render(<Harness toasts={[]} />);
+    rerender(<Harness toasts={[toast("achievement", "first-solve"), toast("achievement", "first-student")]} />);
+    const medal = screen.getByTestId("ceremony");
+    expect(medal).toHaveTextContent("2 achievements");
+    expect(medal).toHaveTextContent("First Move, First Student");
+    expect(playSfx).toHaveBeenCalledWith("achievement", expect.anything());
+    advance(CEREMONY_MS.achievement);
+    expect(screen.queryByTestId("ceremony")).toBeNull();
+  });
+
+  it("plays nothing on the title screen and drops what arrived there", () => {
+    toastId = 1;
+    const { rerender } = render(<Harness toasts={[]} enabled={false} />);
+    const t = [toast("title", "pete")];
+    rerender(<Harness toasts={t} enabled={false} />);
+    expect(screen.queryByTestId("ceremony")).toBeNull();
+    rerender(<Harness toasts={t} enabled />);
+    expect(screen.queryByTestId("ceremony")).toBeNull();
+  });
+
+  it("reduced motion shows the finished card for the same time", () => {
+    toastId = 1;
+    const { rerender } = render(<Harness toasts={[]} reduced />);
+    rerender(<Harness toasts={[toast("promotion", "promotion", "Promotion! +1 Crown")]} reduced />);
+    const card = screen.getByTestId("ceremony");
+    expect(card).toHaveClass("ig-cer-still");
+    expect(card.querySelector(".ig-cer-march")).toBeNull();
+    advance(CEREMONY_MS.promotion - 1);
+    expect(screen.getByTestId("ceremony")).toBeInTheDocument();
+    advance(1);
+    expect(screen.queryByTestId("ceremony")).toBeNull();
+  });
+});

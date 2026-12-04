@@ -6,12 +6,14 @@
 // a browser); the desktop shell is reached only through @/lib/desktop.
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import {
+  blitzRemainingMs,
   clearSave,
   createInitialState,
   crownsOnPromote,
   currentTitle,
   elo,
   eloProgress,
+  goldenLumpAmount,
   hasProgress,
   loadGameAsync,
   nextGoal,
@@ -28,7 +30,10 @@ import {
 } from "@/lib/game";
 import { getDesktop } from "@/lib/desktop";
 import { playSfx } from "@/lib/sfx";
-import { FxProvider } from "@/components/fx";
+import { CrtOverlay, FxProvider } from "@/components/fx";
+import { BlitzChip } from "@/components/scene/BlitzChip";
+import { CeremonyLayer } from "@/components/scene/CeremonyLayer";
+import { GoldenKnight } from "@/components/scene/GoldenKnight";
 import { MatchModal } from "@/components/training/MatchModal";
 import { TrainingPanel } from "@/components/training/TrainingPanel";
 import { AcademyTab } from "@/components/panels/AcademyTab";
@@ -83,6 +88,17 @@ function isTyping(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   const tag = target.tagName;
   return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target.isContentEditable;
+}
+
+/**
+ * Development only: `?golden=5` brings the first Golden Knight after 5 s of play instead of 90 s
+ * (for looking at it by hand or from a browser script). Ignored in production builds.
+ */
+function goldenFirstDelayOverride(): number | undefined {
+  if (process.env.NODE_ENV !== "development" || typeof window === "undefined") return undefined;
+  const raw = new URLSearchParams(window.location.search).get("golden");
+  const seconds = raw === null ? Number.NaN : Number(raw);
+  return Number.isFinite(seconds) && seconds >= 0 ? seconds * 1000 : undefined;
 }
 
 function LoadingShell() {
@@ -297,6 +313,7 @@ export function Game() {
     [academy, upgrades, rivals, promotion],
   );
   const progress = eloProgress(state);
+  const blitzLeft = blitzRemainingMs(state, now);
 
   if (!loaded) return <LoadingShell />;
 
@@ -325,6 +342,7 @@ export function Game() {
             nextRivalElo={progress.toElo}
             showCrowns={showCrowns(state)}
             crowns={state.crowns}
+            extra={blitzLeft > 0 ? <BlitzChip remainingMs={blitzLeft} /> : null}
             muted={state.settings.muted}
             onToggleMute={toggleMute}
             onOpenSettings={openSettings}
@@ -333,7 +351,7 @@ export function Game() {
           <main className="grid flex-1 grid-cols-1 gap-4 p-4 lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_460px]">
             <div className="flex min-w-0 flex-col gap-4 lg:min-h-0">
               <GoalBanner text={goal.text} extra={goal.extra} />
-              <div className="rounded-[10px] border border-line bg-panel p-4 lg:min-h-0 lg:flex-1 lg:overflow-auto">
+              <div className="ig-panel p-4 lg:min-h-0 lg:flex-1 lg:overflow-auto">
                 <TrainingPanel
                   state={state}
                   dispatch={dispatch}
@@ -363,6 +381,23 @@ export function Game() {
         {titleOpen ? null : (
           <Toasts toasts={state.toasts} settings={state.settings} dispatch={dispatch} onVictory={openVictory} />
         )}
+
+        {/* Above the UI, below the modals; only while playing with nothing open. */}
+        <GoldenKnight
+          active={!anyOverlay}
+          settings={state.settings}
+          lumpAmount={goldenLumpAmount(state)}
+          dispatch={dispatch}
+          firstDelayMs={goldenFirstDelayOverride()}
+        />
+
+        {/* One celebration at a time for titles, achievements, Promotion and the World Champion. */}
+        <CeremonyLayer
+          toasts={state.toasts}
+          nextToastId={state.nextToastId}
+          settings={state.settings}
+          enabled={!titleOpen}
+        />
 
         {titleOpen ? (
           <TitleScreen
@@ -410,6 +445,8 @@ export function Game() {
           <OfflineModal report={state.offline} onClose={dismissOffline} />
         ) : null}
       </div>
+      {/* The CRT filter over everything (scanlines and vignette); never takes the pointer. */}
+      <CrtOverlay enabled={state.settings.crt} />
     </FxProvider>
   );
 }

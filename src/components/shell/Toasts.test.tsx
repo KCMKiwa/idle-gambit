@@ -18,17 +18,16 @@ afterEach(() => {
 });
 
 describe("Toasts", () => {
-  it("renders toasts, plays their sounds once and dismisses each after 4 s", () => {
+  it("renders toasts without sounds (the ceremony layer plays them) and dismisses each after 4 s", () => {
     const dispatch = vi.fn();
     const { rerender } = render(
       <Toasts toasts={toasts} settings={defaultSettings()} dispatch={dispatch} onVictory={vi.fn()} />,
     );
     expect(screen.getByText("First Move")).toBeInTheDocument();
     expect(screen.getByText("Title won: Club Rookie").closest("[data-kind]")).toHaveAttribute("data-kind", "title");
-    expect(playSfx).toHaveBeenCalledWith("achievement", expect.anything());
-    expect(playSfx).toHaveBeenCalledWith("title", expect.anything());
+    expect(screen.getByText("Title won: Club Rookie").closest("[data-kind]")).toHaveClass("ig-toast-in");
     rerender(<Toasts toasts={[...toasts]} settings={defaultSettings()} dispatch={dispatch} onVictory={vi.fn()} />);
-    expect(playSfx).toHaveBeenCalledTimes(2);
+    expect(playSfx).not.toHaveBeenCalled();
     act(() => vi.advanceTimersByTime(TOAST_MS - 1));
     expect(dispatch).not.toHaveBeenCalled();
     act(() => vi.advanceTimersByTime(1));
@@ -62,7 +61,6 @@ describe("Toasts", () => {
     expect(shown()).toHaveLength(3);
     expect(shown()[0]).toContain("Achievement 1");
     expect(shown()[2]).toContain("Achievement 3");
-    expect(playSfx).toHaveBeenCalledTimes(3);
 
     // The first three expire together; the queued ones have no timer yet.
     act(() => vi.advanceTimersByTime(TOAST_MS));
@@ -72,7 +70,7 @@ describe("Toasts", () => {
     rerender(<Toasts toasts={many.slice(3)} {...props} />);
     expect(shown()[0]).toContain("Achievement 4");
     expect(shown()).toHaveLength(3);
-    expect(playSfx).toHaveBeenCalledTimes(6);
+    expect(playSfx).not.toHaveBeenCalled();
     act(() => vi.advanceTimersByTime(TOAST_MS - 1));
     expect(dispatch).toHaveBeenCalledTimes(3);
     act(() => vi.advanceTimersByTime(1));

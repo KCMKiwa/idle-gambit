@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { makeState } from "@/components/testing";
-import { AcademyTab } from "./AcademyTab";
+import { AcademyTab, MAX_DRAWN_STUDENTS, workTier } from "./AcademyTab";
 
 describe("AcademyTab", () => {
   it("asks for hand solves at mastery 0 and makes Train the primary action", () => {
@@ -71,5 +71,31 @@ describe("AcademyTab", () => {
     rerender(<AcademyTab state={owned} act={act} activeLesson="pawn" onSelectLesson={vi.fn()} />);
     fireEvent.click(screen.getByRole("switch", { name: "Coach" }));
     expect(act).toHaveBeenCalledWith({ type: "toggleCoach", lessonId: "pawn", enabled: false });
+  });
+
+  it("draws at most five students at the desk, the coach and the manager when owned", () => {
+    const state = makeState((s) => {
+      s.titles = 2;
+      s.lessons.pawn.mastery = 5;
+      s.lessons.pawn.students = 12;
+      s.lessons.pawn.coach = true;
+      s.lessons.pawn.coachEnabled = true;
+      s.upgrades.academyManager = 1;
+    });
+    const { container } = render(<AcademyTab state={state} act={vi.fn()} activeLesson="pawn" onSelectLesson={vi.fn()} />);
+    const pawn = screen.getByRole("listitem", { name: "The Pawn" });
+    expect(pawn.querySelectorAll('[data-character="Student"]')).toHaveLength(MAX_DRAWN_STUDENTS);
+    expect(pawn.querySelector('[data-character="Coach"]')).not.toBeNull();
+    expect(within(pawn).getByText("×12")).toBeInTheDocument();
+    expect(pawn.querySelector("[data-work]")).toHaveAttribute("data-work", "2");
+    expect(container.querySelector('[data-character="Manager"]')).not.toBeNull();
+  });
+
+  it("paces the desk by production and milestones", () => {
+    expect(workTier({ production: 0, milestoneMultiplier: 1 })).toBe(0);
+    expect(workTier({ production: 1, milestoneMultiplier: 1 })).toBe(1);
+    expect(workTier({ production: 1, milestoneMultiplier: 2 })).toBe(2);
+    expect(workTier({ production: 1, milestoneMultiplier: 8 })).toBe(3);
+    expect(workTier({ production: 1, milestoneMultiplier: 64 })).toBe(4);
   });
 });

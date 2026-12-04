@@ -1,14 +1,15 @@
 "use client";
 
 import { memo, useId, type ReactNode } from "react";
+import { Icon, type IconName } from "@/components/art";
 
 export const SIDE_TABS = [
-  { id: "academy", label: "Academy" },
-  { id: "upgrades", label: "Upgrades" },
-  { id: "rivals", label: "Rivals" },
-  { id: "promotion", label: "Promotion" },
-  { id: "records", label: "Records" },
-] as const;
+  { id: "academy", label: "Academy", icon: "student" },
+  { id: "upgrades", label: "Upgrades", icon: "star" },
+  { id: "rivals", label: "Rivals", icon: "flame" },
+  { id: "promotion", label: "Promotion", icon: "crown" },
+  { id: "records", label: "Records", icon: "trophy" },
+] as const satisfies readonly { id: string; label: string; icon: IconName }[];
 
 export type SideTabId = (typeof SIDE_TABS)[number]["id"];
 
@@ -26,7 +27,7 @@ const TabBar = memo(function TabBar({ active, alerts, onChange, baseId }: TabBar
     <div
       role="tablist"
       aria-label="Academy panels"
-      className="flex shrink-0 gap-1 overflow-x-auto border-b border-line px-2"
+      className="relative flex shrink-0 items-end gap-0.5 px-1"
       onKeyDown={(e) => {
         if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
         e.preventDefault();
@@ -50,25 +51,14 @@ const TabBar = memo(function TabBar({ active, alerts, onChange, baseId }: TabBar
             tabIndex={selected ? 0 : -1}
             title={`${tab.label} (${i + 1})`}
             onClick={() => onChange(tab.id)}
-            className={`relative flex h-11 min-w-0 flex-1 items-center justify-center px-1 text-[13px] whitespace-nowrap transition-colors duration-150 ease-out sm:text-sm ${
-              selected ? "text-text" : "text-muted hover:text-text"
-            }`}
+            className="ig-tab"
           >
-            <span className="relative">
+            <Icon name={tab.icon} scale={2} className={selected ? "" : "opacity-70"} />
+            <span className="max-w-full truncate">
               {tab.label}
-              {alert ? (
-                <>
-                  <span aria-hidden="true" className="absolute -top-0.5 -right-2 h-1.5 w-1.5 rounded-full bg-brass" />
-                  <span className="sr-only"> (something to do)</span>
-                </>
-              ) : null}
+              {alert ? <span className="sr-only"> (something to do)</span> : null}
             </span>
-            <span
-              aria-hidden="true"
-              className={`absolute inset-x-2 bottom-0 h-0.5 rounded-full transition-colors duration-150 ease-out ${
-                selected ? "bg-brass" : "bg-transparent"
-              }`}
-            />
+            {alert ? <span aria-hidden="true" className="ig-pip" /> : null}
           </button>
         );
       })}
@@ -87,10 +77,7 @@ export interface SidePanelProps {
 export function SidePanel({ active, alerts, onChange, children }: SidePanelProps) {
   const baseId = useId();
   return (
-    <section
-      aria-label="Side panel"
-      className="flex flex-col rounded-[10px] border border-line bg-panel lg:min-h-0"
-    >
+    <section aria-label="Side panel" className="flex flex-col lg:min-h-0">
       <TabBar active={active} alerts={alerts} onChange={onChange} baseId={baseId} />
       <div
         key={active}
@@ -98,7 +85,7 @@ export function SidePanel({ active, alerts, onChange, children }: SidePanelProps
         role="tabpanel"
         aria-labelledby={`${baseId}-tab-${active}`}
         tabIndex={0}
-        className="p-4 outline-none lg:min-h-0 lg:flex-1 lg:overflow-y-auto"
+        className="ig-panel ig-panel-raised mb-1.5 p-3 outline-none lg:min-h-0 lg:flex-1 lg:overflow-y-auto"
       >
         {children}
       </div>

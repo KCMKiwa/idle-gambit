@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { Icon } from "@/components/art";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 
@@ -22,15 +23,28 @@ export function PauseMenu({ onResume, onSettings, onCredits, onBackToTitle, onQu
   }, []);
 
   return (
-    <Modal title="Menu" size="sm" onClose={onResume}>
-      <div className="flex flex-col gap-2">
-        <Button ref={resumeRef} variant="primary" onClick={onResume}>
+    <Modal title="Menu" size="sm" onClose={onResume} icon={<Icon name="hourglass" scale={3} />}>
+      <p className="mb-4 text-center text-[17px] text-muted">Paused. Your students keep studying.</p>
+      <div className="flex flex-col gap-3 px-6 pb-2">
+        <Button ref={resumeRef} variant="primary" size="lg" onClick={onResume}>
           Resume
         </Button>
-        <Button onClick={onSettings}>Settings</Button>
-        <Button onClick={onCredits}>Credits</Button>
-        <Button onClick={onBackToTitle}>Back to title</Button>
-        {onQuit ? <Button onClick={onQuit}>Quit to desktop</Button> : null}
+        <Button onClick={onSettings}>
+          <Icon name="cog" scale={2} />
+          Settings
+        </Button>
+        <Button onClick={onCredits}>
+          <Icon name="star" scale={2} />
+          Credits
+        </Button>
+        <Button variant="wood" onClick={onBackToTitle}>
+          Back to title
+        </Button>
+        {onQuit ? (
+          <Button variant="danger" onClick={onQuit}>
+            Quit to desktop
+          </Button>
+        ) : null}
       </div>
     </Modal>
   );

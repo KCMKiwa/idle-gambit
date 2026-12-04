@@ -18,7 +18,7 @@ const { lookupStaticFile, mimeTypeFor } = require("./lib/static-files.cjs");
 const { MIN_SIZE, readWindowState, writeWindowState } = require("./lib/window-state.cjs");
 
 const APP_NAME = "Idle Gambit";
-const BACKGROUND = "#0e1412";
+const BACKGROUND = "#1a1423";
 const SCHEME = "app";
 const HOST = "game";
 const APP_URL = `${SCHEME}://${HOST}/`;

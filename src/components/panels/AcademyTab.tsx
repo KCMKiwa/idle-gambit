@@ -1,22 +1,28 @@
 "use client";
 
+import type { CSSProperties } from "react";
 import {
   academyRows,
   formatMultiplier,
   formatNumber,
   formatRate,
+  hasManager,
   masteryThreshold,
   MILESTONE_FACTOR,
+  totalProduction,
+  totalStudents,
   type AcademyRow,
   type GameAction,
   type GameState,
   type LessonId,
 } from "@/lib/game";
 import { LESSONS as LESSON_CONTENT } from "@/lib/puzzles";
+import { Character, Icon, PieceSprite } from "@/components/art";
 import { Button } from "@/components/ui/Button";
+import { BuyButton } from "@/components/ui/BuyButton";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { Switch } from "@/components/ui/Switch";
-import { glyph } from "@/components/ui/glyph";
+import { lessonPiece } from "@/components/ui/lessonPiece";
 
 export interface AcademyTabProps {
   state: GameState;
@@ -27,41 +33,88 @@ export interface AcademyTabProps {
 
 const FIRST_LEVEL = masteryThreshold(1);
 
-function Icon({ id, dim = false }: { id: LessonId; dim?: boolean }) {
+/** At most this many students are drawn at a desk; the rest show as "×N". */
+export const MAX_DRAWN_STUDENTS = 5;
+
+/**
+ * Pace of the desk animation, 0 (nobody works) to 4, from the lesson's production and the student
+ * milestones it has reached: more milestones, faster hops. A view mapping, not game maths.
+ */
+export function workTier(row: Pick<AcademyRow, "production" | "milestoneMultiplier">): 0 | 1 | 2 | 3 | 4 {
+  if (!(row.production > 0)) return 0;
+  const reached = Math.round(Math.log(Math.max(1, row.milestoneMultiplier)) / Math.log(MILESTONE_FACTOR));
+  if (reached <= 0) return 1;
+  if (reached === 1) return 2;
+  if (reached <= 3) return 3;
+  return 4;
+}
+
+function LessonTile({ id, dim = false }: { id: LessonId; dim?: boolean }) {
   return (
-    <span
-      aria-hidden="true"
-      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] border border-line bg-raised font-chess text-2xl leading-none ${
-        dim ? "text-muted" : "text-text"
-      }`}
-    >
-      {glyph(LESSON_CONTENT[id].icon)}
+    <span aria-hidden="true" className="ig-tile h-12 w-12">
+      <PieceSprite type={lessonPiece(id)} color="w" scale={2} className={dim ? "opacity-50 grayscale" : ""} />
     </span>
+  );
+}
+
+/** The wooden desk: students hop and toss coins at the lesson's pace; the coach stands at the end. */
+function Desk({ row }: { row: AcademyRow }) {
+  const tier = workTier(row);
+  const drawn = Math.min(MAX_DRAWN_STUDENTS, row.students);
+  const coach = row.coach.owned;
+  return (
+    <div className={`ig-desk mt-2 ${tier > 0 ? `ig-work-${tier}` : ""}`} data-work={tier} aria-hidden="true">
+      <div className="absolute inset-x-2 bottom-1 flex items-end gap-1">
+        {Array.from({ length: drawn }, (_, i) => (
+          <span key={i} className="ig-student" style={{ "--i": i } as CSSProperties}>
+            <Character character="student" mood={tier > 0 ? "happy" : "idle"} scale={2} blinkDelay={-i * 0.7} />
+            <Icon name="coin" scale={1} className="ig-coin" />
+          </span>
+        ))}
+      </div>
+      <div className="ig-desk-top" />
+      {drawn === 0 ? (
+        <span className="absolute inset-x-3 top-3 text-[15px] text-muted">Empty desk: hire your first student</span>
+      ) : null}
+      {coach ? (
+        <span className="absolute right-2 bottom-1">
+          <Character
+            character="coach"
+            mood={row.coach.enabled ? "happy" : "idle"}
+            scale={2}
+            className={row.coach.enabled ? "" : "opacity-60"}
+          />
+        </span>
+      ) : null}
+    </div>
   );
 }
 
 function LockedCard({ row, act }: { row: AcademyRow; act: (action: GameAction) => void }) {
   const { status } = row;
   return (
-    <li className="flex items-center gap-3 rounded-[10px] border border-line p-3" aria-label={`${row.name} (locked)`}>
-      <div className="flex min-w-0 flex-1 items-center gap-3 opacity-60">
-        <Icon id={row.id} dim />
-        <div className="min-w-0">
-          <h3 className="truncate font-serif text-base text-text">{row.name}</h3>
-          <p className="truncate text-xs text-muted">
-            {status.unlockable ? LESSON_CONTENT[row.id].summary : status.requirement}
-          </p>
-        </div>
+    <li className="ig-card flex items-center gap-3 bg-panel! p-2.5" aria-label={`${row.name} (locked)`}>
+      <div className="relative">
+        <LessonTile id={row.id} dim />
+        <span className="absolute -right-2 -bottom-2">
+          <Icon name="lock" scale={2} />
+        </span>
+      </div>
+      <div className="min-w-0 flex-1">
+        <h3 className="truncate text-[17px] font-semibold text-muted">{row.name}</h3>
+        <p className="truncate text-[15px] text-muted">
+          {status.unlockable ? LESSON_CONTENT[row.id].summary : status.requirement}
+        </p>
       </div>
       {status.unlockable ? (
-        <Button
+        <BuyButton
           size="sm"
-          variant={status.affordable ? "primary" : "secondary"}
-          disabled={!status.affordable}
-          onClick={() => act({ type: "unlockLesson", lessonId: row.id })}
-        >
-          Unlock · {formatNumber(status.unlockCost)}
-        </Button>
+          label="Unlock"
+          cost={status.unlockCost}
+          affordable={status.affordable}
+          onBuy={() => act({ type: "unlockLesson", lessonId: row.id })}
+          className="shrink-0"
+        />
       ) : null}
     </li>
   );
@@ -81,79 +134,80 @@ function LessonCard({
   const { mastery, hire, coach } = row;
   const learned = mastery.level >= 1;
   return (
-    <li
-      className={`rounded-[10px] border p-3 transition-colors duration-150 ease-out ${active ? "border-brass/60" : "border-line"}`}
-      aria-label={row.name}
-    >
-      <div className="flex gap-3">
-        <Icon id={row.id} />
+    <li className={`ig-card p-2.5 ${active ? "ig-card-active" : ""}`} aria-label={row.name}>
+      <div className="flex items-center gap-3">
+        <LessonTile id={row.id} />
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="truncate font-serif text-base text-text">{row.name}</h3>
+            <h3 className="truncate text-[17px] font-bold text-text">{row.name}</h3>
             <Button
               size="sm"
-              variant={learned ? "ghost" : "primary"}
+              variant={active ? "good" : learned ? "secondary" : "primary"}
               aria-pressed={active}
-              className={`-my-1 shrink-0 ${learned && active ? "text-brass!" : ""}`}
+              className="shrink-0"
               onClick={() => onSelectLesson(row.id)}
             >
               {active ? "Training" : "Train"}
             </Button>
           </div>
-          <div className="mt-1 flex items-center gap-2 text-xs text-muted">
-            <span className="shrink-0">Mastery L{mastery.level}</span>
-            <ProgressBar value={mastery.fraction} label={`${row.name} mastery`} className="h-1 flex-1" />
-            <span className="shrink-0">
+          <div className="mt-1 flex items-center gap-2 text-[15px] text-muted">
+            <span className="shrink-0 font-semibold text-brass">Lv {mastery.level}</span>
+            <ProgressBar value={mastery.fraction} label={`${row.name} mastery`} className="h-3.5 flex-1" segment={8} />
+            <span className="shrink-0 tabular-nums">
               {formatNumber(mastery.points)} / {formatNumber(mastery.nextAt)}
-            </span>
-          </div>
-          <div className="mt-1 flex items-center justify-between gap-2 text-xs text-muted">
-            <span>
-              <span className="font-semibold text-text">{formatNumber(row.students)}</span> student
-              {row.students === 1 ? "" : "s"} · <span className="text-text">{formatRate(row.production)}</span>
-              {row.masteryMultiplier > 1 ? ` · mastery ${formatMultiplier(row.masteryMultiplier)}` : ""}
-            </span>
-            <span>
-              {row.nextMilestone !== null
-                ? `${formatMultiplier(MILESTONE_FACTOR)} at ${row.nextMilestone}`
-                : "All milestones reached"}
             </span>
           </div>
         </div>
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        {learned ? (
-          <>
-            <Button
+      {learned ? (
+        <>
+          <Desk row={row} />
+          <div className="mt-2 flex items-center justify-between gap-2 text-[15px] text-muted">
+            <span className="flex items-center gap-1.5">
+              <Icon name="student" scale={2} />
+              <span className="font-bold text-text tabular-nums">×{formatNumber(row.students)}</span>
+              <span className="font-semibold text-brass">{formatRate(row.production)}</span>
+              {row.masteryMultiplier > 1 ? <span>· mastery {formatMultiplier(row.masteryMultiplier)}</span> : null}
+            </span>
+            <span className="shrink-0">
+              {row.nextMilestone !== null
+                ? `${formatMultiplier(MILESTONE_FACTOR)} at ${row.nextMilestone}`
+                : "All milestones"}
+            </span>
+          </div>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <BuyButton
               size="sm"
-              disabled={!hire.one.affordable}
-              onClick={() => act({ type: "hire", lessonId: row.id, amount: 1 })}
-            >
-              Hire 1 · {formatNumber(hire.one.cost)}
-            </Button>
-            <Button
+              label="Hire 1"
+              cost={hire.one.cost}
+              affordable={hire.one.affordable}
+              onBuy={() => act({ type: "hire", lessonId: row.id, amount: 1 })}
+            />
+            <BuyButton
               size="sm"
-              disabled={!hire.ten.affordable}
-              onClick={() => act({ type: "hire", lessonId: row.id, amount: 10 })}
-            >
-              ×10 · {formatNumber(hire.ten.cost)}
-            </Button>
-            <Button
+              label="×10"
+              cost={hire.ten.cost}
+              affordable={hire.ten.affordable}
+              onBuy={() => act({ type: "hire", lessonId: row.id, amount: 10 })}
+            />
+            <BuyButton
               size="sm"
-              disabled={!hire.max.affordable}
-              onClick={() => act({ type: "hire", lessonId: row.id, amount: "max" })}
-            >
-              Max ({formatNumber(hire.max.count)})
-            </Button>
-          </>
-        ) : (
-          <p className="text-xs text-muted">Solve {FIRST_LEVEL} exercises by hand before you can teach this lesson.</p>
-        )}
-      </div>
+              label={`Max (${formatNumber(hire.max.count)})`}
+              cost={null}
+              affordable={hire.max.affordable}
+              onBuy={() => act({ type: "hire", lessonId: row.id, amount: "max" })}
+            />
+          </div>
+        </>
+      ) : (
+        <p className="ig-inset mt-2 px-3 py-2 text-[15px] text-muted">
+          Solve {FIRST_LEVEL} exercises by hand before you can teach this lesson.
+        </p>
+      )}
 
       {coach.available ? (
-        <div className="mt-3 flex items-center justify-between gap-2 border-t border-line pt-3">
+        <div className="mt-2 flex items-center justify-between gap-2 border-t-[3px] border-ink/60 pt-2">
           {coach.owned ? (
             <Switch
               label="Coach"
@@ -161,15 +215,15 @@ function LessonCard({
               onChange={(v) => act({ type: "toggleCoach", lessonId: row.id, enabled: v })}
             />
           ) : (
-            <Button
+            <BuyButton
               size="sm"
-              disabled={!coach.affordable}
-              onClick={() => act({ type: "buyCoach", lessonId: row.id })}
-            >
-              Hire coach · {formatNumber(coach.cost)}
-            </Button>
+              label="Hire coach"
+              cost={coach.cost}
+              affordable={coach.affordable}
+              onBuy={() => act({ type: "buyCoach", lessonId: row.id })}
+            />
           )}
-          <span className="text-xs text-muted">
+          <span className="text-right text-[15px] text-muted">
             {coach.owned ? (coach.enabled ? "Hires students when affordable" : "Paused") : "Auto-hires students"}
           </span>
         </div>
@@ -178,24 +232,59 @@ function LessonCard({
   );
 }
 
-/** One card per lesson: mastery, students, hiring, coach, or the unlock. */
+/** Header: the whole academy at a glance, with the Academy Manager once hired. */
+function Summary({ state }: { state: GameState }) {
+  const manager = hasManager(state);
+  return (
+    <div className="ig-panel-wood mb-3 flex items-center gap-3 rounded-[6px] border-[3px] border-ink px-3 py-2">
+      <div className="min-w-0 flex-1">
+        <div className="ig-text-outline text-[17px] font-bold text-text">Your academy</div>
+        <div className="flex flex-wrap items-center gap-x-3 text-[15px] font-semibold text-text">
+          <span className="flex items-center gap-1">
+            <Icon name="student" scale={2} />
+            {formatNumber(totalStudents(state))} students
+          </span>
+          <span className="flex items-center gap-1">
+            <Icon name="insight" scale={2} />
+            {formatRate(totalProduction(state))}
+          </span>
+        </div>
+      </div>
+      {manager ? (
+        <div className="flex shrink-0 items-center gap-2" title="Academy Manager: buys upgrades and unlocks for you">
+          <span className="text-right text-[15px] leading-tight font-semibold text-text">
+            Manager
+            <br />
+            at work
+          </span>
+          <Character character="manager" mood="happy" scale={2} label="Academy Manager" />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** One card per lesson: mastery, the desk with its students, hiring, coach, or the unlock. */
 export function AcademyTab({ state, act, activeLesson, onSelectLesson }: AcademyTabProps) {
   const rows = academyRows(state);
   return (
-    <ul className="flex flex-col gap-3">
-      {rows.map((row) =>
-        row.status.unlocked ? (
-          <LessonCard
-            key={row.id}
-            row={row}
-            act={act}
-            active={row.id === activeLesson}
-            onSelectLesson={onSelectLesson}
-          />
-        ) : (
-          <LockedCard key={row.id} row={row} act={act} />
-        ),
-      )}
-    </ul>
+    <div>
+      <Summary state={state} />
+      <ul className="flex flex-col gap-3 pb-1">
+        {rows.map((row) =>
+          row.status.unlocked ? (
+            <LessonCard
+              key={row.id}
+              row={row}
+              act={act}
+              active={row.id === activeLesson}
+              onSelectLesson={onSelectLesson}
+            />
+          ) : (
+            <LockedCard key={row.id} row={row} act={act} />
+          ),
+        )}
+      </ul>
+    </div>
   );
 }

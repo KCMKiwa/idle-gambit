@@ -3,23 +3,23 @@
 import { memo, useEffect, useRef } from "react";
 import type { GameAction, Settings, Toast, ToastKind } from "@/lib/game";
 import { playSfx, type SfxName } from "@/lib/sfx";
-import { QUEEN, glyph } from "@/components/ui/glyph";
+import { Icon, type IconName } from "@/components/art";
 
 /** How long a toast stays on screen. */
 export const TOAST_MS = 4000;
 
-const SOUND: Partial<Record<ToastKind, SfxName>> = {
-  title: "title",
-  achievement: "achievement",
-  promotion: "promote",
-  victory: "title",
-};
+/**
+ * Sound per toast kind when it appears. Titles, achievements, Promotion and victory are played by
+ * the ceremony layer (src/components/scene/), so they stay silent here; a new kind can add one.
+ */
+const TOAST_SOUNDS: Partial<Record<ToastKind, SfxName>> = {};
 
-const STYLE: Record<ToastKind, { label: string; icon: string; className: string }> = {
-  title: { label: "Title", icon: glyph("♚"), className: "border-brass bg-raised" },
-  achievement: { label: "Achievement", icon: glyph("♝"), className: "border-line bg-raised" },
-  promotion: { label: "Promotion", icon: QUEEN, className: "border-brass bg-raised" },
-  victory: { label: "Victory", icon: glyph("♚"), className: "border-brass bg-raised" },
+/** Label, icon, the icon tile's colour and the text colour of each kind. */
+const STYLE: Record<ToastKind, { label: string; icon: IconName; tile: string; text: string }> = {
+  title: { label: "Title", icon: "trophy", tile: "bg-brass", text: "text-brass" },
+  achievement: { label: "Achievement", icon: "star", tile: "bg-info", text: "text-text" },
+  promotion: { label: "Promotion", icon: "crown", tile: "bg-crown", text: "text-crown" },
+  victory: { label: "Victory", icon: "trophy", tile: "bg-brass", text: "text-brass" },
 };
 
 export interface ToastsProps {
@@ -44,7 +44,7 @@ function splitToasts(toasts: Toast[]): { victories: Toast[]; visible: Toast[] } 
 
 /**
  * Stack of `state.toasts`, oldest on top, newest at the bottom. At most three are shown; the rest
- * queue and appear as earlier ones go. Each toast plays its sound when it appears, stays 4 s and
+ * queue and appear as earlier ones go. Each toast plays its sound (if any) when it appears, stays 4 s and
  * is then dismissed through the reducer. Victory toasts are not shown: they open the victory modal.
  */
 export const Toasts = memo(function Toasts({ toasts, settings, dispatch, onVictory }: ToastsProps) {
@@ -73,7 +73,7 @@ export const Toasts = memo(function Toasts({ toasts, settings, dispatch, onVicto
     for (const t of [...victories, ...visible]) {
       if (!seen.current.has(t.id)) {
         seen.current.add(t.id);
-        const sound = SOUND[t.kind];
+        const sound = TOAST_SOUNDS[t.kind];
         if (sound) playSfx(sound, settingsRef.current);
         if (t.kind === "victory") onVictoryRef.current();
       }
@@ -93,7 +93,7 @@ export const Toasts = memo(function Toasts({ toasts, settings, dispatch, onVicto
   return (
     <div
       aria-live="polite"
-      className="pointer-events-none fixed inset-x-3 bottom-3 z-40 flex flex-col gap-2 lg:inset-x-auto lg:right-4 lg:bottom-4 lg:w-80"
+      className="pointer-events-none fixed inset-x-3 bottom-3 z-40 flex flex-col gap-3 lg:inset-x-auto lg:right-4 lg:bottom-4 lg:w-[360px]"
     >
       {visible.map((t) => {
         const style = STYLE[t.kind];
@@ -101,15 +101,18 @@ export const Toasts = memo(function Toasts({ toasts, settings, dispatch, onVicto
           <div
             key={t.id}
             data-kind={t.kind}
-            className={`pointer-events-auto flex transition-[opacity,translate] duration-150 ease-out starting:translate-y-1 starting:opacity-0 items-start gap-3 rounded-[10px] border px-4 py-3 ${style.className}`}
+            className="ig-panel ig-panel-raised ig-toast-in pointer-events-auto flex items-center gap-3 p-2 pr-4"
           >
-            <span aria-hidden="true" className="font-chess text-2xl leading-none text-brass">
-              {style.icon}
+            <span aria-hidden="true" className={`ig-tile h-14 w-14 ${style.tile}`}>
+              <Icon name={style.icon} scale={3} />
             </span>
-            <div className="min-w-0">
-              <div className="text-[11px] font-medium tracking-wider text-muted uppercase">{style.label}</div>
-              <div className={`text-sm font-semibold ${t.kind === "achievement" ? "text-text" : "text-brass"}`}>{t.text}</div>
-              {t.detail ? <div className="text-xs text-muted">{t.detail}</div> : null}
+            <div className="min-w-0 py-0.5">
+              {/* The kind as a label, unless the text already starts with it ("Achievement: ..."). */}
+              {t.text.toLowerCase().startsWith(style.label.toLowerCase()) ? null : (
+                <div className="text-[15px] leading-tight font-semibold tracking-wider text-muted uppercase">{style.label}</div>
+              )}
+              <div className={`text-[17px] leading-tight font-bold ${style.text}`}>{t.text}</div>
+              {t.detail ? <div className="text-[15px] leading-tight text-muted">{t.detail}</div> : null}
             </div>
           </div>
         );

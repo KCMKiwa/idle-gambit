@@ -1,15 +1,19 @@
 // Small view helpers shared by the training board and the match (no game maths).
-import { applyMove, legalMovesFrom, type Move, type Position } from "@/lib/chess";
-import { legalTargets, type Exercise } from "@/lib/puzzles";
+import { applyMove, legalMovesFrom, type Move, type PieceType, type Position } from "@/lib/chess";
+import type { LessonId } from "@/lib/lessonIds";
+import { LESSONS, legalTargets, type Exercise } from "@/lib/puzzles";
 import type { BoardMove, BoardRing, RingTone } from "./Board";
+import { describeMove, type BoardMotion } from "./motion";
 
-/** Delay before the next exercise after a correct answer (training). */
+/** Delay before the next exercise after a correct answer (training); a click or key skips it. */
 export const NEXT_EXERCISE_MS = 900;
+/** Clicks this soon after an answer are the second half of a double click, not a "skip". */
+export const SKIP_GUARD_MS = 150;
 /** Delay before the next question after a correct answer (match). */
 export const NEXT_QUESTION_MS = 1200;
 /**
- * How long the floating "+reward" stays in the DOM: the length of the `ig-float-up` animation in
- * globals.css. Removed by timer so it never lingers when the animation does not run.
+ * How long the small "+reward" of an Analysis Engine solve stays in the DOM: the length of the
+ * `ig-float-up` animation in globals.css. Removed by timer so it never lingers.
  */
 export const FLOAT_MS = 900;
 
@@ -46,15 +50,22 @@ export interface Reveal {
   ring: BoardRing;
   /** Other squares the moved piece could have gone to. */
   dots: readonly number[];
+  /** The move for the board to animate (what it captures, whether it checks, ...). */
+  motion: BoardMotion | null;
 }
 
-/** The board after `move`: last-move tint, a ring on the target and the piece's other targets. */
-export function revealMove(ex: Exercise, move: Move, tone: RingTone, withDots: boolean): Reveal {
+/**
+ * The board after `move`: last-move tint, a ring on the target, the piece's other targets and
+ * the animation of the move. `motionId` must differ from the previous reveal's.
+ */
+export function revealMove(ex: Exercise, move: Move, tone: RingTone, withDots: boolean, motionId = 1): Reveal {
+  const event = describeMove(ex.position, move, ex.markers);
   return {
-    position: applyMove(ex.position, move),
+    position: event ? event.after : applyMove(ex.position, move),
     lastMove: { from: move.from, to: move.to },
     ring: { square: move.to, tone },
     dots: withDots ? legalTargets(ex, move.from).filter((t) => t !== move.to) : NO_SQUARES,
+    motion: event ? { id: motionId, event } : null,
   };
 }
 
@@ -62,4 +73,11 @@ export function revealMove(ex: Exercise, move: Move, tone: RingTone, withDots: b
 export function isTypingTarget(target: EventTarget | null): boolean {
   if (!target || !(target instanceof HTMLElement)) return false;
   return target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName);
+}
+
+const GLYPH_PIECES: Readonly<Record<string, PieceType>> = { "♚": "k", "♛": "q", "♜": "r", "♝": "b", "♞": "n", "♟": "p" };
+
+/** The piece sprite that stands for a lesson: its icon glyph as a piece type (pawn as fallback). */
+export function lessonPieceType(id: LessonId): PieceType {
+  return GLYPH_PIECES[LESSONS[id].icon] ?? "p";
 }

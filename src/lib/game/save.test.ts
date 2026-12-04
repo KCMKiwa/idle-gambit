@@ -236,6 +236,27 @@ describe("sanitizeState", () => {
     expect(numbers.every((n) => Number.isFinite(Number(n)) && Number(n) >= 0)).toBe(true);
   });
 
+  it("loads an older save without the Blitz and Golden Knight fields", () => {
+    const old = JSON.parse(serialize(played()));
+    delete old.blitzUntil;
+    delete old.stats.goldenKnights;
+    const s = sanitizeState(old, NOW)!;
+    expect(s.blitzUntil).toBe(0);
+    expect(s.stats.goldenKnights).toBe(0);
+    expect(s.stats.manualSolves).toBe(12);
+  });
+
+  it("keeps a running Blitz, drops an ended one and never holds more than one full Blitz", () => {
+    const at = (blitzUntil: unknown, goldenKnights: unknown = 3) =>
+      sanitizeState({ ...JSON.parse(serialize(played())), blitzUntil, stats: { goldenKnights } }, NOW)!;
+    expect(at(NOW + 10_000).blitzUntil).toBe(NOW + 10_000);
+    expect(at(NOW + 10_000).stats.goldenKnights).toBe(3);
+    expect(at(NOW - 1).blitzUntil).toBe(0);
+    expect(at(NOW + 1e12).blitzUntil).toBe(NOW + 30_000);
+    expect(at("soon", -4).blitzUntil).toBe(0);
+    expect(at(Infinity, 2.7).stats.goldenKnights).toBe(2);
+  });
+
   it("rejects non-saves", () => {
     expect(sanitizeState(null, NOW)).toBeNull();
     expect(sanitizeState("x", NOW)).toBeNull();

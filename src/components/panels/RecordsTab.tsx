@@ -9,6 +9,7 @@ import {
   multiplierBreakdown,
   type GameState,
 } from "@/lib/game";
+import { Icon, type IconName } from "@/components/art";
 
 export interface RecordsTabProps {
   state: GameState;
@@ -16,11 +17,16 @@ export interface RecordsTabProps {
 
 const ACHIEVEMENT_PERCENT = Math.round(ACHIEVEMENT_BONUS * 100);
 
-function Heading({ children }: { children: string }) {
-  return <h2 className="mb-2 font-serif text-base text-text">{children}</h2>;
+function Heading({ icon, children }: { icon: IconName; children: string }) {
+  return (
+    <h2 className="flex items-center gap-2 text-[20px]">
+      <Icon name={icon} scale={2} />
+      <span className="ig-heading">{children}</span>
+    </h2>
+  );
 }
 
-/** Stats, the multiplier breakdown and achievements. */
+/** Stats, the multiplier breakdown and the medal wall of achievements. */
 export function RecordsTab({ state }: RecordsTabProps) {
   const s = state.stats;
   const stats: [string, string][] = [
@@ -53,47 +59,57 @@ export function RecordsTab({ state }: RecordsTabProps) {
   const earned = achievements.filter((a) => a.unlocked).length;
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-5 pb-1">
       <section aria-label="Stats">
-        <Heading>Stats</Heading>
-        <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <Heading icon="hourglass">Stats</Heading>
+        <dl className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
           {stats.map(([label, value]) => (
-            <div key={label} className="rounded-[8px] border border-line bg-raised px-3 py-2">
-              <dt className="truncate text-[11px] tracking-wider text-muted uppercase">{label}</dt>
-              <dd className="text-base font-semibold text-text">{value}</dd>
+            <div key={label} className="ig-inset px-2.5 py-1.5">
+              <dt className="truncate text-[15px] leading-tight text-muted">{label}</dt>
+              <dd className="mt-0.5 text-[20px] leading-tight font-bold text-text tabular-nums">{value}</dd>
             </div>
           ))}
         </dl>
       </section>
 
       <section aria-label="Multipliers">
-        <Heading>Multipliers</Heading>
-        <dl className="divide-y divide-line rounded-[8px] border border-line">
-          {multipliers.map(([label, value]) => (
-            <div key={label} className="flex items-center justify-between gap-3 px-3 py-1.5 text-sm">
+        <Heading icon="insight">Multipliers</Heading>
+        <dl className="ig-inset mt-2 px-3 py-1">
+          {multipliers.map(([label, value], i) => (
+            <div
+              key={label}
+              className={`flex items-center justify-between gap-3 py-1 text-[15px] ${i > 0 ? "border-t-2 border-raised" : ""}`}
+            >
               <dt className="text-muted">{label}</dt>
-              <dd className="font-semibold text-text">{value}</dd>
+              <dd className="font-bold text-brass tabular-nums">{value}</dd>
             </div>
           ))}
         </dl>
       </section>
 
       <section aria-label="Achievements">
-        <div className="mb-2 flex items-baseline justify-between">
-          <Heading>Achievements</Heading>
-          <span className="text-sm text-muted">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+          <Heading icon="trophy">Achievements</Heading>
+          <span className="text-[15px] text-muted">
             {earned} / {achievements.length} · +{ACHIEVEMENT_PERCENT} % production each
           </span>
         </div>
-        <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <ul className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
           {achievements.map(({ def, unlocked }) => (
             <li
               key={def.id}
               data-earned={unlocked}
-              className={`rounded-[8px] border px-3 py-2 ${unlocked ? "border-brass/50 bg-raised" : "border-line opacity-50"}`}
+              className={`ig-card flex items-start gap-3 p-2.5 ${unlocked ? "" : "bg-panel!"}`}
             >
-              <div className={`text-sm font-semibold ${unlocked ? "text-brass" : "text-muted"}`}>{def.name}</div>
-              <div className="text-xs text-muted">{def.description}</div>
+              <span aria-hidden="true" className={`ig-medal ${unlocked ? "" : "ig-medal-locked"}`}>
+                <Icon name={unlocked ? "star" : "lock"} scale={2} className={unlocked ? "" : "opacity-70"} />
+              </span>
+              <div className={`min-w-0 ${unlocked ? "" : "opacity-60"}`}>
+                <div className={`text-[17px] leading-tight font-bold ${unlocked ? "text-brass" : "text-muted"}`}>
+                  {def.name}
+                </div>
+                <div className="text-[15px] leading-snug text-muted">{def.description}</div>
+              </div>
             </li>
           ))}
         </ul>
