@@ -260,34 +260,33 @@ export function EndgameTrainer({ state, dispatch, paused, rng, generate = genera
       </div>
 
       <div className="ig-tr-info contents lg:flex lg:shrink-0 lg:flex-col lg:gap-2.5 lg:overflow-y-auto">
-        <div className="order-1 flex flex-col gap-2 lg:order-none">
+        <div className="flex flex-col gap-2">
           <div className="flex items-baseline justify-between gap-2">
             <span className="text-[17px] font-semibold text-text">{setup.name}</span>
             <span className="text-[17px] font-semibold text-brass tabular-nums" data-testid="move-counter" aria-label={`Move ${whiteMoves} of ${setup.moveLimit}`}>
               {whiteMoves} / {setup.moveLimit}
             </span>
           </div>
+          <div className="grid grid-cols-2 gap-2">
+            {failed ? (
+              <Button size="sm" variant="primary" onClick={() => start(setup.kind)}>
+                Try again
+              </Button>
+            ) : (
+              <span />
+            )}
+            <Button size="sm" variant={outcome === "won" ? "primary" : "secondary"} onClick={backToCards}>
+              {outcome === "won" ? "Continue" : "All endgames"}
+            </Button>
+          </div>
+        </div>
+
+        <div className="order-3 flex flex-col gap-2 lg:order-none">
+          <Coach feedback={feedback} tip={CHAPTERS.endgames.tip} beat={`${play.serial}-${whiteMoves}-${outcome}`} compact />
           <p className="ig-inset px-3 py-2 text-[15px] leading-snug text-text" data-testid="method">
             <span className="font-semibold text-brass">Method: </span>
             {setup.method}
           </p>
-        </div>
-
-        <div className="order-3 lg:order-none">
-          <Coach feedback={feedback} tip={CHAPTERS.endgames.tip} beat={`${play.serial}-${whiteMoves}-${outcome}`} />
-        </div>
-
-        <div className="order-4 grid grid-cols-2 gap-2 pb-1 lg:order-none lg:mt-auto">
-          {failed ? (
-            <Button size="sm" variant="primary" onClick={() => start(setup.kind)}>
-              Try again
-            </Button>
-          ) : (
-            <span />
-          )}
-          <Button size="sm" variant={outcome === "won" ? "primary" : "secondary"} onClick={backToCards}>
-            {outcome === "won" ? "Continue" : "All endgames"}
-          </Button>
         </div>
       </div>
     </div>

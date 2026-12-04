@@ -48,7 +48,7 @@ export function ChapterIntro({ chapterId, startLabel, onStart }: ChapterIntroPro
         </span>
       </p>
       <div className="flex justify-end">
-        <Button variant="primary" onClick={onStart} autoFocus>
+        <Button variant="primary" onClick={onStart}>
           {startLabel}
         </Button>
       </div>

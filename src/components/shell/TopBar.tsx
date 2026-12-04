@@ -62,7 +62,7 @@ function MissionBlock({ mission, onOpenRoad }: { mission: MissionStatus; onOpenR
       aria-label={`Checkmates ${formatCheckmates(mission.checkmates)} of ${formatCheckmates(mission.target)}: open the Road to 1000`}
       title="The mission: 100,000 checkmates (R: Road to 1000)"
       onClick={onOpenRoad}
-      className="ig-inset flex w-[232px] min-w-0 shrink-0 cursor-pointer items-center gap-2 py-1 pr-2.5 pl-1.5 text-left hover:bg-raised"
+      className="ig-inset flex w-[264px] min-w-0 shrink-0 cursor-pointer items-center gap-2 py-1 pr-2.5 pl-1.5 text-left hover:bg-raised"
     >
       <PieceSprite type="k" color="b" scale={2} className="shrink-0" />
       <span className="flex min-w-0 flex-1 flex-col">
@@ -147,7 +147,7 @@ export const TopBar = memo(function TopBar(props: TopBarProps) {
               ? `Beat ${eloCap.rivalName} to pass ${eloCap.cap}`
               : nextRivalName !== null && nextRivalElo !== null
                 ? `Next: ${nextRivalName} at ${nextRivalElo}`
-                : "Every rival beaten: you are the Club Champion"}
+                : "Every rival beaten"}
           </span>
         </button>
 

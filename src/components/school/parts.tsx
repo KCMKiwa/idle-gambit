@@ -87,12 +87,10 @@ export const Coach = memo(function Coach({ feedback, tip, beat, compact = false 
   const anim = feedback?.tone === "good" ? "ig-tr-coach-yes" : feedback?.tone === "bad" ? "ig-tr-coach-no" : "";
   return (
     <div className="flex flex-col gap-3">
-      <span
-        key={`${beat}-${feedback?.tone ?? "idle"}`}
-        className={`ig-tr-anim ig-tr-coach self-end ${anim} ${compact ? "hidden min-[1440px]:block" : ""}`}
-        aria-hidden="true"
-      >
-        <Character character="coach" mood={mood} scale={2} />
+      <span className={`self-end ${compact ? "hidden min-[1440px]:block" : "block"}`} aria-hidden="true">
+        <span key={`${beat}-${feedback?.tone ?? "idle"}`} className={`ig-tr-anim ig-tr-coach ${anim}`}>
+          <Character character="coach" mood={mood} scale={2} />
+        </span>
       </span>
       <div className="ig-tr-bubble">
         <p aria-live="polite" className={`ig-tr-feedback ${feedback ? TEXT_TONE[feedback.tone] : ""}`} data-testid="school-feedback">

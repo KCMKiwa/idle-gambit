@@ -343,6 +343,9 @@ export function LineTrainer({ openingId, state, dispatch, paused, learned, onLea
           <div className="flex flex-wrap items-center gap-2">
             <Chip tone={mode === "learn" ? "info" : "brass"}>{mode === "learn" ? "Learn" : "Recall"}</Chip>
             <span className="text-[15px] text-muted">You play {opening.playerColor === "w" ? "White" : "Black"}</span>
+            <Button size="sm" className="ml-auto" onClick={showAgain} disabled={paused}>
+              Show me again
+            </Button>
           </div>
           <p className="ig-tr-prompt" data-testid="prompt">
             {prompt}
@@ -394,7 +397,7 @@ export function LineTrainer({ openingId, state, dispatch, paused, learned, onLea
             })}
           </ol>
 
-          <Coach feedback={session.feedback} tip={CHAPTERS[openingId].tip} beat={`${session.serial}-${run.ply}-${shake}`} />
+          <Coach feedback={session.feedback} tip={CHAPTERS[openingId].tip} beat={`${session.serial}-${run.ply}-${shake}`} compact />
         </div>
 
         <div className="order-4 flex flex-col gap-2 pb-1 lg:order-none lg:mt-auto">
@@ -402,9 +405,6 @@ export function LineTrainer({ openingId, state, dispatch, paused, learned, onLea
             <Icon name="insight" scale={2} />
             <span data-testid="round-reward">+{formatNumber(roundReward)} Insight per clean round</span>
           </span>
-          <Button size="sm" onClick={showAgain} disabled={paused}>
-            Show me again
-          </Button>
         </div>
       </div>
     </div>

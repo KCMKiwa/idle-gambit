@@ -25,8 +25,11 @@ const UPPER = 3;
 /** Sentinel for `prepare`: the node needs its move loop. */
 const SEARCH_ON = 99999;
 
-/** Default node budget of a search: about 0.3 s here, about 1 s in a slower browser. */
-export const DEFAULT_NODES = 150_000;
+/**
+ * Default node budget of a search (the hint): about 335k nodes/s were measured on the dev machine,
+ * so 0.2 to 0.4 s there and about one second in a browser three times slower.
+ */
+export const DEFAULT_NODES = 100_000;
 
 export interface SearchOptions {
   /** Deepest iteration in plies (extensions come on top). Default: until the node budget is used. */

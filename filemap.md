@@ -124,14 +124,35 @@
     - `CeremonyLayer.tsx` — detects new toasts during render, plays one ceremony at a time (sounds, FX, timer), click / any key skips; off on the title screen; `hold` queues without playing (while a match is open), `whenIdle` shows content only when nothing plays or waits (the victory modal)
     - `CeremonyTitle.tsx` (title won, World Champion), `CeremonyAchievement.tsx` (medal), `CeremonyPromotion.tsx` (pawn marches up a file and is crowned)
     - `scene.test.tsx` — route, schedule, pause, click, reduced motion, chip, queue, layer
+  - `intro/` — the introduction (SPEC §12.5, §12.6); CSS in the "intro" block at the end of `globals.css` (`ig-intro-*`, `ig-tut-*`)
+    - `anchors.ts` — `TUTORIAL_ANCHOR` names and `anchorSelector` (the `data-tutorial` contract)
+    - `IntroOverlay.tsx` — full-screen intro: coach left, four pages, dots, Back / Next / Skip, keyboard (arrows, Enter, Esc, focus trap); dispatches `introSeen` and `introCheckmate` once, nothing when reopened
+    - `IntroPages.tsx` — the pages: welcome with the Elo ladder (`RIVALS`), the loop tiles, the mission, the guided mate board (`MATE_NUDGE`, `pageMood`)
+    - `introMate.ts` — the fixed back-rank mate in one (Ra1-a8) for the intro board
+    - `TutorialCoach.tsx` — the coach bubble (step counter, text, Skip tutorial, Got it, Show me the road) and the pulsing brass ring around the step's anchor
+    - `coachSteps.ts` — `coachLine`: anchors, text, "where to go" line and buttons per tutorial step
+    - `useAnchor.ts` — `useAnchor`: the anchor's on-screen rect through `useSyncExternalStore` (resize, scroll, DOM changes, ResizeObserver, `ANCHOR_POLL_MS` poll)
+    - `placement.ts` — `placeBubble`: lower left unless that covers the anchor, then the first free spot beside it
+    - tests: `IntroOverlay.test.tsx`, `TutorialCoach.test.tsx` (also `placeBubble`), `introMate.test.ts` (mate in one, unique)
+  - `school/` — the Master Class screen (SPEC §12.3, §12.7); no CSS of its own (training `ig-tr-*` classes and utilities)
+    - `MasterClass.tsx` — centre stage in "Master Class" mode: chapter list ↔ open chapter, session memory (chapters seen, lines learned), seeded RNG (clock read on the first chapter opened), `Esc` back to the list (capture phase, so the game's pause menu does not open)
+    - `ChapterList.tsx` — eight chapter cards: icon piece, name, summary, stars, progress to the next star, kind label, lock with requirement
+    - `ChapterView.tsx` — header (back, name, stars, progress, Rules), the lesson card on the first visit / with no progress, then the trainer of the chapter's kind (kept mounted while the card is reopened)
+    - `ChapterIntro.tsx` — the chapter's lesson card inline: summary, demo board with highlights, rules, tip, `Start`
+    - `DrillTrainer.tsx` — drills (safety, tactics, mates, principles): prompt, board, answer clock and speed meter, two-step hint, `chapterSolve` (grade / hinted / `mates: 2`) or `chapterMistake`, mate-in-two reply, reward coins, next drill after `NEXT_EXERCISE_MS`; `H` key
+    - `LineTrainer.tsx` — opening lines: learn (move pulsed with its idea) / recall (wrong move: `chapterMistake`, line restarts), automatic opponent replies with notes, ticks per line, SAN move list, `chapterRound` on a clean round, `Show me again`
+    - `EndgameTrainer.tsx` — three endgame cards with ticks, method text, move counter, `defendEndgame` reply after `DEFEND_MS` (held while paused), `endgameOutcome` after every move, failure sentences (`failureText`), `chapterRound` when all three are won
+    - `parts.tsx` — `Stars`, `starProgress`, `kindLabel`, `isOpeningChapter`, `Coach` (character + speech bubble), `payout` / `celebrateRound` effects
+    - `view.ts` — board view after a move (`moveView`), selection helpers, SAN, reply / defend / next-line delays
+    - tests: `MasterClass.test.tsx` (list, locks, stars, card, Esc), `DrillTrainer.test.tsx`, `LineTrainer.test.tsx`, `EndgameTrainer.test.tsx`
   - `ui/` — `Button` (variants incl. good/info/crown/wood, sizes sm/md/lg, optional icon), `Modal` (pop-in, tone, icon), `Switch`, `ProgressBar` (colour, segments), `Chip` (tones, icon), `BuyButton` (icon + cost, coin/sparkle burst), `lessonPiece.ts` (lesson icon → piece sprite), `glyph.ts` (U+FE0E chess glyphs); `ui.test.tsx`
   - `training/` — the animated board, the training panel, the lesson card and the rival duel (SPEC §9a); CSS in the "training" block of `globals.css`
     - `Board.tsx` — memoised pixel board (White at the bottom): wooden frame with coordinates, piece sprites on ground shadows, ★ sprites, CSS move animation keyed by `motion.id` (slide, knight hop, capture ghost, castling, en passant, promotion, check flash, toppled king, fork lines); accessible button grid with arrow keys, read-only diagram mode; `squarePoint`, `boardEdgePoint`, `boardSpriteScale` for effects
     - `motion.ts` — `describeMove` (what a move does, from the rules engine: capture, castle, promotion, check, mate, fork, ★), `moveStamps`, `LAND_MS`
     - `moveShow.ts` — `showMove`: particles, stamps and sounds in time with the move (full and light form, reduced motion), `stampSpot` (stamps land on the rim far from the action)
     - `beats.ts` — `useBeats` / `createBeats`: timed effect beats; `skip()` still runs the kept ones (rewards)
-    - `TrainingPanel.tsx` — lesson strip, prompt, speed meter and answer clock (speed grade in the `solve` dispatch), board, coach bubble with feedback, combo flame, mastery, Hint/Notes, coins to the Insight counter, skip-ahead, light Analysis Engine demo
-    - `LessonCard.tsx` — lesson intro / notes modal (summary, demo diagram, rules, tip)
+    - `TrainingPanel.tsx` — lesson strip, prompt, speed meter and answer clock (speed grade in the `solve` dispatch), board, coach bubble with feedback, combo flame, mastery, Hint/Notes, coins to the Insight counter, skip-ahead, light Analysis Engine demo, learning mode (free legal squares at mastery 0 of a movement lesson, with its chip), `data-tutorial` board anchor
+    - `LessonCard.tsx` — lesson intro / notes modal (summary, demo diagram, rules, tip); its Start button is the `lessonStart` tutorial anchor
     - `MatchModal.tsx` — rival match as a duel: face-off intro, rival with speech bubble, hearts, fuse timer, round pips, win/loss screens (dispatches `matchResult` once)
     - `duel.ts` — the player's king character and the rival's lines per situation (`duelLine`)
     - `exercise.ts` — view helpers (auto-select, post-move reveal with its motion, delays, `FLOAT_MS`, `lessonPieceType`)
