@@ -5,7 +5,7 @@ is already in place. Status is updated as tasks are accepted.
 
 | # | Task | Tier | After | Status |
 | --- | --- | --- | --- | --- |
-| 1 | Chess engine and exercises | careful | – | open |
+| 1 | Chess engine and exercises | careful | – | done |
 | 2 | Game economy and saves | careful | – | open |
 | 3 | Game shell UI | careful | 2 | open |
 | 4 | Training board and matches | careful | 1, 3 | open |

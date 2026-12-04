@@ -7,8 +7,23 @@
 - `src/app/globals.css` — Tailwind import, theme variables, shared animations
 - `src/lib/site.ts` — project name and description
 - `src/lib/lessonIds.ts` — the 13 lesson ids; shared contract, change only with the spec
-- `src/lib/chess/` — chess rules engine (position, FEN, moves, check, mate)
-- `src/lib/puzzles/` — RNG, lesson content, exercise generators, answer checking
+- `src/lib/chess/` — chess rules engine (position, FEN, moves, check, mate); public API in `index.ts`
+  - `types.ts` — Color, Piece, Position, Move, CastlingRights
+  - `squares.ts` — square helpers (a1 = 0), names, shared piece objects
+  - `fen.ts` — `parseFen` / `toFen`, `START_FEN`
+  - `moves.ts` — attacks, pseudo-legal/legal move generation, `applyMove`, check/mate/stalemate, castling problems, perft
+  - `chess.test.ts` — perft counts, castling, en passant, promotion, mate/stalemate, kingless positions
+- `src/lib/puzzles/` — RNG, lesson content, exercise generators, answer checking; public API in `index.ts`
+  - `types.ts` — `Exercise` (UI contract), `LessonContent`, `AnswerResult`, `SpecialKind`
+  - `rng.ts` — `mulberry32` and helpers (`randInt`, `pick`, `shuffle`, `chance`)
+  - `lessons.ts` — `LESSONS`: name, icon, summary, rules, demo diagram, tip per lesson
+  - `build.ts` — shared generator helpers: board building, position sanity, accepted moves, piece values
+  - `generators/movement.ts` — pawn, rook, bishop, knight, queen (lone piece, ★ markers) and king
+  - `generators/tactics.ts` — capture, check, escape (incl. `escapeWay`), values
+  - `generators/mate.ts` — checkmate in one; `generators/special.ts` — castling, en passant, promotion; `generators/fork.ts` — knight forks
+  - `generate.ts` — `generateExercise` (bounded retries), hand-written fallbacks, `isValidExercise`
+  - `answer.ts` — `checkAnswer` with mistake-specific messages, `legalTargets`
+  - `generate.test.ts` — per-lesson invariants over 300 seeds, determinism, fallbacks, variety
 - `src/lib/game/` — economy: state, constants, reducer, selectors, save, achievements, formatting
 - `src/lib/sfx.ts` — WebAudio sound effects
 - `src/components/` — React UI (`Game.tsx` is the client root)
