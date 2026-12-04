@@ -254,6 +254,165 @@ describe("Board", () => {
   });
 });
 
+describe("Board turned round (orientation black)", () => {
+  const vars = (el: Element) => [
+    (el as HTMLElement).style.getPropertyValue("--f"),
+    (el as HTMLElement).style.getPropertyValue("--r"),
+  ];
+
+  it("orders the buttons from h1 (top left) to a8 (bottom right)", () => {
+    render(<Board position={pos} orientation="black" onSquareClick={() => {}} />);
+    const names = screen.getAllByRole("button").map((b) => b.getAttribute("aria-label"));
+    expect(names).toHaveLength(64);
+    expect(names[0]).toBe("empty h1");
+    expect(names[1]).toBe("empty g1");
+    expect(names[5]).toBe("white bishop on c1");
+    expect(names[8]).toBe("empty h2");
+    expect(names[59]).toBe("black king on e8");
+    expect(names[63]).toBe("empty a8");
+  });
+
+  it("keeps the default order a8 to h1 for White", () => {
+    render(<Board position={pos} onSquareClick={() => {}} />);
+    const names = screen.getAllByRole("button").map((b) => b.getAttribute("aria-label"));
+    expect(names[0]).toBe("empty a8");
+    expect(names[63]).toBe("empty h1");
+  });
+
+  it("reverses the coordinates on the frame", () => {
+    const { container } = render(<Board position={pos} orientation="black" onSquareClick={() => {}} />);
+    const ranks = [...container.querySelectorAll(".ig-board-rank")];
+    const files = [...container.querySelectorAll(".ig-board-file")];
+    // Top to bottom 1..8, left to right h..a.
+    const byPos = (nodes: Element[], v: string) =>
+      [...nodes]
+        .sort((a, b) => Number((a as HTMLElement).style.getPropertyValue(v)) - Number((b as HTMLElement).style.getPropertyValue(v)))
+        .map((n) => n.textContent);
+    expect(byPos(ranks, "--r")).toEqual(["1", "2", "3", "4", "5", "6", "7", "8"]);
+    expect(byPos(files, "--f")).toEqual(["h", "g", "f", "e", "d", "c", "b", "a"]);
+    expect(files.map((n) => n.textContent)).toEqual(["h", "g", "f", "e", "d", "c", "b", "a"]);
+  });
+
+  it("draws pieces, markers, dots, the selection and rings on the mirrored cells", () => {
+    const { container } = render(
+      <Board
+        position={pos}
+        orientation="black"
+        markers={[sq("e4")]}
+        dots={[sq("d2")]}
+        selected={sq("c1")}
+        lastMove={{ from: sq("a1"), to: sq("h8") }}
+        ring={{ square: sq("b7"), tone: "bad" }}
+        pulse={sq("g3")}
+        highlights={[sq("a8")]}
+        onSquareClick={() => {}}
+      />,
+    );
+    // c1 is drawn in column 5 of the top row; e8 in column 3 of the bottom row.
+    expect(vars(piece(container, "wb", "c1")!)).toEqual(["5", "0"]);
+    expect(vars(piece(container, "bk", "e8")!)).toEqual(["3", "7"]);
+    expect(vars(screen.getByTestId("marker"))).toEqual(["3", "3"]);
+    expect(vars(screen.getByTestId("dot"))).toEqual(["4", "1"]);
+    expect(vars(container.querySelector(".ig-bd-sq-selected")!)).toEqual(["5", "0"]);
+    expect([...container.querySelectorAll(".ig-bd-sq-moved")].map(vars)).toEqual([
+      ["7", "0"],
+      ["0", "7"],
+    ]);
+    expect(vars(screen.getByTestId("ring-bad"))).toEqual(["6", "6"]);
+    expect(vars(screen.getByTestId("hint-pulse"))).toEqual(["1", "2"]);
+    expect(vars(screen.getByTestId("highlight"))).toEqual(["7", "7"]);
+    // The labels do not change with the orientation.
+    expect(screen.getByRole("button", { name: "white bishop on c1, selected" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "empty e4, target" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "empty d2, legal move" })).toBeInTheDocument();
+  });
+
+  it("moves focus with the arrow keys in the direction seen on screen", () => {
+    render(<Board position={pos} orientation="black" onSquareClick={() => {}} />);
+    const e1 = screen.getByRole("button", { name: "white king on e1" });
+    e1.focus();
+    // e1 is on the top row: Up goes nowhere, Down goes to e2.
+    fireEvent.keyDown(e1, { key: "ArrowUp" });
+    expect(e1).toHaveFocus();
+    fireEvent.keyDown(e1, { key: "ArrowDown" });
+    expect(screen.getByRole("button", { name: "empty e2" })).toHaveFocus();
+    // Left on screen is towards the h-file.
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowLeft" });
+    expect(screen.getByRole("button", { name: "empty f2" })).toHaveFocus();
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowRight" });
+    expect(screen.getByRole("button", { name: "empty e2" })).toHaveFocus();
+    fireEvent.keyDown(document.activeElement!, { key: "Home" });
+    expect(screen.getByRole("button", { name: "empty h2" })).toHaveFocus();
+    fireEvent.keyDown(document.activeElement!, { key: "End" });
+    expect(screen.getByRole("button", { name: "empty a2" })).toHaveFocus();
+  });
+
+  it("slides the moved piece from its mirrored old square", () => {
+    const { position, motion } = played("4k3/8/8/8/8/8/8/2B1K3 w - - 0 1", "c1", "f4");
+    const { container } = render(<Board position={position} motion={motion} orientation="black" />);
+    const moved = piece(container, "wb", "f4") as HTMLElement;
+    expect(vars(moved)).toEqual(["2", "3"]);
+    // On screen c1 is three columns right of and three rows above f4.
+    expect(moved.style.getPropertyValue("--mx")).toBe("3");
+    expect(moved.style.getPropertyValue("--my")).toBe("-3");
+  });
+
+  it("mirrors castling, the promotion ghost, the check flash, the capture ghost and the topple", () => {
+    const castle = played("4k3/8/8/8/8/8/8/4K2R w K - 0 1", "e1", "g1");
+    const a = render(<Board position={castle.position} motion={castle.motion} orientation="black" />);
+    expect((piece(a.container, "wk", "g1") as HTMLElement).style.getPropertyValue("--mx")).toBe("2");
+    expect((piece(a.container, "wr", "f1") as HTMLElement).style.getPropertyValue("--mx")).toBe("-2");
+    a.unmount();
+
+    const promo = played("8/4P3/8/8/8/8/k7/4K3 w - - 0 1", "e7", "e8");
+    const b = render(<Board position={promo.position} motion={promo.motion} orientation="black" />);
+    expect(screen.getByTestId("ghost-pawn").style.getPropertyValue("--my")).toBe("-1");
+    expect(vars(screen.getByTestId("crown-drop"))).toEqual(["3", "7"]);
+    b.unmount();
+
+    const ep = played("4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1", "e5", "d6");
+    const c = render(<Board position={ep.position} motion={ep.motion} orientation="black" />);
+    expect(vars(screen.getByTestId("ghost-captured"))).toEqual(["4", "4"]);
+    c.unmount();
+
+    const check = played("4k3/8/8/8/8/8/8/R3K3 w - - 0 1", "a1", "a8");
+    const d = render(<Board position={check.position} motion={check.motion} orientation="black" />);
+    expect(vars(screen.getByTestId("check-flash"))).toEqual(["3", "7"]);
+    d.unmount();
+
+    // The king on g8 stands in column 1 when turned round: it falls to the right.
+    const mate = played("6k1/5ppp/8/8/8/8/8/R3K3 w - - 0 1", "a1", "a8");
+    const e = render(<Board position={mate.position} motion={mate.motion} orientation="black" />);
+    const king = piece(e.container, "bk", "g8");
+    expect(king).toHaveClass("ig-bd-topple");
+    expect(king).not.toHaveClass("ig-bd-topple-left");
+  });
+
+  it("draws the fork lines between the mirrored squares", () => {
+    const { position, motion } = played("r3k3/8/8/1N6/8/8/8/4K3 w - - 0 1", "b5", "c7");
+    render(<Board position={position} motion={motion} orientation="black" />);
+    const lines = [...screen.getByTestId("fork-lines").querySelectorAll("g > line:first-child")];
+    const ends = lines.map((l) => ["x1", "y1", "x2", "y2"].map((k) => l.getAttribute(k)));
+    // c7 → column 5.5, row 6.5; a8 → 7.5, 7.5; e8 → 3.5, 7.5.
+    expect(ends).toEqual(
+      expect.arrayContaining([
+        ["5.5", "6.5", "7.5", "7.5"],
+        ["5.5", "6.5", "3.5", "7.5"],
+      ]),
+    );
+  });
+
+  it("reports mirrored square centres to the effects layer", () => {
+    const { container } = render(<Board position={pos} orientation="black" onSquareClick={() => {}} />);
+    const field = container.querySelector("[data-board-field]") as HTMLElement;
+    field.getBoundingClientRect = () =>
+      ({ left: 100, top: 200, width: 400, height: 400, right: 500, bottom: 600, x: 100, y: 200, toJSON: () => ({}) }) as DOMRect;
+    expect(squarePoint(container, sq("a1"))).toEqual({ x: 475, y: 225 });
+    expect(squarePoint(container, sq("h8"))).toEqual({ x: 125, y: 575 });
+    expect(squarePoint(container, sq("c1"))).toEqual({ x: 375, y: 225 });
+  });
+});
+
 describe("board geometry helpers", () => {
   function fakeBoard(): HTMLElement {
     const root = document.createElement("div");

@@ -24,8 +24,16 @@ export interface BoardWobble {
   n: number;
 }
 
+/** Which side is at the bottom of the board. */
+export type BoardOrientation = "white" | "black";
+
 export interface BoardProps {
   position: Position;
+  /**
+   * The side at the bottom (default White). With "black" the board is turned round: h1 top left,
+   * a8 bottom right. Squares in every prop stay `0..63` with a1 = 0; only the drawing turns.
+   */
+  orientation?: BoardOrientation;
   /** ★ squares. */
   markers?: readonly number[];
   selected?: number | null;
@@ -60,8 +68,27 @@ export interface BoardProps {
 const EMPTY: readonly number[] = [];
 const SQUARES = Array.from({ length: 64 }, (_, i) => i);
 const EIGHT = Array.from({ length: 8 }, (_, i) => i);
-/** Visual order of the button grid: rank 8 at the top, a to h. */
-const GRID_ORDER = Array.from({ length: 64 }, (_, i) => (7 - Math.floor(i / 8)) * 8 + (i % 8));
+
+/** Column (0 = left) of a square as drawn. */
+function colOf(sq: number, black: boolean): number {
+  return black ? 7 - fileOf(sq) : fileOf(sq);
+}
+
+/** Row (0 = top) of a square as drawn. */
+function rowOf(sq: number, black: boolean): number {
+  return black ? rankOf(sq) : 7 - rankOf(sq);
+}
+
+/** The square drawn at `col`, `row` (0, 0 = top left). */
+function squareAtCell(col: number, row: number, black: boolean): number {
+  return black ? row * 8 + (7 - col) : (7 - row) * 8 + col;
+}
+
+/** Visual order of the button grid, top left to bottom right as drawn. */
+const GRID_ORDER = {
+  white: SQUARES.map((i) => squareAtCell(i % 8, Math.floor(i / 8), false)),
+  black: SQUARES.map((i) => squareAtCell(i % 8, Math.floor(i / 8), true)),
+} as const;
 
 /** Aria label of one square, e.g. "white bishop on c1" or "empty e4, target". */
 export function squareLabel(
@@ -84,7 +111,9 @@ export function squarePoint(root: Element | null | undefined, sq: number): FxXY 
   if (!field) return null;
   const rect = field.getBoundingClientRect();
   const cell = rect.width / 8;
-  return { x: rect.left + (fileOf(sq) + 0.5) * cell, y: rect.top + (7 - rankOf(sq) + 0.5) * cell };
+  // The board marks a turned-round field, so effects land on the square as drawn.
+  const black = field.getAttribute("data-orientation") === "black";
+  return { x: rect.left + (colOf(sq, black) + 0.5) * cell, y: rect.top + (rowOf(sq, black) + 0.5) * cell };
 }
 
 /**
@@ -111,22 +140,23 @@ export function boardSpriteScale(root: Element | null | undefined): number {
   return Math.max(1, Math.floor((field.getBoundingClientRect().width / 8 + 4) / 16));
 }
 
-function nextSquare(sq: number, key: string): number | null {
-  const f = sq & 7;
-  const r = sq >> 3;
+/** The square the key moves focus to, in the direction seen on screen. */
+function nextSquare(sq: number, key: string, black: boolean): number | null {
+  const c = colOf(sq, black);
+  const r = rowOf(sq, black);
   switch (key) {
     case "ArrowUp":
-      return r < 7 ? sq + 8 : null;
+      return r > 0 ? squareAtCell(c, r - 1, black) : null;
     case "ArrowDown":
-      return r > 0 ? sq - 8 : null;
+      return r < 7 ? squareAtCell(c, r + 1, black) : null;
     case "ArrowLeft":
-      return f > 0 ? sq - 1 : null;
+      return c > 0 ? squareAtCell(c - 1, r, black) : null;
     case "ArrowRight":
-      return f < 7 ? sq + 1 : null;
+      return c < 7 ? squareAtCell(c + 1, r, black) : null;
     case "Home":
-      return sq - f;
+      return squareAtCell(0, r, black);
     case "End":
-      return sq - f + 7;
+      return squareAtCell(7, r, black);
     default:
       return null;
   }
@@ -134,14 +164,14 @@ function nextSquare(sq: number, key: string): number | null {
 
 type Vars = CSSProperties & Record<`--${string}`, string | number>;
 
-/** Column and row of a square in the grid (White at the bottom), as CSS variables. */
-function cell(sq: number, extra?: Record<`--${string}`, string | number>): Vars {
-  return { "--f": fileOf(sq), "--r": 7 - rankOf(sq), ...extra };
+/** Column and row of a square in the grid as drawn, as CSS variables. */
+function cellAt(sq: number, black: boolean, extra?: Record<`--${string}`, string | number>): Vars {
+  return { "--f": colOf(sq, black), "--r": rowOf(sq, black), ...extra };
 }
 
-/** Where a piece that now stands on `to` came from, in squares (the start of its slide). */
-function slideFrom(from: number, to: number): Record<`--${string}`, number> {
-  return { "--mx": fileOf(from) - fileOf(to), "--my": rankOf(to) - rankOf(from) };
+/** Where a piece that now stands on `to` came from, in squares on screen (the start of its slide). */
+function slideFrom(from: number, to: number, black: boolean): Record<`--${string}`, number> {
+  return { "--mx": colOf(from, black) - colOf(to, black), "--my": rowOf(from, black) - rowOf(to, black) };
 }
 
 function PieceArt({ piece, bodyClass = "" }: { piece: Piece; bodyClass?: string }) {
@@ -157,6 +187,7 @@ function PieceArt({ piece, bodyClass = "" }: { piece: Piece; bodyClass?: string 
 
 function BoardImpl({
   position,
+  orientation = "white",
   markers = EMPTY,
   selected = null,
   lastMove = null,
@@ -175,9 +206,11 @@ function BoardImpl({
   const [focusSq, setFocusSq] = useState<number>(selected ?? 4);
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const interactive = !!onSquareClick;
+  const black = orientation === "black";
+  const cell = (sq: number, extra?: Record<`--${string}`, string | number>) => cellAt(sq, black, extra);
 
   const onKeyDown = (e: KeyboardEvent<HTMLButtonElement>, sq: number) => {
-    const next = nextSquare(sq, e.key);
+    const next = nextSquare(sq, e.key, black);
     if (next === null) return;
     e.preventDefault();
     setFocusSq(next);
@@ -202,18 +235,27 @@ function BoardImpl({
       <div className="ig-board-frame">
         <div aria-hidden="true">
           {EIGHT.map((r) => (
-            <span key={`r${r}`} className="ig-board-coord ig-board-rank" style={{ "--r": 7 - r } as Vars}>
+            <span key={`r${r}`} className="ig-board-coord ig-board-rank" style={{ "--r": black ? r : 7 - r } as Vars}>
               {r + 1}
             </span>
           ))}
-          {EIGHT.map((f) => (
-            <span key={`f${f}`} className="ig-board-coord ig-board-file" style={{ "--f": f } as Vars}>
-              {FILES[f]}
-            </span>
-          ))}
+          {EIGHT.map((col) => {
+            // Files in the order drawn, left to right: a..h for White, h..a for Black.
+            const f = black ? 7 - col : col;
+            return (
+              <span key={`f${f}`} className="ig-board-coord ig-board-file" style={{ "--f": col } as Vars}>
+                {FILES[f]}
+              </span>
+            );
+          })}
         </div>
 
-        <div className="ig-board-field" data-board-field aria-hidden={interactive ? undefined : true}>
+        <div
+          className="ig-board-field"
+          data-board-field
+          data-orientation={black ? "black" : undefined}
+          aria-hidden={interactive ? undefined : true}
+        >
           <div aria-hidden="true">
             {highlights.map((sq) => (
               <span key={`h${sq}`} className="ig-bd-cell ig-bd-sq-highlight" style={cell(sq)} data-testid="highlight" />
@@ -257,7 +299,7 @@ function BoardImpl({
                   <span
                     key={`p${sq}-m${mid}`}
                     className={`ig-bd-cell ig-bd-piece ${moveClass}`}
-                    style={cell(sq, slideFrom(ev.move.from, sq))}
+                    style={cell(sq, slideFrom(ev.move.from, sq, black))}
                     data-piece={id}
                     data-square={name}
                     data-moving=""
@@ -271,7 +313,7 @@ function BoardImpl({
                   <span
                     key={`p${sq}-m${mid}`}
                     className="ig-bd-cell ig-bd-piece ig-bd-move"
-                    style={cell(sq, slideFrom(ev.castle.rookFrom, sq))}
+                    style={cell(sq, slideFrom(ev.castle.rookFrom, sq, black))}
                     data-piece={id}
                     data-square={name}
                     data-moving=""
@@ -281,7 +323,8 @@ function BoardImpl({
                 );
               }
               const toppled = !!ev && ev.mate && p.type === "k" && p.color !== ev.piece.color;
-              const topple = toppled ? (fileOf(sq) >= 6 ? "ig-bd-topple ig-bd-topple-left" : "ig-bd-topple") : "";
+              // A king near the right edge falls to the left, so it stays on the board.
+              const topple = toppled ? (colOf(sq, black) >= 6 ? "ig-bd-topple ig-bd-topple-left" : "ig-bd-topple") : "";
               const bob = sq === selected ? "ig-bd-bob" : "";
               const no = wobble && wobble.square === sq && wobble.n > 0 ? (wobble.n % 2 === 1 ? "ig-bd-no-a" : "ig-bd-no-b") : "";
               return (
@@ -314,7 +357,7 @@ function BoardImpl({
                 <span
                   key={`gp${mid}`}
                   className="ig-bd-cell ig-bd-piece ig-bd-ghost ig-bd-ghost-move"
-                  style={cell(ev.move.to, slideFrom(ev.move.from, ev.move.to))}
+                  style={cell(ev.move.to, slideFrom(ev.move.from, ev.move.to, black))}
                   data-testid="ghost-pawn"
                 >
                   <PieceArt piece={ev.piece} />
@@ -347,10 +390,10 @@ function BoardImpl({
               <>
                 <svg key={`fl${mid}`} className="ig-bd-fork" viewBox="0 0 8 8" data-testid="fork-lines">
                   {ev.forks.map((sq) => {
-                    const x1 = fileOf(ev.move.to) + 0.5;
-                    const y1 = 7 - rankOf(ev.move.to) + 0.5;
-                    const x2 = fileOf(sq) + 0.5;
-                    const y2 = 7 - rankOf(sq) + 0.5;
+                    const x1 = colOf(ev.move.to, black) + 0.5;
+                    const y1 = rowOf(ev.move.to, black) + 0.5;
+                    const x2 = colOf(sq, black) + 0.5;
+                    const y2 = rowOf(sq, black) + 0.5;
                     return (
                       <g key={sq}>
                         <line className="ig-bd-fork-line ig-bd-fork-edge" pathLength={1} x1={x1} y1={y1} x2={x2} y2={y2} />
@@ -368,7 +411,7 @@ function BoardImpl({
 
           {interactive ? (
             <div className="absolute inset-0 grid grid-cols-8 grid-rows-8">
-              {GRID_ORDER.map((sq) => (
+              {GRID_ORDER[orientation].map((sq) => (
                 <button
                   key={sq}
                   ref={(el) => {
@@ -398,7 +441,7 @@ function BoardImpl({
 }
 
 /**
- * The chess board, White at the bottom: a wooden frame with the coordinates, pixel pieces on
+ * The chess board, White at the bottom unless `orientation` is "black": a wooden frame with the coordinates, pixel pieces on
  * ground shadows, and the animation of the last move. All sizes are whole CSS pixels worked out
  * in CSS from the width of the board (`--sq`, `--px` in globals.css), so sprites stay crisp at
  * any size. Presentational and memoised: keep props stable.
