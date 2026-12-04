@@ -21,11 +21,11 @@ export function ChapterIntro({ chapterId, startLabel, onStart }: ChapterIntroPro
   const orientation = isOpeningChapter(chapterId) && OPENINGS[chapterId].playerColor === "b" ? "black" : "white";
   return (
     <div className="ig-panel ig-panel-raised flex min-h-0 flex-col gap-3 p-4" data-testid="chapter-intro">
-      {/* The text scrolls; the Start button stays in view below it (720 p stage). */}
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
-        <p className="text-[17px] leading-normal text-text">{chapter.summary}</p>
+      {/* The rules scroll only if they must; the tip and the Start button stay in view (720 p stage). */}
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
+        <p className="text-[16px] leading-snug text-text">{chapter.summary}</p>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
-          <div className="mx-auto w-full max-w-[260px] shrink-0 sm:mx-0 sm:w-[260px]">
+          <div className="mx-auto w-full max-w-[220px] shrink-0 sm:mx-0 sm:w-[220px]">
             <Board
               position={chapter.demo.position}
               highlights={chapter.demo.highlights}
@@ -33,7 +33,7 @@ export function ChapterIntro({ chapterId, startLabel, onStart }: ChapterIntroPro
               label={`Diagram: ${chapter.name}`}
             />
           </div>
-          <ul className="flex min-w-0 flex-1 flex-col gap-2 text-[17px] leading-normal text-text">
+          <ul className="flex min-w-0 flex-1 flex-col gap-1.5 text-[15px] leading-snug text-text">
             {chapter.rules.map((rule) => (
               <li key={rule} className="flex items-start gap-2">
                 <Icon name="check" scale={2} className="mt-0.5 shrink-0" />
@@ -42,16 +42,16 @@ export function ChapterIntro({ chapterId, startLabel, onStart }: ChapterIntroPro
             ))}
           </ul>
         </div>
-        <p className="ig-inset flex items-start gap-2 px-3 py-2 text-text">
+      </div>
+      <div className="flex shrink-0 items-end gap-3">
+        <p className="ig-inset flex min-w-0 flex-1 items-start gap-2 px-3 py-2 text-[15px] leading-snug text-text">
           <Icon name="insight" scale={2} className="mt-0.5 shrink-0" />
           <span className="min-w-0">
             <span className="font-semibold text-brass">Tip: </span>
             {chapter.tip}
           </span>
         </p>
-      </div>
-      <div className="flex shrink-0 justify-end">
-        <Button variant="primary" onClick={onStart}>
+        <Button variant="primary" onClick={onStart} className="shrink-0">
           {startLabel}
         </Button>
       </div>

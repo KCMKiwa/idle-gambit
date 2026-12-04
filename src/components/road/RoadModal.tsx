@@ -79,7 +79,10 @@ export function RoadModal({ state, onClose, onGo }: RoadModalProps) {
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
             <RoadPath stages={stages} />
-            <RoadChecklist state={state} stage={current} onGo={onGo} />
+            {/* The list scrolls to "You are here"; the checklist stays in view next to it. */}
+            <div className="md:sticky md:top-0 md:self-start">
+              <RoadChecklist state={state} stage={current} onGo={onGo} />
+            </div>
           </div>
           <div className="mt-4">
             <MissionPanel mission={missionStatus(state)} endings={endings(state)} />
