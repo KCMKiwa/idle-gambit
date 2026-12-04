@@ -32,6 +32,7 @@ export function defaultStats(): Stats {
     promotions: 0,
     studentsHired: 0,
     timePlayedMs: 0,
+    goldenKnights: 0,
   };
 }
 
@@ -78,6 +79,7 @@ export function createInitialState(now: number): GameState {
     settings: defaultSettings(),
     introSeen: [],
     lastSeen: Number.isFinite(now) ? now : 0,
+    blitzUntil: 0,
     won: false,
     toasts: [],
     nextToastId: 1,

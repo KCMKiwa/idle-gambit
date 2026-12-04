@@ -2,6 +2,8 @@
 import { LESSON_IDS, type LessonId } from "../lessonIds";
 import {
   ACHIEVEMENT_BONUS,
+  BLITZ_MS,
+  BLITZ_MULTIPLIER,
   COACH_COST_FACTOR,
   COACH_REQUIRES_TITLE,
   COMBO_CAPS,
@@ -14,6 +16,8 @@ import {
   ELO_BASE,
   FINAL_TITLE,
   FOCUS_FACTOR,
+  GOLDEN_LUMP_MIN_PAWN_SOLVES,
+  GOLDEN_LUMP_SECONDS,
   GRADE_MULTIPLIERS,
   GRADE_WINDOWS_MS,
   HINT_FACTOR,
@@ -160,17 +164,58 @@ function lessonProductionWith(state: GameState, id: LessonId, mult: number): num
   );
 }
 
-/** Insight per second from one lesson's students. */
-export function lessonProduction(state: GameState, id: LessonId): number {
-  return lessonProductionWith(state, id, studentMultiplier(state));
+// ---------------------------------------------------------------- Blitz (Golden Knight)
+
+/** Blitz runs at `now`. */
+export function blitzActive(state: GameState, now: number): boolean {
+  return blitzRemainingMs(state, now) > 0;
 }
 
-/** Insight per second from all students. */
-export function totalProduction(state: GameState): number {
+/** Blitz time left at `now`, 0..BLITZ_MS (never more, whatever the clock does). */
+export function blitzRemainingMs(state: GameState, now: number): number {
+  const left = state.blitzUntil - now;
+  if (!Number.isFinite(left) || left <= 0) return 0;
+  return Math.min(left, BLITZ_MS);
+}
+
+/**
+ * The Blitz factor on production at `now` (default: the game clock `lastSeen`, which the live tick
+ * keeps within 100 ms of real time): BLITZ_MULTIPLIER while Blitz runs, else 1.
+ */
+export function blitzMultiplier(state: GameState, now: number = state.lastSeen): number {
+  return blitzActive(state, now) ? BLITZ_MULTIPLIER : 1;
+}
+
+/** Insight per second from one lesson's students (Blitz included while it runs). */
+export function lessonProduction(state: GameState, id: LessonId): number {
+  return lessonProductionWith(state, id, studentMultiplier(state) * blitzMultiplier(state));
+}
+
+/** Insight per second from all students without Blitz (the Golden Knight lump and the tick use it). */
+export function baseProduction(state: GameState): number {
   const mult = studentMultiplier(state);
   let sum = 0;
   for (const id of LESSON_IDS) sum += lessonProductionWith(state, id, mult);
   return clampAmount(sum);
+}
+
+/**
+ * Insight per second from all students right now: Blitz included while it runs at the game clock
+ * (`lastSeen`), so the top bar, the Academy and Deep Focus all show and pay the boosted rate.
+ */
+export function totalProduction(state: GameState): number {
+  return clampAmount(baseProduction(state) * blitzMultiplier(state));
+}
+
+/**
+ * Insight paid by a Golden Knight's lump: GOLDEN_LUMP_SECONDS of the un-boosted production, at
+ * least GOLDEN_LUMP_MIN_PAWN_SOLVES plain manual pawn rewards (focus × global, no combo).
+ */
+export function goldenLumpAmount(state: GameState): number {
+  const production = baseProduction(state) * GOLDEN_LUMP_SECONDS;
+  const floor =
+    GOLDEN_LUMP_MIN_PAWN_SOLVES * LESSON_BY_ID.pawn.manualBase * focusMultiplier(state) * globalMultiplier(state);
+  return clampAmount(Math.max(production, floor));
 }
 
 export function totalStudents(state: GameState): number {

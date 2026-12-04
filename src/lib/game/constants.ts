@@ -79,6 +79,17 @@ export const INTUITION_MANUAL_FACTOR = 3;
 export const INTUITION_COMBO_START = 2;
 export const SIMUL_FACTOR = 3;
 
+// ---------------------------------------------------------------- Golden Knight (SPEC §9a)
+// The knight itself (when it appears, which reward) is decided by the UI; these are its payouts.
+/** Blitz: all production is multiplied by this while it runs. */
+export const BLITZ_MULTIPLIER = 7;
+/** Blitz length; catching another knight during Blitz restarts it at full length. */
+export const BLITZ_MS = 30_000;
+/** The Insight lump pays this many seconds of the current (un-boosted) production … */
+export const GOLDEN_LUMP_SECONDS = 180;
+/** … but at least this many plain manual pawn rewards (no combo), so the early game gets something. */
+export const GOLDEN_LUMP_MIN_PAWN_SOLVES = 10;
+
 // ---------------------------------------------------------------- coaches
 export const COACH_REQUIRES_TITLE = 2;
 /** Coach cost = COACH_COST_FACTOR · that lesson's student base cost. */

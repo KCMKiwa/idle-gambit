@@ -82,7 +82,12 @@ export interface Stats {
   studentsHired: number;
   /** Time with the game open (live ticks only, offline time excluded). */
   timePlayedMs: number;
+  /** Golden Knights caught (clicked), over the whole save. */
+  goldenKnights: number;
 }
+
+/** What a caught Golden Knight gives: Blitz (production ×7 for 30 s) or a lump of Insight. */
+export type GoldenReward = "blitz" | "lump";
 
 export interface Settings {
   /** 0..1 */
@@ -153,6 +158,11 @@ export interface GameState {
   introSeen: LessonId[];
   /** Timestamp (ms) of the last tick / offline catch-up. */
   lastSeen: number;
+  /**
+   * End of the Blitz buff (ms timestamp, 0 = none): all production ×BLITZ_MULTIPLIER while the
+   * clock (`lastSeen` for the production selectors) is before it. Cleared by Promotion and reset.
+   */
+  blitzUntil: number;
   /** World Champion beaten at least once. */
   won: boolean;
   toasts: Toast[];
@@ -188,6 +198,8 @@ export type GameAction =
   | { type: "toggleCoach"; lessonId: LessonId; enabled?: boolean }
   | { type: "matchResult"; rivalId: RivalId; won: boolean; mistakes: number; now: number }
   | { type: "promote" }
+  /** A Golden Knight was clicked; the UI picks the reward. `now` starts Blitz. */
+  | { type: "goldenKnight"; reward: GoldenReward; now: number }
   | { type: "buyCrownUpgrade"; id: CrownUpgradeId }
   | { type: "setAutoPromote"; enabled: boolean }
   | SetSettingAction

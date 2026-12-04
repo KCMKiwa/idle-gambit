@@ -13,9 +13,10 @@ is already in place. Status is updated as tasks are accepted.
 | 6 | Steam integration and release kit | careful | 5 | done |
 | 7 | Title screen and desktop polish | careful | 5 | done |
 | 8 | Pixel art kit and FX layer | fable | 7 | done |
-| 9 | Arcade UI reskin | careful | 8 | open |
-| 10 | Animated board and duels | fable | 8 | open |
-| 11 | Scenes, ceremonies and Golden Knight | careful | 8 | open |
+| 9 | Arcade UI reskin | careful | 8 | done |
+| 10 | Animated board and duels | fable | 8 | done |
+| 11 | Scenes, ceremonies and Golden Knight | careful | 8 | done |
+| 12 | Window scaling and release polish | careful | 9, 10, 11 | open |
 
 ## 1. Chess engine and exercises
 
@@ -74,3 +75,8 @@ chess font. Verified by `npm run check`, component tests and screenshots of the 
 student desks in the Academy. 10: sprite board with all chess-themed move animations, rewards
 flying to the counter, speed grades, combo flame, rival duels. 11: economy for speed grades,
 Blitz and the Golden Knight, ceremonies, CRT setting, wiring in `Game.tsx`.
+
+## 12. Window scaling and release polish
+
+Scale the desktop window to a 1280×720 virtual resolution, hold ceremonies while a match is open,
+no Blitz reward without production, smoke test and store screenshots for the new look.

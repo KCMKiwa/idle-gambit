@@ -16,13 +16,13 @@
   - `cloud.md` — Auto-Cloud root/subdirectory/pattern per OS; `store/description.md` — store text, tags, system requirements
   - `store/screenshots/` — six 1920×1080 store screenshots (`01-title.png` … `06-promotion.png`), generated
   - `scripts/` — `app_build.vdf`, `depot_build_windows.vdf`, `depot_build_linux.vdf` (SteamPipe, placeholders), `README.md` (`steamcmd` command), `achievements.cjs` (table renderer), `screenshots.cjs` (store screenshots: Electron via Playwright on patched fresh saves; `xvfb-run -a -s "-screen 0 1920x1080x24" node steam/scripts/screenshots.cjs` after `npm run desktop:build`)
-- `build/icon.svg`, `build/icon.png` — app icon (source and 1024 px render) for the window and the builds
-- `public/licenses/` — third-party licence texts shipped with the game (`NotoSansSymbols2-OFL.txt`, `PixelifySans-OFL.txt`)
-- `src/app/layout.tsx` — html shell, metadata, the bundled fonts through `next/font/local`: the UI typeface Pixelify Sans (CSS variable `--font-pixel-face`) and the chess font (`--font-chess-face`)
-- `src/app/fonts/PixelifySans-latin-{400,500,600,700}.woff2` — Pixelify Sans latin subset, four static weights, from `@fontsource/pixelify-sans`
+- `build/icon.svg`, `build/icon.png` — app icon (source and 1024 px render) for the window and the builds: the pixel-art Golden Knight on the dark violet stage with a gold frame
+- `public/licenses/` — third-party licence texts shipped with the game (`NotoSansSymbols2-OFL.txt`, `Tiny5-OFL.txt`, `VT323-OFL.txt`)
+- `src/app/layout.tsx` — html shell, metadata, the bundled fonts through `next/font/local`: the UI typeface Tiny5 (CSS variable `--font-pixel-face`, one weight, bold synthesized), the digit face VT323 (`--font-digits-face`, `unicode-range` 0-9 only, `size-adjust` 114 %, listed first in `font-sans` so numbers are tabular and unambiguous) and the chess font (`--font-chess-face`)
+- `src/app/fonts/Tiny5-latin-400.woff2` — Tiny5 latin subset from `@fontsource/tiny5`; `VT323-latin-400.woff2` — VT323 latin subset from `@fontsource/vt323` (used for digits only)
 - `src/app/fonts/NotoSansSymbols2-symbols.woff2` — Noto Sans Symbols 2 "symbols" subset from `@fontsource/noto-sans-symbols-2` (holds the chess pieces U+2654–U+265F)
 - `src/app/page.tsx` — renders the game root
-- `src/app/globals.css` — Tailwind import, theme tokens (SPEC §9 palette, `font-sans`/`font-serif` = the pixel font, `font-chess`), the stage checker, desktop feel (no selection/drag on chrome, themed scrollbars), the chunky kit (`ig-panel*`, `ig-inset`, `ig-btn*`, `ig-bar`, `ig-text-outline`, `ig-pixel`, `ig-sprite`, `ig-stage`), character blink, the FX layer and CRT classes (`ig-fx-*`, `ig-tone-*`, `ig-crt`), the training `ig-*` keyframes (shake, ring, hint pulse, float-up), reduced-motion rules
+- `src/app/globals.css` — Tailwind import, theme tokens (SPEC §9 palette, `font-sans`/`font-serif` = VT323 digits + Tiny5, `font-chess`), the stage checker, desktop feel (no selection/drag on chrome, themed scrollbars), the chunky kit (`ig-panel*`, `ig-inset`, `ig-btn*`, `ig-bar`, `ig-text-outline`, `ig-pixel`, `ig-sprite`, `ig-stage`), character blink, the FX layer and CRT classes (`ig-fx-*`, `ig-tone-*`, `ig-crt`), the training `ig-*` keyframes (shake, ring, hint pulse, float-up), reduced-motion rules; the "Arcade chrome" section (`ig-chip`, `ig-heading`, `ig-card*`, `ig-tile`, `ig-modal-backdrop`, `ig-pop`, `ig-tab`, `ig-pip`, `ig-scroll`, `ig-toast-in`, `ig-bump`, `ig-switch-*`, `ig-range`, `ig-desk*`, `ig-work-1..4` with student hop and coin toss, `ig-medal*`, `ig-grey`, `ig-silhouette`, `ig-logo`, title-screen `ig-float`/`ig-twinkle`/`ig-floor`/`ig-bob`/`ig-run`/`ig-hop`) and its reduced-motion block; the "training" block at the end (`ig-board*`, `ig-bd-*`, `ig-tr-*`, `ig-duel-*`: whole-pixel board sizing, move animations, training panel, duel) with its own reduced-motion rules
 - `src/lib/site.ts` — project name and description
 - `src/lib/desktop.ts` — `DesktopBridge` contract with the shell and `getDesktop()` (null in a browser); `desktop.fake.ts` — fake bridge for tests
 - `src/lib/lessonIds.ts` — the 13 lesson ids; shared contract, change only with the spec
@@ -49,8 +49,8 @@
   - `constants.ts` — balance numbers and tables: lessons, rivals/titles, upgrades, Crown upgrades
   - `math.ts` — pure formulas: Elo, mastery, student costs / buy max, milestones, Crowns
   - `state.ts` — `createInitialState`, run-start Crown bonuses
-  - `selectors.ts` — derived values for every panel (production, costs, combo, rivals, upgrades, Promotion, `hasProgress` for the title screen)
-  - `reducer.ts` — `reduce(state, action)`: tick/offline, automation, purchases, matches, Promotion
+  - `selectors.ts` — derived values for every panel (production incl. Blitz at the game clock, `baseProduction`, `blitzActive` / `blitzRemainingMs`, `goldenLumpAmount`, costs, combo, rivals, upgrades, Promotion, `hasProgress` for the title screen)
+  - `reducer.ts` — `reduce(state, action)`: tick/offline (Blitz split), automation, purchases, matches, Promotion, `goldenKnight`
   - `achievements.ts` — achievement table and checks
   - `sanitize.ts` — validation of untrusted save data
   - `save.ts` — save/load through the storage adapter (desktop bridge → disk, else localStorage; async variants and `saveGameOnExit`), export/import (the only storage access)
@@ -59,12 +59,16 @@
   - `guide.ts` — `nextGoal` (the "Next goal" banner text) and `tabAlerts` (brass dots on the side tabs)
 - `src/lib/sfx.ts` — WebAudio sound effects (lazy AudioContext, never throws): UI, board (`move`, `capture`, `check`, `mate`), rewards (`coin` with a pitch step, `brilliant`, `combo`, `comboBreak`, `golden`), `heartBreak`, `ceremony`
 - `src/components/` — React UI (`Game.tsx` is the client root)
-  - `Game.tsx` — reducer, boot (load + offline), 100 ms tick, autosave, keyboard (`Esc` pause menu), title screen, layout, open panel/modal; mounts `FxProvider` around the game (`data-fx-stage` = what a shake moves)
+  - `Game.tsx` — reducer, boot (load + offline), 100 ms tick, autosave, keyboard (`Esc` pause menu), title screen, layout, open panel/modal; mounts `FxProvider` around the game (`data-fx-stage` = what a shake moves), the `GoldenKnight` (dev only: `?golden=5` brings the first one after 5 s), the `CeremonyLayer`, the `BlitzChip` in the top bar and the `CrtOverlay` (`settings.crt`)
   - `testing.ts` — `makeState` helper for component tests
-  - `shell/` — `TopBar`, `GoalBanner`, `SidePanel` (tabs), `Toasts`, `TitleScreen` (launch menu: Continue/Start,
-    Settings, Credits, New game, Quit), and the modals `SettingsModal`, `OfflineModal`, `VictoryModal`,
+  - `shell/` — `TopBar` (knight wordmark, Insight with `useRollingNumber`, Elo bar, Crowns, `extra` slot),
+    `GoalBanner` (quest scroll), `SidePanel` (tabs with icons and alert pips), `Toasts` (silent: the ceremony
+    layer plays title/achievement/Promotion/victory sounds), `TitleScreen` (animated launch menu: Continue/Start,
+    Settings, Credits, New game, Quit), and the modals `SettingsModal` (incl. CRT filter), `OfflineModal`, `VictoryModal`,
     `PromoteModal`, `PauseMenu` (`Esc` menu), `CreditsModal`
-  - `panels/` — side tabs: `AcademyTab`, `UpgradesTab`, `RivalsTab`, `PromotionTab`, `RecordsTab`
+    - `useRollingNumber.ts` — counter that rolls up and bumps on jumps, instant on passive ticks and reduced motion
+    - `TopBar.test.tsx`, `chrome.test.tsx` (banner, tabs, pause, offline, Promote/victory) and one test per modal
+  - `panels/` — side tabs: `AcademyTab` (desks with working students, `MAX_DRAWN_STUDENTS`, `workTier` view mapping), `UpgradesTab`, `RivalsTab` (ladder portraits), `PromotionTab`, `RecordsTab` (medals)
   - `art/` — pixel art as data, drawn as crisp SVG (SPEC §9); public API in `index.ts`
     - `sprite.ts` — `SpriteData` / `Palette`, `sprite()`, cached path building (`spriteLayers`), `spritePixels`, `spriteColors`, `spriteHalo`, `outlineGaps`
     - `Sprite.tsx` — `Sprite` (one pixel map at an integer scale, optional halo / flip / label) and `SpritePaths` (a layer inside another SVG)
@@ -79,11 +83,23 @@
     - `engine.ts` — the full-window canvas: device-pixel aware drawing, frame loop that sleeps when nothing is alive
     - `CrtOverlay.tsx` — scanlines and vignette (`ig-crt`); not mounted yet
     - `fx.test.tsx` — no-op without a provider, text effects come and go on timers, reduced motion, coins, canvas sleep
-  - `ui/` — `Button` (sizes sm/md/lg), `Modal`, `Switch`, `ProgressBar`, `Chip`, `glyph.ts` (U+FE0E chess glyphs)
-  - `training/` — training board, lesson card and rival match
-    - `Board.tsx` — memoised SVG chess board (White at the bottom) with a focusable button grid; read-only mode for diagrams
-    - `TrainingPanel.tsx` — lesson chips, prompt, board, feedback, combo/mastery, Hint/Notes, Analysis Engine demo
+  - `scene/` — the Golden Knight, the Blitz chip and the ceremonies (SPEC §9a); CSS in the "scenes" block of `globals.css` (`ig-golden*`, `ig-blitz*`, `ig-cer*`)
+    - `GoldenKnight.tsx` — the clickable knight: play-time schedule (90 s first, then 3–6 min), L-shaped route (`knightRoute`), 50/50 reward, celebration; injectable `rng`, `pickReward`, `now`, delays
+    - `BlitzChip.tsx` — flame, "BLITZ ×7", seconds and a shrinking bar for `TopBar extra`
+    - `ceremonies.ts` — ceremony items from new toasts (`ceremoniesFromToasts`), queue rules (`enqueue`: no stacking, achievements collapse), `CEREMONY_MS`
+    - `CeremonyLayer.tsx` — detects new toasts during render, plays one ceremony at a time (sounds, FX, timer), click / any key skips; off on the title screen
+    - `CeremonyTitle.tsx` (title won, World Champion), `CeremonyAchievement.tsx` (medal), `CeremonyPromotion.tsx` (pawn marches up a file and is crowned)
+    - `scene.test.tsx` — route, schedule, pause, click, reduced motion, chip, queue, layer
+  - `ui/` — `Button` (variants incl. good/info/crown/wood, sizes sm/md/lg, optional icon), `Modal` (pop-in, tone, icon), `Switch`, `ProgressBar` (colour, segments), `Chip` (tones, icon), `BuyButton` (icon + cost, coin/sparkle burst), `lessonPiece.ts` (lesson icon → piece sprite), `glyph.ts` (U+FE0E chess glyphs); `ui.test.tsx`
+  - `training/` — the animated board, the training panel, the lesson card and the rival duel (SPEC §9a); CSS in the "training" block of `globals.css`
+    - `Board.tsx` — memoised pixel board (White at the bottom): wooden frame with coordinates, piece sprites on ground shadows, ★ sprites, CSS move animation keyed by `motion.id` (slide, knight hop, capture ghost, castling, en passant, promotion, check flash, toppled king, fork lines); accessible button grid with arrow keys, read-only diagram mode; `squarePoint`, `boardEdgePoint`, `boardSpriteScale` for effects
+    - `motion.ts` — `describeMove` (what a move does, from the rules engine: capture, castle, promotion, check, mate, fork, ★), `moveStamps`, `LAND_MS`
+    - `moveShow.ts` — `showMove`: particles, stamps and sounds in time with the move (full and light form, reduced motion), `stampSpot` (stamps land on the rim far from the action)
+    - `beats.ts` — `useBeats` / `createBeats`: timed effect beats; `skip()` still runs the kept ones (rewards)
+    - `TrainingPanel.tsx` — lesson strip, prompt, speed meter and answer clock (speed grade in the `solve` dispatch), board, coach bubble with feedback, combo flame, mastery, Hint/Notes, coins to the Insight counter, skip-ahead, light Analysis Engine demo
     - `LessonCard.tsx` — lesson intro / notes modal (summary, demo diagram, rules, tip)
-    - `MatchModal.tsx` — rival match: intro, timed questions, result (dispatches `matchResult` once)
-    - `exercise.ts` — view helpers (auto-select, post-move reveal, delays, `FLOAT_MS`); board and float keyframes are global `ig-*` classes in `src/app/globals.css`
+    - `MatchModal.tsx` — rival match as a duel: face-off intro, rival with speech bubble, hearts, fuse timer, round pips, win/loss screens (dispatches `matchResult` once)
+    - `duel.ts` — the player's king character and the rival's lines per situation (`duelLine`)
+    - `exercise.ts` — view helpers (auto-select, post-move reveal with its motion, delays, `FLOAT_MS`, `lessonPieceType`)
     - `test-helpers.ts` — square lookup and move helpers for the tests
+    - tests: `Board.test.tsx`, `motion.test.ts`, `moveShow.test.ts`, `beats.test.ts`, `TrainingPanel.test.tsx`, `MatchModal.test.tsx`, `duel.test.ts`

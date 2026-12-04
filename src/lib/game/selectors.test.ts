@@ -1,8 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { COACH_COST_FACTOR, LESSON_BY_ID, MATCH_COOLDOWN_MS, RIVALS } from "./constants";
+import {
+  BLITZ_MS,
+  BLITZ_MULTIPLIER,
+  COACH_COST_FACTOR,
+  GOLDEN_LUMP_MIN_PAWN_SOLVES,
+  GOLDEN_LUMP_SECONDS,
+  LESSON_BY_ID,
+  MATCH_COOLDOWN_MS,
+  RIVALS,
+} from "./constants";
 import { runInsightForElo } from "./math";
 import {
   academyRows,
+  baseProduction,
+  blitzActive,
+  blitzMultiplier,
+  blitzRemainingMs,
+  goldenLumpAmount,
   comboCap,
   comboInfo,
   comboMultiplier,
@@ -76,6 +90,50 @@ describe("production", () => {
       s.lessons.rook.students = 5;
     });
     expect(lessonProduction(s, "rook")).toBe(0);
+  });
+});
+
+describe("Blitz and the Golden Knight lump", () => {
+  it("is active only before its end, with the remaining time clamped to one Blitz", () => {
+    const s = make((st) => {
+      st.blitzUntil = NOW + 10_000;
+    });
+    expect(blitzActive(s, NOW)).toBe(true);
+    expect(blitzRemainingMs(s, NOW)).toBe(10_000);
+    expect(blitzRemainingMs(s, NOW + 10_000)).toBe(0);
+    expect(blitzActive(s, NOW + 10_000)).toBe(false);
+    expect(blitzRemainingMs(s, NOW - 1e9)).toBe(BLITZ_MS);
+    expect(blitzActive(make(), NOW)).toBe(false);
+  });
+
+  it("production selectors show the boosted rate at the game clock while Blitz runs", () => {
+    const s = make((st) => {
+      st.lessons.pawn.mastery = 5;
+      st.lessons.pawn.students = 10;
+    });
+    const plain = totalProduction(s);
+    const pawnPlain = lessonProduction(s, "pawn");
+    const boosted = { ...s, blitzUntil: NOW + 5000 };
+    expect(blitzMultiplier(boosted)).toBe(BLITZ_MULTIPLIER);
+    expect(totalProduction(boosted)).toBeCloseTo(plain * BLITZ_MULTIPLIER);
+    expect(lessonProduction(boosted, "pawn")).toBeCloseTo(pawnPlain * BLITZ_MULTIPLIER);
+    expect(baseProduction(boosted)).toBeCloseTo(plain);
+    expect(academyRows(boosted)[0].production).toBeCloseTo(pawnPlain * BLITZ_MULTIPLIER);
+    const ended = { ...boosted, lastSeen: NOW + 5000 };
+    expect(totalProduction(ended)).toBeCloseTo(plain);
+  });
+
+  it("the lump is 180 s of base production with a floor of 10 plain pawn rewards", () => {
+    expect(goldenLumpAmount(make())).toBe(GOLDEN_LUMP_MIN_PAWN_SOLVES * LESSON_BY_ID.pawn.manualBase);
+    const rich = make((st) => {
+      st.lessons.queen = { unlocked: true, students: 50, mastery: 50, coach: false, coachEnabled: false };
+    });
+    expect(goldenLumpAmount(rich)).toBeCloseTo(baseProduction(rich) * GOLDEN_LUMP_SECONDS);
+    const focused = make((st) => {
+      st.upgrades.sharperFocus = 2;
+      st.titles = 1;
+    });
+    expect(goldenLumpAmount(focused)).toBe(10 * 4 * 2);
   });
 });
 

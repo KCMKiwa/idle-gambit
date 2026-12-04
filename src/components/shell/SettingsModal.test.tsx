@@ -60,6 +60,8 @@ describe("SettingsModal", () => {
     expect(props.dispatch).toHaveBeenCalledWith({ type: "setSetting", key: "relaxedTimers", value: true });
     fireEvent.click(screen.getByRole("switch", { name: "Mute" }));
     expect(props.dispatch).toHaveBeenCalledWith({ type: "setSetting", key: "muted", value: true });
+    fireEvent.click(screen.getByRole("switch", { name: "CRT filter" }));
+    expect(props.dispatch).toHaveBeenCalledWith({ type: "setSetting", key: "crt", value: false });
     fireEvent.change(screen.getByLabelText("Volume"), { target: { value: "30" } });
     expect(props.dispatch).toHaveBeenCalledWith({ type: "setSetting", key: "volume", value: 0.3 });
   });

@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { formatDuration } from "@/lib/game";
 import { site } from "@/lib/site";
+import type { PieceType } from "@/lib/chess";
+import { Icon, PieceSprite } from "@/components/art";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
-import { KNIGHT } from "@/components/ui/glyph";
 
 /** Fade-out when the title screen is dismissed (instant with reduced motion). */
 export const TITLE_FADE_MS = 180;
@@ -37,9 +38,35 @@ export interface TitleScreenProps {
 }
 
 /** The menu buttons share size and width. */
-const MENU_BUTTON = "w-[280px]";
+const MENU_BUTTON = "w-[300px]";
 
-const SQUARES = Array.from({ length: 64 }, (_, i) => i);
+/** The parade on the floor: white pieces on the left, black ones on the right, facing each other. */
+const PARADE: readonly { type: PieceType; color: "w" | "b" }[] = [
+  { type: "r", color: "w" },
+  { type: "b", color: "w" },
+  { type: "q", color: "w" },
+  { type: "k", color: "w" },
+  { type: "p", color: "w" },
+  { type: "p", color: "b" },
+  { type: "k", color: "b" },
+  { type: "q", color: "b" },
+  { type: "b", color: "b" },
+  { type: "r", color: "b" },
+];
+
+/** Twinkling stars on the stage: [left %, top %, delay s]. */
+const STARS: readonly [number, number, number][] = [
+  [8, 12, 0],
+  [21, 30, -0.7],
+  [33, 8, -1.3],
+  [64, 14, -0.4],
+  [79, 6, -1.6],
+  [90, 26, -1],
+  [12, 48, -1.8],
+  [86, 50, -0.2],
+  [5, 70, -1.1],
+  [95, 68, -0.6],
+];
 
 function prefersReducedMotion(): boolean {
   try {
@@ -49,18 +76,43 @@ function prefersReducedMotion(): boolean {
   }
 }
 
-/** Purely decorative: a low-contrast board with a large brass knight, filling the right half. */
-function Backdrop() {
+/** Decoration: twinkling stars over the stage. */
+function Stars() {
   return (
-    <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 hidden w-1/2 overflow-hidden lg:block">
-      <div className="absolute top-1/2 left-1/2 grid size-[max(50vw,100dvh)] -translate-x-1/2 -translate-y-1/2 grid-cols-8 grid-rows-8">
-        {SQUARES.map((i) => (
-          <div key={i} className={((i >> 3) + (i & 7)) % 2 === 0 ? "bg-raised" : "bg-panel"} />
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+      {STARS.map(([left, top, delay]) => (
+        <span
+          key={`${left}-${top}`}
+          className="ig-twinkle absolute"
+          style={{ left: `${left}%`, top: `${top}%`, "--delay": `${delay}s` } as CSSProperties}
+        >
+          <Icon name="star" scale={2} />
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/** Decoration: a checker floor with a parade of bobbing pieces and a knight hopping across. */
+function Floor() {
+  return (
+    <div aria-hidden="true" className="pointer-events-none relative h-[150px] shrink-0">
+      <div className="ig-floor absolute inset-x-0 bottom-0 h-[96px]" />
+      <div className="absolute inset-x-0 bottom-[60px] flex items-end justify-around px-6">
+        {PARADE.map((piece, i) => (
+          <span key={i} className="flex flex-col items-center">
+            <span className="ig-bob" style={{ "--delay": `${-i * 0.16}s` } as CSSProperties}>
+              <PieceSprite type={piece.type} color={piece.color} scale={4} flip={piece.color === "b"} />
+            </span>
+            <span className="-mt-1.5 h-2.5 w-12 rounded-[50%] bg-ink/45" />
+          </span>
         ))}
       </div>
-      <span className="absolute inset-0 flex items-center justify-center translate-y-[0.15em] font-chess text-[min(30vw,60dvh)] leading-none text-brass opacity-30 select-none">
-        {KNIGHT}
-      </span>
+      <div className="ig-run absolute bottom-[10px] left-0 z-[1]">
+        <span className="ig-hop block">
+          <PieceSprite type="n" color="w" scale={4} halo="#0f0a14" />
+        </span>
+      </div>
     </div>
   );
 }
@@ -132,18 +184,31 @@ export function TitleScreen({
     <section
       aria-label="Title screen"
       inert={leaving}
-      className={`fixed inset-0 z-45 overflow-hidden bg-bg transition-opacity duration-[180ms] ease-out ${
+      className={`ig-stage fixed inset-0 z-45 overflow-hidden transition-opacity duration-[180ms] ease-out ${
         leaving ? "pointer-events-none opacity-0" : "opacity-100"
       }`}
     >
-      <Backdrop />
+      <Stars />
 
-      <div className="relative flex h-full flex-col justify-center overflow-y-auto px-6 py-16 lg:px-0">
-        <div className="mx-auto w-full max-w-[420px] lg:mx-0 lg:ml-24 lg:w-[420px] lg:max-w-none">
-          <h1 className="font-serif text-5xl leading-none text-text lg:text-[64px]">{site.name}</h1>
-          <p className="mt-4 text-lg text-muted">Learn chess. Teach it. Become World Champion.</p>
+      <div className="relative flex h-full flex-col">
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-6 pt-8 pb-2 text-center">
+          <div className="flex items-center gap-5">
+            <span className="ig-float hidden sm:block" aria-hidden="true">
+              <PieceSprite type="n" color="w" scale={5} halo="#0f0a14" />
+            </span>
+            <h1 className="ig-logo text-[52px] uppercase lg:text-[76px]">{site.name}</h1>
+            <span className="ig-float hidden sm:block" aria-hidden="true" style={{ animationDelay: "-1.2s" }}>
+              <PieceSprite type="n" color="b" scale={5} halo="#d9c2ff" flip />
+            </span>
+          </div>
+          <p className="ig-text-outline mt-6 text-[20px] font-semibold text-text">
+            Learn chess. Teach it. Become World Champion.
+          </p>
           {progress ? (
-            <p className="mt-3 text-sm text-muted tabular-nums" data-testid="title-summary">
+            <p
+              className="ig-inset mt-3 px-3 py-1 text-[17px] text-brass tabular-nums"
+              data-testid="title-summary"
+            >
               Elo {progress.elo} · {progress.title} · {formatDuration(progress.playedMs)} played
             </p>
           ) : null}
@@ -152,7 +217,7 @@ export function TitleScreen({
             ref={menuRef}
             role="group"
             aria-label="Main menu"
-            className="mt-10 flex flex-col gap-3"
+            className="mt-6 flex flex-col items-center gap-3"
             onFocus={(e) => {
               const key = e.target instanceof HTMLElement ? e.target.dataset.key : undefined;
               if (key) lastFocused.current = key;
@@ -168,13 +233,7 @@ export function TitleScreen({
               Credits
             </Button>
             {progress ? (
-              <Button
-                data-key="new"
-                size="lg"
-                variant="ghost"
-                className={MENU_BUTTON}
-                onClick={() => setConfirmOpen(true)}
-              >
+              <Button data-key="new" size="lg" variant="wood" className={MENU_BUTTON} onClick={() => setConfirmOpen(true)}>
                 New game
               </Button>
             ) : null}
@@ -185,9 +244,11 @@ export function TitleScreen({
             ) : null}
           </div>
         </div>
+
+        <Floor />
       </div>
 
-      {version ? <p className="absolute bottom-6 left-6 text-xs text-muted lg:left-24">v{version}</p> : null}
+      {version ? <p className="ig-text-outline absolute top-4 left-5 text-[15px] text-muted">v{version}</p> : null}
 
       {confirmOpen ? (
         <Modal
@@ -211,7 +272,7 @@ export function TitleScreen({
             </>
           }
         >
-          <p className="text-sm text-muted">
+          <p className="text-[17px] text-muted">
             This erases everything: progress, Crowns, achievements and records. Your settings stay. This cannot be
             undone.
           </p>

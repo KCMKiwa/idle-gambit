@@ -1,12 +1,22 @@
 import { describe, expect, it } from "vitest";
 import { LESSON_IDS } from "../lessonIds";
 import { ACHIEVEMENTS } from "./achievements";
-import { LIVE_TICK_MAX_MS, MATCH_COOLDOWN_MS, MAX_TOASTS } from "./constants";
+import {
+  BLITZ_MS,
+  BLITZ_MULTIPLIER,
+  GOLDEN_LUMP_SECONDS,
+  LIVE_TICK_MAX_MS,
+  MATCH_COOLDOWN_MS,
+  MAX_TOASTS,
+} from "./constants";
 import { bulkCost, runInsightForElo } from "./math";
 import { reduce } from "./reducer";
 import {
+  baseProduction,
+  blitzActive,
   coachCost,
   comboMultiplier,
+  goldenLumpAmount,
   manualReward,
   matchStatus,
   totalProduction,
@@ -638,6 +648,111 @@ describe("settings, intro, toasts, reset, load", () => {
   });
 });
 
+describe("Golden Knight", () => {
+  /** 10 pawn students at mastery 1, clock at NOW. */
+  const producing = () =>
+    make((s) => {
+      s.lessons.pawn.mastery = 5;
+      s.lessons.pawn.students = 10;
+    });
+
+  it("blitz starts a 30 s buff, counts the catch and pays ×7 for live ticks", () => {
+    const s0 = producing();
+    const base = baseProduction(s0);
+    const s1 = reduce(s0, { type: "goldenKnight", reward: "blitz", now: NOW });
+    expect(s1.blitzUntil).toBe(NOW + BLITZ_MS);
+    expect(s1.stats.goldenKnights).toBe(1);
+    expect(s1.insight).toBe(s0.insight);
+    expect(blitzActive(s1, NOW + BLITZ_MS - 1)).toBe(true);
+    expect(totalProduction(s1)).toBeCloseTo(base * BLITZ_MULTIPLIER);
+    const s2 = reduce(s1, { type: "tick", now: NOW + 1000 });
+    expect(s2.insight).toBeCloseTo(base * BLITZ_MULTIPLIER);
+  });
+
+  it("a tick across the end boosts only the Blitz part, then clears the buff", () => {
+    const s0 = reduce(producing(), { type: "goldenKnight", reward: "blitz", now: NOW });
+    const base = baseProduction(s0);
+    // Jump to 2 s before the end, then tick 5 s: 2 s boosted, 3 s plain.
+    const s1 = reduce(s0, { type: "tick", now: NOW + BLITZ_MS - 2000 });
+    const before = s1.insight;
+    const s2 = reduce(s1, { type: "tick", now: NOW + BLITZ_MS + 3000 });
+    expect(s2.insight - before).toBeCloseTo(base * (2 * BLITZ_MULTIPLIER + 3));
+    expect(s2.blitzUntil).toBe(0);
+    expect(totalProduction(s2)).toBeCloseTo(base);
+  });
+
+  it("catching another knight restarts Blitz at full length", () => {
+    let s = reduce(producing(), { type: "goldenKnight", reward: "blitz", now: NOW });
+    s = reduce(s, { type: "tick", now: NOW + 20_000 });
+    s = reduce(s, { type: "goldenKnight", reward: "blitz", now: NOW + 20_000 });
+    expect(s.blitzUntil).toBe(NOW + 20_000 + BLITZ_MS);
+    expect(s.stats.goldenKnights).toBe(2);
+  });
+
+  it("offline time gets Blitz only for what was left of it, at offline efficiency", () => {
+    let s = reduce(producing(), { type: "goldenKnight", reward: "blitz", now: NOW });
+    s = reduce(s, { type: "tick", now: NOW + 10_000 }); // 20 s left
+    const base = baseProduction(s);
+    const before = s.insight;
+    const s1 = reduce(s, { type: "applyOffline", now: NOW + 10_000 + HOUR });
+    expect(s1.insight - before).toBeCloseTo(base * ((HOUR + 20_000 * (BLITZ_MULTIPLIER - 1)) / 1000) * 0.5, 3);
+    expect(s1.blitzUntil).toBe(0);
+  });
+
+  it("lump pays 180 s of un-boosted production into Insight, run Insight and the lifetime stat", () => {
+    const s0 = make((s) => {
+      s.lessons.pawn.mastery = 5;
+      s.lessons.pawn.students = 200;
+    });
+    const amount = goldenLumpAmount(s0);
+    expect(amount).toBeCloseTo(baseProduction(s0) * GOLDEN_LUMP_SECONDS);
+    const s1 = reduce(s0, { type: "goldenKnight", reward: "lump", now: NOW });
+    expect(s1.insight).toBeCloseTo(amount);
+    expect(s1.runInsight).toBeCloseTo(amount);
+    expect(s1.stats.totalInsight).toBeCloseTo(amount);
+    expect(s1.stats.goldenKnights).toBe(1);
+    // During Blitz the lump stays un-boosted.
+    const blitzed = reduce(s0, { type: "goldenKnight", reward: "blitz", now: NOW });
+    expect(totalProduction(blitzed)).toBeCloseTo(baseProduction(blitzed) * BLITZ_MULTIPLIER);
+    expect(goldenLumpAmount(blitzed)).toBeCloseTo(baseProduction(blitzed) * GOLDEN_LUMP_SECONDS);
+  });
+
+  it("lump has a floor of 10 pawn rewards in the very early game", () => {
+    const s0 = make();
+    expect(baseProduction(s0)).toBe(0);
+    const s1 = reduce(s0, { type: "goldenKnight", reward: "lump", now: NOW });
+    expect(s1.insight).toBe(10);
+    expect(goldenLumpAmount(s0)).toBe(10);
+  });
+
+  it("refuses unknown rewards and a blitz without a valid time", () => {
+    const s0 = producing();
+    expect(reduce(s0, { type: "goldenKnight", reward: "gold" as never, now: NOW })).toBe(s0);
+    expect(reduce(s0, { type: "goldenKnight", reward: "blitz", now: Number.NaN })).toBe(s0);
+  });
+
+  it("Promotion and hard reset end Blitz", () => {
+    const s0 = make((s) => {
+      s.titles = 5;
+      s.bestTitle = 5;
+      s.runInsight = 9 * 5e10;
+    });
+    const blitzed = reduce(s0, { type: "goldenKnight", reward: "blitz", now: NOW });
+    expect(blitzed.blitzUntil).toBeGreaterThan(0);
+    expect(reduce(blitzed, { type: "promote" }).blitzUntil).toBe(0);
+    expect(reduce(blitzed, { type: "hardReset", now: NOW }).blitzUntil).toBe(0);
+  });
+
+  it("a clock jump cannot stretch Blitz beyond one full Blitz", () => {
+    let s = reduce(producing(), { type: "goldenKnight", reward: "blitz", now: NOW });
+    s = reduce(s, { type: "tick", now: NOW - HOUR });
+    expect(s.blitzUntil).toBeLessThanOrEqual(NOW - HOUR + BLITZ_MS);
+    const far = reduce(producing(), { type: "goldenKnight", reward: "blitz", now: NOW + 10 * HOUR });
+    const ticked = reduce(far, { type: "tick", now: NOW + 100 });
+    expect(ticked.blitzUntil).toBe(NOW + 100 + BLITZ_MS);
+  });
+});
+
 describe("purity", () => {
   it("never mutates its input", () => {
     const actions: GameAction[] = [
@@ -656,6 +771,8 @@ describe("purity", () => {
       { type: "matchResult", rivalId: "queenie", won: true, mistakes: 0, now: NOW },
       { type: "matchResult", rivalId: "queenie", won: false, mistakes: 3, now: NOW },
       { type: "promote" },
+      { type: "goldenKnight", reward: "blitz", now: NOW },
+      { type: "goldenKnight", reward: "lump", now: NOW },
       { type: "buyCrownUpgrade", id: "coachingTradition" },
       { type: "setAutoPromote", enabled: false },
       { type: "setSetting", key: "volume", value: 0.1 },

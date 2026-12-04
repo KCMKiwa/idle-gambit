@@ -2,6 +2,8 @@
 import { LESSON_IDS, type LessonId } from "../lessonIds";
 import { pendingAchievements, achievementById } from "./achievements";
 import {
+  BLITZ_MS,
+  BLITZ_MULTIPLIER,
   COACH_REQUIRES_TITLE,
   FINAL_TITLE,
   LESSON_BY_ID,
@@ -20,19 +22,22 @@ import {
 import { bulkCost, clampAmount, eloFor, masteryLevelFor, maxAffordable } from "./math";
 import { sanitizeState } from "./sanitize";
 import {
+  baseProduction,
+  blitzRemainingMs,
   canHireStudents,
   coachCost,
   crownsOnPromote,
+  goldenLumpAmount,
   hasEngine,
   manualReward,
   offlineRules,
   promotionStatus,
-  totalProduction,
 } from "./selectors";
 import { applyRunStartBonuses, createInitialState, defaultUpgrades } from "./state";
 import type {
   GameAction,
   GameState,
+  GoldenReward,
   HireAmount,
   LessonState,
   OfflineReport,
@@ -160,6 +165,7 @@ function promote(state: GameState): GameState {
     lessons,
     titles: 0,
     matchCooldownUntil: 0,
+    blitzUntil: 0,
     upgrades: defaultUpgrades(),
     crowns: state.crowns + gain,
     crownsEarned: state.crownsEarned + gain,
@@ -167,6 +173,21 @@ function promote(state: GameState): GameState {
   };
   s = applyRunStartBonuses(s);
   return pushToast(s, "promotion", "promotion", `Promotion! +${gain} Crown${gain === 1 ? "" : "s"}`);
+}
+
+// ================================================================ Golden Knight
+
+function catchGoldenKnight(state: GameState, reward: GoldenReward, now: number): GameState {
+  if (reward !== "blitz" && reward !== "lump") return state;
+  let s: GameState;
+  if (reward === "blitz") {
+    if (!Number.isFinite(now) || now < 0) return state;
+    // Starts Blitz, or restarts it at full length (never shortens a later end).
+    s = { ...state, blitzUntil: Math.max(state.blitzUntil, now + BLITZ_MS) };
+  } else {
+    s = addInsight(state, goldenLumpAmount(state));
+  }
+  return { ...s, stats: { ...s.stats, goldenKnights: s.stats.goldenKnights + 1 } };
 }
 
 // ================================================================ automation (run by tick / offline)
@@ -253,15 +274,23 @@ function advance(state: GameState, now: number, forceOffline: boolean): GameStat
   if (!Number.isFinite(now)) return state;
   const elapsed = now - state.lastSeen;
   if (!(elapsed > 0)) {
-    // Clock moved backwards (or no time passed): move the marker, credit nothing.
-    return now === state.lastSeen ? state : { ...state, lastSeen: now };
+    // Clock moved backwards (or no time passed): move the marker, credit nothing. A Blitz end
+    // now further away than one Blitz is pulled back, so a clock change cannot stretch it.
+    if (now === state.lastSeen) return state;
+    return { ...state, lastSeen: now, blitzUntil: Math.min(state.blitzUntil, now + BLITZ_MS) };
   }
   const offline = forceOffline || elapsed > LIVE_TICK_MAX_MS;
   const rules = offlineRules(state);
   const credited = Math.min(elapsed, rules.capMs);
   const efficiency = offline ? rules.efficiency : 1;
-  const gain = clampAmount(totalProduction(state) * (credited / 1000) * efficiency);
-  let s = addInsight({ ...state, lastSeen: now }, gain);
+  // Blitz covers only the part of the credited time before it ends (offline too: an absence gets
+  // what was left of the 30 s, at offline efficiency, never more).
+  const boostedMs = Math.min(credited, blitzRemainingMs(state, state.lastSeen));
+  const effectiveMs = credited + boostedMs * (BLITZ_MULTIPLIER - 1);
+  const gain = clampAmount(baseProduction(state) * (effectiveMs / 1000) * efficiency);
+  // Ended Blitz is cleared; one that ends further away than a full Blitz (odd clocks) is pulled in.
+  const blitzUntil = state.blitzUntil > now ? Math.min(state.blitzUntil, now + BLITZ_MS) : 0;
+  let s = addInsight({ ...state, lastSeen: now, blitzUntil }, gain);
   if (offline) {
     if (gain > 0 && elapsed > OFFLINE_REPORT_MIN_MS) {
       s = {
@@ -388,6 +417,9 @@ function apply(state: GameState, action: GameAction): GameState {
 
     case "promote":
       return promote(state);
+
+    case "goldenKnight":
+      return catchGoldenKnight(state, action.reward, action.now);
 
     case "buyCrownUpgrade": {
       const def = CROWN_UPGRADE_BY_ID[action.id];

@@ -97,22 +97,80 @@ describe("Game", () => {
     localStorage.setItem(SAVE_KEY, serialize(saved));
     render(<Game />);
     await booted();
-    // Ticks first (state commits when act ends), then the 15 s autosave.
+    // Ticks first (state commits when act ends), then the 15 s autosave. The counter is read
+    // after the second step: a jump makes it roll up for a moment first.
     await act(async () => {
       vi.advanceTimersByTime(14_000);
     });
-    expect(screen.getByTestId("insight-value")).not.toHaveTextContent(/^0$/);
+    expect(localStorage.getItem(SAVE_KEY)).toBe(serialize(saved));
     await act(async () => {
       vi.advanceTimersByTime(2_000);
     });
     const stored = JSON.parse(localStorage.getItem(SAVE_KEY) ?? "{}");
     expect(stored.insight).toBeGreaterThan(0);
+    expect(screen.getByTestId("insight-value")).not.toHaveTextContent(/^0$/);
   });
 
   it("does not save before the game has loaded", () => {
     render(<Game />);
     window.dispatchEvent(new Event("pagehide"));
     expect(localStorage.getItem(SAVE_KEY)).toBeNull();
+  });
+});
+
+describe("Scenes: CRT, Blitz and the Golden Knight", () => {
+  it("mounts the CRT filter unless it is switched off", async () => {
+    const first = render(<Game />);
+    await booted();
+    expect(screen.getByTestId("crt-overlay")).toBeInTheDocument();
+    first.unmount();
+    localStorage.setItem(SAVE_KEY, serialize(makeState((s) => {
+      s.settings.crt = false;
+      s.lastSeen = Date.now();
+    })));
+    render(<Game />);
+    await booted();
+    expect(screen.queryByTestId("crt-overlay")).not.toBeInTheDocument();
+  });
+
+  it("shows the Blitz chip and the boosted rate while Blitz runs", async () => {
+    const saved = makeState((s) => {
+      s.lessons.pawn.mastery = 5;
+      s.lessons.pawn.students = 10;
+      s.stats.studentsHired = 10;
+      s.achievements = ["first-student"];
+      s.lastSeen = Date.now();
+      s.blitzUntil = Date.now() + 20_000;
+    });
+    localStorage.setItem(SAVE_KEY, serialize(saved));
+    render(<Game />);
+    await play();
+    expect(screen.getByTestId("blitz-chip")).toHaveTextContent("BLITZ ×7");
+    // 10 pawn students: 2 /s × 2 (milestone) × 1.25 (mastery 1) × 1.01 (one achievement) = 5.05 /s, × 7.
+    expect(screen.getByRole("banner")).toHaveTextContent("+35 /s");
+  });
+
+  it("sends a Golden Knight after 90 s of play, never on the title screen", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    render(<Game />);
+    await booted();
+    await act(async () => {
+      vi.advanceTimersByTime(120_000);
+    });
+    expect(screen.queryByRole("button", { name: "Golden Knight: click for a bonus" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    await waitForElementToBeRemoved(titleScreen());
+    await act(async () => {
+      vi.advanceTimersByTime(90_500);
+    });
+    const knight = screen.getByRole("button", { name: "Golden Knight: click for a bonus" });
+    fireEvent.click(knight);
+    expect(screen.queryByRole("button", { name: "Golden Knight: click for a bonus" })).not.toBeInTheDocument();
+    // The catch went through the reducer (whichever reward the 50/50 picked).
+    window.dispatchEvent(new Event("pagehide"));
+    const stored = JSON.parse(localStorage.getItem(SAVE_KEY) ?? "{}");
+    expect(stored.stats.goldenKnights).toBe(1);
+    expect(stored.blitzUntil > 0 || stored.insight >= 10).toBe(true);
   });
 });
 

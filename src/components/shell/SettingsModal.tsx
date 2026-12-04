@@ -3,6 +3,7 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { getDesktop } from "@/lib/desktop";
 import { exportSave, importSave, type GameAction, type GameState } from "@/lib/game";
+import { Icon, type IconName } from "@/components/art";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { Switch } from "@/components/ui/Switch";
@@ -37,14 +38,19 @@ async function toggleFullscreen(): Promise<void> {
   }
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ title, icon, children }: { title: string; icon: IconName; children: ReactNode }) {
   return (
-    <section className="border-b border-line py-4 first:pt-0 last:border-b-0 last:pb-0">
-      <h3 className="mb-3 font-serif text-base text-text">{title}</h3>
+    <section className="ig-card mb-3 bg-panel! p-3 last:mb-1">
+      <h3 className="mb-3 flex items-center gap-2 text-[20px]">
+        <Icon name={icon} scale={2} />
+        <span className="ig-heading">{title}</span>
+      </h3>
       {children}
     </section>
   );
 }
+
+const HINT = "mt-1 text-[15px] text-muted";
 
 /** Sound, timers, motion, display (fullscreen), export/import and hard reset. */
 export function SettingsModal({ state, dispatch, onClose, onImport, onHardReset }: SettingsModalProps) {
@@ -103,10 +109,10 @@ export function SettingsModal({ state, dispatch, onClose, onImport, onHardReset 
   };
 
   return (
-    <Modal title="Settings" onClose={onClose}>
-      <Section title="Sound">
+    <Modal title="Settings" onClose={onClose} icon={<Icon name="cog" scale={3} />}>
+      <Section title="Sound" icon={settings.muted ? "speakerMuted" : "speaker"}>
         <div className="flex flex-wrap items-center gap-4">
-          <label htmlFor={volumeId} className="text-sm text-muted">
+          <label htmlFor={volumeId} className="text-[17px] text-text">
             Volume
           </label>
           <input
@@ -117,9 +123,9 @@ export function SettingsModal({ state, dispatch, onClose, onImport, onHardReset 
             step={5}
             value={Math.round(settings.volume * 100)}
             onChange={(e) => dispatch({ type: "setSetting", key: "volume", value: Number(e.target.value) / 100 })}
-            className="w-40 accent-brass"
+            className="ig-range w-44"
           />
-          <span className="w-10 text-sm text-text">{Math.round(settings.volume * 100)} %</span>
+          <span className="w-14 text-[17px] text-brass tabular-nums">{Math.round(settings.volume * 100)} %</span>
           <Switch
             label="Mute"
             checked={settings.muted}
@@ -128,7 +134,7 @@ export function SettingsModal({ state, dispatch, onClose, onImport, onHardReset 
         </div>
       </Section>
 
-      <Section title="Gameplay">
+      <Section title="Gameplay" icon="hourglass">
         <div className="flex flex-col items-start gap-3">
           <div>
             <Switch
@@ -136,42 +142,57 @@ export function SettingsModal({ state, dispatch, onClose, onImport, onHardReset 
               checked={settings.relaxedTimers}
               onChange={(v) => dispatch({ type: "setSetting", key: "relaxedTimers", value: v })}
             />
-            <p className="mt-1 text-xs text-muted">Rival matches give 60 s per exercise instead of 20 s.</p>
+            <p className={HINT}>Rival matches give 60 s per exercise instead of 20 s.</p>
           </div>
-          <Switch
-            label="Reduced motion"
-            checked={settings.reducedMotion}
-            onChange={(v) => dispatch({ type: "setSetting", key: "reducedMotion", value: v })}
-          />
+          <div>
+            <Switch
+              label="Reduced motion"
+              checked={settings.reducedMotion}
+              onChange={(v) => dispatch({ type: "setSetting", key: "reducedMotion", value: v })}
+            />
+            <p className={HINT}>Effects become instant; nothing hops, slides or shakes.</p>
+          </div>
         </div>
       </Section>
 
-      <Section title="Display">
-        <Switch label="Fullscreen" checked={isFullscreen} onChange={() => void toggleFullscreen()} />
-        {onDesktop ? <p className="mt-1 text-xs text-muted">F11 or Alt+Enter</p> : null}
+      <Section title="Display" icon="star">
+        <div className="flex flex-col items-start gap-3">
+          <div>
+            <Switch label="Fullscreen" checked={isFullscreen} onChange={() => void toggleFullscreen()} />
+            {onDesktop ? <p className={HINT}>F11 or Alt+Enter</p> : null}
+          </div>
+          <div>
+            <Switch
+              label="CRT filter"
+              checked={settings.crt}
+              onChange={(v) => dispatch({ type: "setSetting", key: "crt", value: v })}
+            />
+            <p className={HINT}>Scanlines and a soft vignette over the whole window.</p>
+          </div>
+        </div>
       </Section>
 
-      <Section title="Export save">
+      <Section title="Export save" icon="check">
         <textarea
           readOnly
           aria-label="Export string"
           value={exported}
           onFocus={(e) => e.currentTarget.select()}
           rows={3}
-          className="w-full resize-none rounded-[8px] border border-line bg-raised p-2 font-mono text-xs break-all text-muted"
+          className="ig-inset w-full resize-none p-2 font-mono text-[15px] break-all text-muted"
         />
         <div className="mt-2 flex items-center gap-3">
           <Button size="sm" onClick={() => void copy()}>
             Copy
           </Button>
-          {copied === "done" ? <span className="text-xs text-good">Copied to the clipboard.</span> : null}
+          {copied === "done" ? <span className="text-[15px] text-good">Copied to the clipboard.</span> : null}
           {copied === "failed" ? (
-            <span className="text-xs text-bad">Copy failed. Select the text and copy it by hand.</span>
+            <span className="text-[15px] text-bad">Copy failed. Select the text and copy it by hand.</span>
           ) : null}
         </div>
       </Section>
 
-      <Section title="Import save">
+      <Section title="Import save" icon="coin">
         <label htmlFor={importId} className="sr-only">
           Save to import
         </label>
@@ -184,23 +205,23 @@ export function SettingsModal({ state, dispatch, onClose, onImport, onHardReset 
           }}
           rows={3}
           placeholder="Paste an export string"
-          className="w-full resize-none rounded-[8px] border border-line bg-raised p-2 font-mono text-xs break-all text-text placeholder:text-muted"
+          className="ig-inset w-full resize-none p-2 font-mono text-[15px] break-all text-text placeholder:text-muted"
         />
         <div className="mt-2 flex flex-wrap items-center gap-3">
           <Button size="sm" onClick={doImport} disabled={importText.trim().length === 0}>
             Import
           </Button>
-          <span className="text-xs text-muted">Replaces your current progress.</span>
+          <span className="text-[15px] text-muted">Replaces your current progress.</span>
         </div>
         {importError ? (
-          <p role="alert" className="mt-2 text-sm text-bad">
+          <p role="alert" className="mt-2 text-[15px] text-bad">
             {importError}
           </p>
         ) : null}
       </Section>
 
-      <Section title="Hard reset">
-        <p className="mb-3 text-xs text-muted">Erases everything: progress, Crowns, achievements. Settings stay.</p>
+      <Section title="Hard reset" icon="heartBroken">
+        <p className="mb-3 text-[15px] text-muted">Erases everything: progress, Crowns, achievements. Settings stay.</p>
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="danger" size="sm" onClick={() => (confirmReset ? onHardReset() : setConfirmReset(true))}>
             {confirmReset ? "Click again to erase everything" : "Hard reset"}

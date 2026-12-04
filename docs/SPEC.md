@@ -249,8 +249,9 @@ colour on a dark stage, optional CRT filter) and copies no existing game's art o
   `--info #5db7ff`; `--crown #b06cff` (prestige); wood `--wood #a0683c`, `--wood-dark #5c3a20`
   (board frame, desks). Board squares `--board-light #f6e7c1`, `--board-dark #5aa469`,
   selection `#ffd84a`.
-- **Type**: the bundled pixel font Pixelify Sans (OFL) for everything: headings 600–700, body
-  400–500, never below 15 px, lesson texts 17 px with 1.5 line height. Numbers tabular. The
+- **Type**: the bundled pixel font Tiny5 (OFL) for all text, with digits from VT323 (OFL) so
+  numbers are tabular and unmistakable (5 vs S, 0 vs O); bold is synthesized for headings.
+  Never below 15 px, lesson texts 17 px with 1.5 line height. The
   old serif stack is gone (`font-serif` maps to the pixel font so nothing breaks).
 - **Shape**: 3 px `--ink` outlines, 6 px radius, hard offset shadows without blur
   (`0 4px 0 var(--ink)` buttons, `0 6px 0` panels). Buttons are physical: they sit 4 px high
@@ -294,7 +295,14 @@ never block input.
 - **Golden Knight** (the classic incremental surprise): every few minutes a golden knight hops
   across the window in L-shaped jumps for 12 s. Clicking it gives either **Blitz** (all
   production ×7 for 30 s, shown as a timer in the top bar) or a lump of Insight worth 3 minutes
-  of production.
+  of production. Numbers (`constants.ts`): the first knight comes after 90 s of play, later ones
+  3–6 min of play after the previous one left (play = in the game, no modal, window visible);
+  reward 50/50. Blitz multiplies student production (and so Deep Focus) while the game clock is
+  before its end; catching a knight during Blitz restarts it at 30 s; offline catch-up gets Blitz
+  only for the part of the 30 s that was still left (at offline efficiency); Promotion and reset
+  end it. The lump is 180 s of un-boosted production, at least 10 plain manual pawn rewards
+  (focus × global, no combo), and counts as earned Insight (Elo). `stats.goldenKnights` counts
+  catches; there is no achievement for it.
 - **Ceremonies**: title won (banner unrolls, rival bows out, confetti), achievement (medal
   drops in), Promotion (a pawn marches up the ranks and is crowned, Crowns rain), World
   Champion (full celebration). **Rival matches are duels**: the rival character with taunts in a

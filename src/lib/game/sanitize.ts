@@ -2,6 +2,7 @@
 import { LESSON_IDS, type LessonId } from "../lessonIds";
 import { isAchievementId } from "./achievements";
 import {
+  BLITZ_MS,
   CROWN_UPGRADE_IDS,
   FINAL_TITLE,
   MAX_VALUE,
@@ -86,6 +87,7 @@ function sanitizeStats(raw: unknown): Stats {
     promotions: int(raw.promotions, 0),
     studentsHired: int(raw.studentsHired, 0),
     timePlayedMs: num(raw.timePlayedMs, 0),
+    goldenKnights: int(raw.goldenKnights, 0),
   };
 }
 
@@ -134,6 +136,11 @@ export function sanitizeState(raw: unknown, now: number): GameState | null {
   const titles = int(raw.titles, 0, FINAL_TITLE);
   const bestTitle = Math.max(titles, int(raw.bestTitle, 0, FINAL_TITLE));
   const crownsEarned = int(raw.crownsEarned, 0, 1e12);
+  const lastSeen = time(raw.lastSeen, base.lastSeen);
+  // Blitz: at most one full Blitz past `lastSeen` (a tampered or clock-skewed save cannot hold it
+  // longer); an end already behind `lastSeen` is no Blitz at all.
+  const rawBlitz = time(raw.blitzUntil, 0);
+  const blitzUntil = rawBlitz > lastSeen ? Math.min(rawBlitz, lastSeen + BLITZ_MS) : 0;
 
   return {
     ...base,
@@ -153,7 +160,8 @@ export function sanitizeState(raw: unknown, now: number): GameState | null {
     achievements,
     settings,
     introSeen,
-    lastSeen: time(raw.lastSeen, base.lastSeen),
+    lastSeen,
+    blitzUntil,
     won: bool(raw.won, false) || bestTitle >= FINAL_TITLE,
     toasts: [],
     nextToastId: 1,

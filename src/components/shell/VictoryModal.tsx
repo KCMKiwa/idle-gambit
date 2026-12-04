@@ -1,9 +1,11 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { formatDuration, formatNumber, type Stats } from "@/lib/game";
+import { Character, Icon, PieceSprite } from "@/components/art";
+import { useFx } from "@/components/fx";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
-import { glyph } from "@/components/ui/glyph";
 
 export interface VictoryModalProps {
   stats: Stats;
@@ -12,34 +14,51 @@ export interface VictoryModalProps {
 
 /** Shown once, the first time the World Champion is beaten. */
 export function VictoryModal({ stats, onClose }: VictoryModalProps) {
+  const fx = useFx();
+  const crownRef = useRef<HTMLDivElement>(null);
+
+  // Confetti over the trophy when it opens (nothing with reduced motion).
+  useEffect(() => {
+    const el = crownRef.current;
+    if (el) fx.burst(el, "confetti");
+  }, [fx]);
+
   return (
     <Modal
       title="World Champion"
       onClose={onClose}
+      icon={<Icon name="trophy" scale={3} />}
       footer={
-        <Button variant="primary" onClick={onClose}>
+        <Button variant="primary" size="lg" onClick={onClose}>
           Keep playing
         </Button>
       }
     >
       <div className="flex flex-col items-center gap-3 text-center">
-        <span aria-hidden="true" className="font-chess text-6xl leading-none text-brass">
-          {glyph("♚")}
-        </span>
-        <p className="font-serif text-2xl text-text">You defeated the World Champion.</p>
-        <p className="max-w-md text-sm text-muted">
+        <div ref={crownRef} aria-hidden="true" className="flex items-end gap-3">
+          <Character character="student" mood="happy" scale={2} />
+          <span className="relative">
+            <span className="absolute -top-8 left-1/2 -translate-x-1/2">
+              <Icon name="crown" scale={3} />
+            </span>
+            <PieceSprite type="k" color="w" scale={5} halo="#0f0a14" />
+          </span>
+          <Icon name="trophy" scale={4} />
+        </div>
+        <p className="ig-heading text-[26px]">You defeated the World Champion.</p>
+        <p className="max-w-md text-[17px] leading-normal text-muted">
           From your first pawn move to the highest title in chess: your academy taught you every piece, every tactic
           and every special move. The board is yours. The academy keeps running as long as you like.
         </p>
-        <dl className="mt-2 grid w-full max-w-sm grid-cols-3 gap-2">
+        <dl className="mt-2 grid w-full max-w-md grid-cols-3 gap-2">
           {[
             ["Time played", formatDuration(stats.timePlayedMs)],
             ["Exercises solved", formatNumber(stats.manualSolves)],
             ["Promotions", formatNumber(stats.promotions)],
           ].map(([label, value]) => (
-            <div key={label} className="rounded-[8px] border border-line bg-raised px-2 py-2">
-              <dt className="text-[11px] tracking-wider text-muted uppercase">{label}</dt>
-              <dd className="text-lg font-semibold text-text">{value}</dd>
+            <div key={label} className="ig-inset px-2 py-2">
+              <dt className="text-[15px] leading-tight text-muted">{label}</dt>
+              <dd className="mt-1 text-[22px] leading-none font-bold text-brass">{value}</dd>
             </div>
           ))}
         </dl>
