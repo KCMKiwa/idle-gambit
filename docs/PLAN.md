@@ -12,7 +12,7 @@ is already in place. Status is updated as tasks are accepted.
 | 5 | Desktop shell and packaging | heavy | 4 | done |
 | 6 | Steam integration and release kit | careful | 5 | done |
 | 7 | Title screen and desktop polish | careful | 5 | done |
-| 8 | Pixel art kit and FX layer | fable | 7 | open |
+| 8 | Pixel art kit and FX layer | fable | 7 | done |
 | 9 | Arcade UI reskin | careful | 8 | open |
 | 10 | Animated board and duels | fable | 8 | open |
 | 11 | Scenes, ceremonies and Golden Knight | careful | 8 | open |

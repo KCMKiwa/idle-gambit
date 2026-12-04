@@ -15,7 +15,7 @@ import type {
 } from "./types";
 
 export function defaultSettings(): Settings {
-  return { volume: 0.6, muted: false, relaxedTimers: false, reducedMotion: false };
+  return { volume: 0.6, muted: false, relaxedTimers: false, reducedMotion: false, crt: true };
 }
 
 export function defaultStats(): Stats {

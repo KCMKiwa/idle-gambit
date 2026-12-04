@@ -224,7 +224,7 @@ describe("sanitizeState", () => {
     expect("cheat" in s.crownUpgrades).toBe(false);
     expect(s.achievements).toEqual(["first-solve"]);
     expect(s.introSeen).toEqual(["pawn"]);
-    expect(s.settings).toEqual({ volume: 1, muted: false, relaxedTimers: true, reducedMotion: false });
+    expect(s.settings).toEqual({ volume: 1, muted: false, relaxedTimers: true, reducedMotion: false, crt: true });
     expect(s.lessons.pawn).toEqual({ unlocked: true, students: 0, mastery: 1, coach: false, coachEnabled: false });
     expect(s.lessons.rook.students).toBe(100_000);
     expect(s.lessons.rook.coachEnabled).toBe(true);

@@ -90,6 +90,8 @@ export interface Settings {
   muted: boolean;
   relaxedTimers: boolean;
   reducedMotion: boolean;
+  /** CRT filter (scanlines and vignette) over the whole window. */
+  crt: boolean;
 }
 
 export type ToastKind = "achievement" | "title" | "promotion" | "victory";
@@ -158,6 +160,9 @@ export interface GameState {
   offline: OfflineReport | null;
 }
 
+/** 0 = no grade, 1 = Great (!), 2 = Brilliant (!!). */
+export type SolveGrade = 0 | 1 | 2;
+
 export type HireAmount = 1 | 10 | "max";
 
 export type SetSettingAction = {
@@ -172,6 +177,8 @@ export type GameAction =
       hinted?: boolean;
       /** Default "manual". */
       source?: "manual" | "engine";
+      /** Speed grade of a manual, un-hinted answer: 0 none, 1 "Great !", 2 "Brilliant !!". */
+      grade?: SolveGrade;
     }
   | { type: "mistake" }
   | { type: "unlockLesson"; lessonId: LessonId }

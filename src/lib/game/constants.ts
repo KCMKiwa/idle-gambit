@@ -28,6 +28,10 @@ export const COMBO_STEP = 0.1;
 export const COMBO_START = 1;
 export const COMBO_BASE_CAP = 3;
 export const HINT_FACTOR = 0.5;
+/** Reward factor per speed grade (index = SolveGrade): none, Great (!), Brilliant (!!). */
+export const GRADE_MULTIPLIERS: readonly number[] = [1, 1.5, 2];
+/** A correct, un-hinted answer within this many ms earns the grade: [Great, Brilliant]. */
+export const GRADE_WINDOWS_MS: readonly number[] = [5_000, 2_000];
 /** Mastery level L needs MASTERY_STEP · L · (L + 1) / 2 manual solves. */
 export const MASTERY_STEP = 5;
 /** Additive production bonus per mastery level for that lesson's students. */

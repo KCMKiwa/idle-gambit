@@ -14,6 +14,8 @@ import {
   ELO_BASE,
   FINAL_TITLE,
   FOCUS_FACTOR,
+  GRADE_MULTIPLIERS,
+  GRADE_WINDOWS_MS,
   HINT_FACTOR,
   INTUITION_COMBO_START,
   INTUITION_MANUAL_FACTOR,
@@ -55,7 +57,7 @@ import {
   type MasteryProgress,
 } from "./math";
 import { formatNumber } from "./format";
-import type { GameAction, GameState, HireAmount, RivalId, UpgradeId } from "./types";
+import type { GameAction, GameState, HireAmount, RivalId, SolveGrade, UpgradeId } from "./types";
 
 const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
 
@@ -226,6 +228,21 @@ export function deepFocusSeconds(state: GameState): number {
 export interface RewardOptions {
   hinted?: boolean;
   source?: "manual" | "engine";
+  /** Speed grade; ignored for hinted and engine solves. */
+  grade?: SolveGrade;
+}
+
+/** Reward factor of a speed grade (1 for none, hinted or engine solves). */
+export function gradeMultiplier(grade: SolveGrade | undefined): number {
+  return GRADE_MULTIPLIERS[grade ?? 0] ?? 1;
+}
+
+/** The grade earned by a correct, un-hinted answer after `elapsedMs`. */
+export function gradeFor(elapsedMs: number): SolveGrade {
+  if (!(elapsedMs >= 0)) return 0;
+  if (elapsedMs <= GRADE_WINDOWS_MS[1]) return 2;
+  if (elapsedMs <= GRADE_WINDOWS_MS[0]) return 1;
+  return 0;
 }
 
 /**
@@ -239,7 +256,8 @@ export function manualReward(state: GameState, id: LessonId, opts: RewardOptions
     LESSON_BY_ID[id].manualBase * focusMultiplier(state) * combo * globalMultiplier(state) +
     deepFocusSeconds(state) * totalProduction(state);
   const hinted = !engine && opts.hinted === true;
-  return clampAmount(hinted ? base * HINT_FACTOR : base);
+  if (hinted) return clampAmount(base * HINT_FACTOR);
+  return clampAmount(engine ? base : base * gradeMultiplier(opts.grade));
 }
 
 export interface RewardPreview {

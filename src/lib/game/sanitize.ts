@@ -123,6 +123,7 @@ export function sanitizeState(raw: unknown, now: number): GameState | null {
     muted: bool(rs.muted, settingsDefault.muted),
     relaxedTimers: bool(rs.relaxedTimers, settingsDefault.relaxedTimers),
     reducedMotion: bool(rs.reducedMotion, settingsDefault.reducedMotion),
+    crt: bool(rs.crt, settingsDefault.crt),
   };
 
   const achievements: AchievementId[] = Array.isArray(raw.achievements)

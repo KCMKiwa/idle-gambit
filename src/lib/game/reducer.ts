@@ -318,7 +318,7 @@ function apply(state: GameState, action: GameAction): GameState {
         return { ...s, stats: { ...s.stats, engineSolves: s.stats.engineSolves + 1 } };
       }
       const hinted = action.hinted === true;
-      const reward = manualReward(state, id, { hinted });
+      const reward = manualReward(state, id, { hinted, grade: action.grade });
       const s = addInsight(state, reward);
       const combo = hinted ? state.combo : state.combo + 1;
       const l = s.lessons[id];

@@ -16,6 +16,8 @@ import {
   hireQuote,
   lessonProduction,
   lessonStatus,
+  gradeFor,
+  gradeMultiplier,
   manualReward,
   manualRewardPreview,
   matchLessons,
@@ -108,6 +110,28 @@ describe("combo and manual rewards", () => {
   it("Grandmaster's Intuition triples manual rewards", () => {
     const s = make((s) => (s.crownUpgrades.grandmastersIntuition = true));
     expect(manualReward(s, "rook")).toBeCloseTo(3 * 3 * 2); // base 3, ×3, combo starts ×2
+  });
+});
+
+describe("speed grades", () => {
+  it("grades by answer time", () => {
+    expect(gradeFor(0)).toBe(2);
+    expect(gradeFor(2_000)).toBe(2);
+    expect(gradeFor(2_001)).toBe(1);
+    expect(gradeFor(5_000)).toBe(1);
+    expect(gradeFor(5_001)).toBe(0);
+    expect(gradeFor(-1)).toBe(0);
+    expect(gradeFor(Number.NaN)).toBe(0);
+  });
+
+  it("multiplies the manual reward, but not hinted or engine solves", () => {
+    const s = createInitialState(0);
+    const plain = manualReward(s, "pawn");
+    expect(gradeMultiplier(undefined)).toBe(1);
+    expect(manualReward(s, "pawn", { grade: 1 })).toBeCloseTo(plain * 1.5);
+    expect(manualReward(s, "pawn", { grade: 2 })).toBeCloseTo(plain * 2);
+    expect(manualReward(s, "pawn", { hinted: true, grade: 2 })).toBeCloseTo(manualReward(s, "pawn", { hinted: true }));
+    expect(manualReward(s, "pawn", { source: "engine", grade: 2 })).toBeCloseTo(manualReward(s, "pawn", { source: "engine" }));
   });
 });
 

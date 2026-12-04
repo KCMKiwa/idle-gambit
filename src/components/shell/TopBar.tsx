@@ -6,6 +6,8 @@ import { KNIGHT, QUEEN } from "@/components/ui/glyph";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 
 export interface TopBarProps {
+  /** Extra status chips rendered after the Crowns block (for example the Blitz timer). */
+  extra?: React.ReactNode;
   insight: number;
   perSecond: number;
   elo: number;
@@ -63,6 +65,7 @@ export const TopBar = memo(function TopBar(props: TopBarProps) {
     nextRivalElo,
     showCrowns,
     crowns,
+    extra,
     muted,
     onToggleMute,
     onOpenSettings,
@@ -112,6 +115,8 @@ export const TopBar = memo(function TopBar(props: TopBarProps) {
             </div>
           </div>
         ) : null}
+
+        {extra}
       </div>
 
       <div className="order-2 ml-auto flex items-center gap-1 lg:order-3">
