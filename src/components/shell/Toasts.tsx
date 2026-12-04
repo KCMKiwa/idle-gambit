@@ -30,9 +30,22 @@ export interface ToastsProps {
   onVictory: () => void;
 }
 
+/** At most this many toasts are on screen; the rest wait their turn. */
+export const MAX_VISIBLE_TOASTS = 3;
+
+/** Toasts in arrival order, split into the victory ones (never shown) and the visible stack. */
+function splitToasts(toasts: Toast[]): { victories: Toast[]; visible: Toast[] } {
+  const ordered = [...toasts].sort((a, b) => a.id - b.id);
+  return {
+    victories: ordered.filter((t) => t.kind === "victory"),
+    visible: ordered.filter((t) => t.kind !== "victory").slice(0, MAX_VISIBLE_TOASTS),
+  };
+}
+
 /**
- * Bottom-right stack of `state.toasts`. Each toast plays its sound once, stays for 4 s and is then
- * dismissed through the reducer. Victory toasts are not shown: they open the victory modal.
+ * Stack of `state.toasts`, oldest on top, newest at the bottom. At most three are shown; the rest
+ * queue and appear as earlier ones go. Each toast plays its sound when it appears, stays 4 s and
+ * is then dismissed through the reducer. Victory toasts are not shown: they open the victory modal.
  */
 export const Toasts = memo(function Toasts({ toasts, settings, dispatch, onVictory }: ToastsProps) {
   const seen = useRef(new Set<number>());
@@ -46,23 +59,25 @@ export const Toasts = memo(function Toasts({ toasts, settings, dispatch, onVicto
   });
 
   useEffect(() => {
-    for (const t of toasts) {
+    const { victories, visible } = splitToasts(toasts);
+    const schedule = (t: Toast, delay: number) => {
+      if (timers.current.has(t.id)) return;
+      timers.current.set(
+        t.id,
+        setTimeout(() => {
+          timers.current.delete(t.id);
+          dispatch({ type: "dismissToasts", ids: [t.id] });
+        }, delay),
+      );
+    };
+    for (const t of [...victories, ...visible]) {
       if (!seen.current.has(t.id)) {
         seen.current.add(t.id);
         const sound = SOUND[t.kind];
         if (sound) playSfx(sound, settingsRef.current);
         if (t.kind === "victory") onVictoryRef.current();
       }
-      if (!timers.current.has(t.id)) {
-        const delay = t.kind === "victory" ? 0 : TOAST_MS;
-        timers.current.set(
-          t.id,
-          setTimeout(() => {
-            timers.current.delete(t.id);
-            dispatch({ type: "dismissToasts", ids: [t.id] });
-          }, delay),
-        );
-      }
+      schedule(t, t.kind === "victory" ? 0 : TOAST_MS);
     }
   }, [toasts, dispatch]);
 
@@ -74,11 +89,11 @@ export const Toasts = memo(function Toasts({ toasts, settings, dispatch, onVicto
     };
   }, []);
 
-  const visible = toasts.filter((t) => t.kind !== "victory");
+  const { visible } = splitToasts(toasts);
   return (
     <div
       aria-live="polite"
-      className="pointer-events-none fixed right-4 bottom-4 z-40 flex w-[min(20rem,calc(100vw-2rem))] flex-col gap-2"
+      className="pointer-events-none fixed inset-x-3 bottom-3 z-40 flex flex-col gap-2 lg:inset-x-auto lg:right-4 lg:bottom-4 lg:w-80"
     >
       {visible.map((t) => {
         const style = STYLE[t.kind];

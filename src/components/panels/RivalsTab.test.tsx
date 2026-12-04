@@ -22,7 +22,12 @@ describe("RivalsTab", () => {
     expect(items).toHaveLength(8);
     expect(within(items[0]).getByText("Next")).toBeInTheDocument();
     expect(within(items[1]).getByText("Locked")).toBeInTheDocument();
-    expect(within(items[0]).getByText(/Reach 600 Elo/)).toBeInTheDocument();
+    const needed = within(within(items[0]).getByRole("list", { name: "Still needed" })).getAllByRole("listitem");
+    expect(needed.map((li) => li.textContent)).toEqual([
+      "Reach 600 Elo (200 to go)",
+      "Learn The Pawn by hand (5 solves each)",
+      "Unlock The Rook in the Academy, then learn it by hand",
+    ]);
   });
 
   it("starts the match when it can start", () => {

@@ -3,6 +3,7 @@
 import {
   masteryLevel,
   matchStatus,
+  nextGoal,
   rivalLadder,
   type GameState,
   type LessonId,
@@ -54,10 +55,13 @@ function StatusChip({ row }: { row: RivalRow }) {
 
 function CurrentAction({
   match,
+  steps,
   rivalId,
   onPlayMatch,
 }: {
   match: MatchStatus;
+  /** Missing requirements, Elo first (from `nextGoal`, so they match the goal banner). */
+  steps: string[];
   rivalId: RivalId;
   onPlayMatch: (id: RivalId) => void;
 }) {
@@ -71,10 +75,13 @@ function CurrentAction({
       </div>
     );
   }
+  const lines = steps.length > 0 ? steps : [match.message];
   return (
-    <p className="mt-3 text-sm text-muted" aria-live="off">
-      {match.message}
-    </p>
+    <ul className="mt-3 flex flex-col gap-1 text-sm text-muted" aria-label="Still needed">
+      {lines.map((line) => (
+        <li key={line}>{line}</li>
+      ))}
+    </ul>
   );
 }
 
@@ -82,6 +89,7 @@ function CurrentAction({
 export function RivalsTab({ state, now, onPlayMatch }: RivalsTabProps) {
   const ladder = rivalLadder(state);
   const match = matchStatus(state, now);
+  const steps = nextGoal(state, now).rivalSteps;
   return (
     <ol className="flex flex-col gap-2">
       {ladder.map((row) => {
@@ -111,7 +119,7 @@ export function RivalsTab({ state, now, onPlayMatch }: RivalsTabProps) {
                 </p>
                 {row.concedes ? <p className="mt-1 text-xs text-info">Concedes when you reach {rival.elo} Elo</p> : null}
                 <PoolIcons state={state} pool={rival.pool} />
-                {current ? <CurrentAction match={match} rivalId={rival.id} onPlayMatch={onPlayMatch} /> : null}
+                {current ? <CurrentAction match={match} steps={steps} rivalId={rival.id} onPlayMatch={onPlayMatch} /> : null}
               </div>
             </div>
           </li>

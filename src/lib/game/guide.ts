@@ -12,8 +12,9 @@ import {
   matchStatus,
   promotionStatus,
   upgradeRows,
+  type MatchStatus,
 } from "./selectors";
-import type { GameState } from "./types";
+import type { GameState, LessonId } from "./types";
 
 export type GoalStep =
   | "learnPawn"
@@ -32,11 +33,21 @@ export interface Goal {
   text: string;
   /** Optional second hint (e.g. Promotion is ready). */
   extra: string | null;
+  /**
+   * What still blocks the current rival's match, one line each, in the same order as `text`
+   * (Elo first, then lessons, then the cooldown). Empty when the match can start or every rival
+   * is beaten. Shown in the Rivals tab under the current rival.
+   */
+  rivalSteps: string[];
 }
 
 function joinNames(names: string[]): string {
   if (names.length <= 1) return names.join("");
   return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+function capitalize(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 function promotionHint(state: GameState): string | null {
@@ -46,10 +57,44 @@ function promotionHint(state: GameState): string | null {
   return `Promotion is ready: promote for ${crowns} in the Promotion tab.`;
 }
 
+interface RivalNeeds {
+  match: MatchStatus;
+  /** Pool lessons that are unlocked but not yet at mastery 1. */
+  learnable: LessonId[];
+  /** Pool lessons that still have to be unlocked. */
+  locked: LessonId[];
+  /** "reach 900 Elo (120 to go)", or null when reached. */
+  eloPart: string | null;
+  /** "learn The Bishop and The Knight by hand", or null. */
+  learnPart: string | null;
+  /** "unlock The Knight", or null. */
+  unlockPart: string | null;
+  steps: string[];
+}
+
+function rivalNeeds(state: GameState, now: number): RivalNeeds {
+  const match = matchStatus(state, now);
+  const learnable = match.missingMastery.filter((id) => state.lessons[id].unlocked);
+  const locked = match.lockedLessons;
+  const names = (ids: LessonId[]) => joinNames(ids.map((id) => LESSON_BY_ID[id].name));
+  const eloPart = match.rival && match.eloShort > 0 ? `reach ${match.rival.elo} Elo (${match.eloShort} to go)` : null;
+  const learnPart = learnable.length > 0 ? `learn ${names(learnable)} by hand` : null;
+  const unlockPart = locked.length > 0 ? `unlock ${names(locked)}` : null;
+  const steps: string[] = [];
+  if (match.rival) {
+    if (eloPart) steps.push(capitalize(eloPart));
+    if (learnPart) steps.push(`${capitalize(learnPart)} (${MASTERY_STEP} solves each)`);
+    if (unlockPart) steps.push(`${capitalize(unlockPart)} in the Academy, then learn ${locked.length === 1 ? "it" : "them"} by hand`);
+    if (match.cooldownMs > 0) steps.push(`Rematch in ${Math.ceil(match.cooldownMs / 1000)}s`);
+  }
+  return { match, learnable, locked, eloPart, learnPart, unlockPart, steps };
+}
+
 /** What the player should do next, from the very first exercise to the World Champion. */
 export function nextGoal(state: GameState, now: number): Goal {
   const extra = promotionHint(state);
-  const goal = (step: GoalStep, text: string): Goal => ({ step, text, extra });
+  const needs = rivalNeeds(state, now);
+  const goal = (step: GoalStep, text: string): Goal => ({ step, text, extra, rivalSteps: needs.steps });
 
   const pawnNeeded = masteryThreshold(1);
   if (masteryLevel(state, "pawn") < 1) {
@@ -64,33 +109,34 @@ export function nextGoal(state: GameState, now: number): Goal {
     return goal("unlockRook", `Unlock The Rook in the Academy tab (${formatNumber(LESSON_BY_ID.rook.unlockCost)} Insight).`);
   }
 
-  const match = matchStatus(state, now);
+  const { match, learnable, locked } = needs;
   const rival = match.rival;
   if (!rival || state.titles >= FINAL_TITLE) {
     return goal("champion", "You are the World Champion. Grow your academy as far as it goes.");
   }
 
-  const learnable = match.missingMastery.filter((id) => state.lessons[id].unlocked);
+  // Elo missing: one sentence naming the Elo first, then any lessons (same order as the Rivals row).
+  if (needs.eloPart) {
+    const parts = [needs.eloPart, needs.learnPart, needs.unlockPart].filter((p): p is string => p !== null);
+    return goal("reachElo", `${capitalize(joinNames(parts))} to face ${rival.name}.`);
+  }
+
   if (learnable.length > 0) {
-    const names = learnable.map((id) => LESSON_BY_ID[id].name);
     return goal(
       "learnLessons",
-      `Learn ${joinNames(names)} by hand (${MASTERY_STEP} solves each) to face ${rival.name}.`,
+      `${capitalize(needs.learnPart ?? "")} (${MASTERY_STEP} solves each) to face ${rival.name}.`,
     );
-  }
-  const locked = match.lockedLessons.map((id) => lessonStatus(state, id));
-  const affordable = locked.find((s) => s.affordable);
-  if (affordable) {
-    return goal(
-      "unlockLesson",
-      `Unlock ${affordable.def.name} in the Academy tab (${formatNumber(affordable.unlockCost)} Insight).`,
-    );
-  }
-  if (match.eloShort > 0) {
-    return goal("reachElo", `Reach ${rival.elo} Elo to challenge ${rival.name} (${match.eloShort} to go).`);
   }
   if (locked.length > 0) {
-    const next = locked[0];
+    const statuses = locked.map((id) => lessonStatus(state, id));
+    const affordable = statuses.find((st) => st.affordable);
+    if (affordable) {
+      return goal(
+        "unlockLesson",
+        `Unlock ${affordable.def.name} in the Academy tab (${formatNumber(affordable.unlockCost)} Insight).`,
+      );
+    }
+    const next = statuses[0];
     return goal(
       "unlockLesson",
       `Save ${formatNumber(next.unlockCost)} Insight to unlock ${next.def.name} for ${rival.name}.`,

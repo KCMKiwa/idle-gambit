@@ -48,11 +48,40 @@ describe("nextGoal", () => {
     expect(rook.text).toContain("The Rook");
   });
 
-  it("asks to learn unmastered pool lessons by hand", () => {
+  it("names the Elo first and the lessons second when both are missing", () => {
     const g = nextGoal(pastTutorial(), NOW);
+    expect(g.step).toBe("reachElo");
+    expect(g.text).toBe("Reach 600 Elo (200 to go) and learn The Rook by hand to face Pete the Pawn-Pusher.");
+    expect(g.rivalSteps).toEqual(["Reach 600 Elo (200 to go)", "Learn The Rook by hand (5 solves each)"]);
+  });
+
+  it("agrees with the Rivals row for Grandmaster Zug (Elo, unmastered and locked lessons)", () => {
+    const s = pastTutorial((s) => {
+      for (const id of LESSON_IDS) {
+        s.lessons[id].unlocked = id !== "fork";
+        s.lessons[id].mastery = ["values", "mate1", "special", "fork"].includes(id) ? 0 : 5;
+      }
+      s.titles = 6;
+      s.bestTitle = 6;
+      s.runInsight = runInsightForElo(2184);
+    });
+    const g = nextGoal(s, NOW);
+    expect(g.step).toBe("reachElo");
+    expect(g.text).toBe(
+      "Reach 2400 Elo (216 to go), learn Piece Values, Checkmate in One and Special Moves by hand and unlock Forks to face Grandmaster Zug.",
+    );
+    expect(g.rivalSteps).toEqual([
+      "Reach 2400 Elo (216 to go)",
+      "Learn Piece Values, Checkmate in One and Special Moves by hand (5 solves each)",
+      "Unlock Forks in the Academy, then learn it by hand",
+    ]);
+  });
+
+  it("asks to learn the lessons by hand once the Elo is reached", () => {
+    const g = nextGoal(pastTutorial((s) => (s.runInsight = runInsightForElo(600))), NOW);
     expect(g.step).toBe("learnLessons");
-    expect(g.text).toContain("The Rook");
-    expect(g.text).toContain("Pete the Pawn-Pusher");
+    expect(g.text).toBe("Learn The Rook by hand (5 solves each) to face Pete the Pawn-Pusher.");
+    expect(g.rivalSteps).toEqual(["Learn The Rook by hand (5 solves each)"]);
   });
 
   it("asks for the Elo once the lessons are learned", () => {
@@ -69,6 +98,7 @@ describe("nextGoal", () => {
     const g = nextGoal(s, NOW);
     expect(g.step).toBe("playMatch");
     expect(g.text).toBe("Play your match against Pete the Pawn-Pusher in the Rivals tab.");
+    expect(g.rivalSteps).toEqual([]);
   });
 
   it("shows the cooldown after a lost match", () => {
@@ -77,7 +107,11 @@ describe("nextGoal", () => {
       s.runInsight = runInsightForElo(600);
       s.matchCooldownUntil = NOW + MATCH_COOLDOWN_MS;
     });
-    expect(nextGoal(s, NOW)).toMatchObject({ step: "cooldown", text: expect.stringContaining("30s") });
+    expect(nextGoal(s, NOW)).toMatchObject({
+      step: "cooldown",
+      text: expect.stringContaining("30s"),
+      rivalSteps: ["Rematch in 30s"],
+    });
   });
 
   it("asks to unlock locked pool lessons when affordable, else to save for them", () => {
