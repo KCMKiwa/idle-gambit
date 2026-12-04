@@ -2,7 +2,6 @@
 
 import { memo, useRef, useState, type KeyboardEvent } from "react";
 import { FILES, PIECE_NAMES, isLightSquare, squareName, type PieceType, type Position } from "@/lib/chess";
-import styles from "./training.module.css";
 
 export type RingTone = "good" | "bad";
 
@@ -138,7 +137,7 @@ function BoardImpl({
     buttons.current[next]?.focus();
   };
 
-  const shakeClass = shake > 0 ? (shake % 2 === 1 ? styles.shakeA : styles.shakeB) : "";
+  const shakeClass = shake > 0 ? (shake % 2 === 1 ? "ig-shake-a" : "ig-shake-b") : "";
   const tinted = new Set<number>(lastMove ? [lastMove.from, lastMove.to] : []);
 
   return (
@@ -206,7 +205,7 @@ function BoardImpl({
 
         {pulse !== null ? (
           <rect
-            className={styles.hintPulse}
+            className="ig-hint-pulse"
             x={x(pulse) + 0.04}
             y={y(pulse) + 0.04}
             width={0.92}
@@ -284,7 +283,7 @@ function BoardImpl({
         {ring ? (
           <rect
             key={`ring-${ring.square}-${ring.tone}`}
-            className={styles.ringIn}
+            className="ig-ring-in"
             x={x(ring.square) + 0.05}
             y={y(ring.square) + 0.05}
             width={0.9}

@@ -4,7 +4,7 @@ import { ENGINE_INTERVAL_MS, ENGINE_PAUSE_MS, createInitialState, type GameActio
 import type { LessonId } from "@/lib/lessonIds";
 import type { Exercise } from "@/lib/puzzles";
 import { playSfx } from "@/lib/sfx";
-import { NEXT_EXERCISE_MS } from "./exercise";
+import { FLOAT_MS, NEXT_EXERCISE_MS } from "./exercise";
 import { playMove, squareButton, wrongTarget } from "./test-helpers";
 import { TrainingPanel } from "./TrainingPanel";
 
@@ -84,6 +84,40 @@ describe("TrainingPanel", () => {
 
     playMove(sol.from, sol.to);
     expect(actions(dispatch)[1]).toEqual({ type: "solve", lessonId: "pawn", hinted: true });
+  });
+
+  it("shows the floating reward after a correct move and removes it from the DOM after FLOAT_MS", () => {
+    const { current, unmount } = setup();
+    const sol = current().solutions[0];
+    playMove(sol.from, sol.to);
+    const float = document.querySelector(".ig-float-up");
+    expect(float).toBeInTheDocument();
+    expect(float?.textContent).toMatch(/^\+/);
+
+    act(() => vi.advanceTimersByTime(FLOAT_MS - 1));
+    expect(document.querySelector(".ig-float-up")).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(1));
+    expect(document.querySelector(".ig-float-up")).not.toBeInTheDocument();
+
+    // A new float after the next solve; unmounting with its timer pending leaves no timer behind.
+    act(() => vi.advanceTimersByTime(NEXT_EXERCISE_MS));
+    const next = current().solutions[0];
+    playMove(next.from, next.to);
+    expect(document.querySelector(".ig-float-up")).toBeInTheDocument();
+    unmount();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("shakes the board with an ig-shake class on a wrong answer, alternating on the next one", () => {
+    const { current } = setup();
+    const board = screen.getByRole("group", { name: "Training board" });
+    expect(board.className).not.toMatch(/ig-shake-/);
+    const ex = current();
+    playMove(ex.solutions[0].from, wrongTarget(ex));
+    expect(board).toHaveClass("ig-shake-a");
+    playMove(ex.solutions[0].from, wrongTarget(ex));
+    expect(board).toHaveClass("ig-shake-b");
+    expect(board).not.toHaveClass("ig-shake-a");
   });
 
   it("Hint pulses the piece, shows its targets and marks the solve as hinted", () => {

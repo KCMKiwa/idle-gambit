@@ -59,8 +59,8 @@ describe("Board", () => {
       />,
     );
     expect(screen.getAllByTestId("dot")).toHaveLength(2);
-    expect(screen.getByTestId("ring-good")).toBeInTheDocument();
-    expect(screen.getByTestId("hint-pulse")).toBeInTheDocument();
+    expect(screen.getByTestId("ring-good")).toHaveClass("ig-ring-in");
+    expect(screen.getByTestId("hint-pulse")).toHaveClass("ig-hint-pulse");
   });
 
   it("is a read-only image without buttons when no click handler is given", () => {

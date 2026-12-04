@@ -112,6 +112,96 @@ button {
   outline-offset: 2px;
 }
 
+/* Motion for the training board and the match (SPEC §9: 120–180 ms ease-out for feedback).
+   Global, prefixed names: the build feeds every .css file through the Tailwind loader as plain
+   CSS, so CSS modules get no class map. Nothing waits for these to finish. */
+@keyframes ig-shake-a {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-6px);
+  }
+  40% {
+    transform: translateX(5px);
+  }
+  60% {
+    transform: translateX(-4px);
+  }
+  80% {
+    transform: translateX(2px);
+  }
+}
+/* Two identical animations: switching between them restarts the shake on every wrong answer. */
+@keyframes ig-shake-b {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-6px);
+  }
+  40% {
+    transform: translateX(5px);
+  }
+  60% {
+    transform: translateX(-4px);
+  }
+  80% {
+    transform: translateX(2px);
+  }
+}
+.ig-shake-a {
+  animation: ig-shake-a 180ms ease-out;
+}
+.ig-shake-b {
+  animation: ig-shake-b 180ms ease-out;
+}
+
+@keyframes ig-ring-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.ig-ring-in {
+  animation: ig-ring-in 150ms ease-out;
+}
+
+@keyframes ig-hint-pulse {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 0.85;
+  }
+}
+.ig-hint-pulse {
+  animation: ig-hint-pulse 1.2s ease-in-out infinite;
+}
+
+/* The floating "+reward"; TrainingPanel also removes it by timer (FLOAT_MS). */
+@keyframes ig-float-up {
+  0% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-20px);
+  }
+}
+.ig-float-up {
+  animation: ig-float-up 900ms ease-out forwards;
+}
+
 /* Switches all motion off: the OS preference, or the in-game setting (class on <html>). */
 @media (prefers-reduced-motion: reduce) {
   *,

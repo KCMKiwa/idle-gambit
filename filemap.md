@@ -14,13 +14,14 @@
   - `README.md` — release guide: partner account, ids, builds, SteamPipe, launch options, achievements, cloud, store, review, Steam Deck, signing
   - `achievements.md` — achievements table for Steamworks, generated (`node steam/scripts/achievements.cjs`; `desktop/lib/steam-achievements.test.ts` fails when stale)
   - `cloud.md` — Auto-Cloud root/subdirectory/pattern per OS; `store/description.md` — store text, tags, system requirements
-  - `scripts/` — `app_build.vdf`, `depot_build_windows.vdf`, `depot_build_linux.vdf` (SteamPipe, placeholders), `README.md` (`steamcmd` command), `achievements.cjs` (table renderer)
+  - `store/screenshots/` — six 1920×1080 store screenshots (`01-title.png` … `06-promotion.png`), generated
+  - `scripts/` — `app_build.vdf`, `depot_build_windows.vdf`, `depot_build_linux.vdf` (SteamPipe, placeholders), `README.md` (`steamcmd` command), `achievements.cjs` (table renderer), `screenshots.cjs` (store screenshots: Electron via Playwright on patched fresh saves; `xvfb-run -a -s "-screen 0 1920x1080x24" node steam/scripts/screenshots.cjs` after `npm run desktop:build`)
 - `build/icon.svg`, `build/icon.png` — app icon (source and 1024 px render) for the window and the builds
 - `public/licenses/` — third-party licence texts shipped with the game (`NotoSansSymbols2-OFL.txt`)
 - `src/app/layout.tsx` — html shell, metadata, the bundled chess font (`next/font/local`, CSS variable `--font-chess-face`)
 - `src/app/fonts/NotoSansSymbols2-symbols.woff2` — Noto Sans Symbols 2 "symbols" subset from `@fontsource/noto-sans-symbols-2` (holds the chess pieces U+2654–U+265F)
 - `src/app/page.tsx` — renders the game root
-- `src/app/globals.css` — Tailwind import, theme variables (`font-chess` utility), desktop feel (no selection/drag on chrome, themed scrollbars), shared animations
+- `src/app/globals.css` — Tailwind import, theme variables (`font-chess` utility), desktop feel (no selection/drag on chrome, themed scrollbars), shared animations, the training `ig-*` keyframes (shake, ring, hint pulse, float-up)
 - `src/lib/site.ts` — project name and description
 - `src/lib/desktop.ts` — `DesktopBridge` contract with the shell and `getDesktop()` (null in a browser); `desktop.fake.ts` — fake bridge for tests
 - `src/lib/lessonIds.ts` — the 13 lesson ids; shared contract, change only with the spec
@@ -69,5 +70,5 @@
     - `TrainingPanel.tsx` — lesson chips, prompt, board, feedback, combo/mastery, Hint/Notes, Analysis Engine demo
     - `LessonCard.tsx` — lesson intro / notes modal (summary, demo diagram, rules, tip)
     - `MatchModal.tsx` — rival match: intro, timed questions, result (dispatches `matchResult` once)
-    - `exercise.ts` — view helpers (auto-select, post-move reveal, delays); `training.module.css` — keyframes
+    - `exercise.ts` — view helpers (auto-select, post-move reveal, delays, `FLOAT_MS`); board and float keyframes are global `ig-*` classes in `src/app/globals.css`
     - `test-helpers.ts` — square lookup and move helpers for the tests

@@ -7,6 +7,11 @@ import type { BoardMove, BoardRing, RingTone } from "./Board";
 export const NEXT_EXERCISE_MS = 900;
 /** Delay before the next question after a correct answer (match). */
 export const NEXT_QUESTION_MS = 1200;
+/**
+ * How long the floating "+reward" stays in the DOM: the length of the `ig-float-up` animation in
+ * globals.css. Removed by timer so it never lingers when the animation does not run.
+ */
+export const FLOAT_MS = 900;
 
 export const NO_SQUARES: readonly number[] = [];
 

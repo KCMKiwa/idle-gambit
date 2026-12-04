@@ -38,6 +38,7 @@ import { playSfx } from "@/lib/sfx";
 import { Board } from "./Board";
 import {
   EMPTY_POSITION,
+  FLOAT_MS,
   NEXT_EXERCISE_MS,
   NO_SQUARES,
   autoSelect,
@@ -47,7 +48,6 @@ import {
   type Reveal,
 } from "./exercise";
 import { LessonCard } from "./LessonCard";
-import styles from "./training.module.css";
 
 export interface TrainingPanelProps {
   state: GameState;
@@ -108,6 +108,8 @@ export function TrainingPanel({
 }: TrainingPanelProps) {
   const rngRef = useRef<Rng | null>(null);
   const nextTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const floatTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const floatKey = useRef(0);
   /** Time of the last manual board input (pauses the Analysis Engine). */
   const lastInput = useRef(0);
 
@@ -130,6 +132,8 @@ export function TrainingPanel({
     return () => clearTimeout(nextTimer.current);
   }, [activeLesson, seed]);
 
+  useEffect(() => () => clearTimeout(floatTimer.current), []);
+
   const exercise = session?.ex;
   const emitExercise = useEffectEvent((ex: Exercise) => onExercise?.(ex));
   useEffect(() => {
@@ -146,7 +150,10 @@ export function TrainingPanel({
     setSession((s) =>
       s && s.ex === ex ? { ...s, selected: null, reveal: revealMove(ex, move, "good", true), feedback: { tone: "good", text: message } } : s,
     );
-    setFloat((f) => ({ key: (f?.key ?? 0) + 1, amount }));
+    floatKey.current += 1;
+    setFloat({ key: floatKey.current, amount });
+    clearTimeout(floatTimer.current);
+    floatTimer.current = setTimeout(() => setFloat(null), FLOAT_MS);
     clearTimeout(nextTimer.current);
     nextTimer.current = setTimeout(() => loadNext(ex.lessonId), NEXT_EXERCISE_MS);
   }
@@ -352,7 +359,7 @@ export function TrainingPanel({
                   <span
                     key={float.key}
                     aria-hidden="true"
-                    className={`pointer-events-none absolute top-0 left-full ml-2 text-sm font-semibold whitespace-nowrap text-brass tabular-nums ${styles.floatUp}`}
+                    className={`pointer-events-none absolute top-0 left-full ml-2 text-sm font-semibold whitespace-nowrap text-brass tabular-nums ig-float-up`}
                   >
                     +{formatNumber(float.amount)}
                   </span>
