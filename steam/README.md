@@ -22,6 +22,8 @@ Files in this folder:
 | `scripts/app_build.vdf`, `scripts/depot_build_windows.vdf`, `scripts/depot_build_linux.vdf` | SteamPipe upload scripts |
 | `scripts/README.md` | The exact `steamcmd` upload command |
 | `scripts/achievements.cjs` | Regenerates `achievements.md` |
+| `scripts/screenshots.cjs` | Regenerates the store screenshots (section 9) |
+| `store/screenshots/` | Store screenshots, 1920×1080 PNG (generated) |
 
 ---
 
@@ -206,8 +208,10 @@ in [`cloud.md`](cloud.md); no code is needed. Window size and position are delib
   logo, and screenshots; a trailer is optional but recommended. The exact sizes are listed in the
   Steamworks "Graphical Assets" documentation; this guide does not quote them (verify in Steamworks).
   Capsule art should be made by an artist; the game's icon is `build/icon.svg`.
-- Screenshots: take them from the real game, e.g. in fullscreen at 1920×1080, or with
-  `npm run desktop:smoke -- --screenshot=shots/main.png` (window at 1280×720).
+- Screenshots: six 1920×1080 PNGs in `store/screenshots/` (title, first lessons, tactics, rival
+  match, automation, Promotion), made from prepared saves by `scripts/screenshots.cjs`. Regenerate
+  after UI changes with `npm run desktop:build` (if `out/` is stale), then
+  `xvfb-run -a -s "-screen 0 1920x1080x24" node steam/scripts/screenshots.cjs` (add `03 05` to redo only some).
 - Content survey, pricing, release date and supported languages (English only) are filled in on
   the partner site.
 

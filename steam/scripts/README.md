@@ -6,6 +6,7 @@
 | `depot_build_windows.vdf` | `release/win-unpacked/` (Windows x64) |
 | `depot_build_linux.vdf` | `release/linux-unpacked/` (Linux x64, Steam Deck) |
 | `achievements.cjs` | Not an upload script: regenerates `steam/achievements.md` (`node steam/scripts/achievements.cjs`) |
+| `screenshots.cjs` | Not an upload script: regenerates `steam/store/screenshots/` (see `steam/README.md`, section 9) |
 
 Placeholders to replace first (see `steam/README.md`, section 2):
 
