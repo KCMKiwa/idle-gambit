@@ -4,7 +4,7 @@
 
 import { toSan } from "../chess";
 import type { Color, Game, Move } from "../chess";
-import { F_CAPTURE, F_EP, KING, PAWN, fromMove } from "./board";
+import { F_CAPTURE, F_EP, KING, fromMove } from "./board";
 import { VALUE } from "./evaluate";
 import { MATE, MATE_BOUND, boardForGame, createBoardSearch } from "./search";
 import type { Search, SearchResult } from "./search";
@@ -103,18 +103,21 @@ export function createAnalysis(game: Game, playerColor: Color, options: Analysis
       if (playedScore <= -MATE_BOUND && best.score > -MATE_BOUND) mistake.kind = "allowedMate";
       else if (best.score >= MATE_BOUND && playedScore < MATE_BOUND) mistake.kind = "missedMate";
       else {
-        // A piece of the player's that the opponent can now win outright.
+        // A piece of the player's (not a pawn) that the opponent can now win outright. A piece that
+        // just captured counts only if the exchange loses more than it took.
+        const took = game.positions[ply].board[played.move.to];
+        const tookValue = took ? VALUE[" pnbrqk".indexOf(took.type)] : 0;
         let worst = 0;
         let square = -1;
         for (const m of after.legalMoves()) {
-          if (!(m & F_CAPTURE)) continue;
+          if (!(m & F_CAPTURE) || m & F_EP) continue;
           const to = (m >> 6) & 63;
-          const victim = m & F_EP ? PAWN : after.sq[to] & 7;
-          if (victim === KING) continue;
-          const gain = see(after, m);
-          if (gain >= Math.min(MIN_GAIN, VALUE[victim]) && gain > worst && VALUE[victim] >= 300) {
-            worst = gain;
-            square = m & F_EP ? to + (after.side === 0 ? -8 : 8) : to;
+          const victim = after.sq[to] & 7;
+          if (victim === KING || VALUE[victim] < 300) continue;
+          const net = see(after, m) - (to === played.move.to ? tookValue : 0);
+          if (net >= MIN_GAIN && net > worst) {
+            worst = net;
+            square = to;
           }
         }
         if (square >= 0) {

@@ -3240,3 +3240,211 @@ html.reduced-motion .ig-duel-anim * {
   animation: none !important;
 }
 /* END training */
+
+/* --- Intro and tutorial (src/components/intro) ---------------------------------------------- */
+
+/* Intro overlay: the coach on the left, the page on the right, page dots in the footer. */
+.ig-intro-coach {
+  align-self: center;
+  width: 144px;
+}
+@keyframes ig-intro-hop {
+  0% {
+    transform: translateY(0);
+  }
+  35% {
+    transform: translateY(-14px);
+  }
+  60% {
+    transform: translateY(0) scale(1.06, 0.92);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+.ig-intro-coach-art {
+  display: block;
+  transform-origin: 50% 100%;
+  animation: ig-intro-hop 420ms steps(8, end);
+}
+.ig-intro-dot {
+  display: block;
+  width: 12px;
+  height: 12px;
+  border: 3px solid var(--ink);
+  border-radius: 2px;
+  background-color: var(--line);
+}
+.ig-intro-dot[data-on] {
+  width: 24px;
+  background-color: var(--brass);
+}
+/* A right-pointing pixel arrow between two tiles. */
+.ig-intro-arrow {
+  display: block;
+  flex: none;
+  align-self: center;
+  width: 0;
+  height: 0;
+  border-top: 9px solid transparent;
+  border-bottom: 9px solid transparent;
+  border-left: 12px solid var(--brass);
+  filter: drop-shadow(0 3px 0 var(--ink));
+}
+.ig-intro-tiles {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+.ig-intro-tile {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 8px 12px;
+  border: 3px solid var(--ink);
+  border-radius: 6px;
+  background-color: var(--raised);
+  box-shadow:
+    inset 0 3px 0 rgb(255 255 255 / 0.08),
+    0 4px 0 var(--ink);
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.3;
+  text-align: center;
+}
+.ig-intro-tile-art {
+  display: flex;
+  height: 56px;
+  align-items: flex-end;
+  justify-content: center;
+}
+/* The Elo ladder: one rung per rival, rising to the Club Champion. */
+.ig-intro-ladder {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  padding: 10px 10px 6px;
+}
+.ig-intro-rung {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+}
+.ig-intro-rung-art {
+  position: relative;
+  display: flex;
+  height: 30px;
+  align-items: flex-end;
+  justify-content: center;
+}
+.ig-intro-rung-crown {
+  position: absolute;
+  bottom: 26px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.ig-intro-rung-bar {
+  display: block;
+  width: 100%;
+  margin-top: 2px;
+  border: 3px solid var(--ink);
+  border-bottom: 0;
+  border-radius: 4px 4px 0 0;
+  background-color: var(--line);
+  box-shadow: inset 0 3px 0 rgb(255 255 255 / 0.12);
+}
+.ig-intro-rung-you {
+  background-color: var(--good);
+}
+.ig-intro-rung-top {
+  background-color: var(--brass);
+}
+.ig-intro-rung-elo {
+  padding-top: 2px;
+  border-top: 3px solid var(--ink);
+  width: 100%;
+  font-size: 15px;
+  line-height: 1.2;
+  text-align: center;
+}
+.ig-intro-board {
+  width: 100%;
+  max-width: 300px;
+  flex: none;
+}
+@media (min-width: 640px) {
+  .ig-intro-board {
+    width: 300px;
+  }
+}
+
+/* Tutorial: a brass ring that pulses around the element to use (clicks pass through it) and the
+   coach's bubble in the lower left. Above the lesson card (z-50), below ceremonies (60). */
+@keyframes ig-tut-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.04);
+    opacity: 0.55;
+  }
+}
+.ig-tut-ring {
+  position: fixed;
+  z-index: 56;
+  border: 4px solid var(--brass);
+  border-radius: 9px;
+  box-shadow:
+    0 0 0 3px var(--ink),
+    inset 0 0 0 3px var(--ink);
+  pointer-events: none;
+  animation: ig-tut-pulse 1.1s steps(6, end) infinite;
+  transition:
+    left 120ms steps(3, end),
+    top 120ms steps(3, end),
+    width 120ms steps(3, end),
+    height 120ms steps(3, end);
+}
+.ig-tut-bubble {
+  position: fixed;
+  bottom: 16px;
+  left: 16px;
+  z-index: 56;
+  display: flex;
+  width: min(380px, calc(100vw - 32px));
+  gap: 12px;
+  padding: 10px 12px 12px;
+  background-color: var(--raised);
+  pointer-events: auto;
+  animation: ig-pop 260ms ease-out;
+}
+/* Only the coach's head shows, peeking over the bubble's edge. */
+.ig-tut-head {
+  display: block;
+  flex: none;
+  width: 72px;
+  height: 54px;
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ig-intro-coach-art,
+  .ig-tut-ring,
+  .ig-tut-bubble {
+    animation: none !important;
+  }
+}
+html.reduced-motion .ig-intro-coach-art,
+html.reduced-motion .ig-tut-ring,
+html.reduced-motion .ig-tut-bubble {
+  animation: none !important;
+}
+/* END intro */

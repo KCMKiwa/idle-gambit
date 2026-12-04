@@ -2,6 +2,7 @@
 
 import { memo, useId, type ReactNode } from "react";
 import { Icon, type IconName } from "@/components/art";
+import { TUTORIAL_ANCHOR } from "@/components/intro/anchors";
 
 export const SIDE_TABS = [
   { id: "academy", label: "Academy", icon: "student" },
@@ -50,6 +51,7 @@ const TabBar = memo(function TabBar({ active, alerts, onChange, baseId }: TabBar
             aria-controls={`${baseId}-panel`}
             tabIndex={selected ? 0 : -1}
             title={`${tab.label} (${i + 1})`}
+            data-tutorial={tab.id === "rivals" ? TUTORIAL_ANCHOR.rivalsTab : undefined}
             onClick={() => onChange(tab.id)}
             className="ig-tab"
           >

@@ -1,0 +1,59 @@
+// Where the tutorial bubble sits: the lower left of the window (the centre stage's corner), unless
+// that would cover the element the coach points at; then the first free spot next to it. Pure.
+import type { AnchorRect } from "./useAnchor";
+
+export interface BubbleSize {
+  width: number;
+  height: number;
+}
+
+export interface BubblePlace {
+  left: number;
+  top: number;
+}
+
+/** Distance from the window edge. */
+export const EDGE_PX = 16;
+/** Gap between the bubble and the anchor. */
+const GAP_PX = 14;
+/** The ring stands this far outside the anchor (TutorialCoach). */
+export const RING_PAD_PX = 6;
+
+function overlaps(a: AnchorRect, place: BubblePlace, size: BubbleSize): boolean {
+  const pad = RING_PAD_PX + 4;
+  return !(
+    place.left + size.width <= a.left - pad ||
+    place.left >= a.left + a.width + pad ||
+    place.top + size.height <= a.top - pad ||
+    place.top >= a.top + a.height + pad
+  );
+}
+
+function fits(place: BubblePlace, size: BubbleSize, vw: number, vh: number): boolean {
+  return (
+    place.left >= EDGE_PX - 0.5 &&
+    place.top >= EDGE_PX - 0.5 &&
+    place.left + size.width <= vw - EDGE_PX + 0.5 &&
+    place.top + size.height <= vh - EDGE_PX + 0.5
+  );
+}
+
+export function placeBubble(anchor: AnchorRect | null, size: BubbleSize, vw: number, vh: number): BubblePlace {
+  const bottom = vh - EDGE_PX - size.height;
+  const home: BubblePlace = { left: EDGE_PX, top: bottom };
+  if (!anchor) return home;
+  const clampLeft = (x: number) => Math.max(EDGE_PX, Math.min(x, vw - EDGE_PX - size.width));
+  const candidates: BubblePlace[] = [
+    home,
+    // Beside the anchor, on the bottom line.
+    { left: anchor.left + anchor.width + GAP_PX + RING_PAD_PX, top: bottom },
+    { left: anchor.left - GAP_PX - RING_PAD_PX - size.width, top: bottom },
+    // Above or below it.
+    { left: clampLeft(anchor.left), top: anchor.top - GAP_PX - RING_PAD_PX - size.height },
+    { left: clampLeft(anchor.left), top: anchor.top + anchor.height + GAP_PX + RING_PAD_PX },
+    // The window's other corners.
+    { left: vw - EDGE_PX - size.width, top: bottom },
+    { left: EDGE_PX, top: EDGE_PX },
+  ];
+  return candidates.find((c) => fits(c, size, vw, vh) && !overlaps(anchor, c, size)) ?? home;
+}

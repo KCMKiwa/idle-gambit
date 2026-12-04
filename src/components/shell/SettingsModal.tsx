@@ -152,6 +152,18 @@ export function SettingsModal({ state, dispatch, onClose, onImport, onHardReset 
             />
             <p className={HINT}>Effects become instant; nothing hops, slides or shakes.</p>
           </div>
+          <div>
+            <Button
+              size="sm"
+              onClick={() => {
+                dispatch({ type: "tutorialRestart" });
+                onClose();
+              }}
+            >
+              Replay tutorial
+            </Button>
+            <p className={HINT}>The coach shows the first steps again.</p>
+          </div>
         </div>
       </Section>
 

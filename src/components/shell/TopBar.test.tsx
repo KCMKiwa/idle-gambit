@@ -1,6 +1,18 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { MissionStatus } from "@/lib/game";
 import { TopBar, type TopBarProps } from "./TopBar";
+
+const MISSION: MissionStatus = {
+  checkmates: 1,
+  target: 100_000,
+  ratePerSecond: 0,
+  nextMilestone: 10,
+  previousMilestone: 1,
+  unlocked: false,
+  requirement: "Win the title Club Player and learn Checkmate in One to let your academy checkmate",
+  done: false,
+};
 
 function props(overrides: Partial<TopBarProps> = {}): TopBarProps {
   return {
@@ -11,6 +23,9 @@ function props(overrides: Partial<TopBarProps> = {}): TopBarProps {
     eloFraction: 0.5,
     nextRivalName: "Bianca Bishop",
     nextRivalElo: 900,
+    eloCap: null,
+    mission: MISSION,
+    onOpenRoad: vi.fn(),
     showCrowns: false,
     crowns: 0,
     muted: false,

@@ -1,8 +1,10 @@
 "use client";
 
 import { memo, useRef } from "react";
-import { formatNumber, formatRate } from "@/lib/game";
+import { formatNumber, formatRate, type MissionStatus } from "@/lib/game";
 import { Icon, PieceSprite } from "@/components/art";
+import { TUTORIAL_ANCHOR } from "@/components/intro/anchors";
+import { formatCheckmates, formatMateRate, milestoneFraction } from "@/components/road/format";
 import { Button } from "@/components/ui/Button";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { useRollingNumber } from "./useRollingNumber";
@@ -18,6 +20,12 @@ export interface TopBarProps {
   eloFraction: number;
   nextRivalName: string | null;
   nextRivalElo: number | null;
+  /** The Elo cap is active (SPEC §12.1): the Elo is held until this rival is beaten. */
+  eloCap: { rivalName: string; cap: number } | null;
+  /** `missionStatus(state)`: the checkmate counter next to Elo. */
+  mission: MissionStatus;
+  /** The Elo block and the checkmate counter open the Road to 1000. */
+  onOpenRoad: () => void;
   showCrowns: boolean;
   crowns: number;
   muted: boolean;
@@ -40,7 +48,45 @@ function InsightValue({ insight, perSecond }: { insight: number; perSecond: numb
   );
 }
 
-/** Wordmark, currencies, Elo progress, mute and settings. 76 px high from `lg`, wraps below. */
+/** The mission next to Elo: king, `Checkmates 1 / 100,000`, the bar between milestones, the rate. */
+function MissionBlock({ mission, onOpenRoad }: { mission: MissionStatus; onOpenRoad: () => void }) {
+  const rate = formatMateRate(mission.ratePerSecond);
+  const sub =
+    mission.nextMilestone === null
+      ? "Mission complete"
+      : `Next: ${formatCheckmates(mission.nextMilestone)}`;
+  return (
+    <button
+      type="button"
+      data-tutorial={TUTORIAL_ANCHOR.mission}
+      aria-label={`Checkmates ${formatCheckmates(mission.checkmates)} of ${formatCheckmates(mission.target)}: open the Road to 1000`}
+      title="The mission: 100,000 checkmates (R: Road to 1000)"
+      onClick={onOpenRoad}
+      className="ig-inset flex w-[232px] min-w-0 shrink-0 cursor-pointer items-center gap-2 py-1 pr-2.5 pl-1.5 text-left hover:bg-raised"
+    >
+      <PieceSprite type="k" color="b" scale={2} className="shrink-0" />
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate text-[15px] leading-tight whitespace-nowrap text-text" data-testid="checkmates-value">
+          Checkmates <span className="font-bold text-good">{formatCheckmates(mission.checkmates)}</span>
+          <span className="text-muted"> / {formatCheckmates(mission.target)}</span>
+        </span>
+        <ProgressBar
+          value={milestoneFraction(mission)}
+          label="Progress to the next checkmate milestone"
+          className="my-1 h-3.5"
+          color="var(--good)"
+          segment={8}
+        />
+        <span className="flex justify-between gap-2 text-[15px] leading-tight whitespace-nowrap text-muted">
+          <span className="truncate">{sub}</span>
+          {rate ? <span className="shrink-0 font-bold text-good">{rate}</span> : null}
+        </span>
+      </span>
+    </button>
+  );
+}
+
+/** Wordmark, currencies, Elo progress, the mission, mute and settings. 76 px high from `lg`, wraps below. */
 export const TopBar = memo(function TopBar(props: TopBarProps) {
   const {
     insight,
@@ -50,6 +96,9 @@ export const TopBar = memo(function TopBar(props: TopBarProps) {
     eloFraction,
     nextRivalName,
     nextRivalElo,
+    eloCap,
+    mission,
+    onOpenRoad,
     showCrowns,
     crowns,
     extra,
@@ -73,13 +122,19 @@ export const TopBar = memo(function TopBar(props: TopBarProps) {
           </div>
         </div>
 
-        <div className="w-60 min-w-0 shrink-0 xl:w-72">
-          <div className="flex items-baseline gap-2 truncate text-[15px] leading-tight text-text">
-            <span>
+        <button
+          type="button"
+          data-tutorial={TUTORIAL_ANCHOR.elo}
+          title="Elo: open the Road to 1000 (R)"
+          onClick={onOpenRoad}
+          className="-mx-1.5 w-60 min-w-0 shrink-0 cursor-pointer rounded-[6px] px-1.5 text-left hover:bg-raised"
+        >
+          <span className="flex items-baseline gap-2 truncate text-[15px] leading-tight text-text">
+            <span className="whitespace-nowrap">
               Elo <span className="font-bold text-brass">{elo}</span>
             </span>
             <span className="truncate font-semibold">{titleName}</span>
-          </div>
+          </span>
           <ProgressBar
             value={eloFraction}
             label="Progress to the next rival"
@@ -87,12 +142,16 @@ export const TopBar = memo(function TopBar(props: TopBarProps) {
             color="var(--info)"
             segment={10}
           />
-          <div className="truncate text-[15px] leading-tight text-muted">
-            {nextRivalName !== null && nextRivalElo !== null
-              ? `Next: ${nextRivalName} at ${nextRivalElo}`
-              : "Every rival beaten: you are the Club Champion"}
-          </div>
-        </div>
+          <span className={`block truncate text-[15px] leading-tight ${eloCap ? "text-brass" : "text-muted"}`}>
+            {eloCap
+              ? `Beat ${eloCap.rivalName} to pass ${eloCap.cap}`
+              : nextRivalName !== null && nextRivalElo !== null
+                ? `Next: ${nextRivalName} at ${nextRivalElo}`
+                : "Every rival beaten: you are the Club Champion"}
+          </span>
+        </button>
+
+        <MissionBlock mission={mission} onOpenRoad={onOpenRoad} />
 
         {showCrowns ? (
           <div className="ig-inset flex shrink-0 items-center gap-2 py-1 pr-3 pl-2" aria-label="Crowns" title="Crowns">

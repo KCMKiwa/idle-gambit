@@ -484,7 +484,6 @@ export function createBoardSearch(board: Board, options: SearchOptions = {}): Se
       if (engine.aborted) return;
       state.depth = depth;
       order = [...ranked, ...order.slice(completed)];
-      if (rootMoves.length === 1) return;
       const mate = mateDistance(best);
       if (mate !== null && Math.abs(mate) * 2 <= depth) return;
     }

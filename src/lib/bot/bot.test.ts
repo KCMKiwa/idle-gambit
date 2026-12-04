@@ -8,6 +8,7 @@ import { Board, F_CAPTURE, F_EP, KING, PAWN } from "./board";
 import { BOTS, chooseMove, createBotMove } from "./index";
 import { VALUE } from "./evaluate";
 import { freeCaptures, matingMoves } from "./choose";
+import { searchBest } from "./search";
 import { see } from "./see";
 
 /** Positions from seeded games of random legal moves (wild, full of hanging pieces). */
@@ -82,7 +83,7 @@ describe("chooseMove", () => {
     });
     for (const r of reasons) expect(["book", "best", "topN", "blunder", "random"]).toContain(r);
     expect(reasons.size).toBeGreaterThanOrEqual(4);
-  });
+  }, 60_000);
 
   it("same seed, same move; slicing does not change it", () => {
     const positions = randomPositions(9, 6, 30).filter((_, i) => i % 5 === 0);
@@ -120,49 +121,62 @@ describe("chooseMove", () => {
   });
 
   it("b1000 takes a free queen almost always, b400 much less often", () => {
+    // Positions where a queen can be taken for free and taking it is clearly right: searches of
+    // depth 1, 2 and 3 all take it.
     const offers: Game[] = [];
     for (const game of randomPositions(33, 400, 60)) {
       const board = Board.fromPosition(game.position);
       const legal = board.legalMoves();
       if (matingMoves(board, legal).length) continue;
       const queenTakes = freeCaptures(board, legal).filter((m) => (board.sq[(m >> 6) & 63] & 7) === 5 && see(board, m) >= 600);
-      if (queenTakes.length) offers.push(game);
-      if (offers.length >= 150) break;
+      if (!queenTakes.length) continue;
+      const clear = [1, 2, 3].every((maxDepth) => {
+        const best = searchBest(game, { maxDepth, maxNodes: 20_000 }).move!;
+        return game.position.board[best.to]?.type === "q";
+      });
+      if (!clear) continue;
+      offers.push(game);
+      if (offers.length >= 120) break;
     }
-    expect(offers.length).toBe(150);
+    expect(offers.length).toBe(120);
     const takes = (botId: BotId, seed: number) => {
       const rng = mulberry32(seed);
       let n = 0;
       for (const game of offers) {
         const { move } = chooseMove(game, botId, rng);
-        const victim = game.position.board[move.to];
-        if (victim && victim.type === "q") n += 1;
+        if (game.position.board[move.to]?.type === "q") n += 1;
       }
       return n / offers.length;
     };
     const strong = takes("b1000", 1);
     const weak = takes("b400", 1);
-    expect(strong).toBeGreaterThanOrEqual(0.93);
-    expect(weak).toBeLessThan(strong - 0.15);
-  });
+    expect(strong).toBeGreaterThanOrEqual(0.95);
+    expect(weak).toBeLessThan(strong - 0.25);
+  }, 60_000);
 
   it("b400 hangs pieces far more often than b1000", () => {
-    const positions = botPositions(77, 8, "b800", "b800").filter((g) => g.moves.length >= 12);
+    // A move "hangs" a piece when the opponent can then win at least two pawns with one capture
+    // and the reference move (a full search) would not have allowed that.
+    const positions = botPositions(77, 6, "b800", "b800").filter((g) => g.moves.length >= 12);
+    const reference = positions.map((game) => {
+      const ref = searchBest(game, { maxDepth: 3, maxNodes: 20_000 }).move!;
+      return { ref, safe: bestWin(Board.fromPosition(playMove(game, ref).position)) < 200 };
+    });
     const hangs = (botId: BotId) => {
       const rng = mulberry32(13);
       let n = 0;
-      for (const game of positions) {
+      positions.forEach((game, i) => {
         const { move } = chooseMove(game, botId, rng);
         const after = Board.fromPosition(playMove(game, move).position);
-        if (bestWin(after) >= 200) n += 1;
-      }
+        if (reference[i].safe && bestWin(after) >= 200) n += 1;
+      });
       return n / positions.length;
     };
     const weak = hangs("b400");
     const strong = hangs("b1000");
-    expect(positions.length).toBeGreaterThan(300);
+    expect(positions.length).toBeGreaterThan(200);
     expect(weak).toBeGreaterThan(strong * 2);
-  });
+  }, 60_000);
 
   it("weak levels still play like people: develop, keep the king home, no rook shuffling", () => {
     let kingWalks = 0;

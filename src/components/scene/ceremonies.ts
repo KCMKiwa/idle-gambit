@@ -1,6 +1,14 @@
 // The ceremony queue (SPEC §9a): which celebrations new toasts start, and how a batch joins the
 // queue. Pure view logic: no game maths, only names looked up in the game tables.
-import { achievementById, isAchievementId, rivalById, type RivalId, type Toast } from "@/lib/game";
+import {
+  MISSION_TARGET,
+  achievementById,
+  isAchievementId,
+  rivalById,
+  type AchievementId,
+  type RivalId,
+  type Toast,
+} from "@/lib/game";
 
 /** How long each ceremony stays (a click or any key skips it earlier). */
 export const CEREMONY_MS = {
@@ -8,6 +16,10 @@ export const CEREMONY_MS = {
   champion: 3600,
   promotion: 3000,
   achievement: 1900,
+  /** A checkmate milestone below the target: a medal like an achievement. */
+  mission: 1900,
+  /** 100,000 checkmates: the full MISSION COMPLETE ceremony. */
+  missionComplete: 3600,
 } as const;
 
 export type CeremonyKind = keyof typeof CEREMONY_MS;
@@ -21,12 +33,21 @@ export type CeremonyItem =
   | (Base & { kind: "title"; rivalId: RivalId; title: string; rivalName: string; conceded: boolean })
   | (Base & { kind: "champion"; rivalId: RivalId; title: string; rivalName: string })
   | (Base & { kind: "promotion"; text: string })
-  | (Base & { kind: "achievement"; names: string[] });
+  | (Base & { kind: "achievement"; names: string[] })
+  | (Base & { kind: "mission"; milestone: number; text: string; detail: string })
+  | (Base & { kind: "missionComplete" });
 
-/** Ceremonies that cover the window and take the pointer; the achievement medal does not. */
+/** Ceremonies that cover the window and take the pointer; the medals (achievement, mission milestone) do not. */
 export function isBlocking(item: CeremonyItem): boolean {
-  return item.kind !== "achievement";
+  return item.kind !== "achievement" && item.kind !== "mission";
 }
+
+/** The achievement that repeats a checkmate milestone (its medal is left to the toast). */
+const MILESTONE_ACHIEVEMENTS: Partial<Record<number, AchievementId>> = {
+  1: "first-checkmate",
+  1000: "checkmates-1000",
+  [MISSION_TARGET]: "checkmates-100000",
+};
 
 export function ceremonyMs(item: CeremonyItem): number {
   return CEREMONY_MS[item.kind];
@@ -34,7 +55,8 @@ export function ceremonyMs(item: CeremonyItem): number {
 
 /**
  * The ceremonies for one batch of new toasts (those of one state change), in the order they play:
- * the title (or the Club Champion), then Promotion, then one medal for all achievements. Several
+ * the title (or the Club Champion), then Promotion, then the checkmate milestone (MISSION COMPLETE
+ * at 100,000, a medal below), then one medal for all achievements. Several
  * titles at once (rivals conceding) become one ceremony for the highest; the achievement that
  * repeats a title shown in the same batch is left to its toast.
  */
@@ -70,6 +92,25 @@ export function ceremoniesFromToasts(toasts: readonly Toast[]): CeremonyItem[] {
 
   for (const t of ordered) {
     if (t.kind === "promotion") out.push({ kind: "promotion", key: `t${t.id}`, text: t.text });
+  }
+
+  // Checkmate milestones: 100,000 is the full ceremony, a lower one a medal (the highest of the batch).
+  let milestone: { toast: Toast; value: number } | null = null;
+  for (const t of ordered) {
+    if (t.kind !== "mission") continue;
+    const value = Number(t.refId);
+    if (Number.isFinite(value) && (!milestone || value > milestone.value)) milestone = { toast: t, value };
+  }
+  if (milestone) {
+    for (const [at, id] of Object.entries(MILESTONE_ACHIEVEMENTS)) {
+      if (id && Number(at) <= milestone.value) skipAchievements.add(id);
+    }
+    const { toast, value } = milestone;
+    out.push(
+      value >= MISSION_TARGET
+        ? { kind: "missionComplete", key: `t${toast.id}` }
+        : { kind: "mission", key: `t${toast.id}`, milestone: value, text: toast.text, detail: toast.detail ?? "" },
+    );
   }
 
   const medals = ordered.filter((t) => t.kind === "achievement" && !skipAchievements.has(t.refId));

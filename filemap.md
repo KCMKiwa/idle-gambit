@@ -19,6 +19,7 @@
   - `cloud.md` — Auto-Cloud root/subdirectory/pattern per OS; `store/description.md` — store text, tags, system requirements
   - `store/screenshots/` — seven 1920×1080 store screenshots (`01-title.png`, `02-checkmate.png`, `03-academy.png`, `04-rival-duel.png`, `05-golden-knight.png`, `06-promotion.png`, `07-promotion-ceremony.png`), generated
   - `scripts/` — `app_build.vdf`, `depot_build_windows.vdf`, `depot_build_linux.vdf` (SteamPipe, placeholders), `README.md` (`steamcmd` command), `achievements.cjs` (table renderer), `screenshots.cjs` (store screenshots: Electron via Playwright on patched fresh saves, captured from the zoomed 1920×1080 window; the checkmate scene loads `src/lib/chess` through `typescript`; `xvfb-run -a -s "-screen 0 1920x1080x24" node steam/scripts/screenshots.cjs` after `npm run desktop:build`)
+- `tools/bot/` — bot dev tools (Node, not shipped; load `src/lib` through `typescript`): `match.mjs` (seeded self-play between levels, `--ladder`, `--stats`, `--set` overrides), `anchor.mjs` (levels against Stockfish `UCI_Elo` 1320 / skill 0), `load.mjs`, `stats.mjs`; `README.md` — measured strength table, parameters, speed
 - `build/icon.svg`, `build/icon.png` — app icon (source and 1024 px render) for the window and the builds: the pixel-art Golden Knight on the dark violet stage with a gold frame
 - `public/licenses/` — third-party licence texts shipped with the game (`NotoSansSymbols2-OFL.txt`, `Tiny5-OFL.txt`, `VT323-OFL.txt`)
 - `src/app/layout.tsx` — html shell, metadata, the bundled fonts through `next/font/local`: the UI typeface Tiny5 (CSS variable `--font-pixel-face`, one weight, bold synthesized), the digit face VT323 (`--font-digits-face`, `unicode-range` 0-9 only, `size-adjust` 114 %, listed first in `font-sans` so numbers are tabular and unambiguous) and the chess font (`--font-chess-face`)
@@ -30,12 +31,26 @@
 - `src/lib/site.ts` — project name and description
 - `src/lib/desktop.ts` — `DesktopBridge` contract with the shell and `getDesktop()` (null in a browser); `desktop.fake.ts` — fake bridge for tests
 - `src/lib/lessonIds.ts` — the 13 lesson ids; shared contract, change only with the spec
-- `src/lib/chess/` — chess rules engine (position, FEN, moves, check, mate); public API in `index.ts`
+- `src/lib/chess/` — chess rules engine (position, FEN, moves, check, mate, full games, SAN); public API in `index.ts`
   - `types.ts` — Color, Piece, Position, Move, CastlingRights
   - `squares.ts` — square helpers (a1 = 0), names, shared piece objects
   - `fen.ts` — `parseFen` / `toFen`, `START_FEN`
   - `moves.ts` — attacks, pseudo-legal/legal move generation, `applyMove`, check/mate/stalemate, castling problems, perft
+  - `san.ts` — `toSan` (disambiguation, `+`/`#`, castling, promotions), lenient `parseSan`, `parseUci`, `toUci`
+  - `game.ts` — `Game` (immutable: positions, SAN moves, repetition keys, half-move clocks): `createGame`, `playMove` (throws on illegal moves), `playSan`, `gameFromSan`, `undoMove`, `gameStatus` (mate, stalemate, threefold repetition, fifty moves, insufficient material), `legalMovesOf`, `positionKey`, `gameFen`, `moveText`
   - `chess.test.ts` — perft counts, castling, en passant, promotion, mate/stalemate, kingless positions
+  - `game.test.ts` — SAN output/input and round trips, game records, undo, every draw rule, complete known games
+- `src/lib/bot/` — chess bots for full games (SPEC §12.4), pure and seeded; public API in `index.ts`
+  - `board.ts` — mutable board with make/unmake, Zobrist hashes and repetition history for the search (int moves, `toMove` / `fromMove`, `perftBoard`)
+  - `evaluate.ts` — evaluation from the side to move: material, piece-square tables (mid/endgame king), mobility, king safety, pieces left hanging, passed pawns, mop-up; `naive` mode for blunders
+  - `see.ts` — static exchange evaluation
+  - `search.ts` — iterative deepening PVS with quiescence, transposition table, check extension, killers/history, mate and draw scores; time-sliced `createSearch(game, options).step(nodes)`, `searchBest`, `DEFAULT_NODES`
+  - `profiles.ts` — `BOTS`: depth, node budget and human weaknesses per level (`b400` … `b1000`)
+  - `book.ts` — `BOOK_LINES` (the Master Class openings as SAN) and `bookMoves`
+  - `choose.ts` — `createBotMove` (time-sliced) / `chooseMove`: book, mate in one, random, blunder, top-N, best; `humanBias`
+  - `analyse.ts` — after-game review: `createAnalysis` (time-sliced) / `analyseGame` → up to three mistakes with kind and square
+  - `hint.ts` — `bestMoveHint`, `HINT_OPTIONS`; `defend.ts` — `defendEndgame` (the lone king of the endgame drills)
+  - tests: `board.test.ts` (perft against the rules engine), `search.test.ts`, `book.test.ts`, `bot.test.ts` (legality, determinism, mates, free pieces, blunder rates, human-likeness), `analyse.test.ts`, `defend.test.ts`, `strength.test.ts` (reduced self-play ordering)
 - `src/lib/puzzles/` — RNG, lesson content, exercise generators, answer checking; public API in `index.ts`
   - `types.ts` — `Exercise` (UI contract), `LessonContent`, `AnswerResult`, `SpecialKind`
   - `rng.ts` — `mulberry32` and helpers (`randInt`, `pick`, `shuffle`, `chance`)

@@ -31,6 +31,8 @@ export interface TitleScreenProps {
   onContinue: () => void;
   onSettings: () => void;
   onCredits: () => void;
+  /** Opens the intro over the title screen ("How to play"). */
+  onHowToPlay?: () => void;
   /** Erases the save (after the confirm dialog); the title screen stays. */
   onNewGame: () => void;
   /** Null in a browser (no Quit button). */
@@ -130,6 +132,7 @@ export function TitleScreen({
   onContinue,
   onSettings,
   onCredits,
+  onHowToPlay,
   onNewGame,
   onQuit,
 }: TitleScreenProps) {
@@ -226,6 +229,11 @@ export function TitleScreen({
             <Button data-key="continue" size="lg" variant="primary" className={MENU_BUTTON} onClick={dismiss}>
               {progress ? "Continue" : "Start"}
             </Button>
+            {onHowToPlay ? (
+              <Button data-key="howto" size="lg" className={MENU_BUTTON} onClick={onHowToPlay}>
+                How to play
+              </Button>
+            ) : null}
             <Button data-key="settings" size="lg" className={MENU_BUTTON} onClick={onSettings}>
               Settings
             </Button>

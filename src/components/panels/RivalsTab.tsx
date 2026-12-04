@@ -1,13 +1,16 @@
 "use client";
 
 import {
+  canStartMatch,
   masteryLevel,
   matchStatus,
-  nextGoal,
   rivalLadder,
+  rivalRequirements,
   type GameState,
   type LessonId,
   type MatchStatus,
+  type RequirementItem,
+  type RivalDef,
   type RivalId,
   type RivalRow,
 } from "@/lib/game";
@@ -16,6 +19,8 @@ import { Character, Icon, PieceSprite } from "@/components/art";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
 import { lessonPiece } from "@/components/ui/lessonPiece";
+import { TUTORIAL_ANCHOR } from "@/components/intro/anchors";
+import { chapterName } from "@/components/road/format";
 
 export interface RivalsTabProps {
   state: GameState;
@@ -76,50 +81,88 @@ function Portrait({ row }: { row: RivalRow }) {
   );
 }
 
-function CurrentAction({
-  match,
-  steps,
-  rivalId,
-  onPlayMatch,
-}: {
-  match: MatchStatus;
-  /** Missing requirements, Elo first (from `nextGoal`, so they match the goal banner). */
-  steps: string[];
-  rivalId: RivalId;
-  onPlayMatch: (id: RivalId) => void;
-}) {
-  if (match.canStart) {
-    return (
-      <div className="mt-3 flex flex-wrap items-center gap-3">
-        <Button variant="danger" size="lg" onClick={() => onPlayMatch(rivalId)}>
-          <Icon name="flame" scale={2} />
-          Play match
-        </Button>
-        <span className="flex items-center gap-1 text-[15px] text-muted">
-          <Icon name="hourglass" scale={1} />
-          {match.timerSeconds} s per exercise
-        </span>
-      </div>
-    );
+/** "Full game · you play White · no take-backs" or "6 exercises, 1 mistake allowed". */
+function matchFormat(rival: RivalDef): string {
+  if (rival.kind === "game") {
+    return `Full game · you play ${rival.playerColor === "black" ? "Black" : "White"} · no take-backs`;
   }
-  const lines = steps.length > 0 ? steps : [match.message];
+  const mistakes = rival.allowedMistakes === 1 ? "1 mistake" : `${rival.allowedMistakes} mistakes`;
+  return `${rival.questions} exercises, ${mistakes} allowed`;
+}
+
+function Checklist({ items }: { items: RequirementItem[] }) {
   return (
-    <ul className="ig-inset mt-2 flex flex-col gap-1 px-3 py-2 text-[15px] text-muted" aria-label="Still needed">
-      {lines.map((line) => (
-        <li key={line} className="flex items-start gap-2">
-          <span aria-hidden="true" className="mt-1.5 h-2 w-2 shrink-0 bg-brass" />
-          {line}
+    <ul className="ig-inset mt-2 flex flex-col gap-1 px-3 py-2 text-[15px]" aria-label="Checklist">
+      {items.map((item) => (
+        <li key={item.id} data-met={item.met} className="flex items-start gap-2">
+          {item.met ? (
+            <Icon name="check" scale={1} className="mt-1 shrink-0" />
+          ) : (
+            <span aria-hidden="true" className="mt-1.5 h-2 w-2 shrink-0 bg-brass" />
+          )}
+          <span className="min-w-0">
+            <span className={item.met ? "text-muted" : "font-semibold text-text"}>{item.label}</span>
+            {item.met ? <span className="sr-only"> (done)</span> : null}
+            {item.hint ? <span className="block leading-snug text-muted">{item.hint}</span> : null}
+          </span>
         </li>
       ))}
     </ul>
   );
 }
 
+function CurrentAction({
+  state,
+  now,
+  match,
+  rival,
+  onPlayMatch,
+}: {
+  state: GameState;
+  now: number;
+  match: MatchStatus;
+  rival: RivalDef;
+  onPlayMatch: (id: RivalId) => void;
+}) {
+  if (canStartMatch(state, rival.id, now)) {
+    return (
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <Button
+          variant="danger"
+          size="lg"
+          data-tutorial={TUTORIAL_ANCHOR.challenge}
+          onClick={() => onPlayMatch(rival.id)}
+        >
+          <Icon name="flame" scale={2} />
+          Play match
+        </Button>
+        {rival.kind === "exam" ? (
+          <span className="flex items-center gap-1 text-[15px] text-muted">
+            <Icon name="hourglass" scale={1} />
+            {match.timerSeconds} s per exercise
+          </span>
+        ) : null}
+      </div>
+    );
+  }
+  const items = rivalRequirements(state, rival.id, chapterName);
+  return (
+    <>
+      {items.some((i) => !i.met) ? <Checklist items={items} /> : null}
+      {match.cooldownMs > 0 ? (
+        <p className="ig-inset mt-2 flex items-center gap-2 px-3 py-2 text-[15px] text-muted">
+          <Icon name="hourglass" scale={1} />
+          {`Rematch in ${Math.ceil(match.cooldownMs / 1000)}s`}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
 /** The rival ladder, rival 1 at the top: portraits on a wooden rail. */
 export function RivalsTab({ state, now, onPlayMatch }: RivalsTabProps) {
   const ladder = rivalLadder(state);
-  const match = matchStatus(state, now);
-  const steps = nextGoal(state, now).rivalSteps;
+  const match = matchStatus(state, now, chapterName);
   return (
     <ol className="relative flex flex-col gap-3 pb-1">
       <span
@@ -150,13 +193,12 @@ export function RivalsTab({ state, now, onPlayMatch }: RivalsTabProps) {
                 <span className="font-bold text-brass">{rival.elo} Elo</span> · Title:{" "}
                 <span className="text-text">{rival.title}</span>
               </p>
-              <p className="text-[15px] leading-snug text-muted">
-                {rival.questions} exercises, {rival.allowedMistakes === 1 ? "1 mistake" : `${rival.allowedMistakes} mistakes`}{" "}
-                allowed
-              </p>
+              <p className="text-[15px] leading-snug text-muted">{matchFormat(rival)}</p>
               {row.concedes ? <p className="mt-1 text-[15px] text-info">Concedes when you reach {rival.elo} Elo</p> : null}
-              <PoolIcons state={state} pool={rival.pool} />
-              {current ? <CurrentAction match={match} steps={steps} rivalId={rival.id} onPlayMatch={onPlayMatch} /> : null}
+              {rival.pool.length > 0 ? <PoolIcons state={state} pool={rival.pool} /> : null}
+              {current ? (
+                <CurrentAction state={state} now={now} match={match} rival={rival} onPlayMatch={onPlayMatch} />
+              ) : null}
             </div>
           </li>
         );

@@ -1,8 +1,18 @@
 import { act, fireEvent, render, screen, waitForElementToBeRemoved, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { installFakeDesktop, uninstallFakeDesktop } from "@/lib/desktop.fake";
-import { SAVE_KEY, SAVE_VERSION, serialize } from "@/lib/game";
-import { makeState } from "@/components/testing";
+import {
+  RIVALS,
+  SAVE_KEY,
+  SAVE_VERSION,
+  baseCheckmateRate,
+  chapterStatus,
+  runInsightForElo,
+  serialize,
+  sparringStatus,
+  type GameState,
+} from "@/lib/game";
+import { makeState, setChapters, skipTutorial } from "@/components/testing";
 import { Game } from "./Game";
 
 vi.mock("@/components/training/TrainingPanel", () => ({
@@ -18,6 +28,43 @@ vi.mock("@/components/training/MatchModal", () => ({
       Match {rivalId}
       <button onClick={onClose}>Close match</button>
     </div>
+  ),
+}));
+// The other version 2 screens are tested by their own tasks; here they are small doubles that
+// show the props Game passes, so the tests check the wiring (what is mounted, when, with what).
+vi.mock("@/components/school/MasterClass", () => ({
+  MasterClass: ({ paused }: { paused: boolean }) => (
+    <section aria-label="Master Class">Master Class {paused ? "paused" : "running"}</section>
+  ),
+}));
+vi.mock("@/components/play/PlayScreen", () => ({
+  PlayScreen: ({ paused, now }: { paused: boolean; now: number }) => (
+    <section aria-label="Play">
+      Play {paused ? "paused" : "running"} {now > 0 ? "clock" : "no clock"}
+    </section>
+  ),
+}));
+vi.mock("@/components/play/RivalGame", () => ({
+  RivalGame: ({ rivalId, onClose }: { rivalId: string; onClose: () => void }) => (
+    <div role="dialog" aria-modal="true" aria-label="Rival game">
+      Game {rivalId}
+      <button onClick={onClose}>Close game</button>
+    </div>
+  ),
+}));
+vi.mock("@/components/intro/IntroOverlay", () => ({
+  IntroOverlay: ({ onClose }: { onClose: () => void }) => (
+    <div role="dialog" aria-label="Intro">
+      <button onClick={onClose}>Skip intro</button>
+    </div>
+  ),
+}));
+vi.mock("@/components/intro/TutorialCoach", () => ({
+  TutorialCoach: ({ hidden, onOpenRoad }: { hidden: boolean; onOpenRoad: () => void }) => (
+    <aside aria-label="Coach">
+      Coach {hidden ? "hidden" : "shown"}
+      <button onClick={onOpenRoad}>Coach: Road</button>
+    </aside>
   ),
 }));
 vi.mock("@/lib/sfx", () => ({ playSfx: vi.fn() }));
@@ -41,9 +88,10 @@ async function booted(): Promise<HTMLElement> {
 
 const titleScreen = () => screen.queryByRole("region", { name: "Title screen" });
 
-/** Boots and leaves the title screen through its primary button (after the fade). */
-async function play(): Promise<HTMLElement> {
-  const insight = await booted();
+const intro = () => screen.queryByRole("dialog", { name: "Intro" });
+
+/** Leaves the title screen through its primary button (after the fade). */
+async function leaveTitle(): Promise<void> {
   const title = titleScreen();
   expect(title).not.toBeNull();
   fireEvent.click(screen.getByRole("button", { name: /^(Start|Continue)$/ }));
@@ -51,7 +99,33 @@ async function play(): Promise<HTMLElement> {
   // The removal can be observed before React has run the effects of that commit (the one that
   // tells the keyboard handler no overlay is open any more): flush them before the test goes on.
   await act(async () => {});
+}
+
+/**
+ * Boots and leaves the title screen; a save that has not seen the intro gets it next, and this
+ * helper skips it (the intro wiring has its own tests below).
+ */
+async function play(): Promise<HTMLElement> {
+  const insight = await booted();
+  await leaveTitle();
+  if (intro()) {
+    fireEvent.click(screen.getByRole("button", { name: "Skip intro" }));
+    await act(async () => {});
+  }
+  expect(intro()).toBeNull();
   return insight;
+}
+
+/** Stores `state` as the save (its clock set to now). */
+function storeSave(state: GameState): void {
+  state.lastSeen = Date.now();
+  localStorage.setItem(SAVE_KEY, serialize(state));
+}
+
+/** The save as written on `pagehide`. */
+function savedNow(): GameState {
+  window.dispatchEvent(new Event("pagehide"));
+  return JSON.parse(localStorage.getItem(SAVE_KEY) ?? "{}") as GameState;
 }
 
 describe("Game", () => {
@@ -161,8 +235,8 @@ describe("Scenes: CRT, Blitz and the Golden Knight", () => {
       vi.advanceTimersByTime(120_000);
     });
     expect(screen.queryByRole("button", { name: "Golden Knight: click for a bonus" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Start" }));
-    await waitForElementToBeRemoved(titleScreen());
+    await leaveTitle();
+    fireEvent.click(screen.getByRole("button", { name: "Skip intro" }));
     await act(async () => {
       vi.advanceTimersByTime(90_500);
     });
@@ -350,8 +424,8 @@ describe("Game in the desktop shell", () => {
     expect(desktop.quit).toHaveBeenCalledTimes(1);
     expect(desktop.writeSaveSync).toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole("button", { name: "Start" }));
-    await waitForElementToBeRemoved(titleScreen());
+    await leaveTitle();
+    fireEvent.click(screen.getByRole("button", { name: "Skip intro" }));
     await act(async () => {});
     fireEvent.keyDown(window, { key: "Escape" });
     fireEvent.click(screen.getByRole("button", { name: "Quit to desktop" }));

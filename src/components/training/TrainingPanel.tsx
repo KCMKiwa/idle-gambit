@@ -15,6 +15,7 @@ import {
 } from "react";
 import { Character, Icon, PieceSprite, type IconName } from "@/components/art";
 import { prefersReducedMotion, useFx } from "@/components/fx";
+import { TUTORIAL_ANCHOR } from "@/components/intro/anchors";
 import { Button } from "@/components/ui/Button";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import type { Move } from "@/lib/chess";
@@ -29,6 +30,7 @@ import {
   gradeFor,
   gradeMultiplier,
   hasEngine,
+  learningMode,
   lessonStatus,
   manualReward,
   manualRewardPreview,
@@ -646,6 +648,10 @@ export function TrainingPanel({
     return () => window.removeEventListener("keydown", listener);
   }, [inputPaused]);
 
+  // Learning mode (SPEC §12.5): a movement lesson at mastery 0 shows the selected piece's legal
+  // squares for free, the way the Hint shows them, without making the solve hinted.
+  const learning = learningMode(state, activeLesson);
+
   const view = useMemo(() => {
     if (!session) return null;
     const { ex, reveal, hintShown, selected, serial: setKey } = session;
@@ -653,19 +659,20 @@ export function TrainingPanel({
       return { ...reveal, markers: ex.markers, selected: null, pulse: null, wobble: null, setKey };
     }
     const hintFrom = hintShown ? ex.solutions[0].from : null;
+    const shownFrom = hintFrom ?? (learning ? selected : null);
     return {
       position: ex.position,
       markers: ex.markers,
       selected,
       lastMove: null,
-      dots: hintFrom !== null ? legalTargets(ex, hintFrom) : NO_SQUARES,
+      dots: shownFrom !== null ? legalTargets(ex, shownFrom) : NO_SQUARES,
       ring: session.badRing,
       pulse: hintFrom,
       motion: null,
       wobble: session.wobble,
       setKey,
     };
-  }, [session]);
+  }, [session, learning]);
 
   function closeCard() {
     if (introPending) dispatch({ type: "markIntroSeen", lessonId: activeLesson });
@@ -695,7 +702,12 @@ export function TrainingPanel({
           From lg: the board on the left, the info column on the right. */}
       <div className="flex flex-col gap-3 lg:min-h-0 lg:flex-1 lg:flex-row lg:gap-4">
         <div className="order-2 flex w-full justify-center lg:order-none lg:min-h-0 lg:min-w-0 lg:flex-1 lg:justify-start lg:[container-type:size]">
-          <div ref={boardRef} className="ig-tr-boardbox" data-testid="board-frame">
+          <div
+            ref={boardRef}
+            className="ig-tr-boardbox"
+            data-testid="board-frame"
+            data-tutorial={TUTORIAL_ANCHOR.board}
+          >
             {view ? (
               <Board
                 position={view.position}
@@ -723,6 +735,17 @@ export function TrainingPanel({
             <p className="ig-tr-prompt" data-testid="prompt">
               {session ? <PromptText text={session.ex.prompt} /> : "\u00a0"}
             </p>
+            {learning ? (
+              <p
+                className="rounded-[6px] border-[3px] border-ink bg-info px-2 pt-0.5 pb-1 text-[15px] leading-snug font-semibold text-[#06213a]"
+                data-testid="learning-mode"
+              >
+                Learning mode: legal squares are shown.{" "}
+                <span className="whitespace-nowrap tabular-nums">
+                  {formatNumber(toHire)} more {toHire === 1 ? "solve" : "solves"} until it ends
+                </span>
+              </p>
+            ) : null}
             <div className="flex items-end gap-2.5">
               <div className="flex min-w-0 flex-1 flex-col gap-2">
                 <span className="relative flex items-center gap-1.5 self-start text-[17px] font-semibold text-brass tabular-nums">

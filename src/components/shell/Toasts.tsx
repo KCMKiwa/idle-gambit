@@ -1,9 +1,9 @@
 "use client";
 
 import { memo, useEffect, useRef } from "react";
-import type { GameAction, Settings, Toast, ToastKind } from "@/lib/game";
+import { MISSION_TARGET, type GameAction, type Settings, type Toast, type ToastKind } from "@/lib/game";
 import { playSfx, type SfxName } from "@/lib/sfx";
-import { Icon, type IconName } from "@/components/art";
+import { Icon, PieceSprite, type IconName } from "@/components/art";
 
 /** How long a toast stays on screen. */
 export const TOAST_MS = 4000;
@@ -29,38 +29,53 @@ export interface ToastsProps {
   dispatch: (action: GameAction) => void;
   /** Called once when a `victory` toast arrives. */
   onVictory: () => void;
+  /** Called once when the mission-complete toast (100,000 checkmates) arrives. */
+  onMissionComplete?: () => void;
 }
 
 /** At most this many toasts are on screen; the rest wait their turn. */
 export const MAX_VISIBLE_TOASTS = 3;
 
-/** Toasts in arrival order, split into the victory ones (never shown) and the visible stack. */
-function splitToasts(toasts: Toast[]): { victories: Toast[]; visible: Toast[] } {
+/** The mission-complete toast: its ceremony (MISSION COMPLETE) says it all, so it is not shown. */
+function isMissionComplete(t: Toast): boolean {
+  return t.kind === "mission" && Number(t.refId) >= MISSION_TARGET;
+}
+
+/** Toasts that are never shown: victory (opens the victory modal) and mission complete (its ceremony). */
+function isHidden(t: Toast): boolean {
+  return t.kind === "victory" || isMissionComplete(t);
+}
+
+/** Toasts in arrival order, split into the hidden ones and the visible stack. */
+function splitToasts(toasts: Toast[]): { hidden: Toast[]; visible: Toast[] } {
   const ordered = [...toasts].sort((a, b) => a.id - b.id);
   return {
-    victories: ordered.filter((t) => t.kind === "victory"),
-    visible: ordered.filter((t) => t.kind !== "victory").slice(0, MAX_VISIBLE_TOASTS),
+    hidden: ordered.filter(isHidden),
+    visible: ordered.filter((t) => !isHidden(t)).slice(0, MAX_VISIBLE_TOASTS),
   };
 }
 
 /**
  * Stack of `state.toasts`, oldest on top, newest at the bottom. At most three are shown; the rest
  * queue and appear as earlier ones go. Each toast plays its sound (if any) when it appears, stays 4 s and
- * is then dismissed through the reducer. Victory toasts are not shown: they open the victory modal.
+ * is then dismissed through the reducer. Victory toasts are not shown: they open the victory modal;
+ * neither is the mission-complete one (its ceremony plays, and Game may follow with Chess Legend).
  */
-export const Toasts = memo(function Toasts({ toasts, settings, dispatch, onVictory }: ToastsProps) {
+export const Toasts = memo(function Toasts({ toasts, settings, dispatch, onVictory, onMissionComplete }: ToastsProps) {
   const seen = useRef(new Set<number>());
   const timers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
   const settingsRef = useRef(settings);
   const onVictoryRef = useRef(onVictory);
+  const onMissionCompleteRef = useRef(onMissionComplete);
 
   useEffect(() => {
     settingsRef.current = settings;
     onVictoryRef.current = onVictory;
+    onMissionCompleteRef.current = onMissionComplete;
   });
 
   useEffect(() => {
-    const { victories, visible } = splitToasts(toasts);
+    const { hidden, visible } = splitToasts(toasts);
     const schedule = (t: Toast, delay: number) => {
       if (timers.current.has(t.id)) return;
       timers.current.set(
@@ -71,14 +86,15 @@ export const Toasts = memo(function Toasts({ toasts, settings, dispatch, onVicto
         }, delay),
       );
     };
-    for (const t of [...victories, ...visible]) {
+    for (const t of [...hidden, ...visible]) {
       if (!seen.current.has(t.id)) {
         seen.current.add(t.id);
         const sound = TOAST_SOUNDS[t.kind];
         if (sound) playSfx(sound, settingsRef.current);
         if (t.kind === "victory") onVictoryRef.current();
+        else if (isMissionComplete(t)) onMissionCompleteRef.current?.();
       }
-      schedule(t, t.kind === "victory" ? 0 : TOAST_MS);
+      schedule(t, isHidden(t) ? 0 : TOAST_MS);
     }
   }, [toasts, dispatch]);
 
@@ -105,7 +121,11 @@ export const Toasts = memo(function Toasts({ toasts, settings, dispatch, onVicto
             className="ig-panel ig-panel-raised ig-toast-in pointer-events-auto flex items-center gap-3 p-2 pr-4"
           >
             <span aria-hidden="true" className={`ig-tile h-14 w-14 ${style.tile}`}>
-              <Icon name={style.icon} scale={3} />
+              {t.kind === "mission" ? (
+                <PieceSprite type="k" color="b" scale={2} className="rotate-90" />
+              ) : (
+                <Icon name={style.icon} scale={3} />
+              )}
             </span>
             <div className="min-w-0 py-0.5">
               {/* The kind as a label, unless the text already starts with it ("Achievement: ..."). */}

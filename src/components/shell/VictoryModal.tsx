@@ -1,19 +1,22 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { formatDuration, formatNumber, type Stats } from "@/lib/game";
+import { MISSION_TARGET, formatDuration, formatNumber, type Stats } from "@/lib/game";
 import { Character, Icon, PieceSprite } from "@/components/art";
 import { useFx } from "@/components/fx";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
+import { formatCheckmates } from "@/components/road/format";
 
 export interface VictoryModalProps {
   stats: Stats;
+  /** The mission (100,000 checkmates) is still open: the text names it as the goal left. */
+  missionOpen?: boolean;
   onClose: () => void;
 }
 
 /** Shown once, the first time the Club Champion is beaten. */
-export function VictoryModal({ stats, onClose }: VictoryModalProps) {
+export function VictoryModal({ stats, missionOpen = false, onClose }: VictoryModalProps) {
   const fx = useFx();
   const crownRef = useRef<HTMLDivElement>(null);
 
@@ -50,6 +53,12 @@ export function VictoryModal({ stats, onClose }: VictoryModalProps) {
           From your first pawn move to the highest title in the club: your academy taught you every piece, every tactic
           and every special move. The board is yours. The academy keeps running as long as you like.
         </p>
+        {missionOpen ? (
+          <p className="ig-inset flex items-center gap-2 px-3 py-1.5 text-[17px] font-bold text-good" data-testid="victory-mission">
+            <PieceSprite type="k" color="b" scale={1} />
+            One goal left: {formatCheckmates(MISSION_TARGET)} checkmates
+          </p>
+        ) : null}
         <dl className="mt-2 grid w-full max-w-md grid-cols-3 gap-2">
           {[
             ["Time played", formatDuration(stats.timePlayedMs)],

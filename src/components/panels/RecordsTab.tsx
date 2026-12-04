@@ -7,8 +7,10 @@ import {
   formatMultiplier,
   formatNumber,
   multiplierBreakdown,
+  totalStars,
   type GameState,
 } from "@/lib/game";
+import { formatCheckmates } from "@/components/road/format";
 import { Icon, type IconName } from "@/components/art";
 
 export interface RecordsTabProps {
@@ -42,6 +44,10 @@ export function RecordsTab({ state }: RecordsTabProps) {
     ["Matches lost", formatNumber(s.matchesLost)],
     ["Flawless wins", formatNumber(s.perfectMatches)],
     ["Promotions", formatNumber(s.promotions)],
+    ["Checkmates", formatCheckmates(s.checkmates)],
+    ["Games played", formatNumber(s.gamesPlayed)],
+    ["Games won", formatNumber(s.gamesWon)],
+    ["Master Class stars", formatNumber(totalStars(state))],
   ];
   const m = multiplierBreakdown(state);
   const multipliers: [string, string][] = [
@@ -50,6 +56,7 @@ export function RecordsTab({ state }: RecordsTabProps) {
     [`Achievements (${m.achievements.count})`, formatMultiplier(m.achievements.factor)],
     ["All production", formatMultiplier(m.global)],
     ["Simultaneous Exhibition", formatMultiplier(m.simultaneousExhibition)],
+    [`Checkmate milestones (${m.mission.count})`, formatMultiplier(m.mission.factor)],
     ["Students in total", formatMultiplier(m.students)],
     ["Sharper Focus", formatMultiplier(m.sharperFocus)],
     ["Grandmaster's Intuition", formatMultiplier(m.intuition)],

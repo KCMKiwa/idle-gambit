@@ -7,12 +7,15 @@ import {
   createInitialState,
   formatNumber,
   manualReward,
+  manualRewardPreview,
+  masteryThreshold,
   type GameAction,
   type GameState,
 } from "@/lib/game";
 import type { LessonId } from "@/lib/lessonIds";
-import { LESSONS, type Exercise } from "@/lib/puzzles";
+import { LESSONS, legalTargets, type Exercise } from "@/lib/puzzles";
 import { playSfx } from "@/lib/sfx";
+import { TUTORIAL_ANCHOR } from "@/components/intro/anchors";
 import { FLOAT_MS, NEXT_EXERCISE_MS, SKIP_GUARD_MS } from "./exercise";
 import { LAND_MS } from "./motion";
 import { LIGHT_VOLUME } from "./moveShow";
@@ -505,9 +508,49 @@ describe("TrainingPanel", () => {
     expect(solve).toEqual({ type: "solve", lessonId: "pawn", hinted: true });
   });
 
-  it("does not show legal-move dots while solving without a hint", () => {
-    setup();
+  it("does not show legal-move dots while solving without a hint (learning mode over)", () => {
+    setup({ state: makeState((s) => (s.lessons.pawn.mastery = masteryThreshold(1))) });
     expect(screen.queryAllByTestId("dot")).toHaveLength(0);
+    expect(screen.queryByTestId("learning-mode")).not.toBeInTheDocument();
+  });
+
+  describe("learning mode (SPEC §12.5)", () => {
+    it("shows the selected piece's legal squares for free and keeps the solve un-hinted", () => {
+      const { dispatch, current, solve } = setup();
+      const ex = current();
+      const from = ex.solutions[0].from;
+      // Select the piece (unless the exercise already picked the only one).
+      if (!/, selected/.test(squareButton(from).getAttribute("aria-label") ?? "")) clickSquare(from);
+      expect(screen.getAllByTestId("dot").length).toBe(legalTargets(ex, from).length);
+      expect(screen.queryByTestId("hint-pulse")).not.toBeInTheDocument();
+      expect(screen.getByTestId("learning-mode").textContent).toBe(
+        `Learning mode: legal squares are shown. ${masteryThreshold(1)} more solves until it ends`,
+      );
+      // The reward preview is the full one, not the hint's.
+      expect(screen.getByTestId("reward-preview").textContent).toBe(
+        `+${formatNumber(manualRewardPreview(makeState(), "pawn").normal)} Insight`,
+      );
+      solve();
+      expect(actions(dispatch)).toEqual([{ type: "solve", lessonId: "pawn", hinted: false, grade: 2 }]);
+    });
+
+    it("counts the remaining solves down and says 1 solve", () => {
+      setup({ state: makeState((s) => (s.lessons.pawn.mastery = masteryThreshold(1) - 1)) });
+      expect(screen.getByTestId("learning-mode").textContent).toContain("1 more solve until it ends");
+    });
+
+    it("is off at mastery level 1 and in lessons that are not about one piece's moves", () => {
+      const { unmount } = setup({ state: makeState((s) => (s.lessons.pawn.mastery = masteryThreshold(1))) });
+      expect(screen.queryByTestId("learning-mode")).not.toBeInTheDocument();
+      unmount();
+      setup({ lesson: "mate1" });
+      expect(screen.queryByTestId("learning-mode")).not.toBeInTheDocument();
+    });
+  });
+
+  it("marks the board for the tutorial ring", () => {
+    setup();
+    expect(screen.getByTestId("board-frame")).toHaveAttribute("data-tutorial", TUTORIAL_ANCHOR.board);
   });
 
   it("H triggers the hint and N opens the lesson notes", () => {
@@ -540,7 +583,10 @@ describe("TrainingPanel", () => {
     });
     const { dispatch } = setup({ state });
     expect(screen.getByRole("dialog", { name: "The Pawn" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Start training" }));
+    const start = screen.getByRole("button", { name: "Start training" });
+    // The tutorial's first ring sits on this button.
+    expect(start).toHaveAttribute("data-tutorial", TUTORIAL_ANCHOR.lessonStart);
+    fireEvent.click(start);
     expect(actions(dispatch)).toEqual([{ type: "markIntroSeen", lessonId: "pawn" }]);
   });
 

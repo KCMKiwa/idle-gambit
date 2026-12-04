@@ -3,6 +3,7 @@
 import { Icon, PieceSprite } from "@/components/art";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
+import { TUTORIAL_ANCHOR } from "@/components/intro/anchors";
 import type { LessonId } from "@/lib/lessonIds";
 import { LESSONS as LESSON_CONTENT } from "@/lib/puzzles";
 import { Board } from "./Board";
@@ -23,7 +24,7 @@ export function LessonCard({ lessonId, onClose }: LessonCardProps) {
       icon={<PieceSprite type={lessonPieceType(lessonId)} color="w" scale={2} />}
       onClose={onClose}
       footer={
-        <Button variant="primary" onClick={onClose}>
+        <Button variant="primary" onClick={onClose} data-tutorial={TUTORIAL_ANCHOR.lessonStart}>
           Start training
         </Button>
       }

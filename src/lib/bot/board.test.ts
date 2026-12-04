@@ -46,6 +46,9 @@ describe("fast board", () => {
         board.make(m);
         pos = applyMove(pos, toMove(m));
         expect(toFen(board.toPosition())).toBe(toFen(pos));
+        const pieces = [0, 0];
+        for (const p of pos.board) if (p && p.type !== "p" && p.type !== "k") pieces[p.color === "w" ? 0 : 1] += 1;
+        expect([board.pieces[0], board.pieces[1]]).toEqual(pieces);
       }
     }
     expect(positions).toBeGreaterThan(3000);
@@ -73,5 +76,7 @@ describe("fast board", () => {
     expect(c.isRepetition()).toBe(true);
     c.unmake();
     expect(c.isRepetition()).toBe(false);
+    expect(c.hasLegalMove()).toBe(true);
+    expect(Board.fromPosition(parseFen("7k/5Q2/6K1/8/8/8/8/8 b - - 0 1")).hasLegalMove()).toBe(false);
   });
 });

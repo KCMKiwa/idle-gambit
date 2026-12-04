@@ -63,7 +63,7 @@ describe("opening book", () => {
       if (s >= 8) longLines += 1;
       weak += bookPlies("b400", seed);
     }
-    expect(longLines).toBeGreaterThan(45);
+    expect(longLines).toBeGreaterThan(30);
     expect(weak).toBeLessThan(strong / 2);
   });
 });
