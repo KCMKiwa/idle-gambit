@@ -1,0 +1,270 @@
+# Idle Gambit — Game Spec
+
+## 1. Idea and goal
+
+**Fantasy.** You found a chess academy knowing nothing. You learn chess one concept at a time by
+solving bite-size exercises on a real board. Whatever you have learned, you can teach: hire
+students who drill that lesson for you, automatically. The further you get, the more the academy
+runs itself (students → coaches → manager → analysis engine → auto-promotion), and the player's
+attention moves from "how does a bishop move" to tactics and checkmates.
+
+**Goal.** Climb the Elo ladder from *Novice* (400) by beating seven rivals in exam matches, earn
+the *Grandmaster* title, then defeat the **World Champion** (Elo 2800). That is the win screen.
+After it the game continues endlessly.
+
+**Learning promise.** A player who finishes knows: how all six pieces move, captures, check,
+the three ways out of check, piece values, checkmate in one, castling, en passant, promotion,
+and knight forks. Learning is never optional: students for a lesson can only be hired after the
+player solved that lesson by hand, and rival matches are timed exams on the lessons.
+
+## 2. Non-goals
+
+- No full game of chess against an AI, no multiplayer, no accounts, no backend.
+- No real Elo/rating calculation; Elo is a progress number.
+- No Steam SDK integration in this repo (see §11 for what "Steam ready" means here).
+
+## 3. Stack
+
+Next.js 16.4 (App Router, see `AGENTS.md`: read `node_modules/next/dist/docs/` before using Next
+APIs), React 19, TypeScript strict, Tailwind 4, Vitest + Testing Library. No further runtime
+dependencies. The whole game is one client component tree rendered by `src/app/page.tsx`.
+All state is local (`localStorage`). UI language: English.
+
+## 4. Architecture
+
+| Module | Responsibility |
+| --- | --- |
+| `src/lib/lessonIds.ts` | Shared list of lesson ids (contract between puzzles and economy). |
+| `src/lib/chess/` | Pure chess rules: position, FEN, move generation, attack/check/mate detection. No UI, no randomness. |
+| `src/lib/puzzles/` | Seeded RNG, lesson content (texts, demo diagrams), exercise generators per lesson, answer checking. Depends on `chess`. |
+| `src/lib/game/` | Pure economy: state type, balance constants, reducer, tick, offline progress, save/load, achievements, number formatting. No dependency on `chess`/`puzzles` beyond `lessonIds`. |
+| `src/lib/sfx.ts` | Tiny WebAudio synth (no audio files). |
+| `src/components/` | React UI. `Game.tsx` is the client root: `useReducer` over the game reducer, tick loop, autosave. |
+
+Rules: `lib/` is pure and deterministic (time and RNG are passed in). Components contain no game
+maths. Every lib module has Vitest tests next to it.
+
+## 5. Chess engine (`src/lib/chess`)
+
+- Squares are `0..63`, `a1 = 0`, `h8 = 63`; helpers for file/rank/algebraic names.
+- `Position`: `board` (64 entries, piece or null), `turn`, castling rights, en-passant square.
+- Pieces: `{ color: 'w' | 'b', type: 'p' | 'n' | 'b' | 'r' | 'q' | 'k' }`.
+- `parseFen` / `toFen` (halfmove/fullmove counters may be ignored on output as `0 1`).
+- `pseudoLegalMoves(pos)`, `legalMoves(pos)`, `applyMove(pos, move)`, `isSquareAttacked(pos, sq, byColor)`,
+  `inCheck(pos, color)`, `isCheckmate(pos)`, `isStalemate(pos)`.
+- Full rules: double pawn push, en passant, promotion (all four pieces), castling with all
+  conditions (rights, empty squares, not in/through/into check).
+- **Positions without kings must work** (movement lessons use a lone piece): legality filtering is
+  skipped for a side that has no king.
+- Correctness is proven by perft tests: start position depth 1–3 = 20 / 400 / 8902 (depth 4 =
+  197281 if it runs under ~5 s), "Kiwipete" (`r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1`)
+  depth 1–3 = 48 / 2039 / 97862, and position 3 (`8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1`) depth 1–4 =
+  14 / 191 / 2812 / 43238.
+
+## 6. Lessons and exercises (`src/lib/puzzles`)
+
+Every exercise is "make one move as White": the player clicks a white piece (auto-selected when
+only one white piece can move), then a destination square.
+
+```ts
+interface Exercise {
+  lessonId: LessonId;
+  position: Position;        // White to move
+  prompt: string;            // e.g. "Move the bishop to a ★"
+  markers: number[];         // ★ squares drawn on the board (may be empty)
+  solutions: Move[];         // every accepted move, never empty, all legal in `position`
+  explain: string;           // one or two sentences shown after a correct answer (the rule, in words)
+}
+generateExercise(lessonId, rng): Exercise
+checkAnswer(ex, move): { correct: boolean; message: string }  // message teaches *why* when wrong
+legalTargets(ex, from): number[]   // for the hint / post-answer reveal
+```
+
+Wrong-answer messages must be specific to the mistake where practical ("Bishops stay on their
+diagonals", "That move is legal, but it does not give check", "The rook cannot jump over the
+pawn"). Promotion moves: the UI always promotes to a queen; solutions use queen promotion.
+
+| # | id | Name | Requires title | Exercise |
+| --- | --- | --- | --- | --- |
+| 1 | `pawn` | The Pawn | – | Lone white pawn (sometimes on its start rank, sometimes blocked by a piece two squares ahead), 3–4 ★ on nearby squares, at least one reachable. Move to a ★. |
+| 2 | `rook` | The Rook | – | Rook plus 1–3 blocking pieces, ★ on reachable and unreachable (blocked / off-line) squares. Move to a ★. |
+| 3 | `bishop` | The Bishop | 1 | Same pattern on diagonals. |
+| 4 | `knight` | The Knight | 1 | Same pattern with L-jumps; blockers demonstrate that knights jump. |
+| 5 | `queen` | The Queen | 2 | Same pattern, lines and diagonals. |
+| 6 | `king` | The King | 2 | Same pattern, one step; includes squares attacked by an enemy piece that the king may not enter (kings present, full legality). |
+| 7 | `capture` | Captures | 2 | One white piece (any type, pawns included so diagonal pawn captures appear), 3–5 black pieces, at least one capturable, some out of reach or shielded. Make a capture. |
+| 8 | `check` | Check | 3 | White king + 1–2 white pieces vs black king (+ a few black pieces). Make a move that gives check. |
+| 9 | `escape` | Out of Check | 3 | White king is in check. Any legal move is a solution; `explain` names which of the three ways was used (move away / block / capture the attacker). Positions must not be checkmate. |
+| 10 | `values` | Piece Values | 4 | One white piece attacks 2–4 undefended black pieces of different value (pawn 1, knight 3, bishop 3, rook 5, queen 9). Capture the most valuable one (unique maximum). |
+| 11 | `mate1` | Checkmate in One | 4 | Generated legal positions (K+Q, K+R, K+R+R, K+Q+R vs K, optionally black pawns) that contain a mate in one. Every mating move is a solution. |
+| 12 | `special` | Special Moves | 5 | Rotates three sub-types: castle (king- or queenside, when legal), capture en passant, push a pawn to the last rank to promote. |
+| 13 | `fork` | Forks | 6 | Knight move that attacks two or more of Black's king/queen/rooks at once, landing on a square no black piece attacks. Every such move is a solution. |
+
+Generators take a seeded RNG (`mulberry32`), must terminate (bounded retries, then a fallback
+hand-written position), and are tested over at least 300 seeds per lesson: solutions non-empty,
+all solutions legal, markers contain at least one solution target where markers are used, king
+safety respected, no position where the side not to move is in check.
+
+**Lesson content** (per lesson): `name`, `icon` (piece glyph), `summary` (one line), `rules`
+(2–4 short bullets in plain words a 10-year-old understands), `demo` (a position plus highlighted
+squares for the intro diagram), `tip` (one practical sentence). Chess facts must be exact.
+
+## 7. Economy (`src/lib/game`)
+
+**Currencies.** *Insight* (main). *Elo* = `floor(400 + 200·log10(1 + runInsight / 10))` where
+`runInsight` is Insight earned in the current run. *Crowns* (prestige).
+
+**Manual solve.** Reward = lesson manual base × Focus upgrades × combo × global multiplier
++ `deepFocusSeconds` × current total production. Combo: +0.1 per consecutive correct answer from
+×1 up to a cap (×3, upgradeable); a wrong answer resets it and costs nothing else. A hinted solve
+pays half and does not raise the combo. Each manual solve adds 1 *mastery point* to the lesson.
+
+**Mastery** (permanent, survives Promotion). Level `L` needs `5·L·(L+1)/2` manual solves
+(5, 15, 30, 50, 75, …). Each level gives that lesson's students +25 % production (additive).
+Students of a lesson can only be hired at mastery level ≥ 1.
+
+**Students.** One generator per lesson. Cost `base · 1.15^owned`; production `base · owned ·
+milestones · mastery · global`. Milestones: ×2 at 10, 25, 50, 100, 150, 200 owned. Buy ×1 / ×10 /
+max. Starting table (the economy task may tune numbers, not structure):
+
+| Lesson | Unlock cost | Student base cost | Base production /s | Manual base |
+| --- | --- | --- | --- | --- |
+| pawn | 0 | 15 | 0.2 | 1 |
+| rook | 60 | 100 | 1 | 3 |
+| bishop | 500 | 1.1e3 | 8 | 12 |
+| knight | 2.5e3 | 1.2e4 | 47 | 50 |
+| queen | 2e4 | 1.3e5 | 260 | 250 |
+| king | 1e5 | 1.4e6 | 1.4e3 | 1.2e3 |
+| capture | 6e5 | 2e7 | 7.8e3 | 6e3 |
+| check | 5e6 | 3.3e8 | 4.4e4 | 4e4 |
+| escape | 4e7 | 5.1e9 | 2.6e5 | 3e5 |
+| values | 5e8 | 7.5e10 | 1.6e6 | 2e6 |
+| mate1 | 6e9 | 1e12 | 1e7 | 1.5e7 |
+| special | 8e10 | 1.4e13 | 6.5e7 | 1e8 |
+| fork | 1e12 | 2e14 | 4.3e8 | 8e8 |
+
+Lesson unlocks need the listed title (§6) and persist through Promotion.
+
+**Rivals / titles.** Reaching a rival's Elo unlocks a match: `n` exercises drawn from the pool,
+a timer per exercise (20 s; 60 s with the "relaxed timers" setting), win with at most one wrong
+answer (final: at most two). Every pool lesson needs mastery ≥ 1 before the match can start.
+Losing only starts a 30 s cooldown. Each title doubles all production and unlocks the next lessons.
+
+| # | Elo | Title won | Rival | Questions | Pool |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 600 | Club Rookie | Pete the Pawn-Pusher | 5 | pawn, rook |
+| 2 | 900 | Club Player | Bianca Bishop | 5 | + bishop, knight |
+| 3 | 1200 | Tournament Player | Sir Knightley | 5 | + queen, king, capture |
+| 4 | 1500 | Expert | Rookmaster Rosa | 6 | + check, escape |
+| 5 | 1800 | Candidate Master | Queenie Gambit | 6 | + values, mate1 |
+| 6 | 2100 | Master | The Castellan | 6 | + special |
+| 7 | 2400 | Grandmaster | Grandmaster Zug | 8 | + fork (all lessons) |
+| 8 | 2800 | World Champion | The World Champion | 10 | all lessons, weighted to the later ones |
+
+**Insight upgrades** (reset on Promotion):
+- *Sharper Focus* I–VI: manual reward ×2 each.
+- *Deep Focus* I–III: a manual solve also grants 5 / 10 / 20 s of total production.
+- *Combo Training* I–II: combo cap ×3 → ×4 → ×5.
+- *Coach* per lesson (needs title 2): auto-hires students of that lesson when affordable; toggle.
+- *Academy Manager* (needs title 4): auto-buys affordable Insight upgrades and lesson unlocks.
+- *Analysis Engine* (needs title 5): solves the exercise on the training board every 4 s
+  (shown on the board as a demo). Pays the manual reward without combo and without mastery.
+  Pauses for 10 s after any manual board input.
+
+**Promotion** (prestige, themed as a pawn reaching the 8th rank). Available from title 5. Crowns
+gained = `floor(sqrt(runInsight / 1e8))` (tunable). Resets Insight, `runInsight`, students,
+Insight upgrades, titles. Keeps mastery, unlocked lessons, Crowns, Crown upgrades, achievements,
+stats, settings. Every Crown ever earned gives +5 % production. Crown upgrades (permanent):
+
+| Upgrade | Cost | Effect |
+| --- | --- | --- |
+| Opening Preparation | 1 | Start each run with 10 pawn students and 10 rook students. |
+| Reputation | 2 | Rivals beaten in any earlier run concede automatically when you reach their Elo. |
+| Endgame Tablebase | 3 | Offline progress 50 % for 8 h → 100 % for 24 h. |
+| Coaching Tradition | 5 | All coaches are free, owned and switched on at the start of each run. |
+| Grandmaster's Intuition | 8 | Manual rewards ×3, combo starts at ×2. |
+| Simultaneous Exhibition | 15 | All students ×3. |
+| Auto-Promotion | 25 | Promotes automatically when the run would at least double total Crowns; toggle. |
+
+**Offline progress.** On load, `elapsed = now − lastSeen`, capped at 8 h, at 50 % efficiency
+(Tablebase: 24 h, 100 %). Shown in a "while you were away" modal when the gain is > 0 and
+elapsed > 60 s. The live tick uses real elapsed time too (capped per tick at the offline cap), so
+a throttled background tab loses nothing.
+
+**Achievements** (~20, stable string ids, each +1 % production): first solve; 10 / 100 / 1000
+solves; combo 10 / 25; first student; 100 / 1000 students; each of the 8 titles; perfect match;
+first Promotion; 10 Crowns; every lesson at mastery 5; World Champion.
+
+**Pacing targets** (checked by a simulation test with a scripted player who solves one exercise
+every 3 s, buys greedily and wins every match once eligible; bounds deliberately loose):
+first title 2–6 min, title 3 in 15–45 min, first Promotion eligible in 45–120 min, World Champion
+reachable in 4–12 h including 1–4 Promotions. Tune the constants until the test passes.
+
+**Save.** `localStorage` key `idle-gambit-save`, JSON with `version`. `loadSave` validates and
+fills defaults for every field (corrupt or foreign data → fresh state; the raw string is kept
+under `idle-gambit-save-backup`). Autosave every 15 s and on `visibilitychange`/`pagehide`.
+Export/import as a base64 string. Hard reset behind a confirm. All storage access in try/catch.
+
+## 8. Screens
+
+Desktop-first (designed for 1280×720 and up, the Steam minimum), usable down to 360 px wide
+(columns stack: board first, panels below).
+
+- **Top bar**: wordmark; Insight (large, tabular numbers) with "+x /s"; Elo with current title and a
+  progress bar to the next rival's Elo; Crowns (once the player has any or Promotion is unlocked);
+  settings button.
+- **Training (left, ~55 %)**: lesson chips (unlocked lessons; locked ones are shown dimmed with
+  their requirement), prompt line, the board, feedback line (correct/wrong message), combo meter,
+  buttons "Hint" and "Lesson notes", mastery bar of the active lesson.
+- **Side panel (right)**, tabs: **Academy** (one row per lesson: mastery level and bar, students
+  owned, production/s, hire ×1/×10/max, coach toggle, or the unlock button/requirement),
+  **Upgrades**, **Rivals** (the ladder: beaten, current with a "Play match" button or what is
+  missing, future ones), **Promotion** (from title 5; before that a teaser line), **Records**
+  (stats and achievements).
+- **Modals**: lesson intro (shown the first time a lesson is opened, reopened via "Lesson notes"),
+  rival match, offline progress, victory, settings (sound volume/mute, relaxed timers, reduced
+  motion, fullscreen, export/import, hard reset).
+- **Toasts** for achievements and titles.
+
+Board behaviour: click a white piece to select, click a square to move. Legal-move dots are *not*
+shown while solving (they would give the answer away) unless Hint is used. After an answer the
+board shows the played move and, for a correct answer, briefly dots on all legal targets of that
+piece; the next exercise follows after ~0.9 s (correct) or on the next click (wrong, so the
+message can be read). Keyboard: `H` hint, `N` lesson notes, `M` mute, `Esc` closes modals,
+`1`–`5` side tabs. Board squares are buttons with aria labels ("white bishop on c1", "empty e4, target").
+
+## 9. Visual design
+
+Mood: a chess club at night — dark felt, a lit wooden board, brass.
+
+- Colours (CSS variables in `globals.css`, dark theme only): background `#0e1412`, panels
+  `#151d1a`, raised `#1c2622`, hairline borders `#2a3731`, text `#ece7da`, muted text `#9aa79f`,
+  brass accent `#d8b25a` (currency, primary buttons, Crowns), correct `#6fcf8f`, wrong `#e8705c`,
+  info `#7fb4d8`. Board: light squares `#e9d9b5`, dark squares `#7a9a6b`, selection `#f2d16b`
+  at 60 %, last-move tint, ★ markers in brass with a dark outline.
+- Type: headings and the wordmark in a serif stack (`"Iowan Old Style", "Palatino Linotype",
+  Palatino, Georgia, serif`); UI in the system sans stack; all numbers `tabular-nums`.
+- Pieces: the filled Unicode chess glyphs U+265A–U+265F for **both** colours, each followed by
+  U+FE0E, drawn as SVG `<text>`; white pieces fill `#fbf7ec` with a `#1a1a1a` stroke, black pieces
+  fill `#1d1d1f` with a `#e9e2d0` thin stroke (`paint-order: stroke`). The board is one SVG
+  (`viewBox="0 0 8 8"`), file/rank labels in the corner of the edge squares.
+- Shape: 10 px radius panels, 8 px buttons, 1 px hairlines, no drop shadows except the board
+  (soft, large). Spacing on a 4 px grid. Primary buttons brass on dark text; disabled at 40 %.
+- Motion: 120–180 ms ease-out for presses and panel changes; correct = brief green ring on the
+  target square, wrong = short horizontal shake of the board; a floating "+123" over the Insight
+  counter on manual solves. `prefers-reduced-motion` and the setting switch these off.
+- Numbers: `1,234` below 1e6, then `1.23M`, `B`, `T`, `Qa`, `Qi`, then scientific `1.23e21`.
+
+## 10. Definition of done (MVP)
+
+`npm run check` green; a new player can go from the first pawn exercise to hiring students,
+beating rival 1, and (by save editing or simulation) every later system works: all 13 lessons
+generate valid exercises, matches, Promotion, Crown upgrades, offline progress, export/import,
+achievements, victory screen. No console errors. Layout holds at 1280×720 and 390×844.
+
+## 11. "Steam ready"
+
+In this repo: complete save system with export/import, settings, fullscreen, keyboard support,
+stable achievement ids, no network access at runtime, no external assets, 1280×720 layout.
+Outside this repo (documented in the README, not implemented): a desktop wrapper (Electron or
+Tauri), Steamworks integration (achievements, cloud saves) and store assets.
