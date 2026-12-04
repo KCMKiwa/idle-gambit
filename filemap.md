@@ -8,8 +8,8 @@
   - `preload.cjs` — exposes `window.idleGambit` (sandboxed; repeats the IPC channel names of `lib/ipc.cjs`)
   - `steam.cjs` — Steamworks for `main.cjs` (`steamworks.js`): `relaunchThroughSteam`, `init` (app id, overlay), `isAvailable`, `unlock`, `shutdown`; never throws
   - `steam-config.cjs` — release settings: Steam `appId` (null until the publisher has one) and the opt-in `relaunchThroughSteam`
-  - `lib/` — pure helpers, each with a `*.test.ts`: `static-files.cjs` (path-traversal-safe lookup in `out/`, MIME types), `atomic-file.cjs` (temp file + fsync + rename), `save-store.cjs` (`save.json`, `save.bak.json`, `save.unreadable.json`), `window-state.cjs` (`window.json` validation), `window-zoom.cjs` (virtual resolution: zoom factor for a content size), `ipc.cjs` (channel names, argument checks), `steam-achievements.cjs` (game id → Steam API name, the 21 ids), `steam-app-id.cjs` (app id resolution: `STEAM_APP_ID`, `steam_appid.txt`, config, 480 in development), `steam-client.cjs` (Steam session over an injectable `steamworks.js`: init, overlay, unlock queue, relaunch check)
-  - `scripts/` — npm script entry points (not packaged): `build.cjs` (static export), `dev.cjs`, `start.cjs`, `smoke.cjs` (Playwright end-to-end test of `out/` or a packaged executable / macOS `.app`; size checks adapt to the display), `icon.cjs` (renders the icon), `shared.cjs` (`--no-sandbox` when Chromium's sandbox cannot start on Linux, Playwright loader)
+  - `lib/` — pure helpers, each with a `*.test.ts`: `static-files.cjs` (path-traversal-safe lookup in `out/`, MIME types), `atomic-file.cjs` (temp file + fsync + rename), `save-store.cjs` (`save.json`, `save.bak.json`, `save.unreadable.json`), `window-state.cjs` (`window.json` validation), `window-zoom.cjs` (virtual resolution: zoom factor for a content size), `ipc.cjs` (channel names, argument checks), `steam-achievements.cjs` (game id → Steam API name, the 24 ids), `steam-app-id.cjs` (app id resolution: `STEAM_APP_ID`, `steam_appid.txt`, config, 480 in development), `steam-client.cjs` (Steam session over an injectable `steamworks.js`: init, overlay, unlock queue, relaunch check)
+  - `scripts/` — npm script entry points (not packaged): `build.cjs` (static export), `dev.cjs`, `start.cjs`, `smoke.cjs` (Playwright end-to-end test of `out/` or a packaged executable / macOS `.app`: v2 title screen, intro skipped, solves, bridge, zoom, fullscreen, save on disk, relaunch, and a version 1 save file that must load without intro or tutorial; size checks adapt to the display), `icon.cjs` (renders the icon), `shared.cjs` (`--no-sandbox` when Chromium's sandbox cannot start on Linux, Playwright loader)
     - `release.cjs`: `desktop:release:<linux|win|mac>`: GitHub release download files through the electron-builder API, then checks them (on macOS also signature and architecture); on Linux the mac build only packs the apps as a configuration check and fails
     - `release-artifacts.cjs`: the download files in one place: per system the electron-builder runs (targets, arch, `artifactName`, unpacked folder, executable, required native files), `releaseFileNames`, `checkReleaseFiles` (missing / under 30 MB); `release-artifacts.test.ts` pins the names and the shared `build` settings
     - `release-files.cjs`: `node desktop/scripts/release-files.cjs <system>`: prints the download files to upload, fails if one is missing or too small
@@ -17,8 +17,9 @@
   - `README.md` — release guide: partner account, ids, builds, SteamPipe, launch options, achievements, cloud, store, review, Steam Deck, signing
   - `achievements.md` — achievements table for Steamworks, generated (`node steam/scripts/achievements.cjs`; `desktop/lib/steam-achievements.test.ts` fails when stale)
   - `cloud.md` — Auto-Cloud root/subdirectory/pattern per OS; `store/description.md` — store text, tags, system requirements
-  - `store/screenshots/` — seven 1920×1080 store screenshots (`01-title.png`, `02-checkmate.png`, `03-academy.png`, `04-rival-duel.png`, `05-golden-knight.png`, `06-promotion.png`, `07-promotion-ceremony.png`), generated
-  - `scripts/` — `app_build.vdf`, `depot_build_windows.vdf`, `depot_build_linux.vdf` (SteamPipe, placeholders), `README.md` (`steamcmd` command), `achievements.cjs` (table renderer), `screenshots.cjs` (store screenshots: Electron via Playwright on patched fresh saves, captured from the zoomed 1920×1080 window; the checkmate scene loads `src/lib/chess` through `typescript`; `xvfb-run -a -s "-screen 0 1920x1080x24" node steam/scripts/screenshots.cjs` after `npm run desktop:build`)
+  - `store/screenshots/` — nine 1920×1080 store screenshots of version 2 (`01-title.png`, `02-intro-checkmate.png`, `03-lessons-coach.png`, `04-road-to-1000.png`, `05-master-class-opening.png`, `06-bot-game.png`, `07-game-review.png`, `08-mission-complete.png`, `09-promotion-ceremony.png`), generated
+  - `scripts/` — `app_build.vdf`, `depot_build_windows.vdf`, `depot_build_linux.vdf` (SteamPipe, placeholders), `README.md` (`steamcmd` command), `achievements.cjs` (table renderer), `screenshots.cjs` (store screenshots: Electron via Playwright on patched fresh saves, captured from the zoomed 1920×1080 window; the intro mate and the full-game scenes load `src/lib/chess` through `typescript` and play White against the real bot; `xvfb-run -a -s "-screen 0 1920x1080x24" node steam/scripts/screenshots.cjs` after `npm run desktop:build`)
+- `tools/bot/` — bot dev tools (Node, not shipped; load `src/lib` through `typescript`): `match.mjs` (seeded self-play between levels, `--ladder`, `--stats`, `--set` overrides), `anchor.mjs` (levels against Stockfish `UCI_Elo` 1320 / skill 0), `perf.mjs` (speed and time per move), `load.mjs`, `stats.mjs`; `README.md` — measured strength table, parameters, speed
 - `build/icon.svg`, `build/icon.png` — app icon (source and 1024 px render) for the window and the builds: the pixel-art Golden Knight on the dark violet stage with a gold frame
 - `public/licenses/` — third-party licence texts shipped with the game (`NotoSansSymbols2-OFL.txt`, `Tiny5-OFL.txt`, `VT323-OFL.txt`)
 - `src/app/layout.tsx` — html shell, metadata, the bundled fonts through `next/font/local`: the UI typeface Tiny5 (CSS variable `--font-pixel-face`, one weight, bold synthesized), the digit face VT323 (`--font-digits-face`, `unicode-range` 0-9 only, `size-adjust` 114 %, listed first in `font-sans` so numbers are tabular and unambiguous) and the chess font (`--font-chess-face`)
@@ -30,12 +31,26 @@
 - `src/lib/site.ts` — project name and description
 - `src/lib/desktop.ts` — `DesktopBridge` contract with the shell and `getDesktop()` (null in a browser); `desktop.fake.ts` — fake bridge for tests
 - `src/lib/lessonIds.ts` — the 13 lesson ids; shared contract, change only with the spec
-- `src/lib/chess/` — chess rules engine (position, FEN, moves, check, mate); public API in `index.ts`
+- `src/lib/chess/` — chess rules engine (position, FEN, moves, check, mate, full games, SAN); public API in `index.ts`
   - `types.ts` — Color, Piece, Position, Move, CastlingRights
   - `squares.ts` — square helpers (a1 = 0), names, shared piece objects
   - `fen.ts` — `parseFen` / `toFen`, `START_FEN`
   - `moves.ts` — attacks, pseudo-legal/legal move generation, `applyMove`, check/mate/stalemate, castling problems, perft
+  - `san.ts` — `toSan` (disambiguation, `+`/`#`, castling, promotions), lenient `parseSan`, `parseUci`, `toUci`
+  - `game.ts` — `Game` (immutable: positions, SAN moves, repetition keys, half-move clocks): `createGame`, `playMove` (throws on illegal moves), `playSan`, `gameFromSan`, `undoMove`, `gameStatus` (mate, stalemate, threefold repetition, fifty moves, insufficient material), `legalMovesOf`, `positionKey`, `gameFen`, `moveText`
   - `chess.test.ts` — perft counts, castling, en passant, promotion, mate/stalemate, kingless positions
+  - `game.test.ts` — SAN output/input and round trips, game records, undo, every draw rule, complete known games
+- `src/lib/bot/` — chess bots for full games (SPEC §12.4), pure and seeded; public API in `index.ts`
+  - `board.ts` — mutable board with make/unmake, Zobrist hashes and repetition history for the search (int moves, `toMove` / `fromMove`, `perftBoard`)
+  - `evaluate.ts` — evaluation from the side to move: material, piece-square tables (mid/endgame king), mobility, king safety, pieces left hanging, passed pawns, mop-up; `naive` mode for blunders
+  - `see.ts` — static exchange evaluation
+  - `search.ts` — iterative deepening PVS with quiescence, transposition table, check extension, killers/history, mate and draw scores; time-sliced `createSearch(game, options).step(nodes)`, `searchBest`, `DEFAULT_NODES`
+  - `profiles.ts` — `BOTS`: depth, node budget and human weaknesses per level (`b400` … `b1000`)
+  - `book.ts` — `BOOK_LINES` (the Master Class openings as SAN) and `bookMoves`
+  - `choose.ts` — `createBotMove` (time-sliced) / `chooseMove`: book, mate in one, random, blunder, top-N, best; `humanBias`
+  - `analyse.ts` — after-game review: `createAnalysis` (time-sliced) / `analyseGame` → up to three mistakes with kind and square
+  - `hint.ts` — `bestMoveHint`, `HINT_OPTIONS`; `defend.ts` — `defendEndgame` (the lone king of the endgame drills)
+  - tests: `board.test.ts` (perft against the rules engine), `search.test.ts`, `book.test.ts`, `bot.test.ts` (legality, determinism, mates, free pieces, blunder rates, human-likeness), `analyse.test.ts`, `defend.test.ts`, `strength.test.ts` (reduced self-play ordering)
 - `src/lib/puzzles/` — RNG, lesson content, exercise generators, answer checking; public API in `index.ts`
   - `types.ts` — `Exercise` (UI contract), `LessonContent`, `AnswerResult`, `SpecialKind`
   - `rng.ts` — `mulberry32` and helpers (`randInt`, `pick`, `shuffle`, `chance`)
@@ -47,32 +62,55 @@
   - `generate.ts` — `generateExercise` (bounded retries), hand-written fallbacks, `isValidExercise`
   - `answer.ts` — `checkAnswer` with mistake-specific messages, `legalTargets`
   - `generate.test.ts` — per-lesson invariants over 300 seeds, determinism, fallbacks, variety
+- `src/lib/school/` — Master Class content (SPEC §12.3), pure; public API in `index.ts` (import only from `@/lib/school`)
+  - `types.ts` — `ChapterContent`, `Drill` (the `Exercise` shape plus chapter, kind, mate-in-two continuations), line trainer and endgame types
+  - `chapters.ts` — `CHAPTERS`: name, sprite piece, summary, rules, tip, kind, demo diagram per chapter
+  - `material.ts` — piece values, `material`, `see` (static exchange evaluation with x-rays, pins and king legality), `bestCapture`, `moveRisk`
+  - `drill.ts` — `generateDrill` (bounded retries, hand-written `fallbackDrill`), `checkDrillAnswer`, `continueDrill` (mate in two)
+  - `drills/common.ts` — drill invariants (`isValidDrill`), placement helpers
+  - `drills/safety.ts` — free piece (SEE > 0 captures) and save the attacked piece (`savesMaterial`)
+  - `drills/tactics.ts` — pins and skewers: `tacticShape`, safe landing, exhaustive one-reply look-ahead (`refutation`)
+  - `drills/mates.ts` — mate patterns (back rank, ladder, supported queen), mate search with a geometric check pre-test, forced mate in two
+  - `drills/principles.ts` — `PRINCIPLES`: 27 curated early positions (move lists, accepted moves with reasons, specific bad-move texts) and the bad-move explainer
+  - `openings.ts` — `OPENINGS` (Italian, 1.e4 e5 as Black, 1.d4 d5 as Black) with ideas and notes; line trainer helpers (`startLine`, `expectedMove`, `applyPlayerMove`, `autoReply`, `isLineDone`)
+  - `endgames.ts` — `generateEndgame` (KRRvK, KQvK, KRvK starts), move limits, method texts, a short `tip` per endgame, `endgameOutcome`
+  - `rounds.ts` — `completedRounds` (stars and thresholds live in `src/lib/game`)
+  - tests: `material.test.ts` (SEE cases), `drill.test.ts` (300 seeds per drill kind, brute-force mate checks), `principles.test.ts`, `openings.test.ts`, `endgames.test.ts`, `chapters.test.ts` (content, stars, public API)
 - `src/lib/game/` — economy: state, constants, reducer, selectors, save, achievements, formatting
   - `index.ts` — public API (the UI imports only from `@/lib/game`)
-  - `types.ts` — `GameState`, `GameAction`, ids, toasts, offline report
-  - `constants.ts` — balance numbers and tables: lessons, rivals/titles, upgrades, Crown upgrades
+  - `types.ts` — `GameState` (incl. `chapters`, `play`, `tutorial`, `stats.checkmates`), `GameAction`, ids, toasts (incl. `mission`), offline report
+  - `constants.ts` — balance numbers and tables: lessons, rivals/titles (exam and game rivals, required lessons and chapters), upgrades, Crown upgrades, Head Coach bounds, Master Class (kinds, unlock titles, stars), Play rewards, the mission (`MISSION_*`, `MATE_*`), `TUTORIAL_STEPS`
   - `math.ts` — pure formulas: Elo, mastery, student costs / buy max, milestones, Crowns
-  - `state.ts` — `createInitialState`, run-start Crown bonuses
-  - `selectors.ts` — derived values for every panel (production incl. Blitz at the game clock, `baseProduction`, `blitzActive` / `blitzRemainingMs`, `goldenLumpAmount`, `goldenRewards` (only the lump while nothing produces), costs, combo, rivals, upgrades, Promotion, `hasProgress` for the title screen)
-  - `reducer.ts` — `reduce(state, action)`: tick/offline (Blitz split), automation, purchases, matches, Promotion, `goldenKnight`
+  - `state.ts` — `createInitialState`, defaults (chapters, play, tutorial), run-start Crown bonuses
+  - `selectors.ts` — derived values for every panel (production incl. Blitz at the game clock, `baseProduction`, `blitzActive` / `blitzRemainingMs`, `goldenLumpAmount`, `goldenRewards` (only the lump while nothing produces), costs, combo, rivals, upgrades, Promotion, `hasProgress` for the title screen); version 2: Elo cap (`elo`, `eloUncapped`, `eloCap`), `rivalRequirements` / `canStartMatch`, Head Coach (`coachChoice`, `coachPlan`), Master Class (`chapterStatus`, `chapterReward`), Play (`sparringStatus`, `availableBots`, `botRows`, `gameReward`), `tutorialProgress`, `learningMode`, `roadStages`, the mission (`missionStatus`, `checkmateRate`, `missionMultiplier`, `examCheckmates`, `endings`)
+  - `reducer.ts` — `reduce(state, action)`: tick/offline (Blitz split, checkmates), automation (Reputation, Manager, Head Coach), purchases, matches, Master Class, games, tutorial, Promotion, `goldenKnight`, mission milestone toasts
   - `achievements.ts` — achievement table and checks
-  - `sanitize.ts` — validation of untrusted save data
+  - `sanitize.ts` — validation of untrusted save data (version 1 saves get the version 2 defaults)
   - `save.ts` — save/load through the storage adapter (desktop bridge → disk, else localStorage; async variants and `saveGameOnExit`), export/import (the only storage access)
   - `format.ts` — `formatNumber`, `formatDuration`, rates and multipliers
-  - `simulate.ts` — scripted player for the pacing test (`simulate.test.ts`)
-  - `guide.ts` — `nextGoal` (the "Next goal" banner text) and `tabAlerts` (brass dots on the side tabs)
+  - `simulate.ts` — scripted player for the pacing test (`simulate.test.ts`): lessons, chapter stars, rival games, the mission
+  - `guide.ts` — `nextGoal` (the "Next goal" banner text and the mission line) and `tabAlerts` (brass dots on the side tabs)
+  - tests: one per module, plus `selectors.road.test.ts` / `reducer.road.test.ts` (version 2) and `mission.test.ts`
 - `src/lib/sfx.ts` — WebAudio sound effects (lazy AudioContext, never throws): UI, board (`move`, `capture`, `check`, `mate`), rewards (`coin` with a pitch step, `brilliant`, `combo`, `comboBreak`, `golden`), `heartBreak`, `ceremony`
 - `src/components/` — React UI (`Game.tsx` is the client root)
-  - `Game.tsx` — reducer, boot (load + offline), 100 ms tick, autosave, keyboard (`Esc` pause menu), title screen, layout, open panel/modal; mounts `FxProvider` around the game (`data-fx-stage` = what a shake moves), the `GoldenKnight` (dev only: `?golden=5` brings the first one after 5 s), the `CeremonyLayer` (held while a match is open; the victory modal waits for it), the `BlitzChip` in the top bar and the `CrtOverlay` (`settings.crt`)
-  - `testing.ts` — `makeState` helper for component tests
-  - `shell/` — `TopBar` (knight wordmark, Insight with `useRollingNumber`, Elo bar, Crowns, `extra` slot),
-    `GoalBanner` (quest scroll), `SidePanel` (tabs with icons and alert pips), `Toasts` (silent: the ceremony
-    layer plays title/achievement/Promotion/victory sounds), `TitleScreen` (animated launch menu: Continue/Start,
-    Settings, Credits, New game, Quit), and the modals `SettingsModal` (incl. CRT filter), `OfflineModal`, `VictoryModal`,
-    `PromoteModal`, `PauseMenu` (`Esc` menu), `CreditsModal`
+  - `Game.tsx` — reducer, boot (load + offline), 100 ms tick, autosave, keyboard (`Esc` pause menu, `1`–`5` tabs, `M` mute, `R` Road to 1000), title screen, layout, open panel/modal; version 2: the centre-stage mode (`ModeSwitch`: `TrainingPanel` / `MasterClass` / `PlayScreen`, a locked pick falls back to Lessons; `TrainingPanel` stays mounted, hidden and `background`, in the other modes so the Analysis Engine keeps solving), `RivalGame` for full-game rivals (else `MatchModal`), the `RoadModal` and its `Go` jumps, `IntroOverlay` after the title screen until seen and on "How to play" (title screen, pause menu), `TutorialCoach` (hidden under any overlay), the endings (victory modal, then `LegendModal` when both endings are reached); mounts `FxProvider` around the game (`data-fx-stage` = what a shake moves), the `GoldenKnight` (dev only: `?golden=5` brings the first one after 5 s), `Toasts` (not while the title screen or the intro is up; at the centre stage while the tutorial runs), the `CeremonyLayer` (held while a match or the intro is open; the victory and legend modals wait for it), the `BlitzChip` in the top bar and the `CrtOverlay` (`settings.crt`)
+  - `testing.ts` — `makeState` helper for component tests, `skipTutorial` / `setChapters` edits
+  - `shell/` — `TopBar` (knight wordmark, hidden to the screen reader only when Crowns and Blitz fill the bar; Insight with `useRollingNumber`, Elo block with the cap line, the mission block (checkmates, bar between milestones, rate); both open the Road; Crowns, `extra` slot),
+    `GoalBanner` (quest scroll, at most two lines: the goal, then its `extra` line or else the mission line; `Road to 1000` button), `ModeSwitch` (LESSONS · MASTER CLASS · PLAY, F1–F3, lock line, alert pips), `SidePanel` (tabs with icons and alert pips), `Toasts` (silent: the ceremony
+    layer plays title/achievement/Promotion/victory/mission sounds; mission toasts with the king; the 100,000 one is not shown, it calls `onMissionComplete`; `placement` corner / stage), `TitleScreen` (animated launch menu: Continue/Start,
+    How to play, Settings, Credits, New game, Quit), and the modals `SettingsModal` (incl. CRT filter, Replay tutorial), `OfflineModal`, `VictoryModal` (names the mission while it is open),
+    `LegendModal` (Chess Legend: the totals), `PromoteModal`, `PauseMenu` (`Esc` menu, How to play), `CreditsModal`
     - `useRollingNumber.ts` — counter that rolls up and bumps on jumps, instant on passive ticks and reduced motion
-    - `TopBar.test.tsx`, `chrome.test.tsx` (banner, tabs, pause, offline, Promote/victory) and one test per modal
-  - `panels/` — side tabs: `AcademyTab` (desks with working students, `MAX_DRAWN_STUDENTS`, `workTier` view mapping), `UpgradesTab`, `RivalsTab` (ladder portraits), `PromotionTab`, `RecordsTab` (medals)
+    - `TopBar.test.tsx`, `ModeSwitch.test.tsx`, `chrome.test.tsx` (banner, tabs, pause, offline, Promote/victory/legend) and one test per modal
+  - `panels/` — side tabs: `AcademyTab` (Head Coach line from `coachPlan`, desks with working students, `MAX_DRAWN_STUDENTS`, `workTier` view mapping), `UpgradesTab`, `RivalsTab` (ladder portraits, the next rival's checklist from `rivalRequirements` (open lines with hints first, met lines behind one `13 of 16 done` toggle), exam / full-game format; scrolls the next rival's card into view once when the tab opens), `PromotionTab`, `RecordsTab` (stats incl. checkmates, games, stars; multipliers incl. checkmate milestones; medals); tutorial anchors `hirePawn`, `unlockRook`, `challenge`
+  - `road/` — the Road to 1000 (SPEC §12.7)
+    - `RoadModal.tsx` — wide modal: `RoadPath` | `RoadChecklist`, `MissionPanel` below; Esc / backdrop / close button
+    - `RoadPath.tsx` — the eight stages from the Club Champion down to Pete: character, Elo, title, Exam / Full game, what it teaches; done ✓, current with the player's marker, locked dimmed
+    - `RoadChecklist.tsx` — the current stage's checklist: unmet lines (hint, `Go`) first, met ones ticked; "Ready" leads to the Rivals tab
+    - `MissionPanel.tsx` — checkmate counter, bar and next milestone bonus, rate, how to checkmate (by hand / automatic, the academy's requirement), the two endings and Chess Legend
+    - `jump.ts` — `RoadJump` and `jumpFor` (lesson, chapter while open, Elo, rivals)
+    - `format.ts` — `chapterName` (the namer for the selectors), `formatCheckmates`, `formatMateRate` (two significant digits, per minute below 0.01/s), `milestoneFraction`, `percent`
+    - `road.test.tsx` — helpers, path order and states, checklist and `Go`, mission panel, endings
   - `art/` — pixel art as data, drawn as crisp SVG (SPEC §9); public API in `index.ts`
     - `spriteData.ts` — `SpriteData` / `Palette`, `sprite()`, cached path building (`spriteLayers`), `spritePixels`, `spriteColors`, `spriteHalo`, `outlineGaps`
     - `Sprite.tsx` — `Sprite` (one pixel map at an integer scale, optional halo / flip / label) and `SpritePaths` (a layer inside another SVG)
@@ -90,18 +128,48 @@
   - `scene/` — the Golden Knight, the Blitz chip and the ceremonies (SPEC §9a); CSS in the "scenes" block of `globals.css` (`ig-golden*`, `ig-blitz*`, `ig-cer*`)
     - `GoldenKnight.tsx` — the clickable knight: play-time schedule (90 s first, then 3–6 min), L-shaped route (`knightRoute`), reward with equal odds from the worthwhile ones (`chooseReward`, `rewards` from `goldenRewards`), celebration; injectable `rng`, `pickReward`, `now`, delays
     - `BlitzChip.tsx` — flame, "BLITZ ×7", seconds and a shrinking bar for `TopBar extra`
-    - `ceremonies.ts` — ceremony items from new toasts (`ceremoniesFromToasts`), queue rules (`enqueue`: no stacking, achievements collapse), `CEREMONY_MS`
-    - `CeremonyLayer.tsx` — detects new toasts during render, plays one ceremony at a time (sounds, FX, timer), click / any key skips; off on the title screen; `hold` queues without playing (while a match is open), `whenIdle` shows content only when nothing plays or waits (the victory modal)
-    - `CeremonyTitle.tsx` (title won, World Champion), `CeremonyAchievement.tsx` (medal), `CeremonyPromotion.tsx` (pawn marches up a file and is crowned)
-    - `scene.test.tsx` — route, schedule, pause, click, reduced motion, chip, queue, layer
+    - `ceremonies.ts` — ceremony items from new toasts (`ceremoniesFromToasts`: title, Promotion, checkmate milestone (`mission` medal / `missionComplete`), achievements; achievements that repeat a title or milestone are skipped), queue rules (`enqueue`: no stacking, achievements collapse), `CEREMONY_MS`
+    - `CeremonyLayer.tsx` — detects new toasts during render, plays one ceremony at a time (sounds, FX, timer), click / any key skips; off on the title screen; `hold` queues without playing (while a match or the intro is open), `whenIdle` shows content only when nothing plays or waits (the victory and legend modals), `championBeaten` for the MISSION COMPLETE caption
+    - `CeremonyTitle.tsx` (title won, Club Champion), `CeremonyAchievement.tsx` (medal), `CeremonyPromotion.tsx` (pawn marches up a file and is crowned), `CeremonyMission.tsx` (checkmate milestone medal), `CeremonyMissionComplete.tsx` (MISSION COMPLETE ribbon, names the Club Champion while unbeaten)
+    - `scene.test.tsx` — route, schedule, pause, click, reduced motion, chip, queue, layer, mission ceremonies
+  - `intro/` — the introduction (SPEC §12.5, §12.6); CSS in the "intro" block at the end of `globals.css` (`ig-intro-*`, `ig-tut-*`)
+    - `anchors.ts` — `TUTORIAL_ANCHOR` names (incl. `rookLesson`, The Rook in the lesson strip) and `anchorSelector` (the `data-tutorial` contract)
+    - `IntroOverlay.tsx` — full-screen intro: coach left, four pages, dots, Back / Next / Skip, keyboard (arrows, Enter, Esc, focus trap); dispatches `introSeen` and `introCheckmate` once, nothing when reopened
+    - `IntroPages.tsx` — the pages: welcome with the Elo ladder (`RIVALS`), the loop tiles, the mission, the guided mate board (`MATE_NUDGE`, `pageMood`)
+    - `introMate.ts` — the fixed back-rank mate in one (Ra1-a8) for the intro board
+    - `TutorialCoach.tsx` — the coach bubble (step counter, text, Skip tutorial, Got it, Show me the road) and the pulsing brass ring around the step's anchor
+    - `coachSteps.ts` — `coachLine`: anchors, text, "where to go" line and buttons per tutorial step
+    - `useAnchor.ts` — `useAnchor`: the anchor's on-screen rect, the training board's rect (`board`) and whether a dialog without the anchor covers it (`covered`) through `useSyncExternalStore` (resize, scroll, DOM changes, ResizeObserver, `ANCHOR_POLL_MS` poll)
+    - `placement.ts` — `placeBubble`: lower left unless that covers the anchor (or an `avoid` rect such as the board), then the first free spot beside it; falls back to clearing the anchor only
+    - tests: `IntroOverlay.test.tsx`, `TutorialCoach.test.tsx` (also `placeBubble`), `introMate.test.ts` (mate in one, unique)
+  - `play/` — the Play screens (SPEC §12.4, §12.7): sparring and the rival games; CSS in the "Play" block at the end of `globals.css` (`ig-play-*`)
+    - `PlayScreen.tsx` — centre stage in "Play" mode: bot cards → colour choice → `BotGame`; seeded RNG (clock read on the first pick); Play again / Other opponent / New game
+    - `RivalGame.tsx` — full-screen overlay for a game rival (6–8): pre-game card (colour, "Remember your opening", `Not yet` dispatches nothing), then `BotGame` in rival mode; `Continue` closes
+    - `BotGame.tsx` — one game against a bot: board (player's colour at the bottom), time-sliced bot search on timers (starts after the landing, answers ≥ `MIN_REPLY_MS` after the player's move, held while paused), promotion picker, bot mood and speech bubble, captured pieces with `+N`, SAN move list, Hint (3, time-sliced `createSearch` with `HINT_OPTIONS`) / Take back (sparring), Resign (asks once), `gameStatus` after every move, result card (reward and checkmates read before dispatching `gameResult`, then `matchResult` in rival games), time-sliced `createAnalysis`; keys `H`, `Backspace`, `Esc`
+    - `BotPicker.tsx` — `BotPicker` (five cards: character, name, strength, wins, reward or cooldown, lock with requirement) and `ColourPick` (White / Black / Random)
+    - `Review.tsx` — after-game review: one mistake at a time on a board (played move red, better move green), text from `mistakeText`, Next / Back
+    - `view.ts` — bot names and characters, captured pieces and material balance, move rows, numbered SAN, result titles, mistake texts per kind, the bot's lines, timing and slice constants
+    - `test-setup.ts` — scripted `@/lib/bot` for the tests, sparring state, click helpers
+    - tests: `PlayScreen.test.tsx` (picker, colours, moves, promotion, hints, take back, results, review, pause, Esc), `RivalGame.test.tsx` (pre-game, dispatch order, no hints, losses and stalemate), `smoke.test.tsx` (real `b400`), `view.test.ts`
+  - `school/` — the Master Class screen (SPEC §12.3, §12.7); no CSS of its own (training `ig-tr-*` classes and utilities)
+    - `MasterClass.tsx` — centre stage in "Master Class" mode: chapter list ↔ open chapter, session memory (chapters seen, lines learned), seeded RNG (clock read on the first chapter opened), `Esc` back to the list (capture phase, so the game's pause menu does not open)
+    - `ChapterList.tsx` — eight chapter cards: icon piece, name, summary, stars, progress to the next star, kind label, lock with requirement
+    - `ChapterView.tsx` — header (back, name, stars, progress, Rules), the lesson card on the first visit / with no progress, then the trainer of the chapter's kind (kept mounted while the card is reopened)
+    - `ChapterIntro.tsx` — the chapter's lesson card inline: summary, demo board with highlights, rules, tip, `Start`
+    - `DrillTrainer.tsx` — drills (safety, tactics, mates, principles): prompt, board, answer clock and speed meter, two-step hint, `chapterSolve` (grade / hinted / `mates: 2`) or `chapterMistake`, mate-in-two reply, reward coins, next drill after `NEXT_EXERCISE_MS`; `H` key
+    - `LineTrainer.tsx` — opening lines: learn (move pulsed with its idea) / recall (wrong move: `chapterMistake`, line restarts), automatic opponent replies with notes, ticks per line, SAN move list, `chapterRound` on a clean round, `Show me again`
+    - `EndgameTrainer.tsx` — three endgame cards with ticks, method text, move counter, `defendEndgame` reply after `DEFEND_MS` (held while paused), `endgameOutcome` after every move, failure sentences (`failureText`), `chapterRound` when all three are won
+    - `parts.tsx` — `Stars`, `starProgress`, `kindLabel`, `isOpeningChapter`, `Coach` (character + speech bubble), `payout` / `celebrateRound` effects
+    - `view.ts` — board view after a move (`moveView`), selection helpers, SAN, reply / defend / next-line delays
+    - tests: `MasterClass.test.tsx` (list, locks, stars, card, Esc), `DrillTrainer.test.tsx`, `LineTrainer.test.tsx`, `EndgameTrainer.test.tsx`
   - `ui/` — `Button` (variants incl. good/info/crown/wood, sizes sm/md/lg, optional icon), `Modal` (pop-in, tone, icon), `Switch`, `ProgressBar` (colour, segments), `Chip` (tones, icon), `BuyButton` (icon + cost, coin/sparkle burst), `lessonPiece.ts` (lesson icon → piece sprite), `glyph.ts` (U+FE0E chess glyphs); `ui.test.tsx`
   - `training/` — the animated board, the training panel, the lesson card and the rival duel (SPEC §9a); CSS in the "training" block of `globals.css`
     - `Board.tsx` — memoised pixel board (White at the bottom): wooden frame with coordinates, piece sprites on ground shadows, ★ sprites, CSS move animation keyed by `motion.id` (slide, knight hop, capture ghost, castling, en passant, promotion, check flash, toppled king, fork lines); accessible button grid with arrow keys, read-only diagram mode; `squarePoint`, `boardEdgePoint`, `boardSpriteScale` for effects
     - `motion.ts` — `describeMove` (what a move does, from the rules engine: capture, castle, promotion, check, mate, fork, ★), `moveStamps`, `LAND_MS`
     - `moveShow.ts` — `showMove`: particles, stamps and sounds in time with the move (full and light form, reduced motion), `stampSpot` (stamps land on the rim far from the action)
     - `beats.ts` — `useBeats` / `createBeats`: timed effect beats; `skip()` still runs the kept ones (rewards)
-    - `TrainingPanel.tsx` — lesson strip, prompt, speed meter and answer clock (speed grade in the `solve` dispatch), board, coach bubble with feedback, combo flame, mastery, Hint/Notes, coins to the Insight counter, skip-ahead, light Analysis Engine demo
-    - `LessonCard.tsx` — lesson intro / notes modal (summary, demo diagram, rules, tip)
+    - `TrainingPanel.tsx` — lesson strip, prompt, speed meter and answer clock (speed grade in the `solve` dispatch), board, coach bubble with feedback, combo flame, mastery, Hint/Notes, coins to the Insight counter, skip-ahead, light Analysis Engine demo (keeps solving with `background`: no input, effects or sounds), learning mode (free legal squares at mastery 0 of a movement lesson, with its chip), `data-tutorial` board anchor
+    - `LessonCard.tsx` — lesson intro / notes modal (summary, demo diagram, rules, tip); its Start button is the `lessonStart` tutorial anchor
     - `MatchModal.tsx` — rival match as a duel: face-off intro, rival with speech bubble, hearts, fuse timer, round pips, win/loss screens (dispatches `matchResult` once)
     - `duel.ts` — the player's king character and the rival's lines per situation (`duelLine`)
     - `exercise.ts` — view helpers (auto-select, post-move reveal with its motion, delays, `FLOAT_MS`, `lessonPieceType`)

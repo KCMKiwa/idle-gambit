@@ -13,14 +13,14 @@ import {
 
 describe("release file names (the contract with the release workflow)", () => {
   it("names every download file exactly", () => {
-    expect(releaseFileNames("linux", "1.0.1")).toEqual([
-      "Idle-Gambit-1.0.1-linux-x64.AppImage",
-      "Idle-Gambit-1.0.1-linux-x64.tar.gz",
+    expect(releaseFileNames("linux", "2.0.0")).toEqual([
+      "Idle-Gambit-2.0.0-linux-x64.AppImage",
+      "Idle-Gambit-2.0.0-linux-x64.tar.gz",
     ]);
-    expect(releaseFileNames("win", "1.0.1")).toEqual(["Idle-Gambit-1.0.1-windows-x64.zip"]);
-    expect(releaseFileNames("mac", "1.0.1")).toEqual([
-      "Idle-Gambit-1.0.1-macos-apple-silicon.dmg",
-      "Idle-Gambit-1.0.1-macos-intel.dmg",
+    expect(releaseFileNames("win", "2.0.0")).toEqual(["Idle-Gambit-2.0.0-windows-x64.zip"]);
+    expect(releaseFileNames("mac", "2.0.0")).toEqual([
+      "Idle-Gambit-2.0.0-macos-apple-silicon.dmg",
+      "Idle-Gambit-2.0.0-macos-intel.dmg",
     ]);
   });
 
@@ -71,19 +71,19 @@ describe("checkReleaseFiles", () => {
 
   it("lists the absolute paths when every file is there and big enough", () => {
     const big = MIN_RELEASE_FILE_BYTES;
-    const result = checkReleaseFiles("mac", "1.0.1", dir, sizes({
-      "/rel/Idle-Gambit-1.0.1-macos-apple-silicon.dmg": big,
-      "/rel/Idle-Gambit-1.0.1-macos-intel.dmg": big + 1,
+    const result = checkReleaseFiles("mac", "2.0.0", dir, sizes({
+      "/rel/Idle-Gambit-2.0.0-macos-apple-silicon.dmg": big,
+      "/rel/Idle-Gambit-2.0.0-macos-intel.dmg": big + 1,
     }));
     expect(result.problems).toEqual([]);
-    expect(result.files).toEqual(["/rel/Idle-Gambit-1.0.1-macos-apple-silicon.dmg", "/rel/Idle-Gambit-1.0.1-macos-intel.dmg"]);
+    expect(result.files).toEqual(["/rel/Idle-Gambit-2.0.0-macos-apple-silicon.dmg", "/rel/Idle-Gambit-2.0.0-macos-intel.dmg"]);
   });
 
   it("names each missing or too small file with the expected size", () => {
-    const result = checkReleaseFiles("linux", "1.0.1", dir, sizes({ "/rel/Idle-Gambit-1.0.1-linux-x64.tar.gz": 1234 }));
+    const result = checkReleaseFiles("linux", "2.0.0", dir, sizes({ "/rel/Idle-Gambit-2.0.0-linux-x64.tar.gz": 1234 }));
     expect(result.problems).toEqual([
-      "missing: /rel/Idle-Gambit-1.0.1-linux-x64.AppImage",
-      `too small: /rel/Idle-Gambit-1.0.1-linux-x64.tar.gz is 1234 bytes, expected at least ${MIN_RELEASE_FILE_BYTES} bytes (30 MB)`,
+      "missing: /rel/Idle-Gambit-2.0.0-linux-x64.AppImage",
+      `too small: /rel/Idle-Gambit-2.0.0-linux-x64.tar.gz is 1234 bytes, expected at least ${MIN_RELEASE_FILE_BYTES} bytes (30 MB)`,
     ]);
   });
 

@@ -15,6 +15,7 @@ import {
 } from "react";
 import { Character, Icon, PieceSprite, type IconName } from "@/components/art";
 import { prefersReducedMotion, useFx } from "@/components/fx";
+import { TUTORIAL_ANCHOR } from "@/components/intro/anchors";
 import { Button } from "@/components/ui/Button";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import type { Move } from "@/lib/chess";
@@ -29,6 +30,7 @@ import {
   gradeFor,
   gradeMultiplier,
   hasEngine,
+  learningMode,
   lessonStatus,
   manualReward,
   manualRewardPreview,
@@ -76,6 +78,12 @@ export interface TrainingPanelProps {
   onSelectLesson: (id: LessonId) => void;
   /** True while a match or another modal is open: no engine auto-solve, no keyboard shortcuts. */
   paused: boolean;
+  /**
+   * The panel stays mounted (hidden) while another mode is on the centre stage: no keyboard or
+   * pointer input, no effects, no sounds, no lesson card, but the Analysis Engine keeps solving at
+   * its normal rate (its income must not stop in the other modes). Default false.
+   */
+  background?: boolean;
   /** RNG seed for the exercises (tests). Default: the clock, read once after mount. */
   seed?: number;
   /** Called with every new exercise (test hook). */
@@ -185,6 +193,7 @@ const LessonStrip = memo(function LessonStrip({ activeLesson, locks, onSelectLes
                 className={`ig-btn ig-tr-chip ${active ? "ig-btn-brass" : ""}`}
                 aria-current={active ? "true" : undefined}
                 aria-disabled={locked ? true : undefined}
+                data-tutorial={id === "rook" ? TUTORIAL_ANCHOR.rookLesson : undefined}
                 aria-label={locked ? `${content.name}, locked: ${requirement}` : content.name}
                 title={locked ? requirement : content.name}
                 onClick={() => {
@@ -325,6 +334,7 @@ export function TrainingPanel({
   activeLesson,
   onSelectLesson,
   paused,
+  background = false,
   seed,
   onExercise,
 }: TrainingPanelProps) {
@@ -345,6 +355,8 @@ export function TrainingPanel({
   /** Answer clock: time the current exercise has been answerable, without pauses. */
   const clock = useRef<{ active: number; since: number | null }>({ active: 0, since: null });
   const pausedRef = useRef(true);
+  /** Hidden behind another mode: no stamps are cleared (they belong to the shown mode). */
+  const backgroundRef = useRef(background);
 
   const [session, setSession] = useState<Session | null>(null);
   const [shake, setShake] = useState(0);
@@ -354,9 +366,23 @@ export function TrainingPanel({
   const [notesOpen, setNotesOpen] = useState(false);
 
   const introPending = !state.introSeen.includes(activeLesson);
-  const cardOpen = !paused && (introPending || notesOpen);
-  const inputPaused = paused || cardOpen;
-  const engineOn = hasEngine(state) && !inputPaused;
+  const cardOpen = !paused && !background && (introPending || notesOpen);
+  const inputPaused = paused || background || cardOpen;
+  // In the background the open notes do not stop the engine (they are not shown); an unseen
+  // lesson still waits for its card, as on the stage.
+  const engineOn = hasEngine(state) && !paused && !(background ? introPending : cardOpen);
+
+  // Hidden: effects still on their way (coins to the top bar, stamps on the board) would start
+  // from an invisible board, so they are dropped (the rewards were dispatched already), and the
+  // board's stamps go, as when the panel was unmounted.
+  const dropEffects = useEffectEvent(() => {
+    beats.clear();
+    fx.clearStamps();
+  });
+  useLayoutEffect(() => {
+    backgroundRef.current = background;
+    if (background) dropEffects();
+  }, [background]);
 
   // The answer clock stands still while the game is paused or a lesson card is open.
   useEffect(() => {
@@ -385,6 +411,10 @@ export function TrainingPanel({
     setSession(freshSession(ex, serial.current));
     return () => {
       clearTimeout(nextTimer.current);
+      if (backgroundRef.current) {
+        beats.clear();
+        return;
+      }
       beats.skip();
       // Another lesson: the old exercise's stamps go with it.
       fx.clearStamps();
@@ -401,7 +431,7 @@ export function TrainingPanel({
 
   /** The next exercise: a clean board, no feedback (and no stamps) from the last one. */
   function loadNext(lessonId: LessonId) {
-    fx.clearStamps();
+    if (!backgroundRef.current) fx.clearStamps();
     rngRef.current ??= mulberry32(seed ?? Date.now());
     const ex = generateExercise(lessonId, rngRef.current);
     serial.current += 1;
@@ -543,7 +573,7 @@ export function TrainingPanel({
   }
 
   function handleSquare(sq: number) {
-    if (!session) return;
+    if (!session || background) return;
     if (session.reveal) {
       // A second click skips to the next exercise (not the tail of a double click).
       if (Date.now() - solvedAt.current < SKIP_GUARD_MS) return;
@@ -567,7 +597,7 @@ export function TrainingPanel({
   }
 
   function hint() {
-    if (!session || session.reveal) return;
+    if (!session || session.reveal || background) return;
     noteInput();
     setSession((s) =>
       s && s.ex === session.ex
@@ -597,6 +627,8 @@ export function TrainingPanel({
     motionId.current += 1;
     const reveal = revealMove(ex, move, "good", true, motionId.current);
     showReveal(ex, reveal, { tone: "good", text: checkAnswer(ex, move).message, tags: [] });
+    // Hidden behind another mode: the solve and the next exercise only, no sound, no effects.
+    if (background) return;
 
     const root = boardRef.current;
     const event = reveal.motion?.event;
@@ -646,6 +678,10 @@ export function TrainingPanel({
     return () => window.removeEventListener("keydown", listener);
   }, [inputPaused]);
 
+  // Learning mode (SPEC §12.5): a movement lesson at mastery 0 shows the selected piece's legal
+  // squares for free, the way the Hint shows them, without making the solve hinted.
+  const learning = learningMode(state, activeLesson);
+
   const view = useMemo(() => {
     if (!session) return null;
     const { ex, reveal, hintShown, selected, serial: setKey } = session;
@@ -653,19 +689,20 @@ export function TrainingPanel({
       return { ...reveal, markers: ex.markers, selected: null, pulse: null, wobble: null, setKey };
     }
     const hintFrom = hintShown ? ex.solutions[0].from : null;
+    const shownFrom = hintFrom ?? (learning ? selected : null);
     return {
       position: ex.position,
       markers: ex.markers,
       selected,
       lastMove: null,
-      dots: hintFrom !== null ? legalTargets(ex, hintFrom) : NO_SQUARES,
+      dots: shownFrom !== null ? legalTargets(ex, shownFrom) : NO_SQUARES,
       ring: session.badRing,
       pulse: hintFrom,
       motion: null,
       wobble: session.wobble,
       setKey,
     };
-  }, [session]);
+  }, [session, learning]);
 
   function closeCard() {
     if (introPending) dispatch({ type: "markIntroSeen", lessonId: activeLesson });
@@ -695,7 +732,12 @@ export function TrainingPanel({
           From lg: the board on the left, the info column on the right. */}
       <div className="flex flex-col gap-3 lg:min-h-0 lg:flex-1 lg:flex-row lg:gap-4">
         <div className="order-2 flex w-full justify-center lg:order-none lg:min-h-0 lg:min-w-0 lg:flex-1 lg:justify-start lg:[container-type:size]">
-          <div ref={boardRef} className="ig-tr-boardbox" data-testid="board-frame">
+          <div
+            ref={boardRef}
+            className="ig-tr-boardbox"
+            data-testid="board-frame"
+            data-tutorial={TUTORIAL_ANCHOR.board}
+          >
             {view ? (
               <Board
                 position={view.position}
@@ -718,11 +760,25 @@ export function TrainingPanel({
           </div>
         </div>
 
-        <div className="ig-tr-info contents lg:flex lg:shrink-0 lg:flex-col lg:gap-2.5">
+        <div
+          className="ig-tr-info contents lg:flex lg:shrink-0 lg:flex-col lg:gap-2.5"
+          data-tutorial={TUTORIAL_ANCHOR.lessonInfo}
+        >
           <div className="order-1 flex flex-col gap-2 lg:order-none">
             <p className="ig-tr-prompt" data-testid="prompt">
               {session ? <PromptText text={session.ex.prompt} /> : "\u00a0"}
             </p>
+            {learning ? (
+              <p
+                className="rounded-[6px] border-[3px] border-ink bg-info px-2 pt-0.5 pb-1 text-[15px] leading-snug font-semibold text-[#06213a]"
+                data-testid="learning-mode"
+              >
+                Learning mode: legal squares are shown.{" "}
+                <span className="whitespace-nowrap tabular-nums">
+                  {formatNumber(toHire)} more {toHire === 1 ? "solve" : "solves"} until it ends
+                </span>
+              </p>
+            ) : null}
             <div className="flex items-end gap-2.5">
               <div className="flex min-w-0 flex-1 flex-col gap-2">
                 <span className="relative flex items-center gap-1.5 self-start text-[17px] font-semibold text-brass tabular-nums">
@@ -778,7 +834,8 @@ export function TrainingPanel({
           </div>
 
           <div className="order-4 flex flex-col gap-2.5 lg:order-none lg:mt-auto">
-            <ComboFlame combo={combo} breaks={breaks} flameRef={flameRef} />
+            {/* Learning mode needs the room for its banner: the combo keeps counting, unseen. */}
+            {learning ? null : <ComboFlame combo={combo} breaks={breaks} flameRef={flameRef} />}
             <div className="flex flex-col gap-1">
               <div className="flex items-baseline justify-between gap-2 text-[15px]" title={masteryHint}>
                 <span className="font-semibold text-muted">Mastery {mastery.level}</span>

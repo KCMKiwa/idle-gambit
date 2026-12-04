@@ -9,13 +9,15 @@ export interface PauseMenuProps {
   onResume: () => void;
   onSettings: () => void;
   onCredits: () => void;
+  /** Opens the intro again ("How to play"). */
+  onHowToPlay?: () => void;
   onBackToTitle: () => void;
   /** Null in a browser (no "Quit to desktop"). */
   onQuit: (() => void) | null;
 }
 
 /** The `Esc` menu over the game. Esc or Resume closes it; it pauses training like any modal. */
-export function PauseMenu({ onResume, onSettings, onCredits, onBackToTitle, onQuit }: PauseMenuProps) {
+export function PauseMenu({ onResume, onSettings, onCredits, onHowToPlay, onBackToTitle, onQuit }: PauseMenuProps) {
   const resumeRef = useRef<HTMLButtonElement>(null);
   // Opened from the keyboard: start on Resume (Modal keeps focus that is already inside it).
   useEffect(() => {
@@ -33,6 +35,12 @@ export function PauseMenu({ onResume, onSettings, onCredits, onBackToTitle, onQu
           <Icon name="cog" scale={2} />
           Settings
         </Button>
+        {onHowToPlay ? (
+          <Button onClick={onHowToPlay}>
+            <Icon name="student" scale={2} />
+            How to play
+          </Button>
+        ) : null}
         <Button onClick={onCredits}>
           <Icon name="star" scale={2} />
           Credits

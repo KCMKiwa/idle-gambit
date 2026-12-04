@@ -38,10 +38,10 @@ describe("Toasts", () => {
   it("opens the victory modal instead of showing a victory toast", () => {
     const onVictory = vi.fn();
     const dispatch = vi.fn();
-    const victory: Toast = { id: 9, kind: "victory", refId: "champion", text: "You are the World Champion!" };
+    const victory: Toast = { id: 9, kind: "victory", refId: "champion", text: "You are the Club Champion!" };
     render(<Toasts toasts={[victory]} settings={defaultSettings()} dispatch={dispatch} onVictory={onVictory} />);
     expect(onVictory).toHaveBeenCalledTimes(1);
-    expect(screen.queryByText("You are the World Champion!")).toBeNull();
+    expect(screen.queryByText("You are the Club Champion!")).toBeNull();
     act(() => vi.advanceTimersByTime(0));
     expect(dispatch).toHaveBeenCalledWith({ type: "dismissToasts", ids: [9] });
   });
@@ -75,5 +75,51 @@ describe("Toasts", () => {
     expect(dispatch).toHaveBeenCalledTimes(3);
     act(() => vi.advanceTimersByTime(1));
     expect(dispatch.mock.calls.map((c) => c[0].ids[0])).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+
+  it("shows checkmate milestones as mission toasts; the mission-complete one calls onMissionComplete instead", () => {
+    const onMissionComplete = vi.fn();
+    const dispatch = vi.fn();
+    const mission: Toast[] = [
+      { id: 5, kind: "mission", refId: "1000", text: "1,000 checkmates!", detail: "Student production +10 %." },
+      { id: 6, kind: "mission", refId: "100000", text: "Mission complete: 100,000 checkmates!" },
+    ];
+    const { rerender } = render(
+      <Toasts
+        toasts={mission}
+        settings={defaultSettings()}
+        dispatch={dispatch}
+        onVictory={vi.fn()}
+        onMissionComplete={onMissionComplete}
+      />,
+    );
+    expect(screen.getByText("1,000 checkmates!").closest("[data-kind]")).toHaveAttribute("data-kind", "mission");
+    expect(screen.queryByText("Mission complete: 100,000 checkmates!")).toBeNull();
+    expect(onMissionComplete).toHaveBeenCalledTimes(1);
+    rerender(
+      <Toasts
+        toasts={[...mission]}
+        settings={defaultSettings()}
+        dispatch={dispatch}
+        onVictory={vi.fn()}
+        onMissionComplete={onMissionComplete}
+      />,
+    );
+    expect(onMissionComplete).toHaveBeenCalledTimes(1);
+    act(() => vi.advanceTimersByTime(0));
+    expect(dispatch).toHaveBeenCalledWith({ type: "dismissToasts", ids: [6] });
+    expect(dispatch).not.toHaveBeenCalledWith({ type: "dismissToasts", ids: [5] });
+  });
+
+  it("sits in the window corner by default and at the centre stage's right edge with placement stage", () => {
+    const { container, rerender } = render(
+      <Toasts toasts={toasts} settings={defaultSettings()} dispatch={vi.fn()} onVictory={vi.fn()} />,
+    );
+    const stack = container.querySelector("[data-placement]");
+    expect(stack).toHaveAttribute("data-placement", "corner");
+    expect(stack).toHaveClass("lg:right-4");
+    rerender(<Toasts toasts={toasts} settings={defaultSettings()} dispatch={vi.fn()} onVictory={vi.fn()} placement="stage" />);
+    expect(stack).toHaveAttribute("data-placement", "stage");
+    expect(stack).toHaveClass("lg:right-[492px]");
   });
 });

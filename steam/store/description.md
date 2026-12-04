@@ -11,8 +11,8 @@ you (not for the store) are in *italics*.
 *One or two sentences, shown next to the capsule. Check the character limit in the editor
 (verify in Steamworks).*
 
-Learn chess one rule at a time, then hire students to play what you have mastered. A pixel-art
-incremental game that takes you from your first pawn move to World Champion.
+Learn chess one rule at a time, teach it to your students, and beat the Club Champion, a bot that
+plays roughly like a 1000-rated player, in a full game. A pixel-art incremental chess academy.
 
 ---
 
@@ -20,8 +20,8 @@ incremental game that takes you from your first pawn move to World Champion.
 
 **Learn chess by playing it, then let your academy do the work.**
 
-Idle Gambit is an incremental game about learning chess. Every exercise is a single move on a real
-board: move the rook to a marked square, find the capture, give check, escape from check, deliver
+Idle Gambit is an incremental game about learning chess, from your first pawn move to full
+games at roughly club level (about 1000 Elo). Every exercise is a single move on a real board: move the rook to a marked square, find the capture, give check, escape from check, deliver
 checkmate in one. Get it right and you earn Insight. Get it wrong and the game tells you why, in
 plain words: bishops stay on their diagonals, the rook cannot jump over the pawn.
 
@@ -29,6 +29,12 @@ plain words: bishops stay on their diagonals, the rook cannot jump over the pawn
 queen and king move; captures; check and the three ways out of it; piece values; checkmate in one;
 castling, en passant and promotion; and knight forks. Every lesson has notes with simple rules, a
 diagram and a tip. Exercises are generated, so you never run out of fresh positions.
+
+The **Master Class** goes further, and no student can do it for you: eight chapters on hanging
+pieces, pins and skewers, mating patterns, opening principles, three openings (the Italian Game as
+White, an answer to 1.e4 and an answer to 1.d4 as Black, practised move by move in a line
+trainer) and the basic winning endgames (queen, rook or two rooks against a king). Each chapter has
+three stars to earn.
 
 **How it automates.** Every correct answer raises your mastery of that lesson. Once you have
 mastered a lesson you can hire students who solve it for you and earn Insight every second; while
@@ -45,13 +51,30 @@ their desks and hop each time they earn. Every few minutes a Golden Knight hops 
 catch it for Blitz (all production ×7 for 30 seconds) or a lump of Insight. Titles, achievements
 and Promotion each get their own short celebration, and an optional CRT filter adds scanlines.
 
-**The goal.** Your Elo rises with your Insight. Challenge eight rivals to timed duels, from Pete
-the Pawn-Pusher to the World Champion: each rival is a chess piece with a face who comments on
-your moves in a speech bubble, your mistakes are hearts and the timer is a burning fuse. Each
-win earns a title: Club Rookie, Club Player, Tournament Player, Expert, Candidate Master, Master,
-Grandmaster and, at the end, World Champion.
+**Two goals.** *Your skill:* the Road to 1000. Your Elo rises with your Insight, but it stops at
+each rival until you beat them. Eight rivals stand between 400 and 1000 Elo, from Pete the
+Pawn-Pusher to the Club Champion; each is a chess piece with a face who comments on your play in a
+speech bubble. The first five test you in timed duels of exercises, where your mistakes are
+hearts and the timer is a burning fuse. The Castellan, Professor Zugzwang and the Club Champion
+play a full game of chess against you, with no hints and no take-backs. Each win earns a title:
+Beginner, Casual Player, Hobby Player, Club Rookie, Club Player, Tournament Rookie, Tournament
+Player and Club Champion. The Road to 1000 screen shows every stage and what is still missing.
+
+*Your academy:* deliver 100,000 checkmates. The first one you play yourself in the introduction;
+then you mate by hand in exercises, endgames and won games until the students of Checkmate in One
+take over. Milestones along the way raise student production. Reach both goals to become a Chess
+Legend; the game goes on after that.
+
+**Play.** Spar against five bots that play roughly like 400-, 600-, 800-, 900- and 1000-rated
+players (their strength is an estimate, not an official rating). Choose your colour, ask for a
+hint, take a move back or resign; after the game a short review shows your biggest mistakes and
+the better move in words.
+
+**New to chess?** A short introduction lets you deliver your first checkmate in the first
+minute, and a coach points at the next thing to do until you have won your first title.
+
 When the climb slows down, Promote: start a new run with Crowns that buy permanent advantages,
-while your mastery stays with you.
+while your mastery, Master Class stars and checkmates stay with you.
 
 ---
 
@@ -59,20 +82,26 @@ while your mastery stays with you.
 
 - 13 chess lessons, from how the pawn moves to knight forks, with generated exercises and
   an explanation when you get it wrong
+- The Master Class: 8 chapters on tactics, mating patterns, opening principles, three openings
+  and basic endgames
+- Full games against five bots of roughly 400 to 1000 Elo, with a review of your mistakes
 - A real chess rules engine: castling, en passant, promotion, check and checkmate are all exact
 - Students, coaches and upgrades that automate what you have mastered
-- 8 rivals and 8 titles on the way to World Champion, in timed duels (relaxed timers available)
+- The Road to 1000: 8 rivals and 8 titles, five timed duels (relaxed timers available) and three
+  full games
+- The mission: 100,000 checkmates, with milestones that boost your academy
 - Pixel art and an animated board: move animations, captures that burst into pixels,
   CHECK! and CHECKMATE! stamps, flying coins, synthesized sound effects
 - Speed grades: Brilliant !! and Great ! pay extra for fast answers
 - The Golden Knight: catch it for Blitz or a lump of Insight
-- Celebrations for titles, achievements, Promotion and the World Champion
+- Celebrations for titles, achievements, mission milestones, Promotion and the Club Champion
 - Optional CRT filter and a reduced-motion setting
 - Promotion: a prestige layer with Crowns and 7 permanent Crown upgrades
 - Offline progress: your academy keeps earning while you are away
-- 21 Steam achievements
+- 24 Steam achievements
 - Steam Cloud saves *(only if you configure Auto-Cloud as in `steam/cloud.md`; remove otherwise)*
-- Mouse and keyboard; shortcuts for hints, notes, sound and the side panels
+- An introduction with a guided first checkmate and a tutorial coach for new players
+- Mouse and keyboard; shortcuts for hints, notes, sound, the three modes and the side panels
 - Fullscreen or windowed at any size: the 1280×720 layout scales up with the window (×1.5 at
   1920×1080, ×2 at 2560×1440) and remembers its size; save export and import
 - No account, no ads, no internet connection needed to play

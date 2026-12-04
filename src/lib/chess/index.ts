@@ -43,3 +43,21 @@ export {
   sameMove,
   uciToMove,
 } from "./moves";
+export { parseSan, parseUci, toSan, toUci } from "./san";
+export type { Game, GameState, GameStatus, PlayedMove } from "./game";
+export {
+  createGame,
+  fullmoveNumber,
+  gameFen,
+  gameFromSan,
+  gameStatus,
+  halfmoveClock,
+  isInsufficientMaterial,
+  legalMovesOf,
+  moveText,
+  playMove,
+  playSan,
+  positionKey,
+  repetitionCount,
+  undoMove,
+} from "./game";

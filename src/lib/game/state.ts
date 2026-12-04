@@ -1,3 +1,4 @@
+import { BOT_IDS, CHAPTER_IDS, type BotId, type ChapterId } from "../curriculumIds";
 import { LESSON_IDS, type LessonId } from "../lessonIds";
 import {
   CROWN_UPGRADE_IDS,
@@ -6,11 +7,14 @@ import {
   UPGRADE_IDS,
 } from "./constants";
 import type {
+  ChapterState,
   CrownUpgradeId,
   GameState,
   LessonState,
+  PlayState,
   Settings,
   Stats,
+  TutorialState,
   UpgradeId,
 } from "./types";
 
@@ -33,7 +37,34 @@ export function defaultStats(): Stats {
     studentsHired: 0,
     timePlayedMs: 0,
     goldenKnights: 0,
+    chapterSolves: 0,
+    chapterRounds: 0,
+    gamesPlayed: 0,
+    gamesWon: 0,
+    gamesDrawn: 0,
+    checkmates: 0,
   };
+}
+
+export function defaultChapterState(): ChapterState {
+  return { progress: 0, streak: 0, best: 0 };
+}
+
+export function defaultChapters(): Record<ChapterId, ChapterState> {
+  return Object.fromEntries(CHAPTER_IDS.map((id) => [id, defaultChapterState()])) as Record<ChapterId, ChapterState>;
+}
+
+function perBot(value: number): Record<BotId, number> {
+  return Object.fromEntries(BOT_IDS.map((id) => [id, value])) as Record<BotId, number>;
+}
+
+export function defaultPlay(): PlayState {
+  return { botWins: perBot(0), sparringRewardAt: perBot(0), bestBotBeaten: null };
+}
+
+/** A fresh game starts the tutorial at its first step, intro not yet shown. */
+export function defaultTutorial(): TutorialState {
+  return { step: 0, done: false, introSeen: false, introCheckmate: false };
 }
 
 export function defaultLessonState(id: LessonId): LessonState {
@@ -81,6 +112,9 @@ export function createInitialState(now: number): GameState {
     lastSeen: Number.isFinite(now) ? now : 0,
     blitzUntil: 0,
     won: false,
+    chapters: defaultChapters(),
+    play: defaultPlay(),
+    tutorial: defaultTutorial(),
     toasts: [],
     nextToastId: 1,
     offline: null,

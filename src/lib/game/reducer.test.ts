@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { CHAPTER_IDS } from "../curriculumIds";
 import { LESSON_IDS } from "../lessonIds";
 import { ACHIEVEMENTS } from "./achievements";
 import {
@@ -19,6 +20,7 @@ import {
   goldenLumpAmount,
   manualReward,
   matchStatus,
+  missionMultiplier,
   totalProduction,
 } from "./selectors";
 import { createInitialState } from "./state";
@@ -45,9 +47,9 @@ function run(state: GameState, ...actions: GameAction[]): GameState {
   return actions.reduce(reduce, state);
 }
 
-/** State that can play rival `index`: title index−1, Elo reached, all lessons mastered. */
+/** State that can play rival `index`: title index−1, Elo reached, all lessons mastered, every chapter starred. */
 function readyFor(index: number): GameState {
-  const elos = [600, 900, 1200, 1500, 1800, 2100, 2400, 2800];
+  const elos = [450, 525, 600, 675, 750, 825, 900, 1000];
   return make((s) => {
     s.titles = index - 1;
     s.bestTitle = index - 1;
@@ -56,6 +58,7 @@ function readyFor(index: number): GameState {
       s.lessons[id].unlocked = true;
       s.lessons[id].mastery = 5;
     }
+    for (const id of CHAPTER_IDS) s.chapters[id].progress = 30;
   });
 }
 
@@ -385,9 +388,11 @@ describe("matches and titles", () => {
     expect(reduce(s0, { type: "matchResult", rivalId: "nobody" as never, won: true, mistakes: 0, now: NOW })).toBe(s0);
   });
 
-  it("the final allows two mistakes and sets `won` with a victory toast once", () => {
+  it("the final is a game: a win sets `won` with a victory toast once", () => {
     const s0 = readyFor(8);
-    const s1 = reduce(s0, { type: "matchResult", rivalId: "champion", won: true, mistakes: 2, now: NOW });
+    const s1 = reduce(s0, { type: "matchResult", rivalId: "champion", won: true, result: "win", now: NOW });
+    expect(s1.toasts.find((t) => t.kind === "victory")?.text).toBe("You are the Club Champion!");
+    expect(s1.stats.perfectMatches).toBe(0);
     expect(s1.titles).toBe(8);
     expect(s1.won).toBe(true);
     expect(s1.toasts.filter((t) => t.kind === "victory")).toHaveLength(1);
@@ -403,7 +408,11 @@ describe("matches and titles", () => {
     s0.lessons.pawn.students = 1;
     const p0 = totalProduction(s0);
     const s1 = reduce(s0, { type: "matchResult", rivalId: "pete", won: true, mistakes: 1, now: NOW });
-    expect(totalProduction(s1) / p0).toBeCloseTo(2 * (1 + 0.01 * s1.achievements.length) / (1 + 0.01 * s0.achievements.length));
+    // The title's 5 checkmates also cross the first mission milestone (+10 % student production).
+    expect(totalProduction(s1) / p0).toBeCloseTo(
+      (2 * (1 + 0.01 * s1.achievements.length) / (1 + 0.01 * s0.achievements.length)) *
+        (missionMultiplier(s1) / missionMultiplier(s0)),
+    );
   });
 });
 
@@ -503,7 +512,7 @@ describe("Crown upgrades", () => {
     const s0 = make((s) => {
       s.crownUpgrades.reputation = true;
       s.bestTitle = 2;
-      s.runInsight = runInsightForElo(1000);
+      s.runInsight = runInsightForElo(550);
       s.lessons.pawn.students = 1;
     });
     const s1 = reduce(s0, { type: "tick", now: NOW + 100 });
@@ -511,7 +520,7 @@ describe("Crown upgrades", () => {
     expect(s1.toasts.filter((t) => t.kind === "title").map((t) => t.refId)).toEqual(["pete", "bianca"]);
     expect(s1.stats.matchesWon).toBe(0);
     // Not beyond the best title ever won, and not without the upgrade.
-    expect(reduce({ ...s0, runInsight: runInsightForElo(2000) }, { type: "tick", now: NOW + 100 }).titles).toBe(2);
+    expect(reduce({ ...s0, runInsight: runInsightForElo(800) }, { type: "tick", now: NOW + 100 }).titles).toBe(2);
     const without = { ...s0, crownUpgrades: { ...s0.crownUpgrades, reputation: false } };
     expect(reduce(without, { type: "tick", now: NOW + 100 }).titles).toBe(0);
   });

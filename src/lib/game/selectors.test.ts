@@ -8,6 +8,7 @@ import {
   LESSON_BY_ID,
   MATCH_COOLDOWN_MS,
   RIVALS,
+  CHAPTER_REQUIRES_TITLE,
 } from "./constants";
 import { runInsightForElo } from "./math";
 import {
@@ -212,24 +213,25 @@ describe("speed grades", () => {
 
 describe("Elo, titles and rivals", () => {
   it("derives Elo, title and next rival", () => {
-    const s = make((s) => (s.runInsight = runInsightForElo(900)));
-    expect(elo(s)).toBe(900);
+    const s = make((s) => (s.runInsight = runInsightForElo(440)));
+    expect(elo(s)).toBe(440);
     expect(currentTitle(s)).toEqual({ index: 0, name: "Novice" });
     expect(nextRival(s)?.id).toBe("pete");
     expect(nextRival(make((s) => (s.titles = 8)))).toBeNull();
-    expect(currentTitle(make((s) => (s.titles = 2))).name).toBe("Club Player");
+    expect(currentTitle(make((s) => (s.titles = 2))).name).toBe("Casual Player");
+    expect(currentTitle(make((s) => (s.titles = 8))).name).toBe("Club Champion");
   });
 
   it("reports progress towards the next rival", () => {
     const s = make((s) => {
       s.titles = 1;
-      s.runInsight = runInsightForElo(750);
+      s.runInsight = runInsightForElo(487.5);
     });
     const p = eloProgress(s);
-    expect(p.fromElo).toBe(600);
-    expect(p.toElo).toBe(900);
+    expect(p.fromElo).toBe(450);
+    expect(p.toElo).toBe(525);
     expect(p.fraction).toBeCloseTo(0.5, 2);
-    expect(p.insightToNext).toBeCloseTo(runInsightForElo(900) - s.runInsight);
+    expect(p.insightToNext).toBeCloseTo(runInsightForElo(525) - s.runInsight);
     expect(eloProgress(make((s) => (s.titles = 8))).fraction).toBe(1);
   });
 
@@ -239,10 +241,10 @@ describe("Elo, titles and rivals", () => {
     expect(fresh.blocks).toEqual(["elo", "mastery"]);
     expect(fresh.missingMastery).toEqual(["pawn", "rook"]);
     expect(fresh.lockedLessons).toEqual(["rook"]);
-    expect(fresh.message).toMatch(/Reach 600 Elo/);
+    expect(fresh.message).toMatch(/Reach 450 Elo/);
 
     const ready = make((s) => {
-      s.runInsight = runInsightForElo(600);
+      s.runInsight = runInsightForElo(450);
       s.lessons.rook.unlocked = true;
       s.lessons.pawn.mastery = 5;
       s.lessons.rook.mastery = 5;
@@ -286,7 +288,7 @@ describe("Elo, titles and rivals", () => {
     expect(rivalsEverBeaten(s)).toEqual(["pete", "bianca", "knightley", "rosa"]);
   });
 
-  it("draws match lessons from the pool, weighted for the final", () => {
+  it("draws exam lessons from the pool; game rivals have none", () => {
     let seed = 1;
     const rand = () => {
       seed = (seed * 16807) % 2147483647;
@@ -295,12 +297,12 @@ describe("Elo, titles and rivals", () => {
     const first = matchLessons("pete", rand);
     expect(first).toHaveLength(5);
     expect(first.every((id) => id === "pawn" || id === "rook")).toBe(true);
-    const counts: Record<string, number> = {};
-    for (let i = 0; i < 300; i++) for (const id of matchLessons("champion", rand)) counts[id] = (counts[id] ?? 0) + 1;
-    expect(matchLessons("champion", rand)).toHaveLength(10);
-    expect(counts.fork).toBeGreaterThan(counts.pawn * 4);
-    expect(matchLessons("champion", () => 0.9999999)).toContain("fork");
-    expect(matchLessons("champion", () => 0)[0]).toBe("pawn");
+    const queenie = matchLessons("queenie", rand);
+    expect(queenie).toHaveLength(6);
+    expect(queenie.every((id) => RIVALS[4].pool.includes(id))).toBe(true);
+    expect(matchLessons("queenie", () => 0.9999999)).toContain("mate1");
+    expect(matchLessons("queenie", () => 0)[0]).toBe("pawn");
+    for (const id of ["castellan", "zug", "champion"] as const) expect(matchLessons(id, rand)).toEqual([]);
   });
 });
 
@@ -309,7 +311,7 @@ describe("lessons, students, upgrades", () => {
     const s = make((s) => (s.insight = 100));
     expect(lessonStatus(s, "pawn").unlocked).toBe(true);
     expect(lessonStatus(s, "rook")).toMatchObject({ unlockable: true, affordable: true, unlockCost: 60, requirement: "Unlock for 60 Insight" });
-    expect(lessonStatus(s, "bishop")).toMatchObject({ titleMissing: true, unlockable: false, requiredTitle: "Club Rookie", requirement: "Requires Club Rookie" });
+    expect(lessonStatus(s, "bishop")).toMatchObject({ titleMissing: true, unlockable: false, requiredTitle: "Beginner", requirement: "Requires Beginner" });
   });
 
   it("hire quotes for 1 / 10 / max", () => {
@@ -346,11 +348,11 @@ describe("lessons, students, upgrades", () => {
     expect(focus).toMatchObject({ name: "Sharper Focus II", level: 1, maxLevel: 6, current: "Manual rewards ×2", next: "Manual rewards ×4", affordable: false });
     expect(focus.action).toEqual({ type: "buyUpgrade", id: "sharperFocus" });
     const manager = rows.find((r) => r.key === "academyManager")!;
-    expect(manager.requirement).toBe("Requires Expert");
+    expect(manager.requirement).toBe("Requires Club Rookie");
     expect(manager.available).toBe(false);
     const coach = rows.find((r) => r.key === "coach:rook")!;
     expect(coach.requirement).toBe("Unlock The Rook first");
-    expect(rows.find((r) => r.key === "coach:pawn")!.requirement).toBe("Requires Club Player");
+    expect(rows.find((r) => r.key === "coach:pawn")!.requirement).toBe("Requires Casual Player");
     const maxed = upgradeRows(make((s) => (s.upgrades.sharperFocus = 6))).find((r) => r.key === "sharperFocus")!;
     expect(maxed).toMatchObject({ maxed: true, name: "Sharper Focus VI", action: null, next: null });
   });
@@ -386,11 +388,32 @@ describe("Promotion, Crowns, offline", () => {
 });
 
 describe("tables", () => {
-  it("rivals are sequential with pools growing and the final allowing two mistakes", () => {
+  it("rivals: five exams with growing pools, then three games against bots (SPEC §12.1)", () => {
     expect(RIVALS.map((r) => r.index)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
-    expect(RIVALS[7].allowedMistakes).toBe(2);
-    expect(RIVALS[6].pool).toHaveLength(13);
-    for (const r of RIVALS) for (const id of r.pool) expect(LESSON_BY_ID[id].requiresTitle).toBeLessThan(r.index);
+    expect(RIVALS.map((r) => r.elo)).toEqual([450, 525, 600, 675, 750, 825, 900, 1000]);
+    expect(RIVALS.map((r) => r.title)).toEqual([
+      "Beginner",
+      "Casual Player",
+      "Hobby Player",
+      "Club Rookie",
+      "Club Player",
+      "Tournament Rookie",
+      "Tournament Player",
+      "Club Champion",
+    ]);
+    expect(RIVALS.map((r) => r.kind)).toEqual(["exam", "exam", "exam", "exam", "exam", "game", "game", "game"]);
+    expect(RIVALS.slice(5).map((r) => [r.bot, r.playerColor])).toEqual([
+      ["b800", "white"],
+      ["b900", "black"],
+      ["b1000", "white"],
+    ]);
+    expect(RIVALS.slice(0, 5).map((r) => [r.questions, r.allowedMistakes])).toEqual([[5, 1], [5, 1], [5, 1], [6, 1], [6, 1]]);
+    for (const r of RIVALS.slice(5)) expect(r.pool).toEqual([]);
+    expect(RIVALS[5].requiredLessons).toHaveLength(12);
+    expect(RIVALS[6].requiredLessons).toHaveLength(13);
+    expect(RIVALS[7].requiredChapters).toHaveLength(8);
+    for (const r of RIVALS) for (const id of r.requiredLessons) expect(LESSON_BY_ID[id].requiresTitle).toBeLessThan(r.index);
+    for (const r of RIVALS) for (const id of r.requiredChapters) expect(CHAPTER_REQUIRES_TITLE[id]).toBeLessThan(r.index);
   });
 });
 

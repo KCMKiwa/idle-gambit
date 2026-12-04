@@ -908,13 +908,13 @@ export const RIVAL_CHARACTERS: Readonly<Record<RivalId, CharacterDef>> = {
     accessory: ACCESSORIES.flag,
   },
   zug: {
-    name: "Grandmaster Zug",
+    name: "Professor Zugzwang",
     piece: "b",
     palette: characterPalette(tones("#c2beff", "#7672e6", "#4d48ba", "#2f2b85"), { A: "#ffffff", B: "#d6cbe6" }),
     accessory: ACCESSORIES.beard,
   },
   champion: {
-    name: "The World Champion",
+    name: "The Club Champion",
     piece: "k",
     palette: characterPalette(tones("#ead2ff", "#b678ff", "#7f45d6", "#52288f"), {
       ...GOLD,

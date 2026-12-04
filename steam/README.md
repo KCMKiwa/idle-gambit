@@ -16,7 +16,7 @@ Files in this folder:
 | File | What it is |
 | --- | --- |
 | `README.md` | This guide |
-| `achievements.md` | The 21 achievements to enter in Steamworks (generated, do not edit) |
+| `achievements.md` | The 24 achievements to enter in Steamworks (generated, do not edit) |
 | `cloud.md` | Steam Auto-Cloud settings for the save folder |
 | `store/description.md` | Store page text, tags, system requirements |
 | `scripts/app_build.vdf`, `scripts/depot_build_windows.vdf`, `scripts/depot_build_linux.vdf` | SteamPipe upload scripts |
@@ -224,7 +224,7 @@ to be unreliable (verify on a real machine).
 ## 7. Achievements
 
 1. In Steamworks, open App Admin → Stats & Achievements → Achievements (verify in Steamworks).
-2. Enter the 21 achievements from [`achievements.md`](achievements.md). The **API name** must match
+2. Enter the 24 achievements from [`achievements.md`](achievements.md). The **API name** must match
    exactly (`FIRST_SOLVE`, …): the game unlocks by that name. Display name and description are
    free text you may polish.
 3. Upload two icons per achievement (achieved and unachieved/greyed). The required size and format
@@ -271,14 +271,16 @@ in [`cloud.md`](cloud.md); no code is needed. Window size and position are delib
   logo, and screenshots; a trailer is optional but recommended. The exact sizes are listed in the
   Steamworks "Graphical Assets" documentation; this guide does not quote them (verify in Steamworks).
   Capsule art should be made by an artist; the game's icon is `build/icon.svg`.
-- Screenshots: seven 1920×1080 PNGs in `store/screenshots/` (`01-title`, `02-checkmate` (a
-  Brilliant checkmate with its stamps and coins), `03-academy` (students at their desks, late game),
-  `04-rival-duel`, `05-golden-knight`, `06-promotion` (the Promotion tab), `07-promotion-ceremony`),
-  made from prepared saves by `scripts/screenshots.cjs`. They show the game as a 1920×1080 window
-  shows it: the 1280×720 layout zoomed ×1.5. Regenerate after UI changes with
-  `npm run desktop:build` (if `out/` is stale), then
-  `xvfb-run -a -s "-screen 0 1920x1080x24" node steam/scripts/screenshots.cjs` (add `03 05` to
-  redo only some; the Golden Knight scene waits 90 s for the first knight).
+- Screenshots: nine 1920×1080 PNGs of version 2 in `store/screenshots/` (`01-title`,
+  `02-intro-checkmate` (the intro's guided first checkmate), `03-lessons-coach` (the tutorial coach
+  over the first lesson), `04-road-to-1000`, `05-master-class-opening` (the Italian Game in the line
+  trainer), `06-bot-game` (a full game against a bot), `07-game-review` (the review after the
+  game), `08-mission-complete` (the 100,000th checkmate), `09-promotion-ceremony`), made from
+  prepared saves by `scripts/screenshots.cjs`. They show the game as a 1920×1080 window shows it:
+  the 1280×720 layout zoomed ×1.5. Regenerate after UI changes with `npm run desktop:build` (if
+  `out/` is stale), then `xvfb-run -a -s "-screen 0 1920x1080x24" node steam/scripts/screenshots.cjs`
+  (add `03 05` to redo only some). The game scenes play against the real bot, so their positions
+  differ from run to run.
 - Content survey, pricing, release date and supported languages (English only) are filled in on
   the partner site.
 
@@ -290,7 +292,7 @@ and the minimum Coming Soon period on the partner site (verify in Steamworks).
 
 - [ ] App id in `desktop/steam-config.cjs`; depot ids and app id in `steam/scripts/*.vdf`.
 - [ ] Depots created with the right operating systems; launch options for Windows and Linux.
-- [ ] 21 achievements entered with icons, published.
+- [ ] 24 achievements entered with icons, published.
 - [ ] Auto-Cloud configured as in `cloud.md`; tested by playing on one machine and continuing on another.
 - [ ] Store page text, tags, system requirements, capsules, screenshots, content survey, price.
 - [ ] `npm run check` green, then `npm run desktop:dist:win` and `npm run desktop:dist:linux`.
@@ -338,7 +340,7 @@ testing it (verify in Steamworks).
 - Electron desktop shell, disk saves, fullscreen, unpacked Windows and Linux builds.
 - Download files for GitHub releases (section 3): Linux AppImage and tar.gz, Windows zip, macOS DMGs
   for Apple Silicon and Intel (ad-hoc signed, not notarised; built only on a Mac, untested there).
-- Steamworks (`steamworks.js` 0.4.0) in the main process: start in try/catch, overlay, 21
+- Steamworks (`steamworks.js` 0.4.0) in the main process: start in try/catch, overlay, 24
   achievements mapped to Steam API names and unlocked with catch-up, optional relaunch through
   Steam. Without Steam the game runs normally (tested).
 - Native Steam files packaged outside the asar archive for Windows and Linux.

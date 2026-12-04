@@ -93,4 +93,11 @@ describe("SettingsModal", () => {
     fireEvent.click(screen.getByRole("switch", { name: "Fullscreen" }));
     await waitFor(() => expect(requestFullscreen).toHaveBeenCalledTimes(1));
   });
+
+  it("Replay tutorial restarts the tutorial and closes the settings", () => {
+    const props = setup();
+    fireEvent.click(screen.getByRole("button", { name: "Replay tutorial" }));
+    expect(props.dispatch).toHaveBeenCalledWith({ type: "tutorialRestart" });
+    expect(props.onClose).toHaveBeenCalledTimes(1);
+  });
 });

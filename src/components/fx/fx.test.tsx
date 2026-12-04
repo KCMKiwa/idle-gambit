@@ -329,11 +329,11 @@ describe("reduced motion", () => {
     act(() => {
       fx.floatText(AT, "+7", "good");
       fx.stamp(AT, "CHECKMATE!", "brass");
-      fx.banner("World Champion");
+      fx.banner("Club Champion");
     });
     expect(screen.getByText("+7")).toHaveClass("ig-fx-still");
     expect(screen.getByText("CHECKMATE!")).toHaveClass("ig-fx-still");
-    expect(screen.getByText("World Champion").parentElement).toHaveClass("ig-fx-still");
+    expect(screen.getByText("Club Champion").parentElement).toHaveClass("ig-fx-still");
     act(() => vi.advanceTimersByTime(FX_STILL_MS - 1));
     expect(screen.getByText("CHECKMATE!")).toBeInTheDocument();
     act(() => vi.advanceTimersByTime(1));

@@ -6,7 +6,7 @@
 // `steam/scripts/achievements.cjs`. An API name, once entered in Steamworks and released, must
 // never change: rename a game id only together with a mapping that keeps the old API name.
 
-/** The 21 game achievement ids, in the order of `ACHIEVEMENTS` in src/lib/game/achievements.ts. */
+/** The 24 game achievement ids, in the order of `ACHIEVEMENTS` in src/lib/game/achievements.ts. */
 const GAME_ACHIEVEMENT_IDS = Object.freeze([
   "first-solve",
   "solves-10",
@@ -29,6 +29,9 @@ const GAME_ACHIEVEMENT_IDS = Object.freeze([
   "crowns-10",
   "mastery-all-5",
   "world-champion",
+  "first-checkmate",
+  "checkmates-1000",
+  "checkmates-100000",
 ]);
 
 /** Characters this project allows in a Steam API name: upper-case letters, digits, underscore. */

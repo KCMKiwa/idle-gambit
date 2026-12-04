@@ -1,6 +1,7 @@
+import type { BotId, ChapterId } from "../curriculumIds";
 import type { LessonId } from "../lessonIds";
 
-export type { LessonId };
+export type { BotId, ChapterId, LessonId };
 
 export type RivalId =
   | "pete"
@@ -47,6 +48,9 @@ export type AchievementId =
   | "title-6"
   | "title-7"
   | "perfect-match"
+  | "first-checkmate"
+  | "checkmates-1000"
+  | "checkmates-100000"
   | "first-promotion"
   | "crowns-10"
   | "mastery-all-5"
@@ -84,6 +88,50 @@ export interface Stats {
   timePlayedMs: number;
   /** Golden Knights caught (clicked), over the whole save. */
   goldenKnights: number;
+  /** Correct Master Class drills (hinted ones included) and clean line / endgame rounds. */
+  chapterSolves: number;
+  chapterRounds: number;
+  /** Full games against a bot (sparring and rival games). */
+  gamesPlayed: number;
+  gamesWon: number;
+  gamesDrawn: number;
+  /**
+   * Checkmates delivered, by hand and by the academy (the mission, SPEC §12.6). Lifetime, kept
+   * through Promotion. Stored with its fraction (students deliver fractions per tick); shown floored.
+   */
+  checkmates: number;
+}
+
+/** Master Class progress of one chapter (permanent: kept through Promotion). */
+export interface ChapterState {
+  /** Correct un-hinted drills (drill chapters) or clean rounds (line and endgame chapters). */
+  progress: number;
+  /** Current run of correct un-hinted drills / clean rounds in this chapter (a mistake resets it). */
+  streak: number;
+  /** Longest `streak` ever. */
+  best: number;
+}
+
+/** Full games against the bots (SPEC §12.4). Permanent. */
+export interface PlayState {
+  /** Wins per bot, sparring and rival games together. */
+  botWins: Record<BotId, number>;
+  /** Timestamp (ms) of the last paid sparring win per bot (0 = never); the 5-minute reward waits 10 min. */
+  sparringRewardAt: Record<BotId, number>;
+  /** Strongest bot ever beaten, null before the first win. */
+  bestBotBeaten: BotId | null;
+}
+
+/** The guided introduction (SPEC §12.5). `tutorialProgress` derives the current step. */
+export interface TutorialState {
+  /** Index into TUTORIAL_STEPS: steps before it were dismissed by the player. */
+  step: number;
+  /** Finished or skipped: no more bubbles. */
+  done: boolean;
+  /** The three-page intro was shown (or skipped). */
+  introSeen: boolean;
+  /** The guided checkmate of the intro was played (it counts once). */
+  introCheckmate: boolean;
 }
 
 /** What a caught Golden Knight gives: Blitz (production ×7 for 30 s) or a lump of Insight. */
@@ -99,7 +147,8 @@ export interface Settings {
   crt: boolean;
 }
 
-export type ToastKind = "achievement" | "title" | "promotion" | "victory";
+/** "mission": a checkmate milestone (refId = the milestone, e.g. "1000"; "100000" completes the mission). */
+export type ToastKind = "achievement" | "title" | "promotion" | "victory" | "mission";
 
 /**
  * A notification queued by the reducer for the UI. The UI renders `state.toasts` and dispatches
@@ -163,17 +212,40 @@ export interface GameState {
    * clock (`lastSeen` for the production selectors) is before it. Cleared by Promotion and reset.
    */
   blitzUntil: number;
-  /** World Champion beaten at least once. */
+  /** Club Champion (the final rival) beaten at least once. */
   won: boolean;
+  /** Master Class progress per chapter (permanent). */
+  chapters: Record<ChapterId, ChapterState>;
+  /** Games against the bots (permanent). */
+  play: PlayState;
+  tutorial: TutorialState;
   toasts: Toast[];
   nextToastId: number;
   offline: OfflineReport | null;
 }
 
+/** The guided steps of the introduction, in order (SPEC §12.5). */
+export type TutorialStep =
+  | "lessonCard"
+  | "selectPiece"
+  | "moveToStar"
+  | "solveMore"
+  | "hireStudent"
+  | "unlockRook"
+  | "eloExplained"
+  | "challengeRival"
+  | "finished";
+
 /** 0 = no grade, 1 = Great (!), 2 = Brilliant (!!). */
 export type SolveGrade = 0 | 1 | 2;
 
 export type HireAmount = 1 | 10 | "max";
+
+/** End of a full game from the player's side. */
+export type GameOutcome = "win" | "draw" | "loss";
+
+/** Sparring (free practice) or a rival match (rivals 6–8). */
+export type GameMode = "sparring" | "rival";
 
 export type SetSettingAction = {
   [K in keyof Settings]: { type: "setSetting"; key: K; value: Settings[K] };
@@ -196,7 +268,16 @@ export type GameAction =
   | { type: "buyUpgrade"; id: UpgradeId }
   | { type: "buyCoach"; lessonId: LessonId }
   | { type: "toggleCoach"; lessonId: LessonId; enabled?: boolean }
-  | { type: "matchResult"; rivalId: RivalId; won: boolean; mistakes: number; now: number }
+  | {
+      type: "matchResult";
+      rivalId: RivalId;
+      won: boolean;
+      /** Exam rivals: wrong answers (missing = lost). Ignored for game rivals. */
+      mistakes?: number;
+      /** Game rivals: how the game ended; a draw or a loss is a lost match. */
+      result?: GameOutcome;
+      now: number;
+    }
   | { type: "promote" }
   /** A Golden Knight was clicked; the UI picks the reward. `now` starts Blitz. */
   | { type: "goldenKnight"; reward: GoldenReward; now: number }
@@ -204,6 +285,40 @@ export type GameAction =
   | { type: "setAutoPromote"; enabled: boolean }
   | SetSettingAction
   | { type: "markIntroSeen"; lessonId: LessonId }
+  /** A correct Master Class drill. Hinted: half pay, no progress, no combo. */
+  | {
+      type: "chapterSolve";
+      chapterId: ChapterId;
+      hinted?: boolean;
+      grade?: SolveGrade;
+      /** Chapter `mates`: checkmates delivered by this drill (a completed mate in two: 2). Default 1. */
+      mates?: 1 | 2;
+    }
+  /** A wrong move in the Master Class: resets the combo (and the chapter streak when given). */
+  | { type: "chapterMistake"; chapterId?: ChapterId }
+  /** A line or endgame completed without a mistake: one progress point, ten drill rewards. */
+  | { type: "chapterRound"; chapterId: ChapterId }
+  /**
+   * A full game ended. Pays the game reward and counts the stats. For a rival game dispatch this
+   * first and then `matchResult` (which awards the title or starts the cooldown).
+   */
+  | {
+      type: "gameResult";
+      bot: BotId;
+      mode: GameMode;
+      result: GameOutcome;
+      now: number;
+      /** A win by checkmate (not by resignation) also counts checkmates for the mission. */
+      byCheckmate?: boolean;
+    }
+  /** The guided checkmate on the last intro page: checkmate number 1 (counts once). */
+  | { type: "introCheckmate" }
+  /** The player dismissed the current tutorial bubble (only acts when `step` is current, if given). */
+  | { type: "tutorialAdvance"; step?: TutorialStep }
+  | { type: "tutorialSkip" }
+  | { type: "tutorialRestart" }
+  /** The three-page intro was shown or skipped. */
+  | { type: "introSeen" }
   | { type: "applyOffline"; now: number }
   | { type: "dismissOffline" }
   | { type: "dismissToasts"; ids?: number[] }

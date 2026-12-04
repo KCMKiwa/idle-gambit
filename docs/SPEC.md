@@ -23,7 +23,8 @@ by hand, the Master Class cannot be automated at all, and the last three rivals 
 
 ## 2. Non-goals
 
-- No full game of chess against an AI, no multiplayer, no accounts, no backend.
+- No multiplayer, no accounts, no backend. (Version 1 also ruled out full games against an AI;
+  version 2 adds them: bots of 400–1000 Elo, §12.4.)
 - No real Elo/rating calculation; Elo is a progress number.
 - No rewrite in a game engine: the desktop build wraps the web game (§11).
 
@@ -115,8 +116,9 @@ squares for the intro diagram), `tip` (one practical sentence). Chess facts must
 
 ## 7. Economy (`src/lib/game`)
 
-**Currencies.** *Insight* (main). *Elo* = `floor(400 + 150·log10(1 + runInsight / 20))` where
-`runInsight` is Insight earned in the current run. *Crowns* (prestige).
+**Currencies.** *Insight* (main). *Elo* = `floor(400 + 37.5·log10(1 + runInsight / 20))` where
+`runInsight` is Insight earned in the current run, capped at the next unbeaten rival's Elo
+(version 1 used the scale 150; §12.1). *Crowns* (prestige).
 
 **Manual solve.** Reward = lesson manual base × Focus upgrades × combo × global multiplier
 + `deepFocusSeconds` × current total production. Combo: +0.1 per consecutive correct answer from
@@ -150,21 +152,23 @@ truth (costs as below, production and manual base grow about ×4.5 per lesson):
 
 Lesson unlocks need the listed title (§6) and persist through Promotion.
 
-**Rivals / titles.** Reaching a rival's Elo unlocks a match: `n` exercises drawn from the pool,
-a timer per exercise (20 s; 60 s with the "relaxed timers" setting), win with at most one wrong
-answer (final: at most two). Every pool lesson needs mastery ≥ 1 before the match can start.
-Losing only starts a 30 s cooldown. Each title doubles all production and unlocks the next lessons.
+**Rivals / titles.** Reaching a rival's Elo unlocks a match. Rivals 1–5 are exams: `n` exercises
+drawn from the pool, a timer per exercise (20 s; 60 s with the "relaxed timers" setting), win with
+at most one wrong answer. Every pool lesson needs mastery ≥ 1 before the match can start. Rivals
+6–8 are full games against a bot (§12.1). Losing only starts a 30 s cooldown. Each title doubles
+all production and unlocks the next lessons. The ladder as of version 2 (§12.1 is the source; the
+version 1 ladder ran from 600 to 2800 Elo with chess-federation titles):
 
-| # | Elo | Title won | Rival | Questions | Pool |
-| --- | --- | --- | --- | --- | --- |
-| 1 | 600 | Club Rookie | Pete the Pawn-Pusher | 5 | pawn, rook |
-| 2 | 900 | Club Player | Bianca Bishop | 5 | + bishop, knight |
-| 3 | 1200 | Tournament Player | Sir Knightley | 5 | + queen, king, capture |
-| 4 | 1500 | Expert | Rookmaster Rosa | 6 | + check, escape |
-| 5 | 1800 | Candidate Master | Queenie Gambit | 6 | + values, mate1 |
-| 6 | 2100 | Master | The Castellan | 6 | + special |
-| 7 | 2400 | Grandmaster | Grandmaster Zug | 8 | + fork (all lessons) |
-| 8 | 2800 | World Champion | The World Champion | 10 | all lessons, weighted to the later ones |
+| # | Elo | Title won | Rival | Match |
+| --- | --- | --- | --- | --- |
+| 1 | 450 | Beginner | Pete the Pawn-Pusher | 5 exercises: pawn, rook |
+| 2 | 525 | Casual Player | Bianca Bishop | 5 exercises: + bishop, knight |
+| 3 | 600 | Hobby Player | Sir Knightley | 5 exercises: + queen, king, capture |
+| 4 | 675 | Club Rookie | Rookmaster Rosa | 6 exercises: + check, escape |
+| 5 | 750 | Club Player | Queenie Gambit | 6 exercises: + values, mate1 |
+| 6 | 825 | Tournament Rookie | The Castellan | full game, you play White |
+| 7 | 900 | Tournament Player | Professor Zugzwang | full game, you play Black |
+| 8 | 1000 | Club Champion | The Club Champion | full game, you play White |
 
 **Insight upgrades** (reset on Promotion):
 - *Sharper Focus* I–VI: manual reward ×2 each.
@@ -196,14 +200,21 @@ stats, settings. Every Crown ever earned gives +5 % production. Crown upgrades (
 elapsed > 60 s. The live tick uses real elapsed time too (capped per tick at the offline cap), so
 a throttled background tab loses nothing.
 
-**Achievements** (~20, stable string ids, each +1 % production): first solve; 10 / 100 / 1000
-solves; combo 10 / 25; first student; 100 / 1000 students; each of the 8 titles; perfect match;
-first Promotion; 10 Crowns; every lesson at mastery 5; World Champion.
+**Achievements** (24, stable string ids, each +1 % production): first solve; 10 / 100 / 1000
+solves; combo 10 / 25; first student; 100 / 1000 students; titles 1–7; perfect match; first
+Promotion; 10 Crowns; every lesson at mastery 5; Club Champion (id `world-champion`, kept from
+version 1); the mission's first checkmate, 1,000 and 100,000 checkmates (§12.6).
 
 **Pacing targets** (checked by a simulation test with a scripted player who solves one exercise
 every 3 s, buys greedily and wins every match once eligible; bounds deliberately loose):
-first title 2–6 min, title 3 in 15–45 min, first Promotion eligible in 45–120 min, World Champion
-reachable in 4–12 h including 1–4 Promotions. Tune the constants until the test passes.
+first title 2–6 min, title 3 in 15–45 min, first Promotion eligible in 45–120 min, Club Champion
+(version 2, §12) reachable in 4–12 h including 1–4 Promotions. Tune the constants until the test
+passes. Version 2: the scripted player also earns the needed chapter stars (a drill every 4 s, a
+clean line or endgame round per minute), plays 8-minute rival games (two for rivals 7 and 8) and
+plays on until the mission (§12.6) is complete: 100,000 checkmates in 4–14 h, not before title 6.
+Measured: first title 3.1 min, title 3 18.5 min, Promotion eligible 74 min, Club Champion
+4.5–4.8 h, mission 5.1–5.8 h (no bound had to be widened; exam titles count checkmates since the
+version 2 review: before that 4.6–4.9 h and 5.2–5.9 h).
 
 **Save.** `localStorage` key `idle-gambit-save`, JSON with `version`. `loadSave` validates and
 fills defaults for every field (corrupt or foreign data → fresh state; the raw string is kept
@@ -313,11 +324,11 @@ never block input.
   (focus × global, no combo), and counts as earned Insight (Elo). `stats.goldenKnights` counts
   catches; there is no achievement for it.
 - **Ceremonies**: title won (banner unrolls, rival bows out, confetti), achievement (medal
-  drops in), Promotion (a pawn marches up the ranks and is crowned, Crowns rain), World
-  Champion (full celebration). One at a time, never on top of another celebration: while a match
+  drops in), Promotion (a pawn marches up the ranks and is crowned, Crowns rain), Club
+  Champion (full celebration; called World Champion in version 1), mission milestones (§12.6). One at a time, never on top of another celebration: while a match
   is open (its own win screen celebrates) new ceremonies wait and play when the player leaves the
   result screen; the victory modal waits until no ceremony plays or waits, so the last match goes:
-  result screen, World Champion ceremony, victory modal. **Rival matches are duels**: the rival character with taunts in a
+  result screen, Club Champion ceremony, victory modal. **Rival matches are duels**: the rival character with taunts in a
   speech bubble, hearts for the mistakes you may still make, the timer as a burning fuse.
 - **Sound**: every one of these has a short synthesized sound; nothing loops.
 
@@ -415,7 +426,7 @@ This section overrides the earlier sections wherever they disagree. Shared ids:
 | 4 | 675 | Rookmaster Rosa | Club Rookie | exam: + check, escape |
 | 5 | 750 | Queenie Gambit | Club Player | exam: + values, mate1 |
 | 6 | 825 | The Castellan | Tournament Rookie | **full game** against bot `b800` |
-| 7 | 900 | Zara Zugzwang (id stays `zug`) | Tournament Player | **full game** against bot `b900` |
+| 7 | 900 | Professor Zugzwang (id stays `zug`) | Tournament Player | **full game** against bot `b900` |
 | 8 | 1000 | The Club Champion (id stays `champion`) | Club Champion | **full game** against bot `b1000` |
 
 - **Elo cap.** Shown Elo = `min(formula, Elo of the next unbeaten rival)`. Nobody passes a rival's
@@ -429,6 +440,11 @@ This section overrides the earlier sections wherever they disagree. Shared ids:
   `qgd`; rival 8: one star in `endgames` (and everything before).
 - Texts that said "World Champion" / "Grandmaster" follow the new names (victory screen,
   achievements, Steam achievement names; achievement ids stay).
+- Implementation choices (`src/lib/game`): chapter requirements are cumulative (rival 7 also needs
+  the stars of rival 6, rival 8 all eight chapters). The checklist and rival availability use the
+  uncapped Elo, so the cap never blocks a match. Reputation concedes exam and game rivals alike.
+  Rival games: the UI dispatches `gameResult` (reward, stats) and `matchResult` (title or
+  cooldown); either order works.
 
 ### 12.2 Coaches: one Head Coach budget
 
@@ -441,7 +457,9 @@ and the choice repeats (bounded per tick); if not, the coaches **save** for it a
 else. Exception: while total production is 0, the cheapest affordable candidate is bought.
 Selector `coachPlan(state)` → `{ lessonId, cost, missing, etaSeconds } | null` for the UI line
 "Coaches are saving for: The Rook student (1.2K of 3.4K)". Because every purchase raises that
-lesson's price by 15 %, its payback worsens and the other lessons get their turn.
+lesson's price by 15 %, its payback worsens and the other lessons get their turn. Bounds: at most
+200 purchases per live tick and 5,000 after an offline catch-up or a long gap (`etaSeconds` is
+null while nothing produces).
 
 ### 12.3 Master Class (`src/lib/school`)
 
@@ -450,7 +468,10 @@ Eight chapters the player works through personally (no students, no engine). Unl
 `endgames` at title 5. Progress per chapter: correct, un-hinted drills counted; stars at 5 / 15 / 30
 (openings: every line completed without a mistake 1 / 2 / 3 times; endgames: every endgame won
 1 / 2 / 3 times). Stars are permanent (kept through Promotion). Each correct drill pays twice the
-manual reward of the player's highest unlocked lesson (combo applies, hint halves it).
+manual reward of the player's highest unlocked lesson (combo applies, hint halves it). A chapter
+opens with the best title ever won, so once open it stays open after Promotion. A hinted drill
+counts no progress and does not raise the combo; a clean line or endgame round pays ten drill
+rewards and does not change the combo.
 
 | id | Name | Drill |
 | --- | --- | --- |
@@ -487,10 +508,14 @@ definition, generators run over 300 seeds.
   `b400` and `b600` first; a rival's bot becomes available for sparring when that rival is
   unlocked. The player chooses the colour. Hints (3 per game) and take-backs are allowed in
   sparring only. Rewards: a rival win gives 10 minutes of production, a sparring win 5 minutes
-  once per bot per 10 minutes, draws and losses 1 minute.
+  once per bot per 10 minutes, draws and losses 1 minute (un-boosted production, at least 5 plain
+  manual rewards of the highest unlocked lesson per minute; a repeated sparring win within the
+  10 minutes pays like a draw). "Title 5" means won in any run; a rival's bot opens once that
+  rival was reached in any run.
 - After every game a short **review**: up to three of the player's biggest mistakes (evaluation
   swing of three pawns or more) with the position, what went wrong in words where it can be
-  named ("your knight on f3 was left undefended") and the better move.
+  named ("2. Nf3? let Black win your knight on f3": the opponent wins material there, also when
+  the piece was defended but attacked by a cheaper one) and the better move.
 
 ### 12.5 Introduction
 
@@ -504,8 +529,11 @@ definition, generators run over 300 seeds.
   The Rook; "your Elo rises as you learn, at 450 Pete tests you"; open Rivals and challenge Pete;
   after the first title: "you know the loop" with a pointer to the Road. "Skip tutorial" in every
   bubble; "Replay tutorial" in Settings. A save that already has a title starts with it finished.
-- **Learning mode**: in the six movement lessons, while that lesson's mastery is 0, selecting a
-  piece shows its legal squares for free. Later only the Hint shows them.
+- **Learning mode**: in the six movement lessons, while that lesson's mastery level is 0 (fewer
+  than 5 solves), selecting a piece shows its legal squares for free. Later only the Hint shows them.
+- The current tutorial step is derived from the game state (`tutorialProgress`): a step whose goal,
+  or a later step's goal, is reached is skipped. A version 1 save with a title, a Promotion or at
+  least 25 manual solves loads with the tutorial finished.
 - **Road to 1000**: opened from the goal banner and the top bar. The eight stages as a path with
   the player's position, what each stage teaches, and the checklist for the next rival (Elo,
   lessons, chapters), each line saying what to do when it is not met.
@@ -521,7 +549,11 @@ The game has two goals that are always on screen. **Your skill:** the Road to 10
   `Checkmates 1,234 / 100,000` with a bar towards the next milestone from the first minute.
 - **By hand.** The very first thing a new player does (last page of the intro) is one guided
   checkmate: a prepared mate in one where the queen and the target square glow; it counts as
-  checkmate number 1. After that: every manual solve in lesson `mate1` +1; every correct drill in
+  checkmate number 1. After that: every title won against an exam rival (rivals 1–5)
+  +`EXAM_CHECKMATES_PER_INDEX` (5) × the rival's index, so 5, 10, 15, 20, 25 (counted where the
+  title is granted: also when the rival concedes through Reputation, and again in every run; the
+  title toast and the exam's win screen name the number; selector `examCheckmates(rivalId)`);
+  every manual solve in lesson `mate1` +1; every correct drill in
   the `mates` chapter +1 (a completed mate in two +2); a won endgame round +3; a game won against
   a bot by checkmate: rival game +max(25, 5 minutes of the academy's checkmate rate), sparring
   +max(10, 2 minutes). An Analysis Engine solve on the `mate1` lesson +1.
@@ -531,11 +563,67 @@ The game has two goals that are always on screen. **Your skill:** the Road to 10
   the other Insight multipliers do not apply (the counter must stay countable). Coaches, Blitz
   and offline progress act on it like on Insight. Until `mate1` is learned by hand the top bar
   says what is missing ("Learn Checkmate in One to let your academy checkmate").
-- **Milestones** at 1, 10, 100, 1,000, 10,000 and 100,000: a ceremony and +10 % to all Insight
-  production each, permanently. 100,000 completes the mission.
+- **Milestones** at 1, 10, 100, 1,000, 10,000 and 100,000: a ceremony and +10 % to student
+  production each, permanently (texts say "Student production +10 %"). 100,000 completes the mission.
 - **Endings.** Beating the Club Champion and completing the mission are celebrated separately;
   when both are done the player sees the final screen "Chess Legend". The game continues.
 - **Tuning.** `MATE_RATE` is chosen so that the scripted player of the pacing test reaches
-  100,000 between 4 and 14 hours and not before title 6.
+  100,000 between 4 and 14 hours and not before title 6: `MATE_RATE` = 2e-5 (5.1–5.8 h, after the
+  Club Champion). The counter is stored with its fraction and shown floored. The milestone bonus is
+  additive (+10 % each, ×1.6 at most) on student production. Achievements `first-checkmate`,
+  `checkmates-1000`, `checkmates-100000` (24 in total).
 - Selector `missionStatus(state)` → `{ checkmates, target, ratePerSecond, nextMilestone,
   previousMilestone, unlocked, requirement, done }`.
+
+### 12.7 Screens of version 2
+
+Everything keeps the pixel-arcade look of §9 and the game feel of §9a; UI text is English.
+
+- **Mode switch**: a three-part switch above the centre stage: `LESSONS` · `MASTER CLASS` · `PLAY`
+  (keys F1 / F2 / F3). A locked mode shows a lock and, when clicked, one line saying what opens it
+  (`chapterStatus(...).requirement` of the first chapter; `sparringStatus(...).missing`). An alert
+  dot comes from `tabAlerts` (`masterClass`, `play`). The mode is UI state in `Game.tsx`; the three
+  stages are `TrainingPanel`, `MasterClass` (`src/components/school`), `PlayScreen`
+  (`src/components/play`).
+- **Top bar**: next to Elo a mission block: king icon, `Checkmates 1 / 100,000`, a thin bar from
+  the last milestone to the next one, and the academy's rate (`+0.4/s`) once it is above zero.
+  Clicking it or the Elo block opens the Road. While the Elo cap is active the Elo block says
+  `Next: beat <rival>` (its tooltip: `Your Elo stays at <cap> until you beat <rival>`).
+- **Road to 1000** (modal, key R, button in the goal banner): left a vertical path of the eight
+  stages (rival character, Elo, title, exam or full game, what the stage teaches; done ✓, current
+  with the player's marker, later ones dimmed); right the current stage's checklist
+  (`rivalRequirements`), each unmet line with its hint, and a button that jumps to the place where
+  it is done (lesson → Lessons with that lesson, chapter → Master Class, Elo → Academy). Below the
+  path the **mission** panel: checkmates, rate per second, next milestone and its bonus, the ways
+  to checkmate by hand (exam rivals, Checkmate in One, Mating Patterns, Winning Endgames, won games) and
+  automatically (students of Checkmate in One; stars and beaten bots raise the rate), and the two
+  endings with their state: Club Champion, 100,000 checkmates; both → Chess Legend.
+- **Rivals tab**: the next rival shows its checklist instead of one message. Game rivals say
+  `Full game · you play White/Black · no take-backs` and open `RivalGame` (a full-screen overlay
+  like the exam) instead of `MatchModal`.
+- **Head Coach line** in the Academy tab once a coach is owned: `Head Coach: saving for The Rook
+  student (1.2K of 3.4K · 12 s)` or `Head Coach: hiring The Rook students` (`coachPlan`).
+- **Intro** (`IntroOverlay`): full-screen, coach character left, text right, page dots, `Next`,
+  `Skip`. Page 4 is the guided first checkmate on a small board: a back-rank mate in one, the
+  rook pulsing, the mating square marked; after the move the CHECKMATE stamp and
+  `Checkmate 1 of 100,000`. Finishing or skipping dispatches `introSeen`; the mate `introCheckmate`.
+- **Tutorial** (`TutorialCoach`): the coach's head with a speech bubble in the lower left of the
+  centre stage, a brass highlight ring that pulses around the anchor element
+  (`data-tutorial`, names in `src/components/intro/anchors.ts`), `Got it` where the step has no
+  action of its own, `Skip tutorial` in every bubble. Never covers the anchor; pointer events
+  pass through the ring.
+- **Master Class**: chapter list (icon piece, name, three stars, progress `3 / 5`, lock line)
+  → chapter view: the lesson card of the chapter (rules, tip, demo position) then drills on the
+  board with the same answer feedback as lessons. Line trainer: move list of the line beside the
+  board, the idea of the move under it, `learn` (move shown) until the line was played once, then
+  `recall`; a round is every line of the chapter played clean in recall, shown as ticks per line;
+  a half-finished round is kept only while the chapter stays open. Endgames: the three endgames
+  as cards with move counter `7 / 12`; a round is all three won.
+- **Play**: bot cards (character, `plays roughly like a 600-rated player`, wins, reward state)
+  → colour choice → game: board (player's colour at the bottom), move list in SAN, captured
+  pieces, the bot's speech bubble, `Hint (3)`, `Take back`, `Resign`; the bot "thinks" for at
+  least 0.6 s. Result screen with the reward and checkmates counted, then the review (up to three
+  mistakes with position, words and the better move).
+- **Endings**: milestone toasts for the mission; at 100,000 a full ceremony `MISSION COMPLETE`;
+  when both endings are reached the `CHESS LEGEND` screen (statistics: time, games won, stars,
+  checkmates by hand and by the academy are not separated; show the totals that exist).

@@ -1,7 +1,7 @@
 "use client";
 
 // The ceremony layer (SPEC §9a): watches the toast queue for titles, achievements, Promotion and
-// the World Champion and plays one short celebration at a time. New toasts are detected while
+// the Club Champion and plays one short celebration at a time. New toasts are detected while
 // rendering (the documented "adjust state when a prop changes" pattern), never in an effect;
 // sounds, particles and the end-of-ceremony timer run in an effect keyed by the ceremony.
 import { memo, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
@@ -9,6 +9,8 @@ import type { Settings, Toast } from "@/lib/game";
 import { playSfx, type SfxName } from "@/lib/sfx";
 import { prefersReducedMotion, useFx, type FxApi } from "@/components/fx";
 import { CeremonyAchievement } from "./CeremonyAchievement";
+import { CeremonyMission } from "./CeremonyMission";
+import { CeremonyMissionComplete } from "./CeremonyMissionComplete";
 import { CeremonyPromotion } from "./CeremonyPromotion";
 import { CeremonyTitle } from "./CeremonyTitle";
 import { ceremoniesFromToasts, ceremonyMs, enqueue, isBlocking, type CeremonyItem } from "./ceremonies";
@@ -28,9 +30,11 @@ export interface CeremonyLayerProps {
   hold?: boolean;
   /**
    * Shown only while no ceremony plays or waits (held ones included), e.g. the victory modal, so
-   * it follows the World Champion ceremony instead of opening under it.
+   * it follows the Club Champion ceremony instead of opening under it.
    */
   whenIdle?: ReactNode;
+  /** The Club Champion is beaten (the MISSION COMPLETE caption names him while he is not). */
+  championBeaten?: boolean;
 }
 
 interface Seen {
@@ -83,8 +87,22 @@ function celebrate(item: CeremonyItem, fx: FxApi, settings: Settings): () => voi
       });
       break;
     case "achievement":
+    case "mission":
       sound("achievement");
       later(380, () => fx.burst({ x: w * 0.5 - 120, y: 120 }, "sparkle", { colors: SPARKLE, count: 18 }));
+      break;
+    case "missionComplete":
+      sound("ceremony");
+      fx.flash("#5fd36a");
+      fx.shake(2);
+      later(400, () => {
+        fx.burst({ x: w * 0.2, y: h * 0.4 }, "confetti", { colors: CONFETTI });
+        fx.burst({ x: w * 0.8, y: h * 0.4 }, "confetti", { colors: CONFETTI });
+      });
+      later(1300, () => {
+        sound("title");
+        fx.burst({ x: w * 0.5, y: h * 0.25 }, "confetti", { colors: CONFETTI, count: 90 });
+      });
       break;
   }
   return () => {
@@ -104,6 +122,7 @@ export const CeremonyLayer = memo(function CeremonyLayer({
   enabled,
   hold = false,
   whenIdle = null,
+  championBeaten = false,
 }: CeremonyLayerProps) {
   const fx = useFx();
   const [seen, setSeen] = useState<Seen>({ next: nextToastId, batch: 0 });
@@ -171,10 +190,14 @@ export const CeremonyLayer = memo(function CeremonyLayer({
   const still = settings.reducedMotion || prefersReducedMotion();
   const skip = () => finish(current.key);
 
-  if (current.kind === "achievement") {
+  if (current.kind === "achievement" || current.kind === "mission") {
     return (
       <div className="ig-cer ig-cer-light" role="status" aria-live="polite" data-testid="ceremony">
-        <CeremonyAchievement key={current.key} item={current} still={still} onSkip={skip} />
+        {current.kind === "achievement" ? (
+          <CeremonyAchievement key={current.key} item={current} still={still} onSkip={skip} />
+        ) : (
+          <CeremonyMission key={current.key} item={current} still={still} onSkip={skip} />
+        )}
       </div>
     );
   }
@@ -189,6 +212,8 @@ export const CeremonyLayer = memo(function CeremonyLayer({
     >
       {current.kind === "promotion" ? (
         <CeremonyPromotion key={current.key} item={current} still={still} />
+      ) : current.kind === "missionComplete" ? (
+        <CeremonyMissionComplete key={current.key} item={current} still={still} championBeaten={championBeaten} />
       ) : (
         <CeremonyTitle key={current.key} item={current} still={still} />
       )}

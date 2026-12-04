@@ -27,7 +27,7 @@ describe("TitleScreen", () => {
   it("offers Start for a fresh save, without summary, New game or Quit", () => {
     setup();
     expect(screen.getByRole("heading", { name: "Idle Gambit" })).toBeInTheDocument();
-    expect(screen.getByText("Learn chess. Teach it. Become World Champion.")).toBeInTheDocument();
+    expect(screen.getByText("Learn chess. Teach it. Become Club Champion.")).toBeInTheDocument();
     const start = screen.getByRole("button", { name: "Start" });
     expect(start).toHaveFocus();
     expect(screen.queryByRole("button", { name: "Continue" })).not.toBeInTheDocument();
@@ -121,5 +121,12 @@ describe("TitleScreen", () => {
     fireEvent.keyDown(window, { key: "ArrowUp" });
     fireEvent.click(screen.getByRole("button", { name: "Start" }));
     expect(props.onContinue).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers How to play when Game passes it", () => {
+    const onHowToPlay = vi.fn();
+    setup({ onHowToPlay });
+    fireEvent.click(screen.getByRole("button", { name: "How to play" }));
+    expect(onHowToPlay).toHaveBeenCalledTimes(1);
   });
 });

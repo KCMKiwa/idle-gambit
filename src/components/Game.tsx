@@ -7,23 +7,31 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import {
   blitzRemainingMs,
+  chapterStatus,
   clearSave,
   createInitialState,
   crownsOnPromote,
   currentTitle,
   elo,
+  eloCap,
   eloProgress,
+  endings,
   goldenLumpAmount,
   goldenRewards,
   hasProgress,
   loadGameAsync,
+  missionStatus,
   nextGoal,
   reduce,
+  rivalById,
   saveGameAsync,
   saveGameOnExit,
   showCrowns,
+  sparringStatus,
   tabAlerts,
   totalProduction,
+  totalStars,
+  tutorialProgress,
   type GameAction,
   type GameState,
   type LessonId,
@@ -32,6 +40,14 @@ import {
 import { getDesktop } from "@/lib/desktop";
 import { playSfx } from "@/lib/sfx";
 import { CrtOverlay, FxProvider } from "@/components/fx";
+import { IntroOverlay } from "@/components/intro/IntroOverlay";
+import { TutorialCoach } from "@/components/intro/TutorialCoach";
+import { PlayScreen } from "@/components/play/PlayScreen";
+import { RivalGame } from "@/components/play/RivalGame";
+import { chapterName } from "@/components/road/format";
+import type { RoadJump } from "@/components/road/jump";
+import { RoadModal } from "@/components/road/RoadModal";
+import { MasterClass } from "@/components/school/MasterClass";
 import { BlitzChip } from "@/components/scene/BlitzChip";
 import { CeremonyLayer } from "@/components/scene/CeremonyLayer";
 import { GoldenKnight } from "@/components/scene/GoldenKnight";
@@ -44,6 +60,8 @@ import { RivalsTab } from "@/components/panels/RivalsTab";
 import { UpgradesTab } from "@/components/panels/UpgradesTab";
 import { CreditsModal } from "@/components/shell/CreditsModal";
 import { GoalBanner } from "@/components/shell/GoalBanner";
+import { LegendModal } from "@/components/shell/LegendModal";
+import { ModeSwitch, type StageMode } from "@/components/shell/ModeSwitch";
 import { OfflineModal } from "@/components/shell/OfflineModal";
 import { PauseMenu } from "@/components/shell/PauseMenu";
 import { PromoteModal } from "@/components/shell/PromoteModal";
@@ -58,7 +76,7 @@ import { KNIGHT } from "@/components/ui/glyph";
 export const TICK_MS = 100;
 export const AUTOSAVE_MS = 15_000;
 
-type ModalId = "settings" | "promote" | "pause" | "credits";
+type ModalId = "settings" | "promote" | "pause" | "credits" | "road";
 
 interface Root {
   game: GameState;
@@ -130,6 +148,12 @@ export function Game() {
   /** The title screen: shown once per launch after the save has loaded, and via "Back to title". */
   const [titleOpen, setTitleOpen] = useState(true);
   const [victoryOpen, setVictoryOpen] = useState(false);
+  /** The Chess Legend screen waits for its turn (after the ceremony / victory modal that triggered it). */
+  const [legendPending, setLegendPending] = useState(false);
+  /** The centre stage: Lessons, Master Class or Play (a locked choice falls back to Lessons). */
+  const [modePick, setMode] = useState<StageMode>("lessons");
+  /** "How to play": the intro opened again from the title screen or the pause menu. */
+  const [howToPlay, setHowToPlay] = useState(false);
 
   const stateRef = useRef<GameState>(state);
   const loadedRef = useRef(false);
@@ -240,8 +264,56 @@ export function Game() {
     if (loadedRef.current) saveGameOnExit(stateRef.current);
     desktop.quit();
   }, []);
-  const openVictory = useCallback(() => setVictoryOpen(true), []);
+  // The endings (SPEC §12.6): when both are reached at the moment the victory or the
+  // mission-complete toast is handled, Chess Legend follows that ceremony.
+  const legendNow = endings(state).legend;
+  const openVictory = useCallback(() => {
+    setVictoryOpen(true);
+    if (legendNow) setLegendPending(true);
+  }, [legendNow]);
+  const missionComplete = useCallback(() => {
+    if (legendNow) setLegendPending(true);
+  }, [legendNow]);
   const closeVictory = useCallback(() => setVictoryOpen(false), []);
+  const closeLegend = useCallback(() => setLegendPending(false), []);
+  const openRoad = useCallback(() => {
+    setModalReturn(null);
+    setModal("road");
+  }, []);
+  /** A `Go` button in the Road: close it and jump to where the line is done. */
+  const roadGo = useCallback((jump: RoadJump) => {
+    setModal(null);
+    setModalReturn(null);
+    switch (jump.kind) {
+      case "lesson":
+        if (stateRef.current.lessons[jump.lessonId].unlocked) {
+          setMode("lessons");
+          setActiveLesson(jump.lessonId);
+        } else {
+          setTab("academy");
+        }
+        break;
+      case "chapter":
+        setMode("masterClass");
+        break;
+      case "elo":
+        setTab("academy");
+        break;
+      case "rivals":
+        setTab("rivals");
+        break;
+    }
+  }, []);
+  const openHowToPlay = useCallback(() => {
+    setModal(null);
+    setModalReturn(null);
+    setHowToPlay(true);
+  }, []);
+  /** The intro dispatches `introSeen` itself; repeating it here is a no-op that keeps a closed intro closed. */
+  const closeIntro = useCallback(() => {
+    setHowToPlay(false);
+    dispatch({ type: "introSeen" });
+  }, []);
   const dismissOffline = useCallback(() => dispatch({ type: "dismissOffline" }), []);
   const selectLesson = useCallback((id: LessonId) => setActiveLesson(id), []);
 
@@ -252,6 +324,7 @@ export function Game() {
     setActiveMatch(null);
     setModal(null);
     setModalReturn(null);
+    setLegendPending(false);
   }, []);
 
   const hardReset = useCallback(() => {
@@ -260,9 +333,12 @@ export function Game() {
     setActiveLesson("pawn");
     setActiveMatch(null);
     setVictoryOpen(false);
+    setLegendPending(false);
+    setHowToPlay(false);
     setModal(null);
     setModalReturn(null);
     setTab("academy");
+    setMode("lessons");
   }, []);
 
   const confirmPromote = useCallback(() => {
@@ -273,7 +349,11 @@ export function Game() {
   // ---------------------------------------------------------------- what is open
   // The offline report and toasts wait until the title screen is gone.
   const offlineOpen = !titleOpen && state.offline !== null;
-  const anyOverlay = titleOpen || activeMatch !== null || modal !== null || victoryOpen || offlineOpen;
+  // The intro shows after the title screen until it was seen (after an offline report), and again
+  // on "How to play" (also over the title screen).
+  const introOpen = howToPlay || (loaded && !titleOpen && !offlineOpen && !state.tutorial.introSeen);
+  const anyOverlay =
+    titleOpen || activeMatch !== null || modal !== null || victoryOpen || legendPending || offlineOpen || introOpen;
 
   // ---------------------------------------------------------------- keyboard
   const overlayRef = useRef(anyOverlay);
@@ -298,6 +378,9 @@ export function Game() {
         setTab(SIDE_TABS[n - 1].id);
       } else if (e.key === "m" || e.key === "M") {
         toggleMute();
+      } else if (e.key === "r" || e.key === "R") {
+        setModalReturn(null);
+        setModal("road");
       }
     };
     window.addEventListener("keydown", onKey);
@@ -307,8 +390,22 @@ export function Game() {
   // ---------------------------------------------------------------- derived view data
   const now = state.lastSeen;
   const activeLesson: LessonId = state.lessons[activeLessonPick]?.unlocked ? activeLessonPick : "pawn";
-  const goal = nextGoal(state, now);
+  const goal = nextGoal(state, now, chapterName);
   const rawAlerts = tabAlerts(state, now);
+  const { masterClass: masterClassAlert, play: playAlert } = rawAlerts;
+  const modeAlerts = useMemo(() => ({ masterClass: masterClassAlert, play: playAlert }), [masterClassAlert, playAlert]);
+  // Master Class opens with its first chapter, Play with sparring (SPEC §12.7).
+  const firstChapter = chapterStatus(state, "safety");
+  const sparring = sparringStatus(state);
+  const masterClassLock = firstChapter.unlocked ? null : firstChapter.requirement;
+  const playLock = sparring.unlocked ? null : sparring.missing.join(" · ");
+  const modeLocks = useMemo(() => ({ masterClass: masterClassLock, play: playLock }), [masterClassLock, playLock]);
+  const mode: StageMode =
+    (modePick === "masterClass" && masterClassLock !== null) || (modePick === "play" && playLock !== null)
+      ? "lessons"
+      : modePick;
+  const cap = eloCap(state);
+  const ends = endings(state);
   const { academy, upgrades, rivals, promotion } = rawAlerts;
   const alerts = useMemo<SideTabAlerts>(
     () => ({ academy, upgrades, rivals, promotion }),
@@ -323,6 +420,10 @@ export function Game() {
   const desktop = getDesktop();
   const version = desktop?.version ?? null;
   const onQuit = desktop ? quit : null;
+  // While the tutorial runs, toasts keep off the side panel (its buttons are tutorial anchors).
+  const tutorialActive = !tutorialProgress(state).done;
+  const matchRival = activeMatch !== null ? rivalById(activeMatch) : undefined;
+  const endingVisible = !titleOpen && activeMatch === null && modal === null && !introOpen;
   const titleProgress: TitleProgress | null = hasProgress(state)
     ? { elo: elo(state), title: currentTitle(state).name, playedMs: state.stats.timePlayedMs }
     : null;
@@ -342,6 +443,9 @@ export function Game() {
             eloFraction={progress.fraction}
             nextRivalName={progress.nextRival?.name ?? null}
             nextRivalElo={progress.toElo}
+            eloCap={cap.active && cap.rival && cap.cap !== null ? { rivalName: cap.rival.name, cap: cap.cap } : null}
+            mission={missionStatus(state)}
+            onOpenRoad={openRoad}
             showCrowns={showCrowns(state)}
             crowns={state.crowns}
             extra={blitzLeft > 0 ? <BlitzChip remainingMs={blitzLeft} /> : null}
@@ -351,17 +455,35 @@ export function Game() {
           />
 
           <main className="grid flex-1 grid-cols-1 gap-4 p-4 lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_460px]">
-            <div className="flex min-w-0 flex-col gap-4 lg:min-h-0">
-              <GoalBanner text={goal.text} extra={goal.extra} />
+            <div className="relative flex min-w-0 flex-col gap-3 lg:min-h-0">
+              <GoalBanner text={goal.text} extra={goal.extra} mission={goal.mission} onOpenRoad={openRoad} />
+              <ModeSwitch
+                mode={mode}
+                onChange={setMode}
+                locks={modeLocks}
+                alerts={modeAlerts}
+                keysEnabled={loaded && !anyOverlay}
+              />
               <div className="ig-panel p-4 lg:min-h-0 lg:flex-1 lg:overflow-auto">
-                <TrainingPanel
-                  state={state}
-                  dispatch={dispatch}
-                  activeLesson={activeLesson}
-                  onSelectLesson={selectLesson}
-                  paused={anyOverlay}
-                />
+                {mode === "masterClass" ? (
+                  <MasterClass state={state} dispatch={dispatch} paused={anyOverlay} />
+                ) : mode === "play" ? (
+                  <PlayScreen state={state} dispatch={dispatch} now={now} paused={anyOverlay} />
+                ) : null}
+                {/* Lessons stay mounted (hidden) in the other modes: the Analysis Engine keeps solving. */}
+                <div className="h-full" data-stage="lessons" hidden={mode !== "lessons"}>
+                  <TrainingPanel
+                    state={state}
+                    dispatch={dispatch}
+                    activeLesson={activeLesson}
+                    onSelectLesson={selectLesson}
+                    paused={anyOverlay}
+                    background={mode !== "lessons"}
+                  />
+                </div>
               </div>
+              {/* The guided steps: a coach bubble in the lower left of the centre stage. */}
+              <TutorialCoach state={state} dispatch={dispatch} hidden={anyOverlay} onOpenRoad={openRoad} />
             </div>
 
             <SidePanel active={tab} alerts={alerts} onChange={setTab}>
@@ -380,8 +502,16 @@ export function Game() {
           </main>
         </div>
 
-        {titleOpen ? null : (
-          <Toasts toasts={state.toasts} settings={state.settings} dispatch={dispatch} onVictory={openVictory} />
+        {/* Toasts wait for the title screen and the intro (they stay in the state until shown). */}
+        {titleOpen || introOpen ? null : (
+          <Toasts
+            toasts={state.toasts}
+            settings={state.settings}
+            dispatch={dispatch}
+            onVictory={openVictory}
+            onMissionComplete={missionComplete}
+            placement={tutorialActive ? "stage" : "corner"}
+          />
         )}
 
         {/* Above the UI, below the modals; only while playing with nothing open. */}
@@ -394,19 +524,22 @@ export function Game() {
           firstDelayMs={goldenFirstDelayOverride()}
         />
 
-        {/* One celebration at a time for titles, achievements, Promotion and the World Champion.
-            Held while a match is open (its result screen celebrates on its own): the title
-            ceremony plays when the player leaves it. The victory modal waits for the queue too,
-            so the World Champion goes: result screen, champion ceremony, victory modal. */}
+        {/* One celebration at a time for titles, achievements, Promotion and the Club Champion.
+            Held while a match is open (its result screen celebrates on its own) and while the
+            intro is open: the ceremonies play when the player leaves them. The victory modal waits for the queue too,
+            so the Club Champion goes: result screen, champion ceremony, victory modal. */}
         <CeremonyLayer
           toasts={state.toasts}
           nextToastId={state.nextToastId}
           settings={state.settings}
           enabled={!titleOpen}
-          hold={activeMatch !== null}
+          hold={activeMatch !== null || introOpen}
+          championBeaten={ends.champion}
           whenIdle={
-            victoryOpen && !titleOpen && activeMatch === null && modal === null ? (
-              <VictoryModal stats={state.stats} onClose={closeVictory} />
+            !endingVisible ? null : victoryOpen ? (
+              <VictoryModal stats={state.stats} missionOpen={!ends.mission} onClose={closeVictory} />
+            ) : legendPending ? (
+              <LegendModal stats={state.stats} stars={totalStars(state)} onClose={closeLegend} />
             ) : null
           }
         />
@@ -415,18 +548,36 @@ export function Game() {
           <TitleScreen
             progress={titleProgress}
             version={version}
-            covered={modal !== null}
+            covered={modal !== null || howToPlay}
             reducedMotion={state.settings.reducedMotion}
             onContinue={dismissTitle}
             onSettings={openSettings}
             onCredits={openCredits}
+            onHowToPlay={openHowToPlay}
             onNewGame={hardReset}
             onQuit={onQuit}
           />
         ) : null}
 
-        {activeMatch !== null ? (
+        {/* Above the title screen when opened from it ("How to play"). */}
+        {introOpen ? (
+          <div className="relative z-[55]">
+            <IntroOverlay state={state} dispatch={dispatch} onClose={closeIntro} />
+          </div>
+        ) : null}
+
+        {activeMatch !== null && matchRival?.kind === "game" ? (
+          <RivalGame
+            state={state}
+            rivalId={activeMatch}
+            dispatch={dispatch}
+            now={now}
+            onClose={() => setActiveMatch(null)}
+          />
+        ) : activeMatch !== null ? (
           <MatchModal state={state} rivalId={activeMatch} dispatch={dispatch} onClose={() => setActiveMatch(null)} />
+        ) : modal === "road" ? (
+          <RoadModal state={state} onClose={closeModal} onGo={roadGo} />
         ) : modal === "settings" ? (
           <SettingsModal
             state={state}
@@ -448,6 +599,7 @@ export function Game() {
             onResume={closeModal}
             onSettings={() => pauseTo("settings")}
             onCredits={() => pauseTo("credits")}
+            onHowToPlay={openHowToPlay}
             onBackToTitle={backToTitle}
             onQuit={onQuit}
           />

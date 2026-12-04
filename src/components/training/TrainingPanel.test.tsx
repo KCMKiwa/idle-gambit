@@ -7,12 +7,15 @@ import {
   createInitialState,
   formatNumber,
   manualReward,
+  manualRewardPreview,
+  masteryThreshold,
   type GameAction,
   type GameState,
 } from "@/lib/game";
 import type { LessonId } from "@/lib/lessonIds";
-import { LESSONS, type Exercise } from "@/lib/puzzles";
+import { LESSONS, legalTargets, type Exercise } from "@/lib/puzzles";
 import { playSfx } from "@/lib/sfx";
+import { TUTORIAL_ANCHOR } from "@/components/intro/anchors";
 import { FLOAT_MS, NEXT_EXERCISE_MS, SKIP_GUARD_MS } from "./exercise";
 import { LAND_MS } from "./motion";
 import { LIGHT_VOLUME } from "./moveShow";
@@ -45,6 +48,11 @@ function makeState(patch: (s: GameState) => void = () => {}): GameState {
   s.introSeen = ["pawn", "rook", "mate1"];
   patch(s);
   return s;
+}
+
+/** Learning mode over for the Pawn (mastery level 1): the combo block is shown. */
+function trained(s: GameState): void {
+  s.lessons.pawn.mastery = masteryThreshold(1);
 }
 
 function setup(opts: { state?: GameState; paused?: boolean; lesson?: LessonId } = {}) {
@@ -315,7 +323,7 @@ describe("TrainingPanel", () => {
     });
 
     it("breaks a running combo visibly and audibly", () => {
-      const { current } = setup({ state: makeState((s) => (s.combo = 6)) });
+      const { current } = setup({ state: makeState((s) => ((s.combo = 6), trained(s))) });
       expect(screen.queryByTestId("combo-break")).not.toBeInTheDocument();
       playMove(current().solutions[0].from, wrongTarget(current()));
       expect(fx.floatText).toHaveBeenCalledWith(expect.anything(), "Combo lost", "bad");
@@ -334,18 +342,18 @@ describe("TrainingPanel", () => {
 
   describe("combo", () => {
     it("shows the flame lit with the multiplier, cold at a streak of 0", () => {
-      const { unmount } = setup();
+      const { unmount } = setup({ state: makeState(trained) });
       expect(screen.getByTestId("combo-value").textContent).toBe("×1");
       expect(document.querySelector(".ig-tr-flame-cold")).toBeInTheDocument();
       unmount();
-      setup({ state: makeState((s) => (s.combo = 5)) });
+      setup({ state: makeState((s) => ((s.combo = 5), trained(s))) });
       expect(screen.getByTestId("combo-value").textContent).toBe("×1.5");
       expect(document.querySelector(".ig-tr-flame")).toBeInTheDocument();
       expect(document.querySelector(".ig-tr-flame-cold")).not.toBeInTheDocument();
     });
 
     it("the flame puffs out when the streak is lost", () => {
-      const state = makeState((s) => (s.combo = 6));
+      const state = makeState((s) => ((s.combo = 6), trained(s)));
       const { current, rerender, props } = setup({ state });
       playMove(current().solutions[0].from, wrongTarget(current()));
       // The reducer resets the streak.
@@ -356,7 +364,7 @@ describe("TrainingPanel", () => {
 
     it("pops with the combo sound when the multiplier reaches a new whole step", () => {
       // 1.9 → 2.0 with this solve.
-      const { solve } = setup({ state: makeState((s) => (s.combo = 9)) });
+      const { solve } = setup({ state: makeState((s) => ((s.combo = 9), trained(s))) });
       solve();
       wait(LAND_MS + 140);
       expect(sounds()).toContain("combo");
@@ -505,9 +513,57 @@ describe("TrainingPanel", () => {
     expect(solve).toEqual({ type: "solve", lessonId: "pawn", hinted: true });
   });
 
-  it("does not show legal-move dots while solving without a hint", () => {
-    setup();
+  it("does not show legal-move dots while solving without a hint (learning mode over)", () => {
+    setup({ state: makeState((s) => (s.lessons.pawn.mastery = masteryThreshold(1))) });
     expect(screen.queryAllByTestId("dot")).toHaveLength(0);
+    expect(screen.queryByTestId("learning-mode")).not.toBeInTheDocument();
+  });
+
+  describe("learning mode (SPEC §12.5)", () => {
+    it("shows the selected piece's legal squares for free and keeps the solve un-hinted", () => {
+      const { dispatch, current, solve } = setup();
+      const ex = current();
+      const from = ex.solutions[0].from;
+      // Select the piece (unless the exercise already picked the only one).
+      if (!/, selected/.test(squareButton(from).getAttribute("aria-label") ?? "")) clickSquare(from);
+      expect(screen.getAllByTestId("dot").length).toBe(legalTargets(ex, from).length);
+      expect(screen.queryByTestId("hint-pulse")).not.toBeInTheDocument();
+      expect(screen.getByTestId("learning-mode").textContent).toBe(
+        `Learning mode: legal squares are shown. ${masteryThreshold(1)} more solves until it ends`,
+      );
+      // The reward preview is the full one, not the hint's.
+      expect(screen.getByTestId("reward-preview").textContent).toBe(
+        `+${formatNumber(manualRewardPreview(makeState(), "pawn").normal)} Insight`,
+      );
+      solve();
+      expect(actions(dispatch)).toEqual([{ type: "solve", lessonId: "pawn", hinted: false, grade: 2 }]);
+    });
+
+    it("counts the remaining solves down and says 1 solve", () => {
+      setup({ state: makeState((s) => (s.lessons.pawn.mastery = masteryThreshold(1) - 1)) });
+      expect(screen.getByTestId("learning-mode").textContent).toContain("1 more solve until it ends");
+    });
+
+    it("hides the combo while it is on; the combo shows again once it ends", () => {
+      const { unmount } = setup({ state: makeState((s) => (s.combo = 5)) });
+      expect(screen.queryByTestId("combo")).not.toBeInTheDocument();
+      unmount();
+      setup({ state: makeState((s) => ((s.combo = 5), trained(s))) });
+      expect(screen.getByTestId("combo-value").textContent).toBe("×1.5");
+    });
+
+    it("is off at mastery level 1 and in lessons that are not about one piece's moves", () => {
+      const { unmount } = setup({ state: makeState((s) => (s.lessons.pawn.mastery = masteryThreshold(1))) });
+      expect(screen.queryByTestId("learning-mode")).not.toBeInTheDocument();
+      unmount();
+      setup({ lesson: "mate1" });
+      expect(screen.queryByTestId("learning-mode")).not.toBeInTheDocument();
+    });
+  });
+
+  it("marks the board for the tutorial ring", () => {
+    setup();
+    expect(screen.getByTestId("board-frame")).toHaveAttribute("data-tutorial", TUTORIAL_ANCHOR.board);
   });
 
   it("H triggers the hint and N opens the lesson notes", () => {
@@ -540,7 +596,10 @@ describe("TrainingPanel", () => {
     });
     const { dispatch } = setup({ state });
     expect(screen.getByRole("dialog", { name: "The Pawn" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Start training" }));
+    const start = screen.getByRole("button", { name: "Start training" });
+    // The tutorial's first ring sits on this button.
+    expect(start).toHaveAttribute("data-tutorial", TUTORIAL_ANCHOR.lessonStart);
+    fireEvent.click(start);
     expect(actions(dispatch)).toEqual([{ type: "markIntroSeen", lessonId: "pawn" }]);
   });
 
@@ -624,6 +683,67 @@ describe("TrainingPanel", () => {
       expect(actions(dispatch).some((a) => a.type === "solve")).toBe(false);
       wait(ENGINE_INTERVAL_MS + 1000);
       expect(actions(dispatch)).toContainEqual({ type: "solve", lessonId: "pawn", source: "engine" });
+    });
+
+    it("keeps solving in the background (another mode shown): no keys, no clicks, no effects", () => {
+      const { dispatch, exercises, props, rerender, current } = setup({ state: engineState() });
+      rerender(<TrainingPanel {...props} background />);
+      fx.clearStamps.mockClear();
+      const first = current();
+      wait(ENGINE_INTERVAL_MS);
+      expect(actions(dispatch)).toEqual([{ type: "solve", lessonId: "pawn", source: "engine" }]);
+      wait(NEXT_EXERCISE_MS);
+      expect(exercises.length).toBeGreaterThan(1);
+      wait(ENGINE_INTERVAL_MS * 4);
+      const engineSolves = actions(dispatch).filter((a) => a.type === "solve" && a.source === "engine");
+      // One per ENGINE_INTERVAL_MS, as on the stage.
+      expect(engineSolves).toHaveLength(5);
+      // Nothing flies, sounds or stamps from the hidden board; the shown mode's stamps stay.
+      expect(fx.coins).not.toHaveBeenCalled();
+      expect(fx.burst).not.toHaveBeenCalled();
+      expect(fx.floatText).not.toHaveBeenCalled();
+      expect(fx.stamp).not.toHaveBeenCalled();
+      expect(fx.clearStamps).not.toHaveBeenCalled();
+      expect(playSfx).not.toHaveBeenCalled();
+      expect(document.querySelector(".ig-float-up")).not.toBeInTheDocument();
+      // Keys and board clicks do nothing.
+      fireEvent.keyDown(window, { key: "h" });
+      fireEvent.keyDown(window, { key: "n" });
+      expect(screen.queryByTestId("hint-pulse")).not.toBeInTheDocument();
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      const before = dispatch.mock.calls.length;
+      const ex = current();
+      expect(ex).not.toBe(first);
+      playMove(ex.solutions[0].from, wrongTarget(ex));
+      expect(dispatch.mock.calls.length).toBe(before);
+      expect(actions(dispatch).some((a) => a.type === "mistake")).toBe(false);
+
+      // Back on the stage: a normal board that answers clicks, effects and sounds again.
+      rerender(<TrainingPanel {...props} background={false} />);
+      wait(NEXT_EXERCISE_MS);
+      dispatch.mockClear();
+      const shown = current();
+      playMove(shown.solutions[0].from, shown.solutions[0].to);
+      expect(actions(dispatch)[0]).toMatchObject({ type: "solve", lessonId: "pawn" });
+      expect(sounds()).toContain("correct");
+    });
+
+    it("drops the effects of a manual solve when it goes to the background mid-reveal", () => {
+      const { props, rerender, solve } = setup();
+      solve();
+      rerender(<TrainingPanel {...props} background />);
+      expect(fx.clearStamps).toHaveBeenCalled();
+      wait(LAND_MS + NEXT_EXERCISE_MS);
+      expect(fx.coins).not.toHaveBeenCalled();
+      expect(fx.floatText).not.toHaveBeenCalled();
+    });
+
+    it("does not open the lesson card in the background", () => {
+      const state = makeState((s) => (s.introSeen = []));
+      const { props, rerender } = setup({ state });
+      expect(screen.getByRole("dialog")).toBeInTheDocument();
+      rerender(<TrainingPanel {...props} background />);
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
 
     it("stays quiet while paused", () => {

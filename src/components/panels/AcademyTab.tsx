@@ -3,10 +3,13 @@
 import type { CSSProperties } from "react";
 import {
   academyRows,
+  coachPlan,
+  formatDuration,
   formatMultiplier,
   formatNumber,
   formatRate,
   hasManager,
+  lessonDef,
   masteryThreshold,
   MILESTONE_FACTOR,
   totalProduction,
@@ -23,6 +26,7 @@ import { BuyButton } from "@/components/ui/BuyButton";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { Switch } from "@/components/ui/Switch";
 import { lessonPiece } from "@/components/ui/lessonPiece";
+import { TUTORIAL_ANCHOR } from "@/components/intro/anchors";
 
 export interface AcademyTabProps {
   state: GameState;
@@ -110,6 +114,7 @@ function LockedCard({ row, act }: { row: AcademyRow; act: (action: GameAction) =
         <BuyButton
           size="sm"
           label="Unlock"
+          data-tutorial={row.id === "rook" ? TUTORIAL_ANCHOR.unlockRook : undefined}
           cost={status.unlockCost}
           affordable={status.affordable}
           onBuy={() => act({ type: "unlockLesson", lessonId: row.id })}
@@ -180,6 +185,7 @@ function LessonCard({
             <BuyButton
               size="sm"
               label="Hire 1"
+              data-tutorial={row.id === "pawn" ? TUTORIAL_ANCHOR.hirePawn : undefined}
               cost={hire.one.cost}
               affordable={hire.one.affordable}
               onBuy={() => act({ type: "hire", lessonId: row.id, amount: 1 })}
@@ -264,12 +270,39 @@ function Summary({ state }: { state: GameState }) {
   );
 }
 
+/**
+ * What the coaches, buying as one Head Coach (SPEC §12.2), do next: save for the student with the
+ * best payback, or hire it. Shown once a coach is owned and switched on.
+ */
+function HeadCoachLine({ state }: { state: GameState }) {
+  const working = Object.values(state.lessons).some((l) => l.coach && l.coachEnabled);
+  const plan = working ? coachPlan(state) : null;
+  if (!plan) return null;
+  const name = lessonDef(plan.lessonId).name;
+  let text: string;
+  if (plan.missing > 0) {
+    const eta = plan.etaSeconds !== null ? ` · ${formatDuration(Math.ceil(plan.etaSeconds) * 1000)}` : "";
+    text = `saving for ${name} student (${formatNumber(plan.cost - plan.missing)} of ${formatNumber(plan.cost)}${eta})`;
+  } else {
+    text = `hiring ${name} students`;
+  }
+  return (
+    <p className="ig-inset mb-3 flex items-center gap-2 px-2 py-1 text-[15px] leading-snug text-text" data-testid="head-coach">
+      <Character character="coach" mood={plan.missing > 0 ? "idle" : "happy"} scale={1} className="shrink-0" />
+      <span className="min-w-0">
+        <span className="font-bold text-brass">Head Coach:</span> {text}
+      </span>
+    </p>
+  );
+}
+
 /** One card per lesson: mastery, the desk with its students, hiring, coach, or the unlock. */
 export function AcademyTab({ state, act, activeLesson, onSelectLesson }: AcademyTabProps) {
   const rows = academyRows(state);
   return (
     <div>
       <Summary state={state} />
+      <HeadCoachLine state={state} />
       <ul className="flex flex-col gap-3 pb-1">
         {rows.map((row) =>
           row.status.unlocked ? (

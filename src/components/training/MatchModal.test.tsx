@@ -29,6 +29,7 @@ vi.mock("@/components/fx", async (importOriginal) => ({
 vi.mock("@/lib/sfx", () => ({ playSfx: vi.fn() }));
 
 const pete = rivalById("pete")!;
+const queenie = rivalById("queenie")!;
 const champion = rivalById("champion")!;
 
 function setup(opts: { rivalId?: RivalId; patch?: (s: GameState) => void } = {}) {
@@ -113,6 +114,8 @@ describe("MatchModal", () => {
     expect(dispatch.mock.calls.some((c) => c[0].type === "solve" || c[0].type === "mistake")).toBe(false);
     expect(screen.getByRole("dialog", { name: "Match won" })).toBeInTheDocument();
     expect(screen.getByText("All production is doubled.")).toBeInTheDocument();
+    // The exam title counts 5 × the rival's index checkmates (SPEC §12.6).
+    expect(screen.getByTestId("exam-checkmates")).toHaveTextContent("+5 checkmates");
 
     wait(60_000);
     expect(results()).toHaveLength(1);
@@ -172,34 +175,42 @@ describe("MatchModal", () => {
     });
 
     it("shows one heart per allowed mistake and breaks one with every mistake", () => {
-      const { current } = setup({ rivalId: "champion" });
-      expect(champion.allowedMistakes).toBe(2);
+      const { current } = setup({ rivalId: "queenie" });
+      expect(queenie.kind).toBe("exam");
+      expect(queenie.allowedMistakes).toBe(1);
       start();
-      expect(hearts()).toHaveAccessibleName("2 mistakes left");
-      expect(hearts()).toHaveAttribute("data-left", "2");
+      expect(hearts()).toHaveAccessibleName("1 mistake left");
+      expect(hearts()).toHaveAttribute("data-left", "1");
       expect(screen.queryAllByTestId("duel-heart-broken")).toHaveLength(0);
 
       answerWrong(current());
-      expect(hearts()).toHaveAccessibleName("1 mistake left");
+      expect(hearts()).toHaveAccessibleName("0 mistakes left");
       expect(screen.getAllByTestId("duel-heart-broken")).toHaveLength(1);
       // The heart breaks with its own sound, after the "wrong" buzz.
       expect(sounds()).toEqual(["click", "wrong"]);
       wait(160);
       expect(sounds()).toEqual(["click", "wrong", "heartBreak"]);
       expect(fx.burst).toHaveBeenCalledWith(expect.anything(), "puffRed");
+      // The last heart is gone: the rival warns, the match goes on.
+      expect(DUEL_LINES.lastHeart).toContain(speech());
+      expect(screen.getByRole("button", { name: "Next" })).toBeInTheDocument();
 
       fireEvent.click(screen.getByRole("button", { name: "Next" }));
       // A right answer costs no heart.
       answerCorrectly(current());
-      expect(hearts()).toHaveAttribute("data-left", "1");
-      wait(NEXT_QUESTION_MS);
+      expect(hearts()).toHaveAttribute("data-left", "0");
+      expect(screen.getAllByTestId("duel-heart-broken")).toHaveLength(1);
+    });
 
-      answerWrong(current());
-      expect(hearts()).toHaveAccessibleName("0 mistakes left");
-      expect(screen.getAllByTestId("duel-heart-broken")).toHaveLength(2);
-      // The last heart is gone: the rival warns, the match goes on.
-      expect(DUEL_LINES.lastHeart).toContain(speech());
-      expect(screen.getByRole("button", { name: "Next" })).toBeInTheDocument();
+    it("does not run an exam for a game rival: it says so and closes", () => {
+      const { onClose, results } = setup({ rivalId: "champion" });
+      expect(champion.kind).toBe("game");
+      expect(screen.queryByRole("button", { name: "Start match" })).toBeNull();
+      expect(screen.queryByTestId("duel-hearts")).toBeNull();
+      expect(screen.getByText(/full game/)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Back to training" }));
+      expect(onClose).toHaveBeenCalled();
+      expect(results()).toHaveLength(0);
     });
 
     it("the hearts on the result screen show what is left", () => {

@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { coachPlan, formatDuration, formatNumber, lessonDef, titleName, type GameState } from "@/lib/game";
 import { makeState } from "@/components/testing";
 import { AcademyTab, MAX_DRAWN_STUDENTS, workTier } from "./AcademyTab";
 
@@ -47,7 +48,7 @@ describe("AcademyTab", () => {
     fireEvent.click(screen.getByRole("button", { name: "Unlock · 60" }));
     expect(act).toHaveBeenCalledWith({ type: "unlockLesson", lessonId: "rook" });
     const bishop = screen.getByRole("listitem", { name: "The Bishop (locked)" });
-    expect(within(bishop).getByText("Requires Club Rookie")).toBeInTheDocument();
+    expect(within(bishop).getByText(`Requires ${titleName(lessonDef("bishop").requiresTitle)}`)).toBeInTheDocument();
   });
 
   it("offers a coach from title 2 and then a switch", () => {
@@ -97,5 +98,60 @@ describe("AcademyTab", () => {
     expect(workTier({ production: 1, milestoneMultiplier: 2 })).toBe(2);
     expect(workTier({ production: 1, milestoneMultiplier: 8 })).toBe(3);
     expect(workTier({ production: 1, milestoneMultiplier: 64 })).toBe(4);
+  });
+
+  describe("Head Coach line", () => {
+    const withCoach = (edit: (s: GameState) => void = () => {}) =>
+      makeState((s) => {
+        s.lessons.pawn.mastery = 5;
+        s.lessons.pawn.students = 10;
+        s.lessons.pawn.coach = true;
+        s.lessons.pawn.coachEnabled = true;
+        s.insight = 0;
+        edit(s);
+      });
+    const line = () => screen.queryByTestId("head-coach");
+
+    it("is absent without a working coach", () => {
+      const { unmount } = render(<AcademyTab state={makeState()} act={vi.fn()} activeLesson="pawn" onSelectLesson={vi.fn()} />);
+      expect(line()).toBeNull();
+      unmount();
+      const paused = withCoach((s) => (s.lessons.pawn.coachEnabled = false));
+      render(<AcademyTab state={paused} act={vi.fn()} activeLesson="pawn" onSelectLesson={vi.fn()} />);
+      expect(line()).toBeNull();
+    });
+
+    it("says what the coaches save for, with the time while something produces", () => {
+      const state = withCoach((s) => (s.insight = 5));
+      const plan = coachPlan(state)!;
+      expect(plan.missing).toBeGreaterThan(0);
+      render(<AcademyTab state={state} act={vi.fn()} activeLesson="pawn" onSelectLesson={vi.fn()} />);
+      expect(line()).toHaveTextContent(
+        `Head Coach: saving for The Pawn student (${formatNumber(5)} of ${formatNumber(plan.cost)} · ${formatDuration(Math.ceil(plan.etaSeconds!) * 1000)})`,
+      );
+    });
+
+    it("leaves the time out while nothing produces, and says hiring when affordable", () => {
+      const idle = withCoach((s) => (s.lessons.pawn.students = 0));
+      const { unmount } = render(<AcademyTab state={idle} act={vi.fn()} activeLesson="pawn" onSelectLesson={vi.fn()} />);
+      expect(coachPlan(idle)!.etaSeconds).toBeNull();
+      expect(line()).toHaveTextContent(/^Head Coach: saving for The Pawn student \([\d,.]+ of [\d,.]+\)$/);
+      unmount();
+      render(
+        <AcademyTab state={withCoach((s) => (s.insight = 1e6))} act={vi.fn()} activeLesson="pawn" onSelectLesson={vi.fn()} />,
+      );
+      expect(line()).toHaveTextContent("Head Coach: hiring The Pawn students");
+    });
+  });
+
+  it("marks the tutorial anchors: the Pawn's hire button and The Rook's unlock", () => {
+    const state = makeState((s) => {
+      s.lessons.pawn.mastery = 5;
+      s.insight = 1000;
+    });
+    const { container } = render(<AcademyTab state={state} act={vi.fn()} activeLesson="pawn" onSelectLesson={vi.fn()} />);
+    expect(container.querySelector('[data-tutorial="hire-pawn"]')).toHaveAccessibleName("Hire 1 · 15");
+    expect(container.querySelector('[data-tutorial="unlock-rook"]')).toHaveAccessibleName(/^Unlock/);
+    expect(container.querySelectorAll("[data-tutorial]")).toHaveLength(2);
   });
 });
