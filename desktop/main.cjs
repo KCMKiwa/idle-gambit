@@ -16,6 +16,7 @@ const { CHANNELS, bridgePlatform, parseAchievementIds } = require("./lib/ipc.cjs
 const { createSaveStore, isSaveText } = require("./lib/save-store.cjs");
 const { lookupStaticFile, mimeTypeFor } = require("./lib/static-files.cjs");
 const { MIN_SIZE, readWindowState, writeWindowState } = require("./lib/window-state.cjs");
+const { zoomForContentSize } = require("./lib/window-zoom.cjs");
 
 const APP_NAME = "Idle Gambit";
 const BACKGROUND = "#1a1423";
@@ -216,6 +217,9 @@ function createWindow() {
       allowRunningInsecureContent: false,
       webviewTag: false,
       spellcheck: false,
+      // A first guess for the virtual resolution (the saved size is the outer size); applyZoom
+      // below sets the exact factor as soon as the page loads.
+      zoomFactor: zoomForContentSize(saved.width, saved.height),
     },
   };
   if (saved.x !== undefined && saved.y !== undefined) {
@@ -229,8 +233,34 @@ function createWindow() {
   mainWindow = win;
   trustedContents.add(win.webContents.id);
 
+  // Virtual resolution (SPEC §11): the window content behaves like a 1280×720 stage that grows
+  // with the window (zoom = min(width / 1280, height / 720), at least 1, lib/window-zoom.cjs), so
+  // text and sprites grow on a big display instead of staying small. The browser build is unzoomed.
+  const applyZoom = () => {
+    if (win.isDestroyed()) return;
+    const [width, height] = win.getContentSize();
+    const zoom = zoomForContentSize(width, height);
+    const contents = win.webContents;
+    if (Math.abs(contents.getZoomFactor() - zoom) > 1e-6) contents.setZoomFactor(zoom);
+  };
+  // Fullscreen and display changes can report the new content size a moment after their event.
+  let zoomTimer = null;
+  const applyZoomSoon = () => {
+    applyZoom();
+    clearTimeout(zoomTimer);
+    zoomTimer = setTimeout(applyZoom, 150);
+  };
+  win.webContents.on("did-finish-load", applyZoom);
+  win.webContents.on("dom-ready", applyZoom);
+  for (const name of ["resize", "maximize", "unmaximize", "move", "moved"]) win.on(name, applyZoom);
+  win.on("enter-full-screen", applyZoomSoon);
+  win.on("leave-full-screen", applyZoomSoon);
+  // Moving to a display with another scale factor (or changing it) can change the content size.
+  screen.on("display-metrics-changed", applyZoomSoon);
+
   win.once("ready-to-show", () => {
     if (saved.maximized && !saved.fullscreen) win.maximize();
+    applyZoom();
     win.show();
   });
 
@@ -270,6 +300,8 @@ function createWindow() {
   win.on("close", saveState);
   win.on("closed", () => {
     clearTimeout(stateTimer);
+    clearTimeout(zoomTimer);
+    screen.removeListener("display-metrics-changed", applyZoomSoon);
     if (mainWindow === win) mainWindow = null;
   });
 

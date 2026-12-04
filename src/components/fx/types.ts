@@ -52,6 +52,11 @@ export interface FxApi {
   floatText(at: FxPoint, text: string, tone?: FxTone): void;
   /** A tag that slams in at a point ("CHECK!", "Brilliant !!"). */
   stamp(at: FxPoint, text: string, tone?: FxTone): void;
+  /**
+   * Every stamp on screen fades out at once (in `FX_STAMP_OUT_MS`). Called when the next exercise
+   * or question appears, so the stamps of the finished one never hang over the new position.
+   */
+  clearStamps(): void;
   /** A full-width ribbon across the window for ceremonies. One at a time: a new one replaces the old. */
   banner(text: string, tone?: FxTone): void;
   /** Shakes the stage. `strength` 1 (a nudge) to 3 (a slam); default 1. */

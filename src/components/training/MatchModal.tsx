@@ -209,6 +209,8 @@ export function MatchModal({ state, rivalId, dispatch, onClose, seed, onExercise
   }
 
   function advance(m: Match) {
+    // The stamps of the answered question go before the next question or the result screen.
+    fx.clearStamps();
     const mistakes = mistakesOf(m.questions);
     const last = m.index >= m.questions.length - 1;
     if (mistakes > allowed || last) {

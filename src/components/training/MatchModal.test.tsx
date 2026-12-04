@@ -16,6 +16,7 @@ const fx = vi.hoisted(() => ({
   coins: vi.fn(),
   floatText: vi.fn(),
   stamp: vi.fn(),
+  clearStamps: vi.fn(),
   banner: vi.fn(),
   shake: vi.fn(),
   flash: vi.fn(),
@@ -100,7 +101,10 @@ describe("MatchModal", () => {
       answerCorrectly(current());
       expect(screen.getByTestId("ring-good")).toBeInTheDocument();
       expect(screen.queryByText("The board shows a correct move.")).not.toBeInTheDocument();
+      expect(fx.clearStamps).toHaveBeenCalledTimes(i);
       wait(NEXT_QUESTION_MS);
+      // The answered question's stamps go before the next question (or the result screen).
+      expect(fx.clearStamps).toHaveBeenCalledTimes(i + 1);
     }
 
     expect(results()).toHaveLength(1);

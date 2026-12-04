@@ -6,6 +6,7 @@ import {
   FX_FLOAT_MS,
   FX_PULSE_MS,
   FX_STAMP_MS,
+  FX_STAMP_OUT_MS,
   FX_STILL_MS,
   FxProvider,
   NOOP_FX,
@@ -131,6 +132,32 @@ describe("FxProvider", () => {
     expect(node).toHaveStyle({ left: "90px", top: "50px" });
     act(() => vi.advanceTimersByTime(FX_STAMP_MS));
     expect(screen.queryByText("CHECK!")).toBeNull();
+  });
+
+  it("clearStamps fades every stamp out quickly; other text effects and later stamps stay", () => {
+    const { fx } = setup();
+    act(() => {
+      fx.stamp(AT, "CHECKMATE!", "brass");
+      fx.stamp(AT, "BRILLIANT !!", "brass");
+      fx.floatText(AT, "+120", "brass");
+    });
+    act(() => vi.advanceTimersByTime(600));
+    act(() => fx.clearStamps());
+    expect(screen.getByText("CHECKMATE!")).toHaveClass("ig-fx-out");
+    expect(screen.getByText("BRILLIANT !!")).toHaveAttribute("data-leaving", "true");
+    expect(screen.getByText("+120")).not.toHaveClass("ig-fx-out");
+    // A stamp of the next exercise right after the clear is not caught by it.
+    act(() => fx.stamp(AT, "GREAT !", "good"));
+    act(() => vi.advanceTimersByTime(FX_STAMP_OUT_MS));
+    expect(screen.queryByText("CHECKMATE!")).toBeNull();
+    expect(screen.queryByText("BRILLIANT !!")).toBeNull();
+    expect(screen.getByText("+120")).toBeInTheDocument();
+    expect(screen.getByText("GREAT !")).not.toHaveClass("ig-fx-out");
+    // With nothing on screen it is a no-op.
+    act(() => vi.advanceTimersByTime(FX_STAMP_MS));
+    act(() => fx.clearStamps());
+    act(() => vi.advanceTimersByTime(FX_STAMP_OUT_MS));
+    expect(screen.queryAllByTestId("fx-layer")[0].childElementCount).toBe(0);
   });
 
   it("shows one banner at a time and removes it later", () => {

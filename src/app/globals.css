@@ -505,6 +505,21 @@ button {
   transform: translate(-50%, -50%) rotate(-7deg);
   animation: ig-fx-stamp 1200ms ease-out forwards;
 }
+/* clearStamps(): the stamps of a finished exercise fade out fast when the next one appears
+   (FX_STAMP_OUT_MS in FxProvider). */
+@keyframes ig-fx-stamp-out {
+  from {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(-7deg) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(-7deg) scale(0.85);
+  }
+}
+.ig-fx-stamp.ig-fx-out {
+  animation: ig-fx-stamp-out 160ms ease-in forwards;
+}
 
 @keyframes ig-fx-banner {
   0% {

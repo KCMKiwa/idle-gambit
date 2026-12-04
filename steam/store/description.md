@@ -11,7 +11,7 @@ you (not for the store) are in *italics*.
 *One or two sentences, shown next to the capsule. Check the character limit in the editor
 (verify in Steamworks).*
 
-Learn chess one rule at a time, then hire students to play what you have mastered. A calm
+Learn chess one rule at a time, then hire students to play what you have mastered. A pixel-art
 incremental game that takes you from your first pawn move to World Champion.
 
 ---
@@ -36,9 +36,20 @@ the game is closed they keep working at a reduced rate. Coaches hire more studen
 Academy Manager buys upgrades, and the Analysis Engine solves exercises on the board by itself. You
 decide when to play and when to let the academy run.
 
-**The goal.** Your Elo rises with your Insight. Challenge eight rivals in timed matches, from Pete
-the Pawn-Pusher to the World Champion, and earn a title each time: Club Rookie, Club Player,
-Tournament Player, Expert, Candidate Master, Master, Grandmaster and, at the end, World Champion.
+**How it feels.** Everything is pixel art on a dark arcade stage, and the board answers every
+move: pieces slide and the knight hops, captured pieces burst into pixels, a checked king's square
+flashes, a mated king topples over, and stamps such as CHECK! and CHECKMATE! slam onto the board
+while coins fly to your Insight counter. Answer fast for a speed grade: within 2 seconds is
+Brilliant !! (double reward), within 5 seconds Great ! (one and a half). Your students sit at
+their desks and hop each time they earn. Every few minutes a Golden Knight hops across the screen:
+catch it for Blitz (all production ×7 for 30 seconds) or a lump of Insight. Titles, achievements
+and Promotion each get their own short celebration, and an optional CRT filter adds scanlines.
+
+**The goal.** Your Elo rises with your Insight. Challenge eight rivals to timed duels, from Pete
+the Pawn-Pusher to the World Champion: each rival is a chess piece with a face who comments on
+your moves in a speech bubble, your mistakes are hearts and the timer is a burning fuse. Each
+win earns a title: Club Rookie, Club Player, Tournament Player, Expert, Candidate Master, Master,
+Grandmaster and, at the end, World Champion.
 When the climb slows down, Promote: start a new run with Crowns that buy permanent advantages,
 while your mastery stays with you.
 
@@ -50,13 +61,20 @@ while your mastery stays with you.
   an explanation when you get it wrong
 - A real chess rules engine: castling, en passant, promotion, check and checkmate are all exact
 - Students, coaches and upgrades that automate what you have mastered
-- 8 rivals and 8 titles on the way to World Champion, with timed matches (relaxed timers available)
+- 8 rivals and 8 titles on the way to World Champion, in timed duels (relaxed timers available)
+- Pixel art and an animated board: move animations, captures that burst into pixels,
+  CHECK! and CHECKMATE! stamps, flying coins, synthesized sound effects
+- Speed grades: Brilliant !! and Great ! pay extra for fast answers
+- The Golden Knight: catch it for Blitz or a lump of Insight
+- Celebrations for titles, achievements, Promotion and the World Champion
+- Optional CRT filter and a reduced-motion setting
 - Promotion: a prestige layer with Crowns and 7 permanent Crown upgrades
 - Offline progress: your academy keeps earning while you are away
 - 21 Steam achievements
 - Steam Cloud saves *(only if you configure Auto-Cloud as in `steam/cloud.md`; remove otherwise)*
 - Mouse and keyboard; shortcuts for hints, notes, sound and the side panels
-- Fullscreen or windowed, remembers its window size; save export and import
+- Fullscreen or windowed at any size: the 1280×720 layout scales up with the window (×1.5 at
+  1920×1080, ×2 at 2560×1440) and remembers its size; save export and import
 - No account, no ads, no internet connection needed to play
 
 *Do not claim controller support: it is not implemented (see `steam/README.md`, Steam Deck).*
@@ -70,7 +88,7 @@ in the tag picker (verify in Steamworks).*
 
 - Genres: Casual, Simulation, Strategy, Indie
 - Tags: Incremental, Idler, Clicker, Chess, Educational, Casual, Strategy, Singleplayer,
-  Relaxing, 2D, Minimalist
+  Relaxing, 2D, Pixel Graphics
 
 ---
 

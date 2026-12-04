@@ -1,11 +1,11 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { BLITZ_MS, createInitialState, type Toast } from "@/lib/game";
+import { BLITZ_MS, createInitialState, goldenRewards, type Toast } from "@/lib/game";
 import { playSfx } from "@/lib/sfx";
 import { BlitzChip } from "./BlitzChip";
 import { CeremonyLayer } from "./CeremonyLayer";
 import { CEREMONY_MS, ceremoniesFromToasts, enqueue, type CeremonyItem } from "./ceremonies";
-import { GOLDEN_HOPS, GOLDEN_MIN_GAP_MS, GOLDEN_STEP_MS, GoldenKnight, knightRoute } from "./GoldenKnight";
+import { GOLDEN_HOPS, GOLDEN_MIN_GAP_MS, GOLDEN_STEP_MS, GoldenKnight, chooseReward, knightRoute } from "./GoldenKnight";
 
 vi.mock("@/lib/sfx", () => ({ playSfx: vi.fn() }));
 
@@ -118,6 +118,35 @@ describe("GoldenKnight", () => {
     expect(dispatch.mock.calls[0][0].reward).toBe(reward);
   });
 
+  it("a fresh game producing 0/s always gets the lump: Blitz would be worth nothing", () => {
+    const fresh = createInitialState(0);
+    const rewards = goldenRewards(fresh);
+    for (const value of [0, 0.1, 0.49, 0.9]) {
+      const dispatch = vi.fn();
+      const { unmount } = render(<GoldenKnight {...base} rewards={rewards} active dispatch={dispatch} rng={() => value} />);
+      advance(1000);
+      fireEvent.click(screen.getByRole("button", KNIGHT));
+      expect(dispatch.mock.calls[0][0].reward).toBe("lump");
+      unmount();
+    }
+    // An injected pick outside the worthwhile rewards falls back to them as well.
+    const dispatch = vi.fn();
+    render(<GoldenKnight {...base} rewards={["lump"]} active dispatch={dispatch} pickReward={() => "blitz"} />);
+    advance(1000);
+    fireEvent.click(screen.getByRole("button", KNIGHT));
+    expect(dispatch.mock.calls[0][0].reward).toBe("lump");
+  });
+
+  it("chooseReward picks with equal odds from the rewards it is given", () => {
+    expect(chooseReward(["blitz", "lump"], () => 0)).toBe("blitz");
+    expect(chooseReward(["blitz", "lump"], () => 0.4999)).toBe("blitz");
+    expect(chooseReward(["blitz", "lump"], () => 0.5)).toBe("lump");
+    expect(chooseReward(["blitz", "lump"], () => 1)).toBe("lump");
+    expect(chooseReward(["lump"], () => 0)).toBe("lump");
+    expect(chooseReward([], () => 0)).toBe("lump");
+    expect(chooseReward(["blitz", "lump"], () => 0, (r) => r[1])).toBe("lump");
+  });
+
   it("hops along its route; with reduced motion it stands still and blinks", () => {
     const { unmount } = render(<GoldenKnight {...base} active dispatch={vi.fn()} />);
     advance(1000);
@@ -198,7 +227,19 @@ describe("ceremoniesFromToasts / enqueue", () => {
 });
 
 describe("CeremonyLayer", () => {
-  function Harness({ toasts, enabled = true, reduced = false }: { toasts: Toast[]; enabled?: boolean; reduced?: boolean }) {
+  function Harness({
+    toasts,
+    enabled = true,
+    reduced = false,
+    hold = false,
+    whenIdle = null,
+  }: {
+    toasts: Toast[];
+    enabled?: boolean;
+    reduced?: boolean;
+    hold?: boolean;
+    whenIdle?: React.ReactNode;
+  }) {
     const next = toasts.length ? Math.max(...toasts.map((t) => t.id)) + 1 : 1;
     return (
       <CeremonyLayer
@@ -206,9 +247,65 @@ describe("CeremonyLayer", () => {
         nextToastId={next}
         settings={{ ...settings, reducedMotion: reduced }}
         enabled={enabled}
+        hold={hold}
+        whenIdle={whenIdle}
       />
     );
   }
+
+  it("holds the queue: nothing plays while held, the ceremony plays when the hold ends", () => {
+    toastId = 1;
+    const { rerender } = render(<Harness toasts={[]} hold />);
+    const won = [toast("title", "pete")];
+    rerender(<Harness toasts={won} hold />);
+    expect(screen.queryByTestId("ceremony")).toBeNull();
+    expect(playSfx).not.toHaveBeenCalled();
+    // Time passes on the result screen: the held ceremony neither plays nor runs out.
+    advance(CEREMONY_MS.title * 3);
+    expect(screen.queryByTestId("ceremony")).toBeNull();
+    rerender(<Harness toasts={won} hold={false} />);
+    expect(screen.getByTestId("ceremony")).toHaveTextContent("Club Rookie");
+    expect(playSfx).toHaveBeenCalledWith("ceremony", expect.anything());
+    advance(CEREMONY_MS.title);
+    expect(screen.queryByTestId("ceremony")).toBeNull();
+  });
+
+  it("World Champion: result screen, then the champion ceremony, then what waits for idle", () => {
+    toastId = 1;
+    const victory = <div data-testid="victory">You are the World Champion!</div>;
+    const { rerender } = render(<Harness toasts={[]} hold />);
+    // The last match is won: the title, the victory and an achievement arrive while the match
+    // modal still shows its result screen (held). The victory modal waits as well.
+    const batch = [toast("title", "champion"), toast("victory", "champion"), toast("achievement", "perfect-match")];
+    rerender(<Harness toasts={batch} hold whenIdle={victory} />);
+    expect(screen.queryByTestId("ceremony")).toBeNull();
+    expect(screen.queryByTestId("victory")).toBeNull();
+    // The player leaves the result screen: the champion ceremony, alone.
+    rerender(<Harness toasts={batch} whenIdle={victory} />);
+    expect(screen.getByTestId("ceremony")).toHaveTextContent("World Champion");
+    expect(screen.queryByTestId("victory")).toBeNull();
+    advance(CEREMONY_MS.champion);
+    // Then the medal of the other achievement, still before the victory modal.
+    expect(screen.getByTestId("ceremony")).toHaveTextContent("Flawless");
+    expect(screen.queryByTestId("victory")).toBeNull();
+    advance(CEREMONY_MS.achievement);
+    expect(screen.queryByTestId("ceremony")).toBeNull();
+    expect(screen.getByTestId("victory")).toBeInTheDocument();
+  });
+
+  it("shows what waits for idle at once when nothing is queued, held or not", () => {
+    toastId = 1;
+    const idle = <div data-testid="idle" />;
+    const { rerender } = render(<Harness toasts={[]} hold whenIdle={idle} />);
+    expect(screen.getByTestId("idle")).toBeInTheDocument();
+    rerender(<Harness toasts={[]} whenIdle={idle} />);
+    expect(screen.getByTestId("idle")).toBeInTheDocument();
+    // A click skips the ceremony: idle content follows right away.
+    rerender(<Harness toasts={[toast("title", "pete")]} whenIdle={idle} />);
+    expect(screen.queryByTestId("idle")).toBeNull();
+    fireEvent.click(screen.getByTestId("ceremony"));
+    expect(screen.getByTestId("idle")).toBeInTheDocument();
+  });
 
   it("ignores toasts present at mount and plays new ones one after the other", () => {
     toastId = 1;

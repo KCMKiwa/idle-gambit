@@ -35,6 +35,7 @@ function makeFx() {
     coins: vi.fn(),
     floatText: vi.fn(),
     stamp: vi.fn(),
+    clearStamps: vi.fn(),
     banner: vi.fn(),
     shake: vi.fn(),
     flash: vi.fn(),

@@ -4,7 +4,7 @@
 // the World Champion and plays one short celebration at a time. New toasts are detected while
 // rendering (the documented "adjust state when a prop changes" pattern), never in an effect;
 // sounds, particles and the end-of-ceremony timer run in an effect keyed by the ceremony.
-import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Settings, Toast } from "@/lib/game";
 import { playSfx, type SfxName } from "@/lib/sfx";
 import { prefersReducedMotion, useFx, type FxApi } from "@/components/fx";
@@ -21,6 +21,16 @@ export interface CeremonyLayerProps {
   settings: Settings;
   /** False on the title screen: nothing plays and the queue is dropped. */
   enabled: boolean;
+  /**
+   * True while something else celebrates (the result screen of a rival match): new ceremonies are
+   * queued but nothing plays until it turns false again.
+   */
+  hold?: boolean;
+  /**
+   * Shown only while no ceremony plays or waits (held ones included), e.g. the victory modal, so
+   * it follows the World Champion ceremony instead of opening under it.
+   */
+  whenIdle?: ReactNode;
 }
 
 interface Seen {
@@ -87,7 +97,14 @@ function celebrate(item: CeremonyItem, fx: FxApi, settings: Settings): () => voi
  * or any key skips it. The big ones dim the window and take the pointer (and the skipping key) for
  * that time; the achievement medal leaves the game usable. Reduced motion: the same cards, still.
  */
-export const CeremonyLayer = memo(function CeremonyLayer({ toasts, nextToastId, settings, enabled }: CeremonyLayerProps) {
+export const CeremonyLayer = memo(function CeremonyLayer({
+  toasts,
+  nextToastId,
+  settings,
+  enabled,
+  hold = false,
+  whenIdle = null,
+}: CeremonyLayerProps) {
   const fx = useFx();
   const [seen, setSeen] = useState<Seen>({ next: nextToastId, batch: 0 });
   const [queue, setQueue] = useState<CeremonyItem[]>([]);
@@ -103,7 +120,8 @@ export const CeremonyLayer = memo(function CeremonyLayer({ toasts, nextToastId, 
   }
   if (!enabled && queue.length > 0) setQueue([]);
 
-  const current = enabled ? (queue[0] ?? null) : null;
+  const current = enabled && !hold ? (queue[0] ?? null) : null;
+  const idle = !enabled || queue.length === 0 ? whenIdle : null;
   const currentKey = current?.key ?? null;
 
   /** Ends the ceremony on screen (no-op if another one already took its place). */
@@ -149,7 +167,7 @@ export const CeremonyLayer = memo(function CeremonyLayer({ toasts, nextToastId, 
     };
   }, [currentKey, finish]);
 
-  if (!current) return null;
+  if (!current) return idle;
   const still = settings.reducedMotion || prefersReducedMotion();
   const skip = () => finish(current.key);
 

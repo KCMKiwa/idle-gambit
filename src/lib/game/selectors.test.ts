@@ -17,6 +17,7 @@ import {
   blitzMultiplier,
   blitzRemainingMs,
   goldenLumpAmount,
+  goldenRewards,
   comboCap,
   comboInfo,
   comboMultiplier,
@@ -121,6 +122,22 @@ describe("Blitz and the Golden Knight lump", () => {
     expect(academyRows(boosted)[0].production).toBeCloseTo(pawnPlain * BLITZ_MULTIPLIER);
     const ended = { ...boosted, lastSeen: NOW + 5000 };
     expect(totalProduction(ended)).toBeCloseTo(plain);
+  });
+
+  it("offers Blitz only while students produce; with 0/s the lump is the only reward", () => {
+    expect(baseProduction(make())).toBe(0);
+    expect(goldenRewards(make())).toEqual(["lump"]);
+    // Owning a lesson or upgrades without students still produces nothing.
+    const unstaffed = make((st) => {
+      st.lessons.rook.unlocked = true;
+      st.upgrades.sharperFocus = 3;
+    });
+    expect(goldenRewards(unstaffed)).toEqual(["lump"]);
+    const producing = make((st) => {
+      st.lessons.pawn.students = 1;
+    });
+    expect(baseProduction(producing)).toBeGreaterThan(0);
+    expect(goldenRewards(producing)).toEqual(["blitz", "lump"]);
   });
 
   it("the lump is 180 s of base production with a floor of 10 plain pawn rewards", () => {

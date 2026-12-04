@@ -23,6 +23,8 @@ import type { CoinsOptions, FxApi, FxTarget, FxTone, FxXY } from "./types";
 /** How long each text effect stays, in ms. The CSS animations in globals.css use the same lengths. */
 export const FX_FLOAT_MS = 900;
 export const FX_STAMP_MS = 1200;
+/** `clearStamps()`: how long the stamps on screen take to fade out. */
+export const FX_STAMP_OUT_MS = 160;
 export const FX_BANNER_MS = 2600;
 export const FX_FLASH_MS = 280;
 /** Reduced motion: text effects appear without movement for this long. */
@@ -46,6 +48,7 @@ export const NOOP_FX: FxApi = {
   coins: (_from, _to, count, options) => runCoinCallbacks(count, options),
   floatText: () => {},
   stamp: () => {},
+  clearStamps: () => {},
   banner: () => {},
   shake: () => {},
   flash: () => {},
@@ -94,6 +97,8 @@ interface TextItem {
   tone: FxTone;
   color: string;
   still: boolean;
+  /** Fading out after `clearStamps()`; removed `FX_STAMP_OUT_MS` later. */
+  leaving?: boolean;
 }
 
 const KIND_LIMIT: Record<TextKind, number> = { float: MAX_FLOATS, stamp: MAX_STAMPS, banner: 1, flash: 1 };
@@ -227,6 +232,15 @@ export function FxProvider({ children }: { children: ReactNode }) {
         const point = resolvePoint(at);
         if (point) addText("stamp", point, text, tone);
       },
+      clearStamps() {
+        setItems((list) =>
+          list.some((it) => it.kind === "stamp" && !it.leaving)
+            ? list.map((it) => (it.kind === "stamp" && !it.leaving ? { ...it, leaving: true } : it))
+            : list,
+        );
+        // Removes whatever is fading out by then (nothing, when there was no stamp).
+        later(() => setItems((list) => (list.some((it) => it.leaving) ? list.filter((it) => !it.leaving) : list)), FX_STAMP_OUT_MS);
+      },
       banner(text, tone = "brass") {
         addText("banner", { x: 0, y: 0 }, text, tone);
       },
@@ -287,7 +301,12 @@ function FxText({ item }: { item: TextItem }) {
       );
     case "stamp":
       return (
-        <div className={`ig-fx-stamp ${tone}${still}`} style={at} data-fx="stamp">
+        <div
+          className={`ig-fx-stamp ${tone}${still}${item.leaving ? " ig-fx-out" : ""}`}
+          style={at}
+          data-fx="stamp"
+          data-leaving={item.leaving ? "true" : undefined}
+        >
           {item.text}
         </div>
       );

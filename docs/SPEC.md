@@ -287,6 +287,10 @@ never block input.
   floating reward number; pitch of the coin sound rises with the combo.
 - **Speed grades** (chess annotation marks): a correct, un-hinted answer within 2 s is
   **Brilliant !!** (reward ×2), within 5 s **Great !** (×1.5), shown as a stamp on the board.
+- **Stamps** ("CHECK!", "BRILLIANT !!", ...) slam in on the rim of the board ("COMBO ×2" on the
+  combo flame) and stay at most 1.2 s; when the next exercise (training, about 0.9 s after a correct answer) or the next
+  question (match, 1.2 s) appears, the stamps still on screen fade out in 0.16 s, so they never
+  hang over the new position. A skipped reveal clears them at once.
 - **Combo**: a flame that grows with the streak, milestone pops at ×2, ×3, …, and a visible
   break when it is lost. **Wrong**: board shake, the piece shakes its head, red puff.
 - **Automation is visible**: every lesson card shows its students as little pawn characters at
@@ -297,7 +301,8 @@ never block input.
   production ×7 for 30 s, shown as a timer in the top bar) or a lump of Insight worth 3 minutes
   of production. Numbers (`constants.ts`): the first knight comes after 90 s of play, later ones
   3–6 min of play after the previous one left (play = in the game, no modal, window visible);
-  reward 50/50. Blitz multiplies student production (and so Deep Focus) while the game clock is
+  reward 50/50 among the rewards worth something (`goldenRewards`): Blitz only while students
+  produce, so with 0/s production (a new player's first knight) it is always the lump. Blitz multiplies student production (and so Deep Focus) while the game clock is
   before its end; catching a knight during Blitz restarts it at 30 s; offline catch-up gets Blitz
   only for the part of the 30 s that was still left (at offline efficiency); Promotion and reset
   end it. The lump is 180 s of un-boosted production, at least 10 plain manual pawn rewards
@@ -305,7 +310,10 @@ never block input.
   catches; there is no achievement for it.
 - **Ceremonies**: title won (banner unrolls, rival bows out, confetti), achievement (medal
   drops in), Promotion (a pawn marches up the ranks and is crowned, Crowns rain), World
-  Champion (full celebration). **Rival matches are duels**: the rival character with taunts in a
+  Champion (full celebration). One at a time, never on top of another celebration: while a match
+  is open (its own win screen celebrates) new ceremonies wait and play when the player leaves the
+  result screen; the victory modal waits until no ceremony plays or waits, so the last match goes:
+  result screen, World Champion ceremony, victory modal. **Rival matches are duels**: the rival character with taunts in a
   speech bubble, hearts for the mistakes you may still make, the timer as a burning fuse.
 - **Sound**: every one of these has a short synthesized sound; nothing loops.
 
@@ -328,7 +336,16 @@ and runs inside its own Electron window, with no browser UI.
   through a privileged custom protocol `app://game/` (path-traversal safe); in development it
   loads `http://localhost:3000` instead.
 - One window: 1280×720 default, minimum 1024×640, background `#0e1412`, no menu bar, title
-  "Idle Gambit". Size, position and fullscreen state are remembered. `F11` and `Alt+Enter`
+  "Idle Gambit". Size, position and fullscreen state are remembered.
+- **Virtual resolution**: the layout is designed and verified for a 1280×720 stage of CSS pixels.
+  The main process zooms the page (`webContents.setZoomFactor`) by
+  `min(contentWidth / 1280, contentHeight / 720)`, never below 1 and at most 4
+  (`desktop/lib/window-zoom.cjs`), so the stage grows with the window: 1920×1080 → ×1.5,
+  2560×1440 → ×2, 1280×800 (Steam Deck) and 1024×640 → ×1 (the layout reflows). Applied on load,
+  on resize, on entering and leaving fullscreen and when display metrics change (another scale
+  factor). The FX canvas follows `devicePixelRatio` (zoom × display scale), so particles stay
+  crisp and land where the DOM says; sprites are SVG with `crispEdges`. The browser build is not
+  zoomed. `F11` and `Alt+Enter`
   toggle fullscreen. Single-instance lock. `contextIsolation` on, `sandbox` on, no Node in the
   renderer, navigation and new windows blocked.
 - Preload exposes the bridge `window.idleGambit` (typed in `src/lib/desktop.ts`, the contract

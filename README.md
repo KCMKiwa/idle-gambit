@@ -5,8 +5,15 @@ A chess incremental game: learn how the pieces move, hire students to automate w
 You found a chess academy knowing nothing. You learn chess one concept at a time by solving
 bite-size exercises on a real board, from how a pawn moves to castling, en passant and knight
 forks. Whatever you have learned, you can teach: students drill that lesson for you and earn
-Insight while you are away. **Goal:** beat seven rivals in timed exam matches, earn the
+Insight while you are away. **Goal:** beat seven rivals in timed duels, earn the
 Grandmaster title, then defeat the World Champion (Elo 2800). The game continues after that.
+
+It looks and plays like a pixel arcade game: pixel-art pieces and characters on a dark stage, an
+animated board (sliding pieces, captures that burst into pixels, CHECK! and CHECKMATE! stamps,
+coins that fly to the Insight counter), speed grades for fast answers (Brilliant !! within 2 s pays
+×2, Great ! within 5 s ×1.5), rival duels with hearts and a burning fuse, a Golden Knight that
+hops across the screen every few minutes (Blitz: production ×7 for 30 s, or a lump of Insight),
+short ceremonies for titles, achievements and Promotion, and an optional CRT filter.
 
 Created with the [Software Factory](https://github.com/KCMKiwa/software-factory).
 
@@ -45,7 +52,10 @@ import a save string in Settings.
 ## Desktop build
 
 The Steam version is the same game in its own Electron window (`desktop/`, SPEC §11). The shell
-serves a static export of the game from `app://game/` and keeps saves as files on disk.
+serves a static export of the game from `app://game/` and keeps saves as files on disk. The window
+has a virtual resolution: the page is zoomed by `min(width / 1280, height / 720)`, at least 1 and
+at most 4, so the 1280×720 layout grows with the window (×1.5 at 1920×1080, ×2 at 2560×1440)
+instead of staying small; the browser version is not zoomed.
 
 | Command                      | What it does                                                                 |
 | ---------------------------- | ---------------------------------------------------------------------------- |
@@ -135,16 +145,19 @@ What is in this repo:
   placeholders for app and depot ids, the achievements table for Steamworks (generated, checked by a test),
   Steam Auto-Cloud settings for the save folder, store page text and system requirements.
 - A complete save system (autosave, offline progress, base64 export/import, hard reset).
-- Settings (volume, mute, relaxed timers, reduced motion) and a fullscreen toggle; full keyboard support for
-  the main actions.
+- Settings (volume, mute, relaxed timers, reduced motion, CRT filter) and a fullscreen toggle; full keyboard
+  support for the main actions.
 - No network access at runtime and no external assets: sounds are synthesised.
-- A layout designed for 1280×720, the Steam minimum resolution, that also works on phones.
+- A layout designed for 1280×720, the Steam minimum resolution, that also works on phones; in the desktop
+  window it is zoomed to fill bigger windows (virtual resolution, SPEC §11).
+- Seven 1920×1080 store screenshots in `steam/store/screenshots/`, generated from prepared saves.
 
 What the publisher still has to do (not doable from this repo, see `steam/README.md`):
 
 - Steamworks partner account, app id and depot ids (into `desktop/steam-config.cjs` and `steam/scripts/*.vdf`).
 - Enter the achievements (with icons), Auto-Cloud settings, launch options and the store page in Steamworks.
-- Capsule artwork, screenshots and a trailer; Windows code signing (optional).
+- Capsule artwork and a trailer (screenshots are in the repo; replace them if you like); Windows code signing
+  (optional).
 - Upload builds with `steamcmd`, test achievements, overlay, cloud saves and Steam Deck from the Steam client
   (not testable here), submit for review and release.
 - Controller support is not implemented (relevant for a Steam Deck rating).

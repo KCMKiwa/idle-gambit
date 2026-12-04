@@ -61,7 +61,7 @@ import {
   type MasteryProgress,
 } from "./math";
 import { formatNumber } from "./format";
-import type { GameAction, GameState, HireAmount, RivalId, SolveGrade, UpgradeId } from "./types";
+import type { GameAction, GameState, GoldenReward, HireAmount, RivalId, SolveGrade, UpgradeId } from "./types";
 
 const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
 
@@ -216,6 +216,18 @@ export function goldenLumpAmount(state: GameState): number {
   const floor =
     GOLDEN_LUMP_MIN_PAWN_SOLVES * LESSON_BY_ID.pawn.manualBase * focusMultiplier(state) * globalMultiplier(state);
   return clampAmount(Math.max(production, floor));
+}
+
+const GOLDEN_ALL: readonly GoldenReward[] = ["blitz", "lump"];
+const GOLDEN_LUMP_ONLY: readonly GoldenReward[] = ["lump"];
+
+/**
+ * The Golden Knight rewards worth something now, to pick from with equal odds. Blitz multiplies
+ * student production, so it is only offered while students produce: a new player with nothing
+ * producing (0/s) always gets the lump, which has a floor.
+ */
+export function goldenRewards(state: GameState): readonly GoldenReward[] {
+  return baseProduction(state) > 0 ? GOLDEN_ALL : GOLDEN_LUMP_ONLY;
 }
 
 export function totalStudents(state: GameState): number {

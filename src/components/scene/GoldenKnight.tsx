@@ -1,9 +1,10 @@
 "use client";
 
 // The Golden Knight (SPEC §9a): every few minutes of play a golden knight hops across the window
-// in L-shaped jumps. Clicking it dispatches `goldenKnight` with a 50/50 reward (Blitz or a lump of
-// Insight). When and where it appears is decided here, with an injectable RNG and timers; what
-// it pays lives in @/lib/game (`goldenKnight` action, `goldenLumpAmount`).
+// in L-shaped jumps. Clicking it dispatches `goldenKnight` with a reward picked with equal odds
+// from those worth something now (Blitz or a lump of Insight; only the lump while nothing
+// produces). When and where it appears is decided here, with an injectable RNG and timers; what
+// it pays lives in @/lib/game (`goldenKnight` action, `goldenRewards`, `goldenLumpAmount`).
 import { memo, useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import {
   BLITZ_MS,
@@ -43,6 +44,22 @@ export const GOLD_PIECE_PALETTE: Palette = {
 };
 const GOLD_SPARKS = ["#ffc94a", "#ffdb7a", "#fff4dc", "#ffffff"];
 const INSIGHT_TARGET = '[data-testid="insight-value"]';
+const BOTH_REWARDS: readonly GoldenReward[] = ["blitz", "lump"];
+
+/** One of `rewards` with equal odds (or the injected pick, when it is one of them). */
+export function chooseReward(
+  rewards: readonly GoldenReward[],
+  rng: () => number,
+  pickReward?: (rewards: readonly GoldenReward[]) => GoldenReward,
+): GoldenReward {
+  const options = rewards.length > 0 ? rewards : (["lump"] as const);
+  if (pickReward) {
+    const picked = pickReward(options);
+    return options.includes(picked) ? picked : options[0];
+  }
+  const i = Math.floor(Math.min(0.999999, Math.max(0, rng())) * options.length);
+  return options[i];
+}
 
 export interface XY {
   x: number;
@@ -93,6 +110,8 @@ export interface GoldenKnightProps {
   settings: Settings;
   /** What the lump pays now (`goldenLumpAmount(state)`), for the floating number. */
   lumpAmount: number;
+  /** The rewards worth something now (`goldenRewards(state)`); default both. */
+  rewards?: readonly GoldenReward[];
   dispatch: (action: GameAction) => void;
   /** Play time before the first knight. */
   firstDelayMs?: number;
@@ -101,7 +120,8 @@ export interface GoldenKnightProps {
   visibleMs?: number;
   /** Floats in [0, 1): gaps, routes and (without `pickReward`) the reward. */
   rng?: () => number;
-  pickReward?: () => GoldenReward;
+  /** Picks the reward from `rewards`; a pick outside them falls back to the first of them. */
+  pickReward?: (rewards: readonly GoldenReward[]) => GoldenReward;
   /** Clock for the dispatched action (Blitz starts at this time). */
   now?: () => number;
 }
@@ -123,6 +143,7 @@ export const GoldenKnight = memo(function GoldenKnight({
   active,
   settings,
   lumpAmount,
+  rewards = BOTH_REWARDS,
   dispatch,
   firstDelayMs = GOLDEN_FIRST_MS,
   minGapMs = GOLDEN_MIN_GAP_MS,
@@ -136,9 +157,9 @@ export const GoldenKnight = memo(function GoldenKnight({
   const [shown, setShown] = useState<Shown | null>(null);
 
   // Latest props for the timer and the click handler.
-  const live = useRef({ active, settings, lumpAmount, dispatch, minGapMs, maxGapMs, visibleMs, rng, pickReward, now, fx });
+  const live = useRef({ active, settings, lumpAmount, rewards, dispatch, minGapMs, maxGapMs, visibleMs, rng, pickReward, now, fx });
   useEffect(() => {
-    live.current = { active, settings, lumpAmount, dispatch, minGapMs, maxGapMs, visibleMs, rng, pickReward, now, fx };
+    live.current = { active, settings, lumpAmount, rewards, dispatch, minGapMs, maxGapMs, visibleMs, rng, pickReward, now, fx };
   });
   const shownRef = useRef<Shown | null>(null);
   const waitRef = useRef(firstDelayMs);
@@ -203,7 +224,7 @@ export const GoldenKnight = memo(function GoldenKnight({
       const p = live.current;
       const r = e.currentTarget.getBoundingClientRect();
       const at = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-      const reward: GoldenReward = p.pickReward ? p.pickReward() : p.rng() < 0.5 ? "blitz" : "lump";
+      const reward = chooseReward(p.rewards, p.rng, p.pickReward);
       const amount = p.lumpAmount;
       p.dispatch({ type: "goldenKnight", reward, now: p.now() });
       playSfx("golden", p.settings);

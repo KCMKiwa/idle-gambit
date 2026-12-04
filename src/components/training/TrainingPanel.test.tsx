@@ -26,6 +26,7 @@ const fx = vi.hoisted(() => ({
   coins: vi.fn(),
   floatText: vi.fn(),
   stamp: vi.fn(),
+  clearStamps: vi.fn(),
   banner: vi.fn(),
   shake: vi.fn(),
   flash: vi.fn(),
@@ -106,9 +107,12 @@ describe("TrainingPanel", () => {
 
     wait(NEXT_EXERCISE_MS - 1);
     expect(exercises).toHaveLength(1);
+    expect(fx.clearStamps).not.toHaveBeenCalled();
     wait(1);
     expect(exercises).toHaveLength(2);
     expect(screen.queryByTestId("ring-good")).not.toBeInTheDocument();
+    // The stamps of the solved exercise do not hang over the new one.
+    expect(fx.clearStamps).toHaveBeenCalledTimes(1);
   });
 
   describe("speed grade", () => {

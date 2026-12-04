@@ -4,18 +4,18 @@
 - `docs/PLAN.md` — task list and status
 - `next.config.ts` — Next config; `DESKTOP_BUILD=1` switches to the static export in `out/` (no Cache Components / Partial Prefetching there)
 - `desktop/` — Electron shell (SPEC §11), plain CommonJS without a build step; `npm run desktop:*`
-  - `main.cjs` — main process: `app://game/` protocol on `out/` (CSP, 404), the window (size/fullscreen memory, F11 / Alt+Enter, no menu), single instance, navigation and permission lock, bridge IPC
+  - `main.cjs` — main process: `app://game/` protocol on `out/` (CSP, 404), the window (size/fullscreen memory, F11 / Alt+Enter, no menu, zoom to the 1280×720 virtual resolution), single instance, navigation and permission lock, bridge IPC
   - `preload.cjs` — exposes `window.idleGambit` (sandboxed; repeats the IPC channel names of `lib/ipc.cjs`)
   - `steam.cjs` — Steamworks for `main.cjs` (`steamworks.js`): `relaunchThroughSteam`, `init` (app id, overlay), `isAvailable`, `unlock`, `shutdown`; never throws
   - `steam-config.cjs` — release settings: Steam `appId` (null until the publisher has one) and the opt-in `relaunchThroughSteam`
-  - `lib/` — pure helpers, each with a `*.test.ts`: `static-files.cjs` (path-traversal-safe lookup in `out/`, MIME types), `atomic-file.cjs` (temp file + fsync + rename), `save-store.cjs` (`save.json`, `save.bak.json`, `save.unreadable.json`), `window-state.cjs` (`window.json` validation), `ipc.cjs` (channel names, argument checks), `steam-achievements.cjs` (game id → Steam API name, the 21 ids), `steam-app-id.cjs` (app id resolution: `STEAM_APP_ID`, `steam_appid.txt`, config, 480 in development), `steam-client.cjs` (Steam session over an injectable `steamworks.js`: init, overlay, unlock queue, relaunch check)
+  - `lib/` — pure helpers, each with a `*.test.ts`: `static-files.cjs` (path-traversal-safe lookup in `out/`, MIME types), `atomic-file.cjs` (temp file + fsync + rename), `save-store.cjs` (`save.json`, `save.bak.json`, `save.unreadable.json`), `window-state.cjs` (`window.json` validation), `window-zoom.cjs` (virtual resolution: zoom factor for a content size), `ipc.cjs` (channel names, argument checks), `steam-achievements.cjs` (game id → Steam API name, the 21 ids), `steam-app-id.cjs` (app id resolution: `STEAM_APP_ID`, `steam_appid.txt`, config, 480 in development), `steam-client.cjs` (Steam session over an injectable `steamworks.js`: init, overlay, unlock queue, relaunch check)
   - `scripts/` — npm script entry points (not packaged): `build.cjs` (static export), `dev.cjs`, `start.cjs`, `smoke.cjs` (Playwright end-to-end test), `icon.cjs` (renders the icon), `shared.cjs`
 - `steam/` — Steam release kit for the publisher (not packaged)
   - `README.md` — release guide: partner account, ids, builds, SteamPipe, launch options, achievements, cloud, store, review, Steam Deck, signing
   - `achievements.md` — achievements table for Steamworks, generated (`node steam/scripts/achievements.cjs`; `desktop/lib/steam-achievements.test.ts` fails when stale)
   - `cloud.md` — Auto-Cloud root/subdirectory/pattern per OS; `store/description.md` — store text, tags, system requirements
-  - `store/screenshots/` — six 1920×1080 store screenshots (`01-title.png` … `06-promotion.png`), generated
-  - `scripts/` — `app_build.vdf`, `depot_build_windows.vdf`, `depot_build_linux.vdf` (SteamPipe, placeholders), `README.md` (`steamcmd` command), `achievements.cjs` (table renderer), `screenshots.cjs` (store screenshots: Electron via Playwright on patched fresh saves; `xvfb-run -a -s "-screen 0 1920x1080x24" node steam/scripts/screenshots.cjs` after `npm run desktop:build`)
+  - `store/screenshots/` — seven 1920×1080 store screenshots (`01-title.png`, `02-checkmate.png`, `03-academy.png`, `04-rival-duel.png`, `05-golden-knight.png`, `06-promotion.png`, `07-promotion-ceremony.png`), generated
+  - `scripts/` — `app_build.vdf`, `depot_build_windows.vdf`, `depot_build_linux.vdf` (SteamPipe, placeholders), `README.md` (`steamcmd` command), `achievements.cjs` (table renderer), `screenshots.cjs` (store screenshots: Electron via Playwright on patched fresh saves, captured from the zoomed 1920×1080 window; the checkmate scene loads `src/lib/chess` through `typescript`; `xvfb-run -a -s "-screen 0 1920x1080x24" node steam/scripts/screenshots.cjs` after `npm run desktop:build`)
 - `build/icon.svg`, `build/icon.png` — app icon (source and 1024 px render) for the window and the builds: the pixel-art Golden Knight on the dark violet stage with a gold frame
 - `public/licenses/` — third-party licence texts shipped with the game (`NotoSansSymbols2-OFL.txt`, `Tiny5-OFL.txt`, `VT323-OFL.txt`)
 - `src/app/layout.tsx` — html shell, metadata, the bundled fonts through `next/font/local`: the UI typeface Tiny5 (CSS variable `--font-pixel-face`, one weight, bold synthesized), the digit face VT323 (`--font-digits-face`, `unicode-range` 0-9 only, `size-adjust` 114 %, listed first in `font-sans` so numbers are tabular and unambiguous) and the chess font (`--font-chess-face`)
@@ -49,7 +49,7 @@
   - `constants.ts` — balance numbers and tables: lessons, rivals/titles, upgrades, Crown upgrades
   - `math.ts` — pure formulas: Elo, mastery, student costs / buy max, milestones, Crowns
   - `state.ts` — `createInitialState`, run-start Crown bonuses
-  - `selectors.ts` — derived values for every panel (production incl. Blitz at the game clock, `baseProduction`, `blitzActive` / `blitzRemainingMs`, `goldenLumpAmount`, costs, combo, rivals, upgrades, Promotion, `hasProgress` for the title screen)
+  - `selectors.ts` — derived values for every panel (production incl. Blitz at the game clock, `baseProduction`, `blitzActive` / `blitzRemainingMs`, `goldenLumpAmount`, `goldenRewards` (only the lump while nothing produces), costs, combo, rivals, upgrades, Promotion, `hasProgress` for the title screen)
   - `reducer.ts` — `reduce(state, action)`: tick/offline (Blitz split), automation, purchases, matches, Promotion, `goldenKnight`
   - `achievements.ts` — achievement table and checks
   - `sanitize.ts` — validation of untrusted save data
@@ -59,7 +59,7 @@
   - `guide.ts` — `nextGoal` (the "Next goal" banner text) and `tabAlerts` (brass dots on the side tabs)
 - `src/lib/sfx.ts` — WebAudio sound effects (lazy AudioContext, never throws): UI, board (`move`, `capture`, `check`, `mate`), rewards (`coin` with a pitch step, `brilliant`, `combo`, `comboBreak`, `golden`), `heartBreak`, `ceremony`
 - `src/components/` — React UI (`Game.tsx` is the client root)
-  - `Game.tsx` — reducer, boot (load + offline), 100 ms tick, autosave, keyboard (`Esc` pause menu), title screen, layout, open panel/modal; mounts `FxProvider` around the game (`data-fx-stage` = what a shake moves), the `GoldenKnight` (dev only: `?golden=5` brings the first one after 5 s), the `CeremonyLayer`, the `BlitzChip` in the top bar and the `CrtOverlay` (`settings.crt`)
+  - `Game.tsx` — reducer, boot (load + offline), 100 ms tick, autosave, keyboard (`Esc` pause menu), title screen, layout, open panel/modal; mounts `FxProvider` around the game (`data-fx-stage` = what a shake moves), the `GoldenKnight` (dev only: `?golden=5` brings the first one after 5 s), the `CeremonyLayer` (held while a match is open; the victory modal waits for it), the `BlitzChip` in the top bar and the `CrtOverlay` (`settings.crt`)
   - `testing.ts` — `makeState` helper for component tests
   - `shell/` — `TopBar` (knight wordmark, Insight with `useRollingNumber`, Elo bar, Crowns, `extra` slot),
     `GoalBanner` (quest scroll), `SidePanel` (tabs with icons and alert pips), `Toasts` (silent: the ceremony
@@ -78,16 +78,16 @@
     - `art.test.tsx` — data is rectangular and inside its palette, outlines are closed, every piece / icon / character renders
   - `fx/` — the effects layer (SPEC §9a); public API in `index.ts`
     - `types.ts` — `FxApi` and its argument types (the contract for callers)
-    - `FxProvider.tsx` — `FxProvider`, `useFx()` (no-op without a provider), text effects as DOM with timers, coins, shake, flash, reduced-motion handling
+    - `FxProvider.tsx` — `FxProvider`, `useFx()` (no-op without a provider), text effects as DOM with timers, `clearStamps()` (fade out the stamps of a finished exercise), coins, shake, flash, reduced-motion handling
     - `particles.ts` — pure particle model: burst presets, sprite shatter, coin arcs, stepping (`particles.test.ts`)
     - `engine.ts` — the full-window canvas: device-pixel aware drawing, frame loop that sleeps when nothing is alive
     - `CrtOverlay.tsx` — scanlines and vignette (`ig-crt`); not mounted yet
     - `fx.test.tsx` — no-op without a provider, text effects come and go on timers, reduced motion, coins, canvas sleep
   - `scene/` — the Golden Knight, the Blitz chip and the ceremonies (SPEC §9a); CSS in the "scenes" block of `globals.css` (`ig-golden*`, `ig-blitz*`, `ig-cer*`)
-    - `GoldenKnight.tsx` — the clickable knight: play-time schedule (90 s first, then 3–6 min), L-shaped route (`knightRoute`), 50/50 reward, celebration; injectable `rng`, `pickReward`, `now`, delays
+    - `GoldenKnight.tsx` — the clickable knight: play-time schedule (90 s first, then 3–6 min), L-shaped route (`knightRoute`), reward with equal odds from the worthwhile ones (`chooseReward`, `rewards` from `goldenRewards`), celebration; injectable `rng`, `pickReward`, `now`, delays
     - `BlitzChip.tsx` — flame, "BLITZ ×7", seconds and a shrinking bar for `TopBar extra`
     - `ceremonies.ts` — ceremony items from new toasts (`ceremoniesFromToasts`), queue rules (`enqueue`: no stacking, achievements collapse), `CEREMONY_MS`
-    - `CeremonyLayer.tsx` — detects new toasts during render, plays one ceremony at a time (sounds, FX, timer), click / any key skips; off on the title screen
+    - `CeremonyLayer.tsx` — detects new toasts during render, plays one ceremony at a time (sounds, FX, timer), click / any key skips; off on the title screen; `hold` queues without playing (while a match is open), `whenIdle` shows content only when nothing plays or waits (the victory modal)
     - `CeremonyTitle.tsx` (title won, World Champion), `CeremonyAchievement.tsx` (medal), `CeremonyPromotion.tsx` (pawn marches up a file and is crowned)
     - `scene.test.tsx` — route, schedule, pause, click, reduced motion, chip, queue, layer
   - `ui/` — `Button` (variants incl. good/info/crown/wood, sizes sm/md/lg, optional icon), `Modal` (pop-in, tone, icon), `Switch`, `ProgressBar` (colour, segments), `Chip` (tones, icon), `BuyButton` (icon + cost, coin/sparkle burst), `lessonPiece.ts` (lesson icon → piece sprite), `glyph.ts` (U+FE0E chess glyphs); `ui.test.tsx`

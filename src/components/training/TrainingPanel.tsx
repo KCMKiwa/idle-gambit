@@ -386,8 +386,10 @@ export function TrainingPanel({
     return () => {
       clearTimeout(nextTimer.current);
       beats.skip();
+      // Another lesson: the old exercise's stamps go with it.
+      fx.clearStamps();
     };
-  }, [activeLesson, seed, beats]);
+  }, [activeLesson, seed, beats, fx]);
 
   useEffect(() => () => clearTimeout(floatTimer.current), []);
 
@@ -397,8 +399,9 @@ export function TrainingPanel({
     if (exercise) emitExercise(exercise);
   }, [exercise]);
 
-  /** The next exercise: a clean board, no feedback from the last one. */
+  /** The next exercise: a clean board, no feedback (and no stamps) from the last one. */
   function loadNext(lessonId: LessonId) {
+    fx.clearStamps();
     rngRef.current ??= mulberry32(seed ?? Date.now());
     const ex = generateExercise(lessonId, rngRef.current);
     serial.current += 1;

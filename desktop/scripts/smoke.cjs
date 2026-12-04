@@ -12,10 +12,11 @@
 //
 // What it does, with a fresh user-data folder (IDLE_GAMBIT_USER_DATA): close the lesson intro,
 // solve pawn exercises by clicking the ★ target square the pawn can reach, check Insight > 0,
-// check the bridge (platform, version, steamAvailable() false, no Node in the page), toggle
-// fullscreen through the bridge and with F11, close the window, check saves/save.json (written on
-// close), relaunch and find the same Insight, then quit through the bridge. Any console error or
-// page error fails the run. Exit code 0 = passed.
+// check the bridge (platform, version, steamAvailable() false, no Node in the page), check the
+// virtual resolution (zoom factor follows the window size, no page scroll), toggle fullscreen
+// through the bridge and with F11, close the window, check saves/save.json (written on
+// close), relaunch and find the same Insight (read once the counter has stopped rolling), then
+// quit through the bridge. Any console error or page error fails the run. Exit code 0 = passed.
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -80,6 +81,21 @@ async function launch(electron, userData) {
 async function readInsight(page) {
   const text = await page.locator('[data-testid="insight-value"]').innerText();
   return Number(text.replace(/[^0-9.]/g, ""));
+}
+
+/**
+ * The Insight counter once it has stopped rolling: after a reward it rolls up for about half a
+ * second (useRollingNumber), so a single read can catch an in-between value.
+ */
+async function readSettledInsight(page) {
+  let last = await readInsight(page);
+  return poll(async () => {
+    await page.waitForTimeout(700);
+    const now = await readInsight(page);
+    const settled = now === last;
+    last = now;
+    return settled ? { value: now } : null;
+  }, "the Insight counter to stop rolling").then((r) => r.value);
 }
 
 /** Squares a white pawn on `square` (e.g. "b6") can move to, from the board's aria labels. */
@@ -152,7 +168,7 @@ async function main() {
     log("lesson intro closed");
 
     for (let i = 0; i < EXERCISES_TO_SOLVE; i++) {
-      if (i > 0) await page.waitForTimeout(1_500); // the next exercise follows after ~0.9 s
+      if (i > 0) await page.waitForTimeout(1_500); // the next exercise follows after ~0.9 s (a click would skip it)
       await solvePawnExercise(page);
     }
     const insight = await poll(() => readInsight(page), "Insight above 0");
@@ -178,9 +194,43 @@ async function main() {
       "bridge exposes exactly the contract",
     );
 
+    // Virtual resolution (SPEC §11): the page is zoomed so the window behaves like a 1280×720
+    // stage that grows with it. Checked at the current size and at 1920×1080 where the screen
+    // allows it (an X screen smaller than that keeps the window smaller: the rule still holds).
+    const zoomState = () =>
+      session.app.evaluate(({ BrowserWindow }) => {
+        const win = BrowserWindow.getAllWindows()[0];
+        return { content: win.getContentSize(), zoom: win.webContents.getZoomFactor() };
+      });
+    const expectedZoom = ([w, h]) => Math.min(4, Math.max(1, Math.min(w / 1280, h / 720)));
+    for (const size of [null, [1920, 1080], [1280, 720]]) {
+      if (size) {
+        await session.app.evaluate(({ BrowserWindow }, [w, h]) => BrowserWindow.getAllWindows()[0].setContentSize(w, h), size);
+      }
+      // The zoom factor matches the window, and the page has laid out at the zoomed size.
+      let view = null;
+      const zoomed = await poll(async () => {
+        const z = await zoomState();
+        view = await page.evaluate(() => ({
+          inner: [window.innerWidth, window.innerHeight],
+          scroll: [document.documentElement.scrollWidth, document.documentElement.scrollHeight],
+        }));
+        const laidOut = Math.abs(view.inner[0] * z.zoom - z.content[0]) <= 2 && Math.abs(view.inner[1] * z.zoom - z.content[1]) <= 2;
+        return Math.abs(z.zoom - expectedZoom(z.content)) < 1e-6 && laidOut ? z : null;
+      }, "the zoom factor to follow the window size");
+      check(
+        view.scroll[0] <= view.inner[0] && view.scroll[1] <= view.inner[1],
+        `a ${zoomed.content.join("×")} window is zoomed ×${+zoomed.zoom.toFixed(3)} to a ${view.inner.join("×")} page without scrolling`,
+      );
+    }
+
     if (screenshotPath) {
       fs.mkdirSync(path.dirname(screenshotPath), { recursive: true });
-      await page.screenshot({ path: screenshotPath });
+      // capturePage: the window content in device pixels (Playwright's screenshot crops under zoom).
+      const png = await session.app.evaluate(async ({ BrowserWindow }) =>
+        (await BrowserWindow.getAllWindows()[0].webContents.capturePage()).toPNG().toString("base64"),
+      );
+      fs.writeFileSync(screenshotPath, Buffer.from(png, "base64"));
       const size = await session.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getContentSize());
       log(`screenshot of the ${size.join("×")} window: ${screenshotPath}`);
     }
@@ -212,7 +262,7 @@ async function main() {
     await poll(async () => !(await page.evaluate(() => window.idleGambit.isFullscreen())), "fullscreen off after Alt+Enter");
     check(await page.evaluate(() => window.__smokeFullscreen.join(",") === "true,false,true,false"), "F11 and Alt+Enter toggle fullscreen; the page heard every change");
 
-    const insightAtClose = await readInsight(page);
+    const insightAtClose = await readSettledInsight(page);
     const savedBeforeClose = fs.existsSync(saveFile);
     log(`save.json before closing: ${savedBeforeClose ? "present (autosave)" : "absent"}`);
     const exit = await closeWindowAndWait(session.app, session.exited);
@@ -230,10 +280,8 @@ async function main() {
     // ---------------------------------------------------------------- second run
     session = await launch(electron, userData);
     page = session.page;
-    const insightAgain = await poll(async () => {
-      const value = await readInsight(page);
-      return value > 0 ? value : 0;
-    }, "Insight after relaunch");
+    await poll(async () => (await readInsight(page)) > 0, "Insight after relaunch");
+    const insightAgain = await readSettledInsight(page);
     check(insightAgain >= insightAtClose, `Insight after relaunch is ${insightAgain} (was ${insightAtClose})`);
     await page.evaluate(() => window.idleGambit.quit());
     const quit = await Promise.race([

@@ -16,7 +16,7 @@ is already in place. Status is updated as tasks are accepted.
 | 9 | Arcade UI reskin | careful | 8 | done |
 | 10 | Animated board and duels | fable | 8 | done |
 | 11 | Scenes, ceremonies and Golden Knight | careful | 8 | done |
-| 12 | Window scaling and release polish | careful | 9, 10, 11 | open |
+| 12 | Window scaling and release polish | careful | 9, 10, 11 | done |
 
 ## 1. Chess engine and exercises
 

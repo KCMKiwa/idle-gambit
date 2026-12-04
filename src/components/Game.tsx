@@ -14,6 +14,7 @@ import {
   elo,
   eloProgress,
   goldenLumpAmount,
+  goldenRewards,
   hasProgress,
   loadGameAsync,
   nextGoal,
@@ -240,6 +241,7 @@ export function Game() {
     desktop.quit();
   }, []);
   const openVictory = useCallback(() => setVictoryOpen(true), []);
+  const closeVictory = useCallback(() => setVictoryOpen(false), []);
   const dismissOffline = useCallback(() => dispatch({ type: "dismissOffline" }), []);
   const selectLesson = useCallback((id: LessonId) => setActiveLesson(id), []);
 
@@ -387,16 +389,26 @@ export function Game() {
           active={!anyOverlay}
           settings={state.settings}
           lumpAmount={goldenLumpAmount(state)}
+          rewards={goldenRewards(state)}
           dispatch={dispatch}
           firstDelayMs={goldenFirstDelayOverride()}
         />
 
-        {/* One celebration at a time for titles, achievements, Promotion and the World Champion. */}
+        {/* One celebration at a time for titles, achievements, Promotion and the World Champion.
+            Held while a match is open (its result screen celebrates on its own): the title
+            ceremony plays when the player leaves it. The victory modal waits for the queue too,
+            so the World Champion goes: result screen, champion ceremony, victory modal. */}
         <CeremonyLayer
           toasts={state.toasts}
           nextToastId={state.nextToastId}
           settings={state.settings}
           enabled={!titleOpen}
+          hold={activeMatch !== null}
+          whenIdle={
+            victoryOpen && !titleOpen && activeMatch === null && modal === null ? (
+              <VictoryModal stats={state.stats} onClose={closeVictory} />
+            ) : null
+          }
         />
 
         {titleOpen ? (
@@ -439,9 +451,7 @@ export function Game() {
             onBackToTitle={backToTitle}
             onQuit={onQuit}
           />
-        ) : victoryOpen ? (
-          <VictoryModal stats={state.stats} onClose={() => setVictoryOpen(false)} />
-        ) : offlineOpen && state.offline !== null ? (
+        ) : victoryOpen ? null : offlineOpen && state.offline !== null ? (
           <OfflineModal report={state.offline} onClose={dismissOffline} />
         ) : null}
       </div>

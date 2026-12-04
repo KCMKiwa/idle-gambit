@@ -208,10 +208,14 @@ in [`cloud.md`](cloud.md); no code is needed. Window size and position are delib
   logo, and screenshots; a trailer is optional but recommended. The exact sizes are listed in the
   Steamworks "Graphical Assets" documentation; this guide does not quote them (verify in Steamworks).
   Capsule art should be made by an artist; the game's icon is `build/icon.svg`.
-- Screenshots: six 1920×1080 PNGs in `store/screenshots/` (title, first lessons, tactics, rival
-  match, automation, Promotion), made from prepared saves by `scripts/screenshots.cjs`. Regenerate
-  after UI changes with `npm run desktop:build` (if `out/` is stale), then
-  `xvfb-run -a -s "-screen 0 1920x1080x24" node steam/scripts/screenshots.cjs` (add `03 05` to redo only some).
+- Screenshots: seven 1920×1080 PNGs in `store/screenshots/` (`01-title`, `02-checkmate` (a
+  Brilliant checkmate with its stamps and coins), `03-academy` (students at their desks, late game),
+  `04-rival-duel`, `05-golden-knight`, `06-promotion` (the Promotion tab), `07-promotion-ceremony`),
+  made from prepared saves by `scripts/screenshots.cjs`. They show the game as a 1920×1080 window
+  shows it: the 1280×720 layout zoomed ×1.5. Regenerate after UI changes with
+  `npm run desktop:build` (if `out/` is stale), then
+  `xvfb-run -a -s "-screen 0 1920x1080x24" node steam/scripts/screenshots.cjs` (add `03 05` to
+  redo only some; the Golden Knight scene waits 90 s for the first knight).
 - Content survey, pricing, release date and supported languages (English only) are filled in on
   the partner site.
 
