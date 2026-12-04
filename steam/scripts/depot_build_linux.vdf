@@ -1,0 +1,23 @@
+// SteamPipe depot script: the Linux x64 build, also used by Steam Deck
+// (npm run desktop:dist:linux → release/linux-unpacked/). Launch option executable: "idle-gambit".
+// Upload from Linux or macOS so the executable bits survive. Replace the placeholder with the
+// Linux depot id.
+"DepotBuild"
+{
+	"DepotID" "REPLACE_WITH_LINUX_DEPOT_ID"
+
+	// Content folder of this depot, relative to this file (verify in Steamworks; if your steamcmd
+	// resolves it against the app ContentRoot instead, use "linux-unpacked/").
+	"ContentRoot" "../../release/linux-unpacked/"
+
+	// Everything in the folder, with its subfolders, into the depot root.
+	"FileMapping"
+	{
+		"LocalPath" "*"
+		"DepotPath" "."
+		"Recursive" "1"
+	}
+
+	// Development-only file; must not ship (steam/README.md, section 2).
+	"FileExclusion" "steam_appid.txt"
+}

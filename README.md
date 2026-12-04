@@ -64,6 +64,11 @@ needs Playwright, which is not a project dependency. Builds are unpacked folders
 made on a Mac. The icon is `build/icon.png`, rendered from `build/icon.svg` with
 `node desktop/scripts/icon.cjs`.
 
+Steam: the main process starts Steamworks with the app id from `STEAM_APP_ID`, a `steam_appid.txt`
+next to the executable (in development also in the repository root), `desktop/steam-config.cjs`, or
+480 (Valve's test app) in development. Without a running Steam client it logs one line and the game
+runs normally. Releasing on Steam is described in [`steam/README.md`](steam/README.md).
+
 **Where the save lives**
 
 | OS      | Folder                                                 |
@@ -81,7 +86,8 @@ over once when there is no save on disk. Export/import in Settings works as in t
 ## Project structure
 
 ```
-desktop/            Electron shell: main process, preload bridge, Steam seam, lib/ helpers, scripts/
+desktop/            Electron shell: main process, preload bridge, Steamworks (steam.cjs), lib/ helpers, scripts/
+steam/              Steam release kit: guide, SteamPipe scripts, achievements table, cloud settings, store text
 build/              App icon (icon.svg source, icon.png render)
 src/
   app/              Next.js App Router shell (layout, page, theme in globals.css)
@@ -117,18 +123,31 @@ The results of both workflows are also stored as JSON in the `factory-status` br
 What is in this repo:
 
 - An Electron desktop shell with saves on disk, fullscreen and unpacked Windows/Linux builds (see Desktop build).
+- Steamworks through `steamworks.js` in the main process (`desktop/steam.cjs`): started in try/catch, Steam
+  overlay, the 21 achievements mapped to Steam API names (`first-solve` → `FIRST_SOLVE`) and unlocked with
+  catch-up for unlocks earned offline, and an opt-in "relaunch through Steam" guard. Without Steam (not
+  running, no app id, unsupported system) the game runs normally and logs one line.
+- The app id goes into `desktop/steam-config.cjs` (release builds without it run without Steam);
+  `STEAM_APP_ID` or a `steam_appid.txt` next to the executable override it, and development runs fall
+  back to Valve's test app 480.
+- The native Steam files are packaged outside the asar archive (`resources/app.asar.unpacked/`).
+- A release kit in [`steam/`](steam/README.md): step-by-step release guide, SteamPipe upload scripts with
+  placeholders for app and depot ids, the achievements table for Steamworks (generated, checked by a test),
+  Steam Auto-Cloud settings for the save folder, store page text and system requirements.
 - A complete save system (autosave, offline progress, base64 export/import, hard reset).
-- Settings (volume, mute, relaxed timers, reduced motion) and a fullscreen toggle.
-- Full keyboard support for the main actions.
-- Stable achievement ids (`src/lib/game/achievements.ts`), ready to map to Steam achievements.
-- No network access at runtime and no external assets: fonts are system fonts, sounds are synthesised.
+- Settings (volume, mute, relaxed timers, reduced motion) and a fullscreen toggle; full keyboard support for
+  the main actions.
+- No network access at runtime and no external assets: sounds are synthesised.
 - A layout designed for 1280×720, the Steam minimum resolution, that also works on phones.
 
-What is still needed for a Steam release (not in this repo):
+What the publisher still has to do (not doable from this repo, see `steam/README.md`):
 
-- Steamworks integration: achievements and Steam Cloud saves.
-- Store assets: capsule images, screenshots, trailer, store texts.
-- Own piece artwork instead of the Unicode chess glyphs of the system font.
+- Steamworks partner account, app id and depot ids (into `desktop/steam-config.cjs` and `steam/scripts/*.vdf`).
+- Enter the achievements (with icons), Auto-Cloud settings, launch options and the store page in Steamworks.
+- Capsule artwork, screenshots and a trailer; Windows code signing (optional).
+- Upload builds with `steamcmd`, test achievements, overlay, cloud saves and Steam Deck from the Steam client
+  (not testable here), submit for review and release.
+- Controller support is not implemented (relevant for a Steam Deck rating).
 
 ## Stack
 

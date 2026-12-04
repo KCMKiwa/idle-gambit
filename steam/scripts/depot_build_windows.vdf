@@ -1,0 +1,21 @@
+// SteamPipe depot script: the Windows x64 build (npm run desktop:dist:win → release/win-unpacked/).
+// Launch option executable: "Idle Gambit.exe". Replace the placeholder with the Windows depot id.
+"DepotBuild"
+{
+	"DepotID" "REPLACE_WITH_WINDOWS_DEPOT_ID"
+
+	// Content folder of this depot, relative to this file (verify in Steamworks; if your steamcmd
+	// resolves it against the app ContentRoot instead, use "win-unpacked/").
+	"ContentRoot" "../../release/win-unpacked/"
+
+	// Everything in the folder, with its subfolders, into the depot root.
+	"FileMapping"
+	{
+		"LocalPath" "*"
+		"DepotPath" "."
+		"Recursive" "1"
+	}
+
+	// Development-only file; must not ship (steam/README.md, section 2).
+	"FileExclusion" "steam_appid.txt"
+}

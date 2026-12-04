@@ -1,0 +1,54 @@
+"use strict";
+// Game achievement id → Steam achievement API name (SPEC §11): "first-solve" → "FIRST_SOLVE".
+// The main process cannot import the game's TypeScript, so the ids of
+// `src/lib/game/achievements.ts` are repeated here; `steam-achievements.test.ts` fails when the two
+// lists differ, and `steam/achievements.md` (the table for Steamworks) is generated from both by
+// `steam/scripts/achievements.cjs`. An API name, once entered in Steamworks and released, must
+// never change: rename a game id only together with a mapping that keeps the old API name.
+
+/** The 21 game achievement ids, in the order of `ACHIEVEMENTS` in src/lib/game/achievements.ts. */
+const GAME_ACHIEVEMENT_IDS = Object.freeze([
+  "first-solve",
+  "solves-10",
+  "solves-100",
+  "solves-1000",
+  "combo-10",
+  "combo-25",
+  "first-student",
+  "students-100",
+  "students-1000",
+  "title-1",
+  "title-2",
+  "title-3",
+  "title-4",
+  "title-5",
+  "title-6",
+  "title-7",
+  "perfect-match",
+  "first-promotion",
+  "crowns-10",
+  "mastery-all-5",
+  "world-champion",
+]);
+
+/** Characters this project allows in a Steam API name: upper-case letters, digits, underscore. */
+const STEAM_API_NAME = /^[A-Z][A-Z0-9_]{0,63}$/;
+
+/** The upper snake case form of a game id ("mastery-all-5" → "MASTERY_ALL_5"), or null if it is not a valid API name. */
+function toSteamApiName(id) {
+  if (typeof id !== "string") return null;
+  const name = id.replace(/-/g, "_").toUpperCase();
+  return STEAM_API_NAME.test(name) ? name : null;
+}
+
+/** Game id → Steam API name for every known achievement. */
+const STEAM_API_NAMES = Object.freeze(
+  Object.fromEntries(GAME_ACHIEVEMENT_IDS.map((id) => [id, toSteamApiName(id)])),
+);
+
+/** The Steam API name of a known game achievement id; null for unknown ids. */
+function steamApiNameFor(id) {
+  return typeof id === "string" && Object.prototype.hasOwnProperty.call(STEAM_API_NAMES, id) ? STEAM_API_NAMES[id] : null;
+}
+
+module.exports = { GAME_ACHIEVEMENT_IDS, STEAM_API_NAME, STEAM_API_NAMES, toSteamApiName, steamApiNameFor };

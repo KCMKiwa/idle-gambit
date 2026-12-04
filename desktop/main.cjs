@@ -7,6 +7,7 @@
 // Environment:
 //   IDLE_GAMBIT_DEV=1           load http://localhost:3000 (next dev) instead of app://game/
 //   IDLE_GAMBIT_USER_DATA=<dir> use <dir> instead of the per-user data folder (tests)
+//   STEAM_APP_ID=<id>           Steam app id to start the Steam API with (see steam.cjs, steam/README.md)
 const fs = require("node:fs");
 const path = require("node:path");
 const { app, BrowserWindow, Menu, dialog, ipcMain, protocol, screen, session } = require("electron");
@@ -299,18 +300,21 @@ function onReady() {
   }
   restrictPermissions(session.defaultSession);
   registerIpc(createSaveStore(path.join(app.getPath("userData"), "saves")));
-  try {
-    steam.init();
-  } catch (err) {
-    console.error("Steam init failed:", err);
-  }
   createWindow();
 }
 
-if (!app.requestSingleInstanceLock()) {
+if (steam.relaunchThroughSteam()) {
+  // Opt-in release guard (desktop/steam-config.cjs): the game was started outside Steam and the
+  // Steam client is starting it again. Nothing has been opened yet.
+  app.exit(0);
+} else if (!app.requestSingleInstanceLock()) {
   // Another copy is running; it focuses its window (second-instance below).
   app.quit();
 } else {
+  // Steam starts before `ready`: the overlay's Chromium switches (steamworks.js
+  // electronEnableSteamOverlay) only take effect when appended before the app is ready, and the
+  // Steam API must be running before the window's graphics are created. Never throws.
+  steam.init();
   app.on("second-instance", focusWindow);
   app.on("web-contents-created", (_event, contents) => hardenContents(contents));
   // A game: closing the window quits, on macOS too.

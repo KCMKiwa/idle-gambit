@@ -1,0 +1,28 @@
+// SteamPipe app build script for Idle Gambit. Upload command: see README.md in this folder.
+// Replace every REPLACE_WITH_... placeholder (steam/README.md, section 2) before uploading.
+// Paths are relative to this file. Field names follow the Steamworks SteamPipe documentation
+// (verify in Steamworks: partner.steamgames.com/doc/sdk/uploading).
+"AppBuild"
+{
+	"AppID" "REPLACE_WITH_APP_ID"
+	"Desc" "Idle Gambit build"
+
+	// Build logs and the upload cache (inside release/, which git ignores).
+	"BuildOutput" "../../release/steampipe-output/"
+
+	// Each depot script sets its own content folder (release/win-unpacked, release/linux-unpacked).
+	"ContentRoot" "../../release/"
+
+	// "1" = check the scripts and list the files without uploading anything.
+	"Preview" "0"
+
+	// Name of a branch to set the build live on after upload, e.g. "beta"; empty = only upload.
+	// The default branch is set live on the partner site.
+	"SetLive" ""
+
+	"Depots"
+	{
+		"REPLACE_WITH_WINDOWS_DEPOT_ID" "depot_build_windows.vdf"
+		"REPLACE_WITH_LINUX_DEPOT_ID" "depot_build_linux.vdf"
+	}
+}
