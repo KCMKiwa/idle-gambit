@@ -1,0 +1,81 @@
+name: Deploy to Vercel
+
+# Läuft nur, wenn main bewusst in den Branch "production" gepusht wird
+# (oder manuell über "Run workflow"). Normale Pushes deployen nie.
+on:
+  push:
+    branches: [production]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Prüfen und deployen
+    runs-on: ubuntu-latest
+    env:
+      NEXT_TELEMETRY_DISABLED: 1
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_SCOPE: ${{ vars.VERCEL_SCOPE }}
+    outputs:
+      url: ${{ steps.deploy.outputs.url }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+
+      - name: Vercel-Token prüfen
+        run: |
+          if [ -z "$VERCEL_TOKEN" ]; then
+            echo "::error::Secret VERCEL_TOKEN fehlt in diesem Repo."
+            exit 1
+          fi
+
+      - name: Auf Vercel deployen (Production)
+        id: deploy
+        run: |
+          args=(--prod --yes --token "$VERCEL_TOKEN")
+          if [ -n "$VERCEL_SCOPE" ]; then args+=(--scope "$VERCEL_SCOPE"); fi
+
+          if ! deployment_url=$(npx --yes vercel@latest deploy "${args[@]}" 2>deploy.log); then
+            cat deploy.log
+            exit 1
+          fi
+          cat deploy.log
+
+          # Die eindeutige Deployment-URL ist meist geschützt; die kürzeste Alias-URL ist die öffentliche Domain.
+          host="${deployment_url#https://}"
+          query=""
+          if [ -n "$VERCEL_SCOPE" ]; then query="?slug=${VERCEL_SCOPE}"; fi
+          public_host=$(curl -fsS -H "Authorization: Bearer ${VERCEL_TOKEN}" \
+            "https://api.vercel.com/v13/deployments/${host}${query}" \
+            | jq -r '(.alias // []) | sort_by(length) | .[0] // empty' || true)
+
+          if [ -n "$public_host" ]; then url="https://${public_host}"; else url="$deployment_url"; fi
+          echo "url=${url}" >> "$GITHUB_OUTPUT"
+          echo "### Live: ${url}" >> "$GITHUB_STEP_SUMMARY"
+
+  report:
+    name: Status melden
+    needs: deploy
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - name: Ergebnis in den Branch factory-status schreiben
+        run: .github/scripts/report-status.sh deploy.json "${{ needs.deploy.result }}" "${{ needs.deploy.outputs.url }}"
