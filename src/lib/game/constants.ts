@@ -1,9 +1,11 @@
 // Balance constants and data tables for the economy (SPEC §7). Numbers here are tuned by the
 // pacing simulation (`simulate.test.ts`); the structure follows the spec.
+import type { BotId, ChapterId } from "../curriculumIds";
 import { LESSON_IDS, type LessonId } from "../lessonIds";
-import type { CrownUpgradeId, RivalId, UpgradeId } from "./types";
+import type { CrownUpgradeId, RivalId, TutorialStep, UpgradeId } from "./types";
 
-export const SAVE_VERSION = 1;
+/** 2 = version 2 "Road to 1000" (chapters, games, tutorial). Version 1 saves still load. */
+export const SAVE_VERSION = 2;
 export const SAVE_KEY = "idle-gambit-save";
 export const SAVE_BACKUP_KEY = "idle-gambit-save-backup";
 /** Desktop only: set once a `localStorage` save has been adopted onto disk. */
@@ -15,12 +17,14 @@ export const MAX_VALUE = 1e300;
 // ---------------------------------------------------------------- Elo
 /**
  * Elo = floor(ELO_BASE + ELO_SCALE · log10(1 + runInsight / ELO_DIVISOR)).
- * Tuned from the spec's 200 / 10: with 150 every 300 Elo step needs ×100 run Insight (×470 for
- * the World Champion), which matches the lesson cost table; 20 puts the first title at ~3 min.
+ * Version 2 (SPEC §12.1): the scale went from 150 to 37.5 (÷4) and every rival Elo moved from
+ * 400 + d to 400 + d/4, so each rival keeps exactly its run Insight requirement: every 75 Elo step
+ * needs ×100 run Insight (×470 for the Club Champion). 20 puts the first title at ~3 min.
  * Rival thresholds in run Insight: 410, 4.3e4, 4.3e6, 4.3e8, 4.3e10, 4.3e12, 4.3e14, 2e17.
+ * The shown Elo is capped at the next unbeaten rival's Elo (`elo` in selectors.ts).
  */
 export const ELO_BASE = 400;
-export const ELO_SCALE = 150;
+export const ELO_SCALE = 37.5;
 export const ELO_DIVISOR = 20;
 
 // ---------------------------------------------------------------- manual solving
@@ -94,6 +98,113 @@ export const GOLDEN_LUMP_MIN_PAWN_SOLVES = 10;
 export const COACH_REQUIRES_TITLE = 2;
 /** Coach cost = COACH_COST_FACTOR · that lesson's student base cost. */
 export const COACH_COST_FACTOR = 100;
+/**
+ * The Head Coach (all enabled coaches as one buyer, SPEC §12.2) buys one student at a time; at
+ * most this many per live tick (10 ticks per second, so a big balance is spent within seconds) …
+ */
+export const COACH_MAX_BUYS_PER_TICK = 200;
+/** … and at most this many after an offline catch-up or a long gap. */
+export const COACH_MAX_BUYS_OFFLINE = 5_000;
+
+// ---------------------------------------------------------------- Master Class (SPEC §12.3)
+/** How a chapter is practised: single drills, opening lines, or endgames played out. */
+export type ChapterKind = "drill" | "line" | "endgame";
+
+export const CHAPTER_KIND: Readonly<Record<ChapterId, ChapterKind>> = {
+  safety: "drill",
+  tactics: "drill",
+  mates: "drill",
+  principles: "drill",
+  italian: "line",
+  e4e5: "line",
+  qgd: "line",
+  endgames: "endgame",
+};
+
+/**
+ * Highest title ever won (`bestTitle`) that opens a chapter. Titles reset on Promotion, `bestTitle`
+ * does not: once a chapter has opened it stays open, like its progress and stars.
+ */
+export const CHAPTER_REQUIRES_TITLE: Readonly<Record<ChapterId, number>> = {
+  safety: 3,
+  tactics: 4,
+  mates: 4,
+  principles: 5,
+  italian: 5,
+  e4e5: 5,
+  qgd: 5,
+  endgames: 5,
+};
+
+/** Progress needed for stars 1, 2, 3: drills counted, or clean rounds for lines and endgames. */
+export const CHAPTER_STARS: Readonly<Record<ChapterKind, readonly number[]>> = {
+  drill: [5, 15, 30],
+  line: [1, 2, 3],
+  endgame: [1, 2, 3],
+};
+
+/** A correct drill pays this many manual rewards of the highest unlocked lesson. */
+export const CHAPTER_REWARD_FACTOR = 2;
+/** A clean line or endgame round pays this many drill rewards. */
+export const CHAPTER_ROUND_FACTOR = 10;
+
+// ---------------------------------------------------------------- Play: games against bots (SPEC §12.4)
+/** Sparring opens once this title was won in any run … */
+export const SPARRING_REQUIRES_TITLE = 5;
+/** … and this lesson has mastery ≥ 1. */
+export const SPARRING_REQUIRES_LESSON: LessonId = "special";
+/** Bots open for sparring from the start; the others open with their rival. */
+export const SPARRING_START_BOTS: readonly BotId[] = ["b400", "b600"];
+/** Game rewards in minutes of un-boosted production. */
+export const GAME_REWARD_MINUTES = { rivalWin: 10, sparringWin: 5, other: 1 } as const;
+/** A sparring win pays its full reward at most once per bot in this time (else the draw reward). */
+export const SPARRING_REWARD_COOLDOWN_MS = 10 * 60_000;
+/**
+ * Floor of a game reward: per minute, this many plain manual rewards (no combo) of the highest
+ * unlocked lesson, so a game is worth something while students produce little.
+ */
+export const GAME_REWARD_FLOOR_SOLVES_PER_MINUTE = 5;
+
+// ---------------------------------------------------------------- the mission: 100,000 checkmates (SPEC §12.6)
+export const MISSION_TARGET = 100_000;
+/** Each one reached gives +MISSION_MILESTONE_BONUS to all student production, permanently. */
+export const MISSION_MILESTONES: readonly number[] = [1, 10, 100, 1_000, 10_000, MISSION_TARGET];
+export const MISSION_MILESTONE_BONUS = 0.1;
+/** The lesson whose students deliver checkmates. */
+export const MATE_LESSON: LessonId = "mate1";
+/**
+ * Checkmates per second per `mate1` student before multipliers. Tuned with the pacing simulation:
+ * the scripted player reaches 100,000 after title 6, between 4 and 14 hours.
+ */
+export const MATE_RATE = 2e-5;
+/** Checkmate rate +5 % per Master Class star. */
+export const MATE_STAR_BONUS = 0.05;
+/** Checkmate rate ×1.5 per bot beaten at least once. */
+export const MATE_BOT_FACTOR = 1.5;
+/** Checkmates by hand: a mate-in-two drill counts 2 through `chapterSolve.mates`. */
+export const MATES_PER_ENDGAME_ROUND = 3;
+/** A game won by checkmate: at least `min` checkmates, or `minutes` of the (un-boosted) checkmate rate. */
+export const GAME_CHECKMATES = {
+  rival: { min: 25, minutes: 5 },
+  sparring: { min: 10, minutes: 2 },
+} as const;
+
+// ---------------------------------------------------------------- introduction (SPEC §12.5)
+export const TUTORIAL_STEPS: readonly TutorialStep[] = [
+  "lessonCard",
+  "selectPiece",
+  "moveToStar",
+  "solveMore",
+  "hireStudent",
+  "unlockRook",
+  "eloExplained",
+  "challengeRival",
+  "finished",
+];
+/** A version 1 save with at least this many manual solves skips the tutorial (as one with a title). */
+export const TUTORIAL_SKIP_SOLVES = 25;
+/** Learning mode (free legal-square display) is for these lessons while their mastery level is 0. */
+export const MOVEMENT_LESSONS: readonly LessonId[] = ["pawn", "rook", "bishop", "knight", "queen", "king"];
 
 // ---------------------------------------------------------------- toasts
 export const MAX_TOASTS = 20;
@@ -149,6 +260,9 @@ export function isLessonId(value: unknown): value is LessonId {
 }
 
 // ---------------------------------------------------------------- rivals / titles
+/** The player's side in a rival game. */
+export type PlayerColor = "white" | "black";
+
 export interface RivalDef {
   id: RivalId;
   /** 1..8; beating rival N grants title N. */
@@ -157,12 +271,24 @@ export interface RivalDef {
   elo: number;
   /** Title won by beating this rival. */
   title: string;
+  /** "exam": timed exercises from `pool` (rivals 1–5); "game": a full game against `bot` (6–8). */
+  kind: "exam" | "game";
+  /** Game rivals: the bot that plays the rival's moves. */
+  bot?: BotId;
+  /** Game rivals: the colour the player has. */
+  playerColor?: PlayerColor;
+  /** Exam questions (0 for game rivals). */
   questions: number;
+  /** Lessons the exam draws from (empty for game rivals). */
   pool: readonly LessonId[];
-  /** A match is won with at most this many wrong answers. */
+  /** A match is won with at most this many wrong answers (exams). */
   allowedMistakes: number;
-  /** Draw questions weighted towards later lessons (the final). */
+  /** Draw questions weighted towards later lessons. */
   weighted: boolean;
+  /** Lessons that need mastery ≥ 1 before the match can start (the pool for exams). */
+  requiredLessons: readonly LessonId[];
+  /** Master Class chapters that need one star before the match can start (cumulative). */
+  requiredChapters: readonly ChapterId[];
 }
 
 export const NOVICE_TITLE = "Novice";
@@ -175,16 +301,57 @@ const POOL_5: LessonId[] = [...POOL_4, "values", "mate1"];
 const POOL_6: LessonId[] = [...POOL_5, "special"];
 const POOL_7: LessonId[] = [...POOL_6, "fork"];
 
+const CHAPTERS_6: ChapterId[] = ["safety", "tactics", "mates"];
+const CHAPTERS_7: ChapterId[] = [...CHAPTERS_6, "principles", "italian", "e4e5", "qgd"];
+const CHAPTERS_8: ChapterId[] = [...CHAPTERS_7, "endgames"];
+
+function exam(
+  id: RivalId,
+  index: number,
+  name: string,
+  elo: number,
+  title: string,
+  questions: number,
+  pool: LessonId[],
+): RivalDef {
+  return {
+    id, index, name, elo, title, kind: "exam", questions, pool, allowedMistakes: 1, weighted: false,
+    requiredLessons: pool, requiredChapters: [],
+  };
+}
+
+function game(
+  id: RivalId,
+  index: number,
+  name: string,
+  elo: number,
+  title: string,
+  bot: BotId,
+  playerColor: PlayerColor,
+  requiredLessons: LessonId[],
+  requiredChapters: ChapterId[],
+): RivalDef {
+  return {
+    id, index, name, elo, title, kind: "game", bot, playerColor, questions: 0, pool: [], allowedMistakes: 0,
+    weighted: false, requiredLessons, requiredChapters,
+  };
+}
+
 export const RIVALS: readonly RivalDef[] = [
-  { id: "pete", index: 1, name: "Pete the Pawn-Pusher", elo: 600, title: "Club Rookie", questions: 5, pool: POOL_1, allowedMistakes: 1, weighted: false },
-  { id: "bianca", index: 2, name: "Bianca Bishop", elo: 900, title: "Club Player", questions: 5, pool: POOL_2, allowedMistakes: 1, weighted: false },
-  { id: "knightley", index: 3, name: "Sir Knightley", elo: 1200, title: "Tournament Player", questions: 5, pool: POOL_3, allowedMistakes: 1, weighted: false },
-  { id: "rosa", index: 4, name: "Rookmaster Rosa", elo: 1500, title: "Expert", questions: 6, pool: POOL_4, allowedMistakes: 1, weighted: false },
-  { id: "queenie", index: 5, name: "Queenie Gambit", elo: 1800, title: "Candidate Master", questions: 6, pool: POOL_5, allowedMistakes: 1, weighted: false },
-  { id: "castellan", index: 6, name: "The Castellan", elo: 2100, title: "Master", questions: 6, pool: POOL_6, allowedMistakes: 1, weighted: false },
-  { id: "zug", index: 7, name: "Grandmaster Zug", elo: 2400, title: "Grandmaster", questions: 8, pool: POOL_7, allowedMistakes: 1, weighted: false },
-  { id: "champion", index: 8, name: "The World Champion", elo: 2800, title: "World Champion", questions: 10, pool: [...LESSON_IDS], allowedMistakes: 2, weighted: true },
+  exam("pete", 1, "Pete the Pawn-Pusher", 450, "Beginner", 5, POOL_1),
+  exam("bianca", 2, "Bianca Bishop", 525, "Casual Player", 5, POOL_2),
+  exam("knightley", 3, "Sir Knightley", 600, "Hobby Player", 5, POOL_3),
+  exam("rosa", 4, "Rookmaster Rosa", 675, "Club Rookie", 6, POOL_4),
+  exam("queenie", 5, "Queenie Gambit", 750, "Club Player", 6, POOL_5),
+  game("castellan", 6, "The Castellan", 825, "Tournament Rookie", "b800", "white", POOL_6, CHAPTERS_6),
+  game("zug", 7, "Zara Zugzwang", 900, "Tournament Player", "b900", "black", POOL_7, CHAPTERS_7),
+  game("champion", 8, "The Club Champion", 1000, "Club Champion", "b1000", "white", POOL_7, CHAPTERS_8),
 ];
+
+/** The rival a bot plays for, if any. */
+export function rivalForBot(bot: BotId): RivalDef | undefined {
+  return RIVALS.find((r) => r.bot === bot);
+}
 
 export const FINAL_TITLE = RIVALS.length;
 

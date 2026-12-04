@@ -12,7 +12,7 @@ function make(edit: (s: GameState) => void): GameState {
 
 describe("achievements", () => {
   it("has ~20 stable, unique ids", () => {
-    expect(ACHIEVEMENTS.length).toBe(21);
+    expect(ACHIEVEMENTS.length).toBe(24);
     expect(ACHIEVEMENTS.map((a) => a.id)).toEqual([
       "first-solve",
       "solves-10",
@@ -35,6 +35,9 @@ describe("achievements", () => {
       "crowns-10",
       "mastery-all-5",
       "world-champion",
+      "first-checkmate",
+      "checkmates-1000",
+      "checkmates-100000",
     ]);
     expect(isAchievementId("title-3")).toBe(true);
     expect(isAchievementId("title-8")).toBe(false);
@@ -55,9 +58,21 @@ describe("achievements", () => {
     ["crowns-10", (s) => (s.crownsEarned = 10)],
     ["mastery-all-5", (s) => LESSON_IDS.forEach((id) => (s.lessons[id].mastery = 75))],
     ["world-champion", (s) => (s.won = true)],
+    ["first-checkmate", (s) => (s.stats.checkmates = 1)],
+    ["checkmates-1000", (s) => (s.stats.checkmates = 1000.2)],
+    ["checkmates-100000", (s) => (s.stats.checkmates = 100_000)],
   ])("%s unlocks on its condition", (id, edit) => {
     expect(pendingAchievements(make(() => {}))).not.toContain(id);
     expect(pendingAchievements(make(edit))).toContain(id);
+  });
+
+  it("names follow the version 2 titles; checkmate achievements count whole checkmates", () => {
+    const name = (id: string) => ACHIEVEMENTS.find((a) => a.id === id)!.name;
+    expect(name("world-champion")).toBe("Club Champion");
+    expect(name("title-1")).toBe("Beginner");
+    expect(name("title-7")).toBe("Tournament Player");
+    expect(pendingAchievements(make((s) => (s.stats.checkmates = 0.99)))).not.toContain("first-checkmate");
+    expect(pendingAchievements(make((s) => (s.stats.checkmates = 999.9)))).not.toContain("checkmates-1000");
   });
 
   it("mastery-all-5 needs every lesson", () => {

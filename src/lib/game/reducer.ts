@@ -1,14 +1,21 @@
 // The pure game reducer. Never mutates; invalid actions return the same state object.
+import { BOT_ELO, isBotId, isChapterId, type BotId, type ChapterId } from "../curriculumIds";
 import { LESSON_IDS, type LessonId } from "../lessonIds";
 import { pendingAchievements, achievementById } from "./achievements";
 import {
   BLITZ_MS,
   BLITZ_MULTIPLIER,
+  COACH_MAX_BUYS_OFFLINE,
+  COACH_MAX_BUYS_PER_TICK,
   COACH_REQUIRES_TITLE,
   FINAL_TITLE,
   LESSON_BY_ID,
   LESSONS,
   LIVE_TICK_MAX_MS,
+  MATE_LESSON,
+  MATES_PER_ENDGAME_ROUND,
+  MISSION_MILESTONES,
+  MISSION_TARGET,
   MATCH_COOLDOWN_MS,
   MAX_TOASTS,
   OFFLINE_REPORT_MIN_MS,
@@ -18,30 +25,46 @@ import {
   isLessonId,
   rivalById,
   rivalByIndex,
+  rivalForBot,
+  TUTORIAL_STEPS,
 } from "./constants";
-import { bulkCost, clampAmount, eloFor, masteryLevelFor, maxAffordable } from "./math";
+import { bulkCost, clampAmount, eloFor, maxAffordable } from "./math";
 import { sanitizeState } from "./sanitize";
 import {
   baseProduction,
   blitzRemainingMs,
+  availableBots,
+  baseCheckmateRate,
+  checkmateCount,
+  gameCheckmates,
   canHireStudents,
+  chapterReward,
+  chapterUnlocked,
+  coachChoice,
   coachCost,
   crownsOnPromote,
+  gameReward,
   goldenLumpAmount,
   hasEngine,
   manualReward,
   offlineRules,
   promotionStatus,
+  rivalRequirements,
+  tutorialProgress,
 } from "./selectors";
 import { applyRunStartBonuses, createInitialState, defaultUpgrades } from "./state";
 import type {
+  ChapterState,
   GameAction,
+  GameMode,
+  GameOutcome,
   GameState,
   GoldenReward,
   HireAmount,
   LessonState,
   OfflineReport,
   Settings,
+  SolveGrade,
   Toast,
   ToastKind,
   UpgradeId,
@@ -69,6 +92,13 @@ export function addInsight(state: GameState, amount: number): GameState {
   };
 }
 
+/** Adds delivered checkmates (fractions kept) to the lifetime counter. */
+export function addCheckmates(state: GameState, amount: number): GameState {
+  const gain = clampAmount(amount);
+  if (gain <= 0) return state;
+  return { ...state, stats: { ...state.stats, checkmates: clampAmount(state.stats.checkmates + gain) } };
+}
+
 function pushToast(state: GameState, kind: ToastKind, refId: string, text: string, detail?: string): GameState {
   const toast: Toast = { id: state.nextToastId, kind, refId, text, ...(detail ? { detail } : {}) };
   return {
@@ -87,6 +117,21 @@ function withAchievements(state: GameState): GameState {
     s = pushToast(s, "achievement", id, `Achievement: ${def?.name ?? id}`, def?.description);
   }
   return s;
+}
+
+/** One toast for the highest checkmate milestone crossed between `prev` and `next`. */
+function withMissionToast(prev: GameState, next: GameState): GameState {
+  const before = checkmateCount(prev);
+  const after = checkmateCount(next);
+  if (after <= before) return next;
+  const crossed = MISSION_MILESTONES.filter((m) => before < m && after >= m);
+  if (crossed.length === 0) return next;
+  const top = crossed[crossed.length - 1];
+  if (top >= MISSION_TARGET) {
+    return pushToast(next, "mission", String(top), "Mission complete: 100,000 checkmates!", "Your academy is a checkmate machine. All production +10 %.");
+  }
+  const text = top === 1 ? "Your first checkmate!" : `${String(top).replace(/\B(?=(\d{3})+(?!\d))/g, ",")} checkmates!`;
+  return pushToast(next, "mission", String(top), text, "All production +10 %.");
 }
 
 // ================================================================ purchases (shared with automation)
@@ -146,7 +191,7 @@ function grantTitle(state: GameState, index: number, via: "match" | "reputation"
     `Title won: ${rival.title}`,
     via === "reputation" ? `${rival.name} conceded. All production ×2.` : "All production ×2.",
   );
-  if (firstWin) s = pushToast(s, "victory", rival.id, "You are the World Champion!");
+  if (firstWin) s = pushToast(s, "victory", rival.id, `You are the ${rival.title}!`);
   return s;
 }
 
@@ -221,13 +266,19 @@ function managerBuy(state: GameState): GameState {
   return s;
 }
 
-function coachHire(state: GameState): GameState {
+/**
+ * The Head Coach (SPEC §12.2): the enabled coaches act as one buyer. It buys the student with the
+ * shortest payback time (`coachChoice`) one at a time while affordable, at most `maxBuys` per call;
+ * when the best one is unaffordable it saves for it and buys nothing else.
+ */
+function headCoach(state: GameState, maxBuys: number): GameState {
   let s = state;
-  // Most expensive lessons first: they usually give the most production per Insight.
-  for (let i = LESSONS.length - 1; i >= 0; i--) {
-    const id = LESSONS[i].id;
-    const l = s.lessons[id];
-    if (l.coach && l.coachEnabled) s = tryHire(s, id, "max");
+  for (let i = 0; i < maxBuys; i++) {
+    const choice = coachChoice(s);
+    if (!choice || s.insight < choice.cost) break;
+    const next = tryHire(s, choice.lessonId, 1);
+    if (next === s) break;
+    s = next;
   }
   return s;
 }
@@ -244,11 +295,108 @@ function reputation(state: GameState): GameState {
   return s;
 }
 
-function automation(state: GameState): GameState {
+function automation(state: GameState, offline: boolean): GameState {
   let s = reputation(state);
   if (s.upgrades.academyManager > 0) s = managerBuy(s);
-  s = coachHire(s);
+  s = headCoach(s, offline ? COACH_MAX_BUYS_OFFLINE : COACH_MAX_BUYS_PER_TICK);
   if (s.crownUpgrades.autoPromotion && s.autoPromote && promotionStatus(s).doublesCrowns) s = promote(s);
+  return s;
+}
+
+// ================================================================ Master Class
+
+function setChapter(state: GameState, id: ChapterId, patch: Partial<ChapterState>): GameState {
+  return { ...state, chapters: { ...state.chapters, [id]: { ...state.chapters[id], ...patch } } };
+}
+
+/** One more clean drill / round: progress, streak and best. */
+function chapterProgress(state: GameState, id: ChapterId): GameState {
+  const c = state.chapters[id];
+  const streak = c.streak + 1;
+  return setChapter(state, id, { progress: c.progress + 1, streak, best: Math.max(c.best, streak) });
+}
+
+function chapterSolve(
+  state: GameState,
+  id: ChapterId,
+  hinted: boolean,
+  grade: SolveGrade | undefined,
+  mates: number | undefined,
+): GameState {
+  if (!isChapterId(id) || !chapterUnlocked(state, id)) return state;
+  const g = grade === 0 || grade === 1 || grade === 2 ? grade : 0;
+  let s = addInsight(state, chapterReward(state, { hinted, grade: g }));
+  // Every correct drill of the Mating Patterns chapter is a checkmate (a mate in two: two).
+  if (id === "mates") s = addCheckmates(s, mates === 2 ? 2 : 1);
+  // Like a manual solve: an un-hinted answer raises the combo; a hinted one pays half and counts nothing.
+  const combo = hinted ? state.combo : state.combo + 1;
+  if (!hinted) s = chapterProgress(s, id);
+  return {
+    ...s,
+    combo,
+    stats: { ...s.stats, chapterSolves: s.stats.chapterSolves + 1, bestCombo: Math.max(s.stats.bestCombo, combo) },
+  };
+}
+
+function chapterRound(state: GameState, id: ChapterId): GameState {
+  if (!isChapterId(id) || !chapterUnlocked(state, id)) return state;
+  // A round pays ten drill rewards at the current combo; it does not change the combo itself.
+  let s = chapterProgress(addInsight(state, chapterReward(state, { round: true })), id);
+  if (id === "endgames") s = addCheckmates(s, MATES_PER_ENDGAME_ROUND);
+  return { ...s, stats: { ...s.stats, chapterRounds: s.stats.chapterRounds + 1 } };
+}
+
+// ================================================================ games against bots
+
+function isOutcome(v: unknown): v is GameOutcome {
+  return v === "win" || v === "draw" || v === "loss";
+}
+
+/** A rival game may be reported for the current game rival or the one just beaten (either order). */
+function rivalGameAllowed(state: GameState, bot: BotId): boolean {
+  const rival = rivalForBot(bot);
+  if (!rival || rival.kind !== "game") return false;
+  if (rival.index === state.titles) return true;
+  return rival.index === state.titles + 1 && rivalRequirements(state, rival.id).every((r) => r.met);
+}
+
+function gameResult(
+  state: GameState,
+  bot: BotId,
+  mode: GameMode,
+  result: GameOutcome,
+  now: number,
+  byCheckmate: boolean,
+): GameState {
+  if (!isBotId(bot) || !isOutcome(result) || !Number.isFinite(now)) return state;
+  if (mode === "sparring") {
+    if (!availableBots(state).includes(bot)) return state;
+  } else if (mode === "rival") {
+    if (!rivalGameAllowed(state, bot)) return state;
+  } else {
+    return state;
+  }
+  const reward = gameReward(state, { bot, mode, result, now });
+  const won = result === "win";
+  let s = addInsight(state, reward.amount);
+  // Counted at the rate before this win (a first win against a bot raises the rate afterwards).
+  if (won && byCheckmate) s = addCheckmates(s, gameCheckmates(state, mode));
+  const play = { ...s.play };
+  if (won) {
+    play.botWins = { ...play.botWins, [bot]: play.botWins[bot] + 1 };
+    if (!play.bestBotBeaten || BOT_ELO[bot] > BOT_ELO[play.bestBotBeaten]) play.bestBotBeaten = bot;
+  }
+  if (reward.kind === "sparringWin") play.sparringRewardAt = { ...play.sparringRewardAt, [bot]: now };
+  s = {
+    ...s,
+    play,
+    stats: {
+      ...s.stats,
+      gamesPlayed: s.stats.gamesPlayed + 1,
+      gamesWon: s.stats.gamesWon + (won ? 1 : 0),
+      gamesDrawn: s.stats.gamesDrawn + (result === "draw" ? 1 : 0),
+    },
+  };
   return s;
 }
 
@@ -288,9 +436,11 @@ function advance(state: GameState, now: number, forceOffline: boolean): GameStat
   const boostedMs = Math.min(credited, blitzRemainingMs(state, state.lastSeen));
   const effectiveMs = credited + boostedMs * (BLITZ_MULTIPLIER - 1);
   const gain = clampAmount(baseProduction(state) * (effectiveMs / 1000) * efficiency);
+  // The academy's checkmates follow the same time, Blitz and efficiency rules as Insight.
+  const mates = baseCheckmateRate(state) * (effectiveMs / 1000) * efficiency;
   // Ended Blitz is cleared; one that ends further away than a full Blitz (odd clocks) is pulled in.
   const blitzUntil = state.blitzUntil > now ? Math.min(state.blitzUntil, now + BLITZ_MS) : 0;
-  let s = addInsight({ ...state, lastSeen: now, blitzUntil }, gain);
+  let s = addCheckmates(addInsight({ ...state, lastSeen: now, blitzUntil }, gain), mates);
   if (offline) {
     if (gain > 0 && elapsed > OFFLINE_REPORT_MIN_MS) {
       s = {
@@ -307,7 +457,7 @@ function advance(state: GameState, now: number, forceOffline: boolean): GameStat
   } else {
     s = { ...s, stats: { ...s.stats, timePlayedMs: s.stats.timePlayedMs + elapsed } };
   }
-  return automation(s);
+  return automation(s, offline);
 }
 
 // ================================================================ settings
@@ -343,12 +493,14 @@ function apply(state: GameState, action: GameAction): GameState {
       if (!isLessonId(id) || !state.lessons[id].unlocked) return state;
       if (action.source === "engine") {
         if (!hasEngine(state)) return state;
-        const s = addInsight(state, manualReward(state, id, { source: "engine" }));
+        let s = addInsight(state, manualReward(state, id, { source: "engine" }));
+        if (id === MATE_LESSON) s = addCheckmates(s, 1);
         return { ...s, stats: { ...s.stats, engineSolves: s.stats.engineSolves + 1 } };
       }
       const hinted = action.hinted === true;
       const reward = manualReward(state, id, { hinted, grade: action.grade });
-      const s = addInsight(state, reward);
+      let s = addInsight(state, reward);
+      if (id === MATE_LESSON) s = addCheckmates(s, 1);
       const combo = hinted ? state.combo : state.combo + 1;
       const l = s.lessons[id];
       return {
@@ -392,10 +544,19 @@ function apply(state: GameState, action: GameAction): GameState {
     case "matchResult": {
       const rival = rivalById(action.rivalId);
       if (!rival || rival.index !== state.titles + 1 || !Number.isFinite(action.now)) return state;
-      if (eloFor(state.runInsight) < rival.elo) return state;
-      if (rival.pool.some((id) => masteryLevelFor(state.lessons[id].mastery) < 1)) return state;
-      const mistakes = Number.isFinite(action.mistakes) ? Math.max(0, Math.floor(action.mistakes)) : Infinity;
-      const won = action.won === true && mistakes <= rival.allowedMistakes;
+      // The uncapped Elo, lessons and chapters (the cooldown is the UI's to respect).
+      if (!rivalRequirements(state, rival.id).every((r) => r.met)) return state;
+      let won: boolean;
+      let perfect = false;
+      if (rival.kind === "game") {
+        // Only a win counts: a draw or a loss is a lost match.
+        won = action.won === true && (action.result === undefined || action.result === "win");
+      } else {
+        const raw = action.mistakes;
+        const mistakes = typeof raw === "number" && Number.isFinite(raw) ? Math.max(0, Math.floor(raw)) : Infinity;
+        won = action.won === true && action.result !== "draw" && action.result !== "loss" && mistakes <= rival.allowedMistakes;
+        perfect = mistakes === 0;
+      }
       if (!won) {
         return {
           ...state,
@@ -410,10 +571,47 @@ function apply(state: GameState, action: GameAction): GameState {
         stats: {
           ...s.stats,
           matchesWon: s.stats.matchesWon + 1,
-          perfectMatches: s.stats.perfectMatches + (mistakes === 0 ? 1 : 0),
+          perfectMatches: s.stats.perfectMatches + (perfect ? 1 : 0),
         },
       };
     }
+
+    case "chapterSolve":
+      return chapterSolve(state, action.chapterId, action.hinted === true, action.grade, action.mates);
+
+    case "chapterMistake": {
+      let s: GameState = { ...state, combo: 0, stats: { ...state.stats, mistakes: state.stats.mistakes + 1 } };
+      if (isChapterId(action.chapterId) && state.chapters[action.chapterId].streak > 0) {
+        s = setChapter(s, action.chapterId, { streak: 0 });
+      }
+      return s;
+    }
+
+    case "chapterRound":
+      return chapterRound(state, action.chapterId);
+
+    case "gameResult":
+      return gameResult(state, action.bot, action.mode, action.result, action.now, action.byCheckmate === true);
+
+    case "introCheckmate":
+      if (state.tutorial.introCheckmate) return state;
+      return addCheckmates({ ...state, tutorial: { ...state.tutorial, introCheckmate: true } }, 1);
+
+    case "tutorialAdvance": {
+      const p = tutorialProgress(state);
+      if (p.done || !p.step || (action.step !== undefined && action.step !== p.step)) return state;
+      const last = p.index >= TUTORIAL_STEPS.length - 1;
+      return { ...state, tutorial: { ...state.tutorial, step: last ? p.index : p.index + 1, done: last } };
+    }
+
+    case "tutorialSkip":
+      return state.tutorial.done ? state : { ...state, tutorial: { ...state.tutorial, done: true } };
+
+    case "tutorialRestart":
+      return { ...state, tutorial: { ...state.tutorial, step: 0, done: false } };
+
+    case "introSeen":
+      return state.tutorial.introSeen ? state : { ...state, tutorial: { ...state.tutorial, introSeen: true } };
 
     case "promote":
       return promote(state);
@@ -475,5 +673,6 @@ export function reduce(state: GameState, action: GameAction): GameState {
   const next = apply(state, action);
   if (next === state) return state;
   if (action.type === "dismissToasts" || action.type === "dismissOffline") return next;
-  return withAchievements(next);
+  if (action.type === "load" || action.type === "hardReset") return withAchievements(next);
+  return withAchievements(withMissionToast(state, next));
 }

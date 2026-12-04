@@ -4,7 +4,7 @@
 import { LESSON_IDS } from "../lessonIds";
 import { FINAL_TITLE, RIVALS } from "./constants";
 import { masteryLevelFor } from "./math";
-import { totalStudents } from "./selectors";
+import { checkmateCount, totalStudents } from "./selectors";
 import type { AchievementId, GameState } from "./types";
 
 export interface AchievementDef {
@@ -41,7 +41,16 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
     description: "Reach mastery 5 in every lesson.",
     check: (s) => LESSON_IDS.every((id) => masteryLevelFor(s.lessons[id].mastery) >= 5),
   },
-  { id: "world-champion", name: "World Champion", description: "Defeat the World Champion.", check: (s) => s.won },
+  { id: "world-champion", name: "Club Champion", description: "Beat the Club Champion in a full game.", check: (s) => s.won },
+  // The mission (SPEC §12.6), appended so the earlier rows keep their places.
+  { id: "first-checkmate", name: "Checkmate!", description: "Deliver your first checkmate.", check: (s) => checkmateCount(s) >= 1 },
+  { id: "checkmates-1000", name: "Mating Net", description: "Deliver 1,000 checkmates.", check: (s) => checkmateCount(s) >= 1_000 },
+  {
+    id: "checkmates-100000",
+    name: "The Mission",
+    description: "Deliver 100,000 checkmates: the academy's mission is complete.",
+    check: (s) => checkmateCount(s) >= 100_000,
+  },
 ];
 
 export const ACHIEVEMENT_IDS: readonly AchievementId[] = ACHIEVEMENTS.map((a) => a.id);

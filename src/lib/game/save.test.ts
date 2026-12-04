@@ -20,6 +20,168 @@ import type { GameState } from "./types";
 
 const NOW = 5_000_000;
 
+/**
+ * A version 1 save as the game wrote it before "Road to 1000" (shape of `createInitialState` at
+ * version 1): title 3 this run, best title 5, one Promotion behind it.
+ */
+const SAVE_V1 = {
+  "version": 1,
+  "insight": 12345.5,
+  "runInsight": 5000000.0,
+  "combo": 4,
+  "stats": {
+    "totalInsight": 90000000000.0,
+    "manualSolves": 420,
+    "hintedSolves": 0,
+    "engineSolves": 0,
+    "mistakes": 17,
+    "bestCombo": 31,
+    "matchesWon": 8,
+    "matchesLost": 0,
+    "perfectMatches": 0,
+    "promotions": 1,
+    "studentsHired": 250,
+    "timePlayedMs": 7200000,
+    "goldenKnights": 3
+  },
+  "lessons": {
+    "pawn": {
+      "unlocked": true,
+      "students": 40,
+      "mastery": 30,
+      "coach": true,
+      "coachEnabled": true
+    },
+    "rook": {
+      "unlocked": true,
+      "students": 35,
+      "mastery": 27,
+      "coach": false,
+      "coachEnabled": false
+    },
+    "bishop": {
+      "unlocked": true,
+      "students": 30,
+      "mastery": 24,
+      "coach": false,
+      "coachEnabled": false
+    },
+    "knight": {
+      "unlocked": true,
+      "students": 25,
+      "mastery": 21,
+      "coach": false,
+      "coachEnabled": false
+    },
+    "queen": {
+      "unlocked": true,
+      "students": 20,
+      "mastery": 18,
+      "coach": false,
+      "coachEnabled": false
+    },
+    "king": {
+      "unlocked": true,
+      "students": 15,
+      "mastery": 15,
+      "coach": false,
+      "coachEnabled": false
+    },
+    "capture": {
+      "unlocked": true,
+      "students": 10,
+      "mastery": 12,
+      "coach": false,
+      "coachEnabled": false
+    },
+    "check": {
+      "unlocked": false,
+      "students": 0,
+      "mastery": 0,
+      "coach": false,
+      "coachEnabled": false
+    },
+    "escape": {
+      "unlocked": false,
+      "students": 0,
+      "mastery": 0,
+      "coach": false,
+      "coachEnabled": false
+    },
+    "values": {
+      "unlocked": false,
+      "students": 0,
+      "mastery": 0,
+      "coach": false,
+      "coachEnabled": false
+    },
+    "mate1": {
+      "unlocked": false,
+      "students": 0,
+      "mastery": 0,
+      "coach": false,
+      "coachEnabled": false
+    },
+    "special": {
+      "unlocked": false,
+      "students": 0,
+      "mastery": 0,
+      "coach": false,
+      "coachEnabled": false
+    },
+    "fork": {
+      "unlocked": false,
+      "students": 0,
+      "mastery": 0,
+      "coach": false,
+      "coachEnabled": false
+    }
+  },
+  "titles": 3,
+  "bestTitle": 5,
+  "matchCooldownUntil": 0,
+  "upgrades": {
+    "sharperFocus": 0,
+    "deepFocus": 0,
+    "comboTraining": 0,
+    "academyManager": 0,
+    "analysisEngine": 0
+  },
+  "crowns": 1,
+  "crownsEarned": 2,
+  "crownUpgrades": {
+    "openingPreparation": true,
+    "reputation": false,
+    "endgameTablebase": false,
+    "coachingTradition": false,
+    "grandmastersIntuition": false,
+    "simultaneousExhibition": false,
+    "autoPromotion": false
+  },
+  "autoPromote": true,
+  "achievements": [
+    "first-solve",
+    "solves-10",
+    "title-1",
+    "title-2",
+    "title-3"
+  ],
+  "settings": {
+    "volume": 0.6,
+    "muted": false,
+    "relaxedTimers": false,
+    "reducedMotion": false,
+    "crt": true
+  },
+  "introSeen": [
+    "pawn",
+    "rook"
+  ],
+  "lastSeen": 4000000,
+  "blitzUntil": 0,
+  "won": false
+} as const;
+
 function played(): GameState {
   let s = createInitialState(NOW - 1000);
   for (let i = 0; i < 12; i++) s = reduce(s, { type: "solve", lessonId: "pawn" });
@@ -262,7 +424,77 @@ describe("sanitizeState", () => {
     expect(sanitizeState("x", NOW)).toBeNull();
     expect(sanitizeState({ version: "1", lessons: {} }, NOW)).toBeNull();
     expect(sanitizeState({ version: 1 }, NOW)).toBeNull();
-    expect(sanitizeState({ version: 2, lessons: {} }, NOW)).toBeNull();
+    expect(sanitizeState({ version: 3, lessons: {} }, NOW)).toBeNull();
+  });
+});
+
+describe("version 1 saves", () => {
+  it("load with titles 1:1, the new fields at defaults and the tutorial finished", () => {
+    const s = sanitizeState(JSON.parse(JSON.stringify(SAVE_V1)), NOW)!;
+    expect(s.version).toBe(2);
+    expect(s.titles).toBe(3);
+    expect(s.bestTitle).toBe(5);
+    expect(s.insight).toBe(12345.5);
+    expect(s.runInsight).toBe(5e6);
+    expect(s.lastSeen).toBe(4_000_000);
+    expect(s.lessons.pawn).toEqual({ unlocked: true, students: 40, mastery: 30, coach: true, coachEnabled: true });
+    expect(s.achievements).toEqual(SAVE_V1.achievements);
+    expect(s.stats).toMatchObject({ checkmates: 0, manualSolves: 420, chapterSolves: 0, chapterRounds: 0, gamesPlayed: 0, gamesWon: 0, gamesDrawn: 0 });
+    expect(Object.values(s.chapters).every((c) => c.progress === 0 && c.best === 0)).toBe(true);
+    expect(s.play.bestBotBeaten).toBeNull();
+    expect(Object.values(s.play.botWins).every((n) => n === 0)).toBe(true);
+    expect(s.tutorial).toEqual({ step: 0, done: true, introSeen: true, introCheckmate: false });
+  });
+
+  it("a version 1 save without a title or much play keeps the tutorial", () => {
+    const fresh = { ...JSON.parse(JSON.stringify(SAVE_V1)), titles: 0, bestTitle: 0, stats: { manualSolves: 3, totalInsight: 5 } };
+    expect(sanitizeState(fresh, NOW)!.tutorial).toEqual({ step: 0, done: false, introSeen: true, introCheckmate: false });
+    const untouched = { ...fresh, stats: {} };
+    expect(sanitizeState(untouched, NOW)!.tutorial).toEqual({ step: 0, done: false, introSeen: false, introCheckmate: false });
+    const busy = { ...fresh, stats: { manualSolves: 25 } };
+    expect(sanitizeState(busy, NOW)!.tutorial.done).toBe(true);
+  });
+
+  it("keeps the title of the loaded run through the first tick", () => {
+    const s = sanitizeState(JSON.parse(JSON.stringify(SAVE_V1)), NOW)!;
+    expect(s.titles).toBe(3);
+    expect(reduce(s, { type: "tick", now: NOW }).titles).toBe(3);
+  });
+
+  it("round-trips the new fields and sanitizes them", () => {
+    let s = played();
+    s = { ...s, bestTitle: 5, chapters: { ...s.chapters, safety: { progress: 7, streak: 2, best: 4 } } };
+    s = { ...s, play: { ...s.play, botWins: { ...s.play.botWins, b600: 2 }, sparringRewardAt: { ...s.play.sparringRewardAt, b600: NOW } } };
+    s = { ...s, tutorial: { step: 3, done: false, introSeen: true, introCheckmate: true } };
+    s = { ...s, stats: { ...s.stats, checkmates: 12.375 } };
+    const back = sanitizeState(JSON.parse(serialize(s)), NOW)!;
+    expect(back.chapters.safety).toEqual({ progress: 7, streak: 2, best: 4 });
+    expect(back.play.botWins.b600).toBe(2);
+    expect(back.play.bestBotBeaten).toBe("b600");
+    expect(back.play.sparringRewardAt.b600).toBe(NOW);
+    expect(back.tutorial).toEqual({ step: 3, done: false, introSeen: true, introCheckmate: true });
+    expect(back.stats.checkmates).toBe(12.375);
+
+    const bad = sanitizeState(
+      {
+        ...JSON.parse(serialize(s)),
+        chapters: { safety: { progress: -3, streak: "x", best: 1 }, dragons: { progress: 5 } },
+        play: { botWins: { b400: 1.5, b9999: 3 }, sparringRewardAt: { b400: -1 }, bestBotBeaten: "b9999" },
+        tutorial: { step: 99, done: "yes", introSeen: 1 },
+        stats: { checkmates: -4 },
+      },
+      NOW,
+    )!;
+    expect(bad.chapters.safety).toEqual({ progress: 0, streak: 0, best: 1 });
+    expect("dragons" in bad.chapters).toBe(false);
+    expect(bad.play.botWins.b400).toBe(1);
+    expect("b9999" in bad.play.botWins).toBe(false);
+    expect(bad.play.sparringRewardAt.b400).toBe(0);
+    expect(bad.play.bestBotBeaten).toBe("b400");
+    expect(bad.tutorial.step).toBe(8);
+    expect(typeof bad.tutorial.done).toBe("boolean");
+    expect(typeof bad.tutorial.introSeen).toBe("boolean");
+    expect(bad.stats.checkmates).toBe(0);
   });
 });
 

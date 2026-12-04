@@ -202,8 +202,13 @@ first Promotion; 10 Crowns; every lesson at mastery 5; World Champion.
 
 **Pacing targets** (checked by a simulation test with a scripted player who solves one exercise
 every 3 s, buys greedily and wins every match once eligible; bounds deliberately loose):
-first title 2–6 min, title 3 in 15–45 min, first Promotion eligible in 45–120 min, World Champion
-reachable in 4–12 h including 1–4 Promotions. Tune the constants until the test passes.
+first title 2–6 min, title 3 in 15–45 min, first Promotion eligible in 45–120 min, Club Champion
+(version 2, §12) reachable in 4–12 h including 1–4 Promotions. Tune the constants until the test
+passes. Version 2: the scripted player also earns the needed chapter stars (a drill every 4 s, a
+clean line or endgame round per minute), plays 8-minute rival games (two for rivals 7 and 8) and
+plays on until the mission (§12.6) is complete: 100,000 checkmates in 4–14 h, not before title 6.
+Measured: first title 3.1 min, title 3 18.5 min, Promotion eligible 74 min, Club Champion
+4.6–4.9 h, mission 5.2–5.9 h (no bound had to be widened).
 
 **Save.** `localStorage` key `idle-gambit-save`, JSON with `version`. `loadSave` validates and
 fills defaults for every field (corrupt or foreign data → fresh state; the raw string is kept
@@ -429,6 +434,11 @@ This section overrides the earlier sections wherever they disagree. Shared ids:
   `qgd`; rival 8: one star in `endgames` (and everything before).
 - Texts that said "World Champion" / "Grandmaster" follow the new names (victory screen,
   achievements, Steam achievement names; achievement ids stay).
+- Implementation choices (`src/lib/game`): chapter requirements are cumulative (rival 7 also needs
+  the stars of rival 6, rival 8 all eight chapters). The checklist and rival availability use the
+  uncapped Elo, so the cap never blocks a match. Reputation concedes exam and game rivals alike.
+  Rival games: the UI dispatches `gameResult` (reward, stats) and `matchResult` (title or
+  cooldown); either order works.
 
 ### 12.2 Coaches: one Head Coach budget
 
@@ -441,7 +451,9 @@ and the choice repeats (bounded per tick); if not, the coaches **save** for it a
 else. Exception: while total production is 0, the cheapest affordable candidate is bought.
 Selector `coachPlan(state)` → `{ lessonId, cost, missing, etaSeconds } | null` for the UI line
 "Coaches are saving for: The Rook student (1.2K of 3.4K)". Because every purchase raises that
-lesson's price by 15 %, its payback worsens and the other lessons get their turn.
+lesson's price by 15 %, its payback worsens and the other lessons get their turn. Bounds: at most
+200 purchases per live tick and 5,000 after an offline catch-up or a long gap (`etaSeconds` is
+null while nothing produces).
 
 ### 12.3 Master Class (`src/lib/school`)
 
@@ -450,7 +462,10 @@ Eight chapters the player works through personally (no students, no engine). Unl
 `endgames` at title 5. Progress per chapter: correct, un-hinted drills counted; stars at 5 / 15 / 30
 (openings: every line completed without a mistake 1 / 2 / 3 times; endgames: every endgame won
 1 / 2 / 3 times). Stars are permanent (kept through Promotion). Each correct drill pays twice the
-manual reward of the player's highest unlocked lesson (combo applies, hint halves it).
+manual reward of the player's highest unlocked lesson (combo applies, hint halves it). A chapter
+opens with the best title ever won, so once open it stays open after Promotion. A hinted drill
+counts no progress and does not raise the combo; a clean line or endgame round pays ten drill
+rewards and does not change the combo.
 
 | id | Name | Drill |
 | --- | --- | --- |
@@ -487,7 +502,10 @@ definition, generators run over 300 seeds.
   `b400` and `b600` first; a rival's bot becomes available for sparring when that rival is
   unlocked. The player chooses the colour. Hints (3 per game) and take-backs are allowed in
   sparring only. Rewards: a rival win gives 10 minutes of production, a sparring win 5 minutes
-  once per bot per 10 minutes, draws and losses 1 minute.
+  once per bot per 10 minutes, draws and losses 1 minute (un-boosted production, at least 5 plain
+  manual rewards of the highest unlocked lesson per minute; a repeated sparring win within the
+  10 minutes pays like a draw). "Title 5" means won in any run; a rival's bot opens once that
+  rival was reached in any run.
 - After every game a short **review**: up to three of the player's biggest mistakes (evaluation
   swing of three pawns or more) with the position, what went wrong in words where it can be
   named ("your knight on f3 was left undefended") and the better move.
@@ -504,8 +522,11 @@ definition, generators run over 300 seeds.
   The Rook; "your Elo rises as you learn, at 450 Pete tests you"; open Rivals and challenge Pete;
   after the first title: "you know the loop" with a pointer to the Road. "Skip tutorial" in every
   bubble; "Replay tutorial" in Settings. A save that already has a title starts with it finished.
-- **Learning mode**: in the six movement lessons, while that lesson's mastery is 0, selecting a
-  piece shows its legal squares for free. Later only the Hint shows them.
+- **Learning mode**: in the six movement lessons, while that lesson's mastery level is 0 (fewer
+  than 5 solves), selecting a piece shows its legal squares for free. Later only the Hint shows them.
+- The current tutorial step is derived from the game state (`tutorialProgress`): a step whose goal,
+  or a later step's goal, is reached is skipped. A version 1 save with a title, a Promotion or at
+  least 25 manual solves loads with the tutorial finished.
 - **Road to 1000**: opened from the goal banner and the top bar. The eight stages as a path with
   the player's position, what each stage teaches, and the checklist for the next rival (Elo,
   lessons, chapters), each line saying what to do when it is not met.
@@ -536,6 +557,9 @@ The game has two goals that are always on screen. **Your skill:** the Road to 10
 - **Endings.** Beating the Club Champion and completing the mission are celebrated separately;
   when both are done the player sees the final screen "Chess Legend". The game continues.
 - **Tuning.** `MATE_RATE` is chosen so that the scripted player of the pacing test reaches
-  100,000 between 4 and 14 hours and not before title 6.
+  100,000 between 4 and 14 hours and not before title 6: `MATE_RATE` = 2e-5 (5.2–5.9 h, after the
+  Club Champion). The counter is stored with its fraction and shown floored. The milestone bonus is
+  additive (+10 % each, ×1.6 at most) on student production. Achievements `first-checkmate`,
+  `checkmates-1000`, `checkmates-100000` (24 in total).
 - Selector `missionStatus(state)` → `{ checkmates, target, ratePerSecond, nextMilestone,
   previousMilestone, unlocked, requirement, done }`.

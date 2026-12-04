@@ -8,7 +8,7 @@
   - `preload.cjs` — exposes `window.idleGambit` (sandboxed; repeats the IPC channel names of `lib/ipc.cjs`)
   - `steam.cjs` — Steamworks for `main.cjs` (`steamworks.js`): `relaunchThroughSteam`, `init` (app id, overlay), `isAvailable`, `unlock`, `shutdown`; never throws
   - `steam-config.cjs` — release settings: Steam `appId` (null until the publisher has one) and the opt-in `relaunchThroughSteam`
-  - `lib/` — pure helpers, each with a `*.test.ts`: `static-files.cjs` (path-traversal-safe lookup in `out/`, MIME types), `atomic-file.cjs` (temp file + fsync + rename), `save-store.cjs` (`save.json`, `save.bak.json`, `save.unreadable.json`), `window-state.cjs` (`window.json` validation), `window-zoom.cjs` (virtual resolution: zoom factor for a content size), `ipc.cjs` (channel names, argument checks), `steam-achievements.cjs` (game id → Steam API name, the 21 ids), `steam-app-id.cjs` (app id resolution: `STEAM_APP_ID`, `steam_appid.txt`, config, 480 in development), `steam-client.cjs` (Steam session over an injectable `steamworks.js`: init, overlay, unlock queue, relaunch check)
+  - `lib/` — pure helpers, each with a `*.test.ts`: `static-files.cjs` (path-traversal-safe lookup in `out/`, MIME types), `atomic-file.cjs` (temp file + fsync + rename), `save-store.cjs` (`save.json`, `save.bak.json`, `save.unreadable.json`), `window-state.cjs` (`window.json` validation), `window-zoom.cjs` (virtual resolution: zoom factor for a content size), `ipc.cjs` (channel names, argument checks), `steam-achievements.cjs` (game id → Steam API name, the 24 ids), `steam-app-id.cjs` (app id resolution: `STEAM_APP_ID`, `steam_appid.txt`, config, 480 in development), `steam-client.cjs` (Steam session over an injectable `steamworks.js`: init, overlay, unlock queue, relaunch check)
   - `scripts/` — npm script entry points (not packaged): `build.cjs` (static export), `dev.cjs`, `start.cjs`, `smoke.cjs` (Playwright end-to-end test of `out/` or a packaged executable / macOS `.app`; size checks adapt to the display), `icon.cjs` (renders the icon), `shared.cjs` (`--no-sandbox` when Chromium's sandbox cannot start on Linux, Playwright loader)
     - `release.cjs`: `desktop:release:<linux|win|mac>`: GitHub release download files through the electron-builder API, then checks them (on macOS also signature and architecture); on Linux the mac build only packs the apps as a configuration check and fails
     - `release-artifacts.cjs`: the download files in one place: per system the electron-builder runs (targets, arch, `artifactName`, unpacked folder, executable, required native files), `releaseFileNames`, `checkReleaseFiles` (missing / under 30 MB); `release-artifacts.test.ts` pins the names and the shared `build` settings
@@ -49,22 +49,23 @@
   - `generate.test.ts` — per-lesson invariants over 300 seeds, determinism, fallbacks, variety
 - `src/lib/game/` — economy: state, constants, reducer, selectors, save, achievements, formatting
   - `index.ts` — public API (the UI imports only from `@/lib/game`)
-  - `types.ts` — `GameState`, `GameAction`, ids, toasts, offline report
-  - `constants.ts` — balance numbers and tables: lessons, rivals/titles, upgrades, Crown upgrades
+  - `types.ts` — `GameState` (incl. `chapters`, `play`, `tutorial`, `stats.checkmates`), `GameAction`, ids, toasts (incl. `mission`), offline report
+  - `constants.ts` — balance numbers and tables: lessons, rivals/titles (exam and game rivals, required lessons and chapters), upgrades, Crown upgrades, Head Coach bounds, Master Class (kinds, unlock titles, stars), Play rewards, the mission (`MISSION_*`, `MATE_*`), `TUTORIAL_STEPS`
   - `math.ts` — pure formulas: Elo, mastery, student costs / buy max, milestones, Crowns
-  - `state.ts` — `createInitialState`, run-start Crown bonuses
-  - `selectors.ts` — derived values for every panel (production incl. Blitz at the game clock, `baseProduction`, `blitzActive` / `blitzRemainingMs`, `goldenLumpAmount`, `goldenRewards` (only the lump while nothing produces), costs, combo, rivals, upgrades, Promotion, `hasProgress` for the title screen)
-  - `reducer.ts` — `reduce(state, action)`: tick/offline (Blitz split), automation, purchases, matches, Promotion, `goldenKnight`
+  - `state.ts` — `createInitialState`, defaults (chapters, play, tutorial), run-start Crown bonuses
+  - `selectors.ts` — derived values for every panel (production incl. Blitz at the game clock, `baseProduction`, `blitzActive` / `blitzRemainingMs`, `goldenLumpAmount`, `goldenRewards` (only the lump while nothing produces), costs, combo, rivals, upgrades, Promotion, `hasProgress` for the title screen); version 2: Elo cap (`elo`, `eloUncapped`, `eloCap`), `rivalRequirements` / `canStartMatch`, Head Coach (`coachChoice`, `coachPlan`), Master Class (`chapterStatus`, `chapterReward`), Play (`sparringStatus`, `availableBots`, `botRows`, `gameReward`), `tutorialProgress`, `learningMode`, `roadStages`, the mission (`missionStatus`, `checkmateRate`, `missionMultiplier`, `endings`)
+  - `reducer.ts` — `reduce(state, action)`: tick/offline (Blitz split, checkmates), automation (Reputation, Manager, Head Coach), purchases, matches, Master Class, games, tutorial, Promotion, `goldenKnight`, mission milestone toasts
   - `achievements.ts` — achievement table and checks
-  - `sanitize.ts` — validation of untrusted save data
+  - `sanitize.ts` — validation of untrusted save data (version 1 saves get the version 2 defaults)
   - `save.ts` — save/load through the storage adapter (desktop bridge → disk, else localStorage; async variants and `saveGameOnExit`), export/import (the only storage access)
   - `format.ts` — `formatNumber`, `formatDuration`, rates and multipliers
-  - `simulate.ts` — scripted player for the pacing test (`simulate.test.ts`)
-  - `guide.ts` — `nextGoal` (the "Next goal" banner text) and `tabAlerts` (brass dots on the side tabs)
+  - `simulate.ts` — scripted player for the pacing test (`simulate.test.ts`): lessons, chapter stars, rival games, the mission
+  - `guide.ts` — `nextGoal` (the "Next goal" banner text and the mission line) and `tabAlerts` (brass dots on the side tabs)
+  - tests: one per module, plus `selectors.road.test.ts` / `reducer.road.test.ts` (version 2) and `mission.test.ts`
 - `src/lib/sfx.ts` — WebAudio sound effects (lazy AudioContext, never throws): UI, board (`move`, `capture`, `check`, `mate`), rewards (`coin` with a pitch step, `brilliant`, `combo`, `comboBreak`, `golden`), `heartBreak`, `ceremony`
 - `src/components/` — React UI (`Game.tsx` is the client root)
   - `Game.tsx` — reducer, boot (load + offline), 100 ms tick, autosave, keyboard (`Esc` pause menu), title screen, layout, open panel/modal; mounts `FxProvider` around the game (`data-fx-stage` = what a shake moves), the `GoldenKnight` (dev only: `?golden=5` brings the first one after 5 s), the `CeremonyLayer` (held while a match is open; the victory modal waits for it), the `BlitzChip` in the top bar and the `CrtOverlay` (`settings.crt`)
-  - `testing.ts` — `makeState` helper for component tests
+  - `testing.ts` — `makeState` helper for component tests, `skipTutorial` / `setChapters` edits
   - `shell/` — `TopBar` (knight wordmark, Insight with `useRollingNumber`, Elo bar, Crowns, `extra` slot),
     `GoalBanner` (quest scroll), `SidePanel` (tabs with icons and alert pips), `Toasts` (silent: the ceremony
     layer plays title/achievement/Promotion/victory sounds), `TitleScreen` (animated launch menu: Continue/Start,

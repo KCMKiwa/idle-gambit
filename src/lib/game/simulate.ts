@@ -1,10 +1,22 @@
-// Scripted player used to check the pacing targets of SPEC §7. Deterministic and pure.
+// Scripted player used to check the pacing targets of SPEC §7 / §12. Deterministic and pure.
+import type { ChapterId } from "../curriculumIds";
 import type { LessonId } from "../lessonIds";
-import { CROWN_UPGRADES, LESSONS, PROMOTION_MIN_TITLE, UPGRADES } from "./constants";
+import {
+  CHAPTER_KIND,
+  CROWN_UPGRADES,
+  LESSONS,
+  MISSION_MILESTONES,
+  MISSION_TARGET,
+  PROMOTION_MIN_TITLE,
+  UPGRADES,
+  type RivalDef,
+} from "./constants";
 import { masteryLevelFor } from "./math";
 import { reduce } from "./reducer";
 import {
   canHireStudents,
+  chapterStatus,
+  checkmateCount,
   coachInfo,
   crownsOnPromote,
   hireQuote,
@@ -19,7 +31,7 @@ import { createInitialState } from "./state";
 import type { GameAction, GameState } from "./types";
 
 export interface SimOptions {
-  /** Simulated time limit (hours). Default 12. */
+  /** Simulated time limit (hours). Default 16. */
   maxHours?: number;
   /** Seconds between manual solves. Default 3. */
   solveEvery?: number;
@@ -36,8 +48,19 @@ export interface SimOptions {
    * soon as each run doubles the Crowns).
    */
   useAutoPromotion?: boolean;
-  /** Stop when the World Champion is beaten. Default true. */
+  /**
+   * Stop once the Club Champion is beaten and the mission (100,000 checkmates) is complete.
+   * Default true.
+   */
   stopOnWin?: boolean;
+  /** Seconds per Master Class drill while a required chapter lacks its star. Default 4. */
+  drillEvery?: number;
+  /** Seconds per clean line / endgame round. Default 60. */
+  roundSeconds?: number;
+  /** Seconds per full game against a rival. Default 8 minutes. */
+  gameSeconds?: number;
+  /** Games needed per game rival (all but the last are lost): rival index → attempts. Default 7 and 8: 2. */
+  gameAttempts?: (rivalIndex: number) => number;
   /** Called after every simulated second (for debugging the balance). */
   trace?: (t: number, state: GameState) => void;
 }
@@ -45,12 +68,24 @@ export interface SimOptions {
 export interface SimEvent {
   /** Seconds since start. */
   t: number;
-  kind: "title" | "unlock" | "promotionEligible" | "promotion" | "worldChampion" | "crownUpgrade";
+  kind:
+    | "title"
+    | "unlock"
+    | "promotionEligible"
+    | "promotion"
+    | "worldChampion"
+    | "crownUpgrade"
+    | "game"
+    | "star"
+    | "mission";
   detail: string;
 }
 
 export interface SimResult {
   events: SimEvent[];
+  /** Time (s) spent in rival games and Master Class chapters. */
+  gameSeconds: number;
+  chapterSeconds: number;
   /** First time (s) each title 1..8 was reached in any run. */
   firstTitleAt: Record<number, number>;
   /** First time (s) Promotion became available. */
@@ -58,6 +93,11 @@ export interface SimResult {
   /** Time (s) of each Promotion. */
   promotionsAt: number[];
   worldChampionAt: number | null;
+  /** Time (s) the mission was complete (100,000 checkmates), and the best title then. */
+  missionAt: number | null;
+  missionBestTitle: number | null;
+  /** First time (s) each checkmate milestone was reached. */
+  milestonesAt: Record<number, number>;
   final: GameState;
 }
 
@@ -117,6 +157,16 @@ function buyGreedily(state: GameState): GameState {
   return s;
 }
 
+/** A chapter the next rival needs that is open and has no star yet. */
+function chapterToWork(state: GameState, rival: RivalDef | null): ChapterId | null {
+  if (!rival) return null;
+  for (const id of rival.requiredChapters) {
+    const st = chapterStatus(state, id);
+    if (st.unlocked && st.stars < 1) return id;
+  }
+  return null;
+}
+
 function pickLesson(state: GameState, counter: number): LessonId {
   const unlocked = LESSONS.filter((l) => state.lessons[l.id].unlocked);
   const fresh = unlocked.find((l) => masteryLevelFor(state.lessons[l.id].mastery) < 1);
@@ -125,39 +175,96 @@ function pickLesson(state: GameState, counter: number): LessonId {
 }
 
 export function simulate(options: SimOptions = {}): SimResult {
-  const maxSeconds = (options.maxHours ?? 12) * 3600;
+  const maxSeconds = (options.maxHours ?? 16) * 3600;
   const solveEvery = options.solveEvery ?? 3;
   const mistakeEvery = options.mistakeEvery ?? 15;
   const stall = (options.promoteAfterStallMinutes ?? 45) * 60;
   const stopOnWin = options.stopOnWin ?? true;
+  const drillEvery = options.drillEvery ?? 4;
+  const roundSeconds = options.roundSeconds ?? 60;
+  const gameSeconds = options.gameSeconds ?? 8 * 60;
+  const gameAttempts = options.gameAttempts ?? ((index: number) => (index >= 7 ? 2 : 1));
 
   let s = createInitialState(START);
   const d = (a: GameAction) => (s = reduce(s, a));
   if (!(options.useAutoPromotion ?? false)) d({ type: "setAutoPromote", enabled: false });
+  // The intro ends with one guided checkmate (SPEC §12.6).
+  d({ type: "introSeen" });
+  d({ type: "introCheckmate" });
   const events: SimEvent[] = [];
   const firstTitleAt: Record<number, number> = {};
   let promotionEligibleAt: number | null = null;
   const promotionsAt: number[] = [];
   let worldChampionAt: number | null = null;
+  let missionAt: number | null = null;
+  let missionBestTitle: number | null = null;
+  const milestonesAt: Record<number, number> = {};
   let answers = 0;
   let lastTitleAt = 0;
   let lastTitles = 0;
   let lastPromotions = 0;
   const unlockedSeen = new Set<string>(["pawn"]);
+  // The player is busy with one thing at a time: a rival game or a chapter (no lesson solving then).
+  let game: { rival: RivalDef; endsAt: number; win: boolean } | null = null;
+  let round: { chapterId: ChapterId; endsAt: number } | null = null;
+  let nextDrillAt = 0;
+  const losses: Record<string, number> = {};
+  let spentInGames = 0;
+  let spentInChapters = 0;
 
   for (let t = 1; t <= maxSeconds; t++) {
     const now = START + t * 1000;
     d({ type: "tick", now });
 
-    if (t % solveEvery === 0) {
-      answers += 1;
-      if (answers % mistakeEvery === 0) d({ type: "mistake" });
-      else d({ type: "solve", lessonId: pickLesson(s, answers), hinted: false, source: "manual" });
+    if (game) {
+      spentInGames += 1;
+      if (t >= game.endsAt) {
+        const { rival, win } = game;
+        game = null;
+        const result = win ? "win" : "loss";
+        d({ type: "gameResult", bot: rival.bot!, mode: "rival", result, now, byCheckmate: win });
+        d({ type: "matchResult", rivalId: rival.id, won: win, result, now });
+        if (!win) losses[rival.id] = (losses[rival.id] ?? 0) + 1;
+        events.push({ t, kind: "game", detail: `${rival.id} ${result}` });
+      }
+    } else if (round) {
+      spentInChapters += 1;
+      if (t >= round.endsAt) {
+        d({ type: "chapterRound", chapterId: round.chapterId });
+        events.push({ t, kind: "star", detail: `${round.chapterId} round` });
+        round = null;
+      }
+    } else {
+      const chapter = chapterToWork(s, matchStatus(s, now).rival);
+      if (chapter && CHAPTER_KIND[chapter] !== "drill") {
+        round = { chapterId: chapter, endsAt: t + roundSeconds };
+        spentInChapters += 1;
+      } else if (chapter) {
+        spentInChapters += 1;
+        if (t >= nextDrillAt) {
+          d({ type: "chapterSolve", chapterId: chapter });
+          nextDrillAt = t + drillEvery;
+          if (chapterStatus(s, chapter).stars >= 1) events.push({ t, kind: "star", detail: chapter });
+        }
+      } else if (t % solveEvery === 0) {
+        answers += 1;
+        if (answers % mistakeEvery === 0) d({ type: "mistake" });
+        else d({ type: "solve", lessonId: pickLesson(s, answers), hinted: false, source: "manual" });
+      }
     }
 
     const match = matchStatus(s, now);
-    if (match.canStart && match.rival) {
-      d({ type: "matchResult", rivalId: match.rival.id, won: true, mistakes: 0, now });
+    if (!game && !round && match.canStart && match.rival) {
+      const rival = match.rival;
+      const concedes = s.crownUpgrades.reputation && rival.index <= s.bestTitle;
+      if (rival.kind === "game" && concedes) {
+        // Reputation: the rival concedes on the next tick, no game needed.
+      } else if (rival.kind === "game") {
+        const win = (losses[rival.id] ?? 0) + 1 >= gameAttempts(rival.index);
+        game = { rival, endsAt: t + gameSeconds, win };
+      } else {
+        d({ type: "matchResult", rivalId: rival.id, won: true, mistakes: 0, now });
+      }
     }
 
     s = buyGreedily(s);
@@ -197,17 +304,27 @@ export function simulate(options: SimOptions = {}): SimResult {
       promotionEligibleAt = t;
       events.push({ t, kind: "promotionEligible", detail: `gain ${crownsOnPromote(s)}` });
     }
+    for (const m of MISSION_MILESTONES) {
+      if (milestonesAt[m] === undefined && checkmateCount(s) >= m) {
+        milestonesAt[m] = t;
+        events.push({ t, kind: "mission", detail: `${m} checkmates (title ${s.titles}, best ${s.bestTitle})` });
+      }
+    }
+    if (missionAt === null && checkmateCount(s) >= MISSION_TARGET) {
+      missionAt = t;
+      missionBestTitle = s.bestTitle;
+    }
     if (worldChampionAt === null && s.won) {
       worldChampionAt = t;
       events.push({ t, kind: "worldChampion", detail: `promotions ${s.stats.promotions}` });
-      if (stopOnWin) break;
     }
+    if (stopOnWin && worldChampionAt !== null && missionAt !== null) break;
 
     options.trace?.(t, s);
 
     // Manual promotion once progress stalls and the run at least doubles total Crowns.
     const promo = promotionStatus(s);
-    if (promo.available && promo.doublesCrowns && t - lastTitleAt >= stall) {
+    if (!game && promo.available && promo.doublesCrowns && t - lastTitleAt >= stall) {
       d({ type: "promote" });
       lastPromotions = s.stats.promotions;
       promotionsAt.push(t);
@@ -217,7 +334,19 @@ export function simulate(options: SimOptions = {}): SimResult {
     }
   }
 
-  return { events, firstTitleAt, promotionEligibleAt, promotionsAt, worldChampionAt, final: s };
+  return {
+    events,
+    gameSeconds: spentInGames,
+    chapterSeconds: spentInChapters,
+    firstTitleAt,
+    promotionEligibleAt,
+    promotionsAt,
+    worldChampionAt,
+    missionAt,
+    missionBestTitle,
+    milestonesAt,
+    final: s,
+  };
 }
 
 /** Helper for debugging the balance: production and coach state per lesson. */

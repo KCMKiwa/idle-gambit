@@ -13,20 +13,29 @@ import {
   nextMilestone,
   runInsightForElo,
 } from "./math";
+import { RIVALS } from "./constants";
 
 describe("Elo", () => {
-  it("starts at 400 and follows floor(400 + 150·log10(1 + r/20))", () => {
+  it("starts at 400 and follows floor(400 + 37.5·log10(1 + r/20))", () => {
     expect(eloFor(0)).toBe(400);
-    expect(eloFor(20 * (Math.pow(10, 200 / 150) - 1))).toBe(600);
-    expect(eloFor(1e6)).toBe(Math.floor(400 + 150 * Math.log10(1 + 1e6 / 20)));
+    expect(eloFor(20 * (Math.pow(10, 50 / 37.5) - 1))).toBe(450);
+    expect(eloFor(1e6)).toBe(Math.floor(400 + 37.5 * Math.log10(1 + 1e6 / 20)));
   });
 
   it("round-trips with runInsightForElo at every rival threshold", () => {
-    for (const elo of [600, 900, 1200, 1500, 1800, 2100, 2400, 2800]) {
+    for (const elo of [450, 525, 600, 675, 750, 825, 900, 1000]) {
       const r = runInsightForElo(elo);
       expect(eloFor(r)).toBe(elo);
       expect(eloFor(r * 0.99)).toBe(elo - 1);
     }
+  });
+
+  it("keeps every rival's run Insight requirement of version 1 (pacing does not move)", () => {
+    // Version 1: Elo 600 … 2800 with scale 150; version 2: 450 … 1000 with scale 37.5.
+    const v1 = (elo: number) => 20 * (Math.pow(10, (elo - 400) / 150) - 1);
+    const pairs: [number, number][] = [[450, 600], [525, 900], [600, 1200], [675, 1500], [750, 1800], [825, 2100], [900, 2400], [1000, 2800]];
+    for (const [now, before] of pairs) expect(runInsightForElo(now)).toBe(v1(before));
+    expect(RIVALS.map((r) => r.elo)).toEqual(pairs.map(([now]) => now));
   });
 
   it("is safe for bad input", () => {
