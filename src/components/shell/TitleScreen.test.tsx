@@ -122,4 +122,11 @@ describe("TitleScreen", () => {
     fireEvent.click(screen.getByRole("button", { name: "Start" }));
     expect(props.onContinue).toHaveBeenCalledTimes(1);
   });
+
+  it("offers How to play when Game passes it", () => {
+    const onHowToPlay = vi.fn();
+    setup({ onHowToPlay });
+    fireEvent.click(screen.getByRole("button", { name: "How to play" }));
+    expect(onHowToPlay).toHaveBeenCalledTimes(1);
+  });
 });

@@ -80,4 +80,44 @@ describe("TopBar", () => {
     expect(p.onToggleMute).toHaveBeenCalledTimes(1);
     expect(p.onOpenSettings).toHaveBeenCalledTimes(1);
   });
+
+  it("shows the mission next to Elo: count, bar between milestones and the rate once it is above zero", () => {
+    const { rerender } = render(<TopBar {...props()} />);
+    const mission = screen.getByRole("button", { name: /^Checkmates 1 of 100,000/ });
+    expect(mission).toHaveAttribute("data-tutorial", "mission");
+    expect(screen.getByTestId("checkmates-value")).toHaveTextContent("Checkmates 1 / 100,000");
+    expect(screen.getByRole("progressbar", { name: "Progress to the next checkmate milestone" })).toHaveAttribute(
+      "aria-valuenow",
+      "0",
+    );
+    expect(mission).toHaveTextContent("Next: 10");
+    expect(mission).not.toHaveTextContent("/s");
+    rerender(
+      <TopBar
+        {...props({
+          mission: { ...MISSION, checkmates: 55_555.9, previousMilestone: 10_000, nextMilestone: 100_000, ratePerSecond: 0.4321, unlocked: true, requirement: "" },
+        })}
+      />,
+    );
+    expect(screen.getByTestId("checkmates-value")).toHaveTextContent("Checkmates 55,555 / 100,000");
+    expect(screen.getByRole("progressbar", { name: "Progress to the next checkmate milestone" })).toHaveAttribute(
+      "aria-valuenow",
+      "51",
+    );
+    expect(mission).toHaveTextContent("+0.43/s");
+    rerender(<TopBar {...props({ mission: { ...MISSION, ratePerSecond: 0.001, unlocked: true } })} />);
+    expect(mission).toHaveTextContent("+0.06/min");
+  });
+
+  it("says who holds the Elo cap and opens the Road from the Elo block and the mission", () => {
+    const p = props({ eloCap: { rivalName: "Bianca Bishop", cap: 525 } });
+    render(<TopBar {...p} />);
+    expect(screen.getByText("Beat Bianca Bishop to pass 525")).toBeInTheDocument();
+    expect(screen.queryByText("Next: Bianca Bishop at 900")).toBeNull();
+    const eloBlock = screen.getByTitle("Elo: open the Road to 1000 (R)");
+    expect(eloBlock).toHaveAttribute("data-tutorial", "elo");
+    fireEvent.click(eloBlock);
+    fireEvent.click(screen.getByRole("button", { name: /^Checkmates/ }));
+    expect(p.onOpenRoad).toHaveBeenCalledTimes(2);
+  });
 });

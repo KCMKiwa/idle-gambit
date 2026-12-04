@@ -76,4 +76,38 @@ describe("Toasts", () => {
     act(() => vi.advanceTimersByTime(1));
     expect(dispatch.mock.calls.map((c) => c[0].ids[0])).toEqual([1, 2, 3, 4, 5, 6]);
   });
+
+  it("shows checkmate milestones as mission toasts; the mission-complete one calls onMissionComplete instead", () => {
+    const onMissionComplete = vi.fn();
+    const dispatch = vi.fn();
+    const mission: Toast[] = [
+      { id: 5, kind: "mission", refId: "1000", text: "1,000 checkmates!", detail: "All production +10 %." },
+      { id: 6, kind: "mission", refId: "100000", text: "Mission complete: 100,000 checkmates!" },
+    ];
+    const { rerender } = render(
+      <Toasts
+        toasts={mission}
+        settings={defaultSettings()}
+        dispatch={dispatch}
+        onVictory={vi.fn()}
+        onMissionComplete={onMissionComplete}
+      />,
+    );
+    expect(screen.getByText("1,000 checkmates!").closest("[data-kind]")).toHaveAttribute("data-kind", "mission");
+    expect(screen.queryByText("Mission complete: 100,000 checkmates!")).toBeNull();
+    expect(onMissionComplete).toHaveBeenCalledTimes(1);
+    rerender(
+      <Toasts
+        toasts={[...mission]}
+        settings={defaultSettings()}
+        dispatch={dispatch}
+        onVictory={vi.fn()}
+        onMissionComplete={onMissionComplete}
+      />,
+    );
+    expect(onMissionComplete).toHaveBeenCalledTimes(1);
+    act(() => vi.advanceTimersByTime(0));
+    expect(dispatch).toHaveBeenCalledWith({ type: "dismissToasts", ids: [6] });
+    expect(dispatch).not.toHaveBeenCalledWith({ type: "dismissToasts", ids: [5] });
+  });
 });

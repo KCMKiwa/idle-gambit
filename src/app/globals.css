@@ -3419,8 +3419,8 @@ html.reduced-motion .ig-duel-anim * {
   left: 16px;
   z-index: 56;
   display: flex;
-  width: min(380px, calc(100vw - 32px));
-  gap: 12px;
+  width: min(340px, calc(100vw - 32px));
+  gap: 10px;
   padding: 10px 12px 12px;
   background-color: var(--raised);
   pointer-events: auto;

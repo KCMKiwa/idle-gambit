@@ -4,7 +4,7 @@ import { BLITZ_MS, createInitialState, goldenRewards, rivalById, type Toast } fr
 import { playSfx } from "@/lib/sfx";
 import { BlitzChip } from "./BlitzChip";
 import { CeremonyLayer } from "./CeremonyLayer";
-import { CEREMONY_MS, ceremoniesFromToasts, enqueue, type CeremonyItem } from "./ceremonies";
+import { CEREMONY_MS, ceremoniesFromToasts, enqueue, isBlocking, type CeremonyItem } from "./ceremonies";
 import { GOLDEN_HOPS, GOLDEN_MIN_GAP_MS, GOLDEN_STEP_MS, GoldenKnight, chooseReward, knightRoute } from "./GoldenKnight";
 
 vi.mock("@/lib/sfx", () => ({ playSfx: vi.fn() }));
@@ -218,6 +218,25 @@ describe("ceremoniesFromToasts / enqueue", () => {
     expect(conceded).toEqual([expect.objectContaining({ kind: "title", rivalId: "bianca", conceded: true })]);
   });
 
+  it("checkmate milestones: a mission medal below 100,000, MISSION COMPLETE at it; their achievements are not repeated", () => {
+    const medal = ceremoniesFromToasts([
+      toast("mission", "1", "Your first checkmate!", "All production +10 %."),
+      toast("achievement", "first-checkmate"),
+      toast("achievement", "first-solve"),
+    ]);
+    expect(medal.map((i) => i.kind)).toEqual(["mission", "achievement"]);
+    expect(medal[0]).toMatchObject({ milestone: 1, text: "Your first checkmate!", detail: "All production +10 %." });
+    expect(medal[1]).toMatchObject({ names: ["First Move"] });
+    expect(isBlocking(medal[0])).toBe(false);
+    const done = ceremoniesFromToasts([
+      toast("title", "pete"),
+      toast("mission", "100000", "Mission complete: 100,000 checkmates!"),
+      toast("achievement", "checkmates-100000"),
+    ]);
+    expect(done.map((i) => i.kind)).toEqual(["title", "missionComplete"]);
+    expect(isBlocking(done[1])).toBe(true);
+  });
+
   it("queues without stacking and merges waiting achievement medals", () => {
     const medal = (key: string, name: string): CeremonyItem => ({ kind: "achievement", key, names: [name] });
     const title: CeremonyItem = { kind: "title", key: "t", rivalId: "pete", title: "Club Rookie", rivalName: "Pete", conceded: false };
@@ -236,12 +255,14 @@ describe("CeremonyLayer", () => {
     reduced = false,
     hold = false,
     whenIdle = null,
+    championBeaten = false,
   }: {
     toasts: Toast[];
     enabled?: boolean;
     reduced?: boolean;
     hold?: boolean;
     whenIdle?: React.ReactNode;
+    championBeaten?: boolean;
   }) {
     const next = toasts.length ? Math.max(...toasts.map((t) => t.id)) + 1 : 1;
     return (
@@ -252,6 +273,7 @@ describe("CeremonyLayer", () => {
         enabled={enabled}
         hold={hold}
         whenIdle={whenIdle}
+        championBeaten={championBeaten}
       />
     );
   }
@@ -373,5 +395,43 @@ describe("CeremonyLayer", () => {
     expect(screen.getByTestId("ceremony")).toBeInTheDocument();
     advance(1);
     expect(screen.queryByTestId("ceremony")).toBeNull();
+  });
+
+  it("a checkmate milestone plays a mission medal that leaves the game usable", () => {
+    toastId = 1;
+    const { rerender } = render(<Harness toasts={[]} />);
+    rerender(<Harness toasts={[toast("mission", "1000", "1,000 checkmates!", "All production +10 %.")]} />);
+    const medal = screen.getByTestId("ceremony");
+    expect(medal).toHaveClass("ig-cer-light");
+    expect(medal.querySelector('[data-ceremony="mission"]')).not.toBeNull();
+    expect(medal).toHaveTextContent("Mission");
+    expect(medal).toHaveTextContent("1,000 checkmates!");
+    expect(playSfx).toHaveBeenCalledWith("achievement", expect.anything());
+    advance(CEREMONY_MS.mission);
+    expect(screen.queryByTestId("ceremony")).toBeNull();
+  });
+
+  it("MISSION COMPLETE names the Club Champion while he is unbeaten, then what waits for idle follows", () => {
+    toastId = 1;
+    const legend = <div data-testid="legend" />;
+    const { rerender, unmount } = render(<Harness toasts={[]} />);
+    const done = [toast("mission", "100000", "Mission complete: 100,000 checkmates!")];
+    rerender(<Harness toasts={done} />);
+    const card = screen.getByTestId("ceremony");
+    expect(card.querySelector('[data-ceremony="missionComplete"]')).not.toBeNull();
+    expect(card).toHaveTextContent("Mission complete");
+    expect(card).toHaveTextContent("One goal left: beat the Club Champion.");
+    expect(playSfx).toHaveBeenCalledWith("ceremony", expect.anything());
+    unmount();
+
+    const again = render(<Harness toasts={[]} championBeaten whenIdle={legend} />);
+    expect(screen.getByTestId("legend")).toBeInTheDocument();
+    const batch = [toast("mission", "100000", "Mission complete: 100,000 checkmates!")];
+    again.rerender(<Harness toasts={batch} championBeaten whenIdle={legend} />);
+    expect(screen.getByTestId("ceremony")).not.toHaveTextContent("One goal left");
+    expect(screen.queryByTestId("legend")).toBeNull();
+    advance(CEREMONY_MS.missionComplete);
+    expect(screen.queryByTestId("ceremony")).toBeNull();
+    expect(screen.getByTestId("legend")).toBeInTheDocument();
   });
 });

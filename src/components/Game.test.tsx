@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitForElementToBeRemoved, within } fro
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { installFakeDesktop, uninstallFakeDesktop } from "@/lib/desktop.fake";
 import {
+  ACHIEVEMENT_IDS,
   RIVALS,
   SAVE_KEY,
   SAVE_VERSION,
@@ -430,5 +431,247 @@ describe("Game in the desktop shell", () => {
     fireEvent.keyDown(window, { key: "Escape" });
     fireEvent.click(screen.getByRole("button", { name: "Quit to desktop" }));
     expect(desktop.quit).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("Version 2: intro, tutorial, modes, Road, rival games, endings", () => {
+  /** A save past the tutorial (no intro, no bubbles). */
+  const seen = (edit: (s: GameState) => void = () => {}) =>
+    makeState((s) => {
+      skipTutorial(s);
+      edit(s);
+    });
+
+  /** Title 5 with everything The Castellan (a full-game rival) asks for. */
+  const castellanReady = () =>
+    seen((s) => {
+      s.titles = 5;
+      s.bestTitle = 5;
+      for (const l of Object.values(s.lessons)) {
+        l.unlocked = true;
+        l.mastery = 5;
+      }
+      setChapters(s, 30);
+      s.runInsight = runInsightForElo(RIVALS[5].elo);
+    });
+
+  it("shows the intro after the title screen on a fresh save; it pauses the game and hides the coach", async () => {
+    render(<Game />);
+    await booted();
+    expect(intro()).toBeNull();
+    expect(screen.getByRole("complementary", { name: "Coach" })).toHaveTextContent("Coach hidden");
+    await leaveTitle();
+    expect(intro()).not.toBeNull();
+    expect(screen.getByRole("region", { name: "Training" })).toHaveTextContent("paused");
+    expect(screen.getByRole("complementary", { name: "Coach" })).toHaveTextContent("Coach hidden");
+    fireEvent.click(screen.getByRole("button", { name: "Skip intro" }));
+    expect(intro()).toBeNull();
+    expect(screen.getByRole("region", { name: "Training" })).toHaveTextContent("running");
+    expect(screen.getByRole("complementary", { name: "Coach" })).toHaveTextContent("Coach shown");
+    expect(savedNow().tutorial.introSeen).toBe(true);
+  });
+
+  it("does not show the intro to a save that has seen it", async () => {
+    storeSave(seen());
+    render(<Game />);
+    await booted();
+    await leaveTitle();
+    expect(intro()).toBeNull();
+    expect(screen.getByRole("complementary", { name: "Coach" })).toHaveTextContent("Coach shown");
+  });
+
+  it("opens the intro again from How to play on the title screen and in the pause menu", async () => {
+    storeSave(seen());
+    render(<Game />);
+    await booted();
+    fireEvent.click(screen.getByRole("button", { name: "How to play" }));
+    expect(intro()).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Skip intro" }));
+    expect(intro()).toBeNull();
+    expect(titleScreen()).not.toBeNull();
+    await leaveTitle();
+    fireEvent.keyDown(window, { key: "Escape" });
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Menu" })).getByRole("button", { name: "How to play" }));
+    expect(screen.queryByRole("dialog", { name: "Menu" })).toBeNull();
+    expect(intro()).not.toBeNull();
+    expect(screen.getByRole("region", { name: "Training" })).toHaveTextContent("paused");
+    fireEvent.click(screen.getByRole("button", { name: "Skip intro" }));
+    expect(screen.getByRole("region", { name: "Training" })).toHaveTextContent("running");
+  });
+
+  it("keeps Master Class and Play locked with a line saying what opens them", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const fresh = seen();
+    storeSave(fresh);
+    render(<Game />);
+    await play();
+    const group = screen.getByRole("group", { name: "Centre stage" });
+    expect(within(group).getByRole("button", { name: "Lessons" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(within(group).getByRole("button", { name: /Master Class/ }));
+    expect(screen.getByTestId("mode-lock-line")).toHaveTextContent(chapterStatus(fresh, "safety").requirement);
+    expect(screen.getByRole("region", { name: "Training" })).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "F3" });
+    expect(screen.getByTestId("mode-lock-line")).toHaveTextContent(sparringStatus(fresh).missing.join(" · "));
+    expect(screen.queryByRole("region", { name: "Play" })).toBeNull();
+    await act(async () => {
+      vi.advanceTimersByTime(4_100);
+    });
+    expect(screen.queryByTestId("mode-lock-line")).toBeNull();
+  });
+
+  it("switches the centre stage with the switch and F1–F3 once the modes are open", async () => {
+    storeSave(
+      seen((s) => {
+        s.titles = 5;
+        s.bestTitle = 5;
+        s.lessons.special.unlocked = true;
+        s.lessons.special.mastery = 5;
+      }),
+    );
+    render(<Game />);
+    await play();
+    fireEvent.click(screen.getByRole("button", { name: /^Master Class/ }));
+    expect(screen.getByRole("region", { name: "Master Class" })).toHaveTextContent("Master Class running");
+    expect(screen.queryByRole("region", { name: "Training" })).toBeNull();
+    fireEvent.keyDown(window, { key: "F3" });
+    expect(screen.getByRole("region", { name: "Play" })).toHaveTextContent("Play running clock");
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.getByRole("region", { name: "Play" })).toHaveTextContent("Play paused");
+    fireEvent.keyDown(window, { key: "Escape" });
+    fireEvent.keyDown(window, { key: "F1" });
+    expect(screen.getByRole("region", { name: "Training" })).toHaveTextContent("running");
+    // The keys do nothing while an overlay is open.
+    fireEvent.keyDown(window, { key: "Escape" });
+    fireEvent.keyDown(window, { key: "F2" });
+    expect(screen.queryByRole("region", { name: "Master Class" })).toBeNull();
+  });
+
+  it("opens the Road with R, the goal banner, the top bar and the coach", async () => {
+    storeSave(seen());
+    render(<Game />);
+    await play();
+    const road = () => screen.queryByRole("dialog", { name: "Road to 1000" });
+    fireEvent.keyDown(window, { key: "r" });
+    expect(road()).not.toBeNull();
+    expect(screen.getByRole("region", { name: "Training" })).toHaveTextContent("paused");
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(road()).toBeNull();
+    fireEvent.click(within(screen.getByRole("region", { name: "Next goal" })).getByRole("button", { name: /Road to 1000/ }));
+    expect(road()).not.toBeNull();
+    fireEvent.click(within(road() as HTMLElement).getByRole("button", { name: "Close" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Checkmates 0 of 100,000/ }));
+    expect(road()).not.toBeNull();
+    fireEvent.keyDown(window, { key: "Escape" });
+    fireEvent.click(screen.getByTitle("Elo: open the Road to 1000 (R)"));
+    expect(road()).not.toBeNull();
+    fireEvent.keyDown(window, { key: "Escape" });
+    fireEvent.click(screen.getByRole("button", { name: "Coach: Road" }));
+    expect(road()).not.toBeNull();
+  });
+
+  it("Road Go buttons close it and jump: lesson → Lessons, locked lesson or Elo → Academy, chapter → Master Class", async () => {
+    storeSave(
+      seen((s) => {
+        s.lessons.pawn.mastery = 5;
+      }),
+    );
+    const first = render(<Game />);
+    await play();
+    fireEvent.keyDown(window, { key: "3" });
+    fireEvent.keyDown(window, { key: "r" });
+    fireEvent.click(screen.getByRole("button", { name: "Go: The Rook: mastery 1" }));
+    expect(screen.queryByRole("dialog", { name: "Road to 1000" })).toBeNull();
+    // The Rook is still locked: the Academy tab, where it is unlocked.
+    expect(screen.getByRole("tab", { name: "Academy" })).toHaveAttribute("aria-selected", "true");
+    first.unmount();
+
+    storeSave(
+      seen((s) => {
+        s.lessons.pawn.mastery = 5;
+        s.lessons.rook.unlocked = true;
+      }),
+    );
+    const second = render(<Game />);
+    await play();
+    fireEvent.keyDown(window, { key: "r" });
+    fireEvent.click(screen.getByRole("button", { name: "Go: The Rook: mastery 1" }));
+    expect(screen.getByRole("region", { name: "Training" })).toHaveTextContent("Training rook running");
+    fireEvent.keyDown(window, { key: "3" });
+    fireEvent.keyDown(window, { key: "r" });
+    fireEvent.click(screen.getByRole("button", { name: `Go: Reach ${RIVALS[0].elo} Elo` }));
+    expect(screen.getByRole("tab", { name: "Academy" })).toHaveAttribute("aria-selected", "true");
+    second.unmount();
+
+    storeSave(
+      seen((s) => {
+        s.titles = 5;
+        s.bestTitle = 5;
+      }),
+    );
+    render(<Game />);
+    await play();
+    fireEvent.keyDown(window, { key: "r" });
+    fireEvent.click(screen.getByRole("button", { name: "Go: Hanging Pieces: one star" }));
+    expect(screen.getByRole("region", { name: "Master Class" })).toBeInTheDocument();
+  });
+
+  it("plays a full-game rival in RivalGame instead of the exam", async () => {
+    storeSave(castellanReady());
+    render(<Game />);
+    await play();
+    fireEvent.keyDown(window, { key: "3" });
+    const castellan = screen.getByRole("listitem", { name: RIVALS[5].name });
+    expect(castellan).toHaveTextContent("Full game · you play White · no take-backs");
+    fireEvent.click(within(castellan).getByRole("button", { name: "Play match" }));
+    expect(screen.getByRole("dialog", { name: "Rival game" })).toHaveTextContent(`Game ${RIVALS[5].id}`);
+    expect(screen.queryByRole("dialog", { name: "Rival match" })).toBeNull();
+    expect(screen.getByRole("region", { name: "Training" })).toHaveTextContent("paused");
+    expect(screen.getByRole("complementary", { name: "Coach" })).toHaveTextContent("Coach hidden");
+    fireEvent.click(screen.getByRole("button", { name: "Close game" }));
+    expect(screen.queryByRole("dialog", { name: "Rival game" })).toBeNull();
+    expect(screen.getByRole("region", { name: "Training" })).toHaveTextContent("running");
+  });
+
+  it("Replay tutorial in the settings restarts the tutorial and closes the settings", async () => {
+    storeSave(seen());
+    render(<Game />);
+    await play();
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    fireEvent.click(screen.getByRole("button", { name: "Replay tutorial" }));
+    expect(screen.queryByRole("dialog", { name: "Settings" })).toBeNull();
+    expect(savedNow().tutorial).toMatchObject({ done: false, step: 0, introSeen: true });
+  });
+
+  it("celebrates 100,000 checkmates and then shows Chess Legend when the Club Champion is beaten", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const champion = seen((s) => {
+      s.titles = 8;
+      s.bestTitle = 8;
+      s.won = true;
+      s.achievements = ACHIEVEMENT_IDS.filter((id) => id !== "checkmates-100000");
+      s.lessons.mate1.unlocked = true;
+      s.lessons.mate1.mastery = 5;
+      s.lessons.mate1.students = 100_000;
+      s.stats.gamesWon = 7;
+    });
+    champion.stats.checkmates = 100_000 - baseCheckmateRate(champion) * 2;
+    storeSave(champion);
+    render(<Game />);
+    await play();
+    expect(screen.queryByRole("dialog", { name: "Chess Legend" })).toBeNull();
+    await act(async () => {
+      vi.advanceTimersByTime(3_000);
+    });
+    const ceremony = screen.getByTestId("ceremony");
+    expect(ceremony.querySelector('[data-ceremony="missionComplete"]')).not.toBeNull();
+    expect(ceremony).toHaveTextContent("Mission complete");
+    expect(ceremony).not.toHaveTextContent("One goal left");
+    expect(screen.queryByRole("dialog", { name: "Chess Legend" })).toBeNull();
+    fireEvent.click(ceremony);
+    const legend = screen.getByRole("dialog", { name: "Chess Legend" });
+    expect(legend).toHaveTextContent("Games won");
+    expect(legend).toHaveTextContent("100,000");
+    fireEvent.click(within(legend).getByRole("button", { name: "Keep playing" }));
+    expect(screen.queryByRole("dialog", { name: "Chess Legend" })).toBeNull();
   });
 });

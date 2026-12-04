@@ -22,7 +22,7 @@ export interface TutorialCoachProps {
 }
 
 /** The bubble's size until it has been measured (its CSS width, a typical height). */
-const FIRST_SIZE: BubbleSize = { width: 380, height: 150 };
+const FIRST_SIZE: BubbleSize = { width: 340, height: 150 };
 
 /** Text with every ★ drawn as the board's star sprite; the plain text stays for screen readers. */
 function StarText({ text }: { text: string }) {

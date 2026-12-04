@@ -15,7 +15,7 @@ export interface BubblePlace {
 /** Distance from the window edge. */
 export const EDGE_PX = 16;
 /** Gap between the bubble and the anchor. */
-const GAP_PX = 14;
+const GAP_PX = 10;
 /** The ring stands this far outside the anchor (TutorialCoach). */
 export const RING_PAD_PX = 6;
 

@@ -77,15 +77,21 @@ export interface CoachProps {
   tip: string;
   /** Changes with every new answer: the coach hops or shakes again. */
   beat: string | number;
+  /** A busy info column: the coach character only shows on wide screens. */
+  compact?: boolean;
 }
 
 /** The coach character and the speech bubble with the last message (or the chapter's tip). */
-export const Coach = memo(function Coach({ feedback, tip, beat }: CoachProps) {
+export const Coach = memo(function Coach({ feedback, tip, beat, compact = false }: CoachProps) {
   const mood = feedback ? (feedback.tone === "good" ? "happy" : feedback.tone === "bad" ? "sad" : "idle") : "idle";
   const anim = feedback?.tone === "good" ? "ig-tr-coach-yes" : feedback?.tone === "bad" ? "ig-tr-coach-no" : "";
   return (
     <div className="flex flex-col gap-3">
-      <span key={`${beat}-${feedback?.tone ?? "idle"}`} className={`ig-tr-anim ig-tr-coach self-end ${anim}`} aria-hidden="true">
+      <span
+        key={`${beat}-${feedback?.tone ?? "idle"}`}
+        className={`ig-tr-anim ig-tr-coach self-end ${anim} ${compact ? "hidden min-[1440px]:block" : ""}`}
+        aria-hidden="true"
+      >
         <Character character="coach" mood={mood} scale={2} />
       </span>
       <div className="ig-tr-bubble">

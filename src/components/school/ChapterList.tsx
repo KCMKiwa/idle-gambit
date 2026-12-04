@@ -18,7 +18,7 @@ export const ChapterList = memo(function ChapterList({ statuses, onOpen }: Chapt
   return (
     <section aria-label="Master Class chapters" className="flex h-full min-h-0 flex-col gap-3">
       <h2 className="ig-heading text-[22px]">Master Class</h2>
-      <ul className="ig-scroll grid min-h-0 flex-1 auto-rows-min grid-cols-1 gap-3 overflow-y-auto pr-1 pb-2 xl:grid-cols-2">
+      <ul className="grid min-h-0 flex-1 auto-rows-min grid-cols-1 gap-3 overflow-y-auto pr-1 pb-2 xl:grid-cols-2">
         {CHAPTER_IDS.map((id, i) => {
           const status = statuses[i];
           const content = CHAPTERS[id];

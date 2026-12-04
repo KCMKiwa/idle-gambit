@@ -20,7 +20,7 @@ export function ChapterIntro({ chapterId, startLabel, onStart }: ChapterIntroPro
   const chapter = CHAPTERS[chapterId];
   const orientation = isOpeningChapter(chapterId) && OPENINGS[chapterId].playerColor === "b" ? "black" : "white";
   return (
-    <div className="ig-panel ig-panel-raised ig-scroll flex min-h-0 flex-col gap-4 overflow-y-auto p-4" data-testid="chapter-intro">
+    <div className="ig-panel ig-panel-raised flex min-h-0 flex-col gap-4 overflow-y-auto p-4" data-testid="chapter-intro">
       <p className="text-[17px] leading-normal text-text">{chapter.summary}</p>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
         <div className="mx-auto w-full max-w-[260px] shrink-0 sm:mx-0 sm:w-[260px]">

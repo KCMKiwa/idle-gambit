@@ -229,7 +229,8 @@ export function IntroOverlay({ state, dispatch, onClose }: IntroOverlayProps) {
           </Button>
         </header>
 
-        <div className="flex min-h-0 flex-1 gap-6 overflow-y-auto px-6 py-5">
+        {/* One height for every page (when the window allows), so the buttons stay put. */}
+        <div className="flex min-h-0 flex-1 gap-6 overflow-y-auto px-6 py-5 sm:min-h-[min(370px,calc(100dvh-12rem))]">
           <div className="ig-intro-coach hidden shrink-0 sm:block" aria-hidden="true">
             <span key={`${pageId}-${mood}`} className="ig-intro-coach-art">
               <Character character="coach" mood={mood} scale={6} />
