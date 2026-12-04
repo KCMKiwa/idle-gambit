@@ -37,5 +37,19 @@
   - `save.ts` — localStorage save/load, export/import (the only storage access)
   - `format.ts` — `formatNumber`, `formatDuration`, rates and multipliers
   - `simulate.ts` — scripted player for the pacing test (`simulate.test.ts`)
-- `src/lib/sfx.ts` — WebAudio sound effects
+  - `guide.ts` — `nextGoal` (the "Next goal" banner text) and `tabAlerts` (brass dots on the side tabs)
+- `src/lib/sfx.ts` — WebAudio sound effects (lazy AudioContext, never throws)
 - `src/components/` — React UI (`Game.tsx` is the client root)
+  - `Game.tsx` — reducer, boot (load + offline), 100 ms tick, autosave, keyboard, layout, open panel/modal
+  - `testing.ts` — `makeState` helper for component tests
+  - `shell/` — `TopBar`, `GoalBanner`, `SidePanel` (tabs), `Toasts`, and the modals `SettingsModal`,
+    `OfflineModal`, `VictoryModal`, `PromoteModal`
+  - `panels/` — side tabs: `AcademyTab`, `UpgradesTab`, `RivalsTab`, `PromotionTab`, `RecordsTab`
+  - `ui/` — `Button`, `Modal`, `Switch`, `ProgressBar`, `Chip`, `glyph.ts` (U+FE0E chess glyphs)
+  - `training/` — training board, lesson card and rival match
+    - `Board.tsx` — memoised SVG chess board (White at the bottom) with a focusable button grid; read-only mode for diagrams
+    - `TrainingPanel.tsx` — lesson chips, prompt, board, feedback, combo/mastery, Hint/Notes, Analysis Engine demo
+    - `LessonCard.tsx` — lesson intro / notes modal (summary, demo diagram, rules, tip)
+    - `MatchModal.tsx` — rival match: intro, timed questions, result (dispatches `matchResult` once)
+    - `exercise.ts` — view helpers (auto-select, post-move reveal, delays); `training.module.css` — keyframes
+    - `test-helpers.ts` — square lookup and move helpers for the tests

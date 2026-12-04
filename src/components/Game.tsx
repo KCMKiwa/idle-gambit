@@ -1,0 +1,298 @@
+"use client";
+
+// Client root: owns the game state (reducer from @/lib/game), the tick loop, autosave, keyboard
+// shortcuts and which panel / modal is open. Everything on screen is derived from `state`.
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import {
+  clearSave,
+  createInitialState,
+  crownsOnPromote,
+  eloProgress,
+  loadGame,
+  nextGoal,
+  reduce,
+  saveGame,
+  showCrowns,
+  tabAlerts,
+  totalProduction,
+  type GameAction,
+  type GameState,
+  type LessonId,
+  type RivalId,
+} from "@/lib/game";
+import { playSfx } from "@/lib/sfx";
+import { MatchModal } from "@/components/training/MatchModal";
+import { TrainingPanel } from "@/components/training/TrainingPanel";
+import { AcademyTab } from "@/components/panels/AcademyTab";
+import { PromotionTab } from "@/components/panels/PromotionTab";
+import { RecordsTab } from "@/components/panels/RecordsTab";
+import { RivalsTab } from "@/components/panels/RivalsTab";
+import { UpgradesTab } from "@/components/panels/UpgradesTab";
+import { GoalBanner } from "@/components/shell/GoalBanner";
+import { OfflineModal } from "@/components/shell/OfflineModal";
+import { PromoteModal } from "@/components/shell/PromoteModal";
+import { SettingsModal } from "@/components/shell/SettingsModal";
+import { SIDE_TABS, SidePanel, type SideTabAlerts, type SideTabId } from "@/components/shell/SidePanel";
+import { Toasts } from "@/components/shell/Toasts";
+import { TopBar } from "@/components/shell/TopBar";
+import { VictoryModal } from "@/components/shell/VictoryModal";
+import { KNIGHT } from "@/components/ui/glyph";
+
+export const TICK_MS = 100;
+export const AUTOSAVE_MS = 15_000;
+
+type ModalId = "settings" | "promote";
+
+interface Root {
+  game: GameState;
+  /** The save has been read and offline progress applied. */
+  loaded: boolean;
+}
+
+type RootAction = GameAction | { type: "boot"; save: GameState; now: number };
+
+/** `reduce` plus the one-off boot step (load the save, then credit offline progress). */
+function rootReduce(root: Root, action: RootAction): Root {
+  if (action.type === "boot") {
+    const loadedState = reduce(root.game, { type: "load", state: action.save });
+    return { game: reduce(loadedState, { type: "applyOffline", now: action.now }), loaded: true };
+  }
+  const game = reduce(root.game, action);
+  return game === root.game ? root : { ...root, game };
+}
+
+function initRoot(): Root {
+  return { game: createInitialState(0), loaded: false };
+}
+
+/** Purchases play the "buy" sound when they go through. */
+const PURCHASES = new Set<GameAction["type"]>(["hire", "unlockLesson", "buyUpgrade", "buyCoach", "buyCrownUpgrade"]);
+
+function isTyping(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  const tag = target.tagName;
+  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target.isContentEditable;
+}
+
+function LoadingShell() {
+  return (
+    <div className="flex min-h-dvh flex-col items-center justify-center gap-3" aria-busy="true">
+      <div className="flex items-center gap-2">
+        <span aria-hidden="true" className="font-serif text-3xl leading-none text-brass">
+          {KNIGHT}
+        </span>
+        <span className="font-serif text-2xl text-text">Idle Gambit</span>
+      </div>
+      <p className="text-sm text-muted">Setting up the board…</p>
+    </div>
+  );
+}
+
+export function Game() {
+  // The initial state is a placeholder until the save is read on mount (no clock or storage
+  // access during render, so server and client markup match).
+  const [root, dispatch] = useReducer(rootReduce, undefined, initRoot);
+  const { game: state, loaded } = root;
+  const [activeLessonPick, setActiveLesson] = useState<LessonId>("pawn");
+  const [activeMatch, setActiveMatch] = useState<RivalId | null>(null);
+  const [tab, setTab] = useState<SideTabId>("academy");
+  const [modal, setModal] = useState<ModalId | null>(null);
+  const [victoryOpen, setVictoryOpen] = useState(false);
+
+  const stateRef = useRef<GameState>(state);
+  const loadedRef = useRef(false);
+  useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
+
+  // ---------------------------------------------------------------- load, tick, autosave
+  useEffect(() => {
+    const now = Date.now();
+    dispatch({ type: "boot", save: loadGame(now).state, now });
+    loadedRef.current = true;
+  }, []);
+
+  useEffect(() => {
+    if (!loaded) return;
+    const id = setInterval(() => dispatch({ type: "tick", now: Date.now() }), TICK_MS);
+    return () => clearInterval(id);
+  }, [loaded]);
+
+  useEffect(() => {
+    if (!loaded) return;
+    const save = () => {
+      if (loadedRef.current) saveGame(stateRef.current);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") save();
+    };
+    const id = setInterval(save, AUTOSAVE_MS);
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pagehide", save);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pagehide", save);
+    };
+  }, [loaded]);
+
+  // ---------------------------------------------------------------- settings side effects
+  const { reducedMotion } = state.settings;
+  useEffect(() => {
+    document.documentElement.classList.toggle("reduced-motion", reducedMotion);
+  }, [reducedMotion]);
+
+  // ---------------------------------------------------------------- actions
+  /** Dispatch for the panels: purchases that go through play the "buy" sound. */
+  const act = useCallback((action: GameAction) => {
+    const before = stateRef.current;
+    if (PURCHASES.has(action.type) && reduce(before, action) !== before) playSfx("buy", before.settings);
+    dispatch(action);
+  }, []);
+
+  const toggleMute = useCallback(() => {
+    dispatch({ type: "setSetting", key: "muted", value: !stateRef.current.settings.muted });
+  }, []);
+  const openSettings = useCallback(() => setModal("settings"), []);
+  const closeModal = useCallback(() => setModal(null), []);
+  const openVictory = useCallback(() => setVictoryOpen(true), []);
+  const dismissOffline = useCallback(() => dispatch({ type: "dismissOffline" }), []);
+  const selectLesson = useCallback((id: LessonId) => setActiveLesson(id), []);
+
+  const importState = useCallback((imported: GameState) => {
+    const now = Date.now();
+    dispatch({ type: "load", state: imported });
+    dispatch({ type: "applyOffline", now });
+    setActiveMatch(null);
+    setModal(null);
+  }, []);
+
+  const hardReset = useCallback(() => {
+    clearSave();
+    dispatch({ type: "hardReset", now: Date.now() });
+    setActiveLesson("pawn");
+    setActiveMatch(null);
+    setVictoryOpen(false);
+    setModal(null);
+    setTab("academy");
+  }, []);
+
+  const confirmPromote = useCallback(() => {
+    dispatch({ type: "promote" });
+    setModal(null);
+  }, []);
+
+  // ---------------------------------------------------------------- what is open
+  const offlineOpen = state.offline !== null;
+  const anyOverlay = activeMatch !== null || modal !== null || victoryOpen || offlineOpen;
+
+  // ---------------------------------------------------------------- keyboard
+  const overlayRef = useRef(anyOverlay);
+  useEffect(() => {
+    overlayRef.current = anyOverlay;
+  }, [anyOverlay]);
+
+  useEffect(() => {
+    if (!loaded) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (isTyping(e.target) || overlayRef.current) return;
+      // Dialogs opened by other components (e.g. the lesson intro) also block the shortcuts.
+      if (document.querySelector('[aria-modal="true"]')) return;
+      const n = Number(e.key);
+      if (Number.isInteger(n) && n >= 1 && n <= SIDE_TABS.length) {
+        setTab(SIDE_TABS[n - 1].id);
+      } else if (e.key === "m" || e.key === "M") {
+        toggleMute();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [loaded, toggleMute]);
+
+  // ---------------------------------------------------------------- derived view data
+  const now = state.lastSeen;
+  const activeLesson: LessonId = state.lessons[activeLessonPick]?.unlocked ? activeLessonPick : "pawn";
+  const goal = nextGoal(state, now);
+  const rawAlerts = tabAlerts(state, now);
+  const { academy, upgrades, rivals, promotion } = rawAlerts;
+  const alerts = useMemo<SideTabAlerts>(
+    () => ({ academy, upgrades, rivals, promotion }),
+    [academy, upgrades, rivals, promotion],
+  );
+  const progress = eloProgress(state);
+
+  if (!loaded) return <LoadingShell />;
+
+  return (
+    <div className="flex min-h-dvh flex-col lg:h-dvh lg:overflow-hidden">
+      <TopBar
+        insight={state.insight}
+        perSecond={totalProduction(state)}
+        elo={progress.elo}
+        titleName={progress.title.name}
+        eloFraction={progress.fraction}
+        nextRivalName={progress.nextRival?.name ?? null}
+        nextRivalElo={progress.toElo}
+        showCrowns={showCrowns(state)}
+        crowns={state.crowns}
+        muted={state.settings.muted}
+        onToggleMute={toggleMute}
+        onOpenSettings={openSettings}
+      />
+
+      <main className="grid flex-1 grid-cols-1 gap-4 p-4 lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_460px]">
+        <div className="flex min-w-0 flex-col gap-4 lg:min-h-0">
+          <GoalBanner text={goal.text} extra={goal.extra} />
+          <div className="rounded-[10px] border border-line bg-panel p-4 lg:min-h-0 lg:flex-1 lg:overflow-auto">
+            <TrainingPanel
+              state={state}
+              dispatch={dispatch}
+              activeLesson={activeLesson}
+              onSelectLesson={selectLesson}
+              paused={anyOverlay}
+            />
+          </div>
+        </div>
+
+        <SidePanel active={tab} alerts={alerts} onChange={setTab}>
+          {tab === "academy" ? (
+            <AcademyTab state={state} act={act} activeLesson={activeLesson} onSelectLesson={selectLesson} />
+          ) : tab === "upgrades" ? (
+            <UpgradesTab state={state} act={act} />
+          ) : tab === "rivals" ? (
+            <RivalsTab state={state} now={now} onPlayMatch={setActiveMatch} />
+          ) : tab === "promotion" ? (
+            <PromotionTab state={state} act={act} onPromote={() => setModal("promote")} />
+          ) : (
+            <RecordsTab state={state} />
+          )}
+        </SidePanel>
+      </main>
+
+      <Toasts toasts={state.toasts} settings={state.settings} dispatch={dispatch} onVictory={openVictory} />
+
+      {activeMatch !== null ? (
+        <MatchModal state={state} rivalId={activeMatch} dispatch={dispatch} onClose={() => setActiveMatch(null)} />
+      ) : modal === "settings" ? (
+        <SettingsModal
+          state={state}
+          dispatch={dispatch}
+          onClose={closeModal}
+          onImport={importState}
+          onHardReset={hardReset}
+        />
+      ) : modal === "promote" ? (
+        <PromoteModal
+          crownsGain={crownsOnPromote(state)}
+          onConfirm={confirmPromote}
+          onClose={closeModal}
+        />
+      ) : victoryOpen ? (
+        <VictoryModal stats={state.stats} onClose={() => setVictoryOpen(false)} />
+      ) : state.offline !== null ? (
+        <OfflineModal report={state.offline} onClose={dismissOffline} />
+      ) : null}
+    </div>
+  );
+}

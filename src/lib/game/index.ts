@@ -37,3 +37,4 @@ export {
   type LoadStatus,
 } from "./save";
 export { formatNumber, formatRate, formatMultiplier, formatDuration } from "./format";
+export { nextGoal, tabAlerts, type Goal, type GoalStep, type TabAlerts } from "./guide";
