@@ -36,6 +36,7 @@ import {
   availableBots,
   baseCheckmateRate,
   checkmateCount,
+  examCheckmates,
   gameCheckmates,
   canHireStudents,
   chapterReward,
@@ -128,10 +129,10 @@ function withMissionToast(prev: GameState, next: GameState): GameState {
   if (crossed.length === 0) return next;
   const top = crossed[crossed.length - 1];
   if (top >= MISSION_TARGET) {
-    return pushToast(next, "mission", String(top), "Mission complete: 100,000 checkmates!", "Your academy is a checkmate machine. All production +10 %.");
+    return pushToast(next, "mission", String(top), "Mission complete: 100,000 checkmates!", "Your academy is a checkmate machine. Student production +10 %.");
   }
   const text = top === 1 ? "Your first checkmate!" : `${String(top).replace(/\B(?=(\d{3})+(?!\d))/g, ",")} checkmates!`;
-  return pushToast(next, "mission", String(top), text, "All production +10 %.");
+  return pushToast(next, "mission", String(top), text, "Student production +10 %.");
 }
 
 // ================================================================ purchases (shared with automation)
@@ -184,12 +185,16 @@ function grantTitle(state: GameState, index: number, via: "match" | "reputation"
     bestTitle: Math.max(state.bestTitle, index),
     won: state.won || index === FINAL_TITLE,
   };
+  // Exam titles count as checkmates by hand, in every run and through Reputation (SPEC §12.6).
+  const mates = examCheckmates(rival.id);
+  s = addCheckmates(s, mates);
+  const detail = `All production ×2.${mates > 0 ? ` +${mates} checkmates.` : ""}`;
   s = pushToast(
     s,
     "title",
     rival.id,
     `Title won: ${rival.title}`,
-    via === "reputation" ? `${rival.name} conceded. All production ×2.` : "All production ×2.",
+    via === "reputation" ? `${rival.name} conceded. ${detail}` : detail,
   );
   if (firstWin) s = pushToast(s, "victory", rival.id, `You are the ${rival.title}!`);
   return s;

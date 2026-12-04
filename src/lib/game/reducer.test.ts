@@ -20,6 +20,7 @@ import {
   goldenLumpAmount,
   manualReward,
   matchStatus,
+  missionMultiplier,
   totalProduction,
 } from "./selectors";
 import { createInitialState } from "./state";
@@ -407,7 +408,11 @@ describe("matches and titles", () => {
     s0.lessons.pawn.students = 1;
     const p0 = totalProduction(s0);
     const s1 = reduce(s0, { type: "matchResult", rivalId: "pete", won: true, mistakes: 1, now: NOW });
-    expect(totalProduction(s1) / p0).toBeCloseTo(2 * (1 + 0.01 * s1.achievements.length) / (1 + 0.01 * s0.achievements.length));
+    // The title's 5 checkmates also cross the first mission milestone (+10 % student production).
+    expect(totalProduction(s1) / p0).toBeCloseTo(
+      (2 * (1 + 0.01 * s1.achievements.length) / (1 + 0.01 * s0.achievements.length)) *
+        (missionMultiplier(s1) / missionMultiplier(s0)),
+    );
   });
 });
 

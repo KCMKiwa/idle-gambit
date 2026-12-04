@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import {
   canStartMatch,
   masteryLevel,
@@ -90,23 +91,62 @@ function matchFormat(rival: RivalDef): string {
   return `${rival.questions} exercises, ${mistakes} allowed`;
 }
 
+function UnmetLine({ item }: { item: RequirementItem }) {
+  return (
+    <li data-met="false" className="flex items-start gap-2">
+      <span aria-hidden="true" className="mt-1.5 h-2 w-2 shrink-0 bg-brass" />
+      <span className="min-w-0">
+        <span className="font-semibold text-text">{item.label}</span>
+        {item.hint ? <span className="block leading-snug text-muted">{item.hint}</span> : null}
+      </span>
+    </li>
+  );
+}
+
+function MetLine({ item }: { item: RequirementItem }) {
+  return (
+    <li data-met="true" className="flex items-start gap-2">
+      <Icon name="check" scale={1} className="mt-1 shrink-0" />
+      <span className="min-w-0 text-muted">
+        {item.label}
+        <span className="sr-only"> (done)</span>
+      </span>
+    </li>
+  );
+}
+
+/**
+ * The next rival's checklist: the open lines first with their hints (as on the Road), then one
+ * collapsed `13 of 16 done` line that shows the met lines on click.
+ */
 function Checklist({ items }: { items: RequirementItem[] }) {
+  const [open, setOpen] = useState(false);
+  const unmet = items.filter((i) => !i.met);
+  const met = items.filter((i) => i.met);
   return (
     <ul className="ig-inset mt-2 flex flex-col gap-1 px-3 py-2 text-[15px]" aria-label="Checklist">
-      {items.map((item) => (
-        <li key={item.id} data-met={item.met} className="flex items-start gap-2">
-          {item.met ? (
-            <Icon name="check" scale={1} className="mt-1 shrink-0" />
-          ) : (
-            <span aria-hidden="true" className="mt-1.5 h-2 w-2 shrink-0 bg-brass" />
-          )}
-          <span className="min-w-0">
-            <span className={item.met ? "text-muted" : "font-semibold text-text"}>{item.label}</span>
-            {item.met ? <span className="sr-only"> (done)</span> : null}
-            {item.hint ? <span className="block leading-snug text-muted">{item.hint}</span> : null}
-          </span>
-        </li>
+      {unmet.map((item) => (
+        <UnmetLine key={item.id} item={item} />
       ))}
+      {met.length > 0 ? (
+        <li data-summary="true">
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={() => setOpen((v) => !v)}
+            className="flex cursor-pointer items-center gap-2 text-left text-muted hover:text-text"
+          >
+            <Icon name="check" scale={1} className="shrink-0" />
+            <span className="tabular-nums">
+              {met.length} of {items.length} done
+            </span>
+            <span aria-hidden="true" className="text-[13px]">
+              {open ? "▲" : "▼"}
+            </span>
+          </button>
+        </li>
+      ) : null}
+      {open ? met.map((item) => <MetLine key={item.id} item={item} />) : null}
     </ul>
   );
 }

@@ -208,7 +208,8 @@ passes. Version 2: the scripted player also earns the needed chapter stars (a dr
 clean line or endgame round per minute), plays 8-minute rival games (two for rivals 7 and 8) and
 plays on until the mission (§12.6) is complete: 100,000 checkmates in 4–14 h, not before title 6.
 Measured: first title 3.1 min, title 3 18.5 min, Promotion eligible 74 min, Club Champion
-4.6–4.9 h, mission 5.2–5.9 h (no bound had to be widened).
+4.5–4.8 h, mission 5.1–5.8 h (no bound had to be widened; exam titles count checkmates since the
+version 2 review: before that 4.6–4.9 h and 5.2–5.9 h).
 
 **Save.** `localStorage` key `idle-gambit-save`, JSON with `version`. `loadSave` validates and
 fills defaults for every field (corrupt or foreign data → fresh state; the raw string is kept
@@ -542,7 +543,11 @@ The game has two goals that are always on screen. **Your skill:** the Road to 10
   `Checkmates 1,234 / 100,000` with a bar towards the next milestone from the first minute.
 - **By hand.** The very first thing a new player does (last page of the intro) is one guided
   checkmate: a prepared mate in one where the queen and the target square glow; it counts as
-  checkmate number 1. After that: every manual solve in lesson `mate1` +1; every correct drill in
+  checkmate number 1. After that: every title won against an exam rival (rivals 1–5)
+  +`EXAM_CHECKMATES_PER_INDEX` (5) × the rival's index, so 5, 10, 15, 20, 25 (counted where the
+  title is granted: also when the rival concedes through Reputation, and again in every run; the
+  title toast and the exam's win screen name the number; selector `examCheckmates(rivalId)`);
+  every manual solve in lesson `mate1` +1; every correct drill in
   the `mates` chapter +1 (a completed mate in two +2); a won endgame round +3; a game won against
   a bot by checkmate: rival game +max(25, 5 minutes of the academy's checkmate rate), sparring
   +max(10, 2 minutes). An Analysis Engine solve on the `mate1` lesson +1.
@@ -552,12 +557,12 @@ The game has two goals that are always on screen. **Your skill:** the Road to 10
   the other Insight multipliers do not apply (the counter must stay countable). Coaches, Blitz
   and offline progress act on it like on Insight. Until `mate1` is learned by hand the top bar
   says what is missing ("Learn Checkmate in One to let your academy checkmate").
-- **Milestones** at 1, 10, 100, 1,000, 10,000 and 100,000: a ceremony and +10 % to all Insight
-  production each, permanently. 100,000 completes the mission.
+- **Milestones** at 1, 10, 100, 1,000, 10,000 and 100,000: a ceremony and +10 % to student
+  production each, permanently (texts say "Student production +10 %"). 100,000 completes the mission.
 - **Endings.** Beating the Club Champion and completing the mission are celebrated separately;
   when both are done the player sees the final screen "Chess Legend". The game continues.
 - **Tuning.** `MATE_RATE` is chosen so that the scripted player of the pacing test reaches
-  100,000 between 4 and 14 hours and not before title 6: `MATE_RATE` = 2e-5 (5.2–5.9 h, after the
+  100,000 between 4 and 14 hours and not before title 6: `MATE_RATE` = 2e-5 (5.1–5.8 h, after the
   Club Champion). The counter is stored with its fraction and shown floored. The milestone bonus is
   additive (+10 % each, ×1.6 at most) on student production. Achievements `first-checkmate`,
   `checkmates-1000`, `checkmates-100000` (24 in total).
@@ -584,7 +589,7 @@ Everything keeps the pixel-arcade look of §9 and the game feel of §9a; UI text
   (`rivalRequirements`), each unmet line with its hint, and a button that jumps to the place where
   it is done (lesson → Lessons with that lesson, chapter → Master Class, Elo → Academy). Below the
   path the **mission** panel: checkmates, rate per second, next milestone and its bonus, the ways
-  to checkmate by hand (Checkmate in One, Mating Patterns, Winning Endgames, won games) and
+  to checkmate by hand (exam rivals, Checkmate in One, Mating Patterns, Winning Endgames, won games) and
   automatically (students of Checkmate in One; stars and beaten bots raise the rate), and the two
   endings with their state: Club Champion, 100,000 checkmates; both → Chess Legend.
 - **Rivals tab**: the next rival shows its checklist instead of one message. Game rivals say

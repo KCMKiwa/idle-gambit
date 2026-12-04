@@ -81,7 +81,7 @@ describe("Toasts", () => {
     const onMissionComplete = vi.fn();
     const dispatch = vi.fn();
     const mission: Toast[] = [
-      { id: 5, kind: "mission", refId: "1000", text: "1,000 checkmates!", detail: "All production +10 %." },
+      { id: 5, kind: "mission", refId: "1000", text: "1,000 checkmates!", detail: "Student production +10 %." },
       { id: 6, kind: "mission", refId: "100000", text: "Mission complete: 100,000 checkmates!" },
     ];
     const { rerender } = render(

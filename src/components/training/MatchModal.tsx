@@ -15,6 +15,7 @@ import { prefersReducedMotion, useFx } from "@/components/fx";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import {
+  examCheckmates,
   matchLessons,
   matchTimerSeconds,
   rivalById,
@@ -372,7 +373,14 @@ export function MatchModal({ state, rivalId, dispatch, onClose, seed, onExercise
           {end.won ? (
             <div className="flex flex-col gap-1">
               <p className="text-text">You beat {rival.name}.</p>
-              <p className="ig-heading text-[28px] leading-tight">{rival.title}</p>
+              <p className="flex flex-wrap items-baseline gap-x-3">
+                <span className="ig-heading text-[28px] leading-tight">{rival.title}</span>
+                {examCheckmates(rivalId) > 0 ? (
+                  <span className="text-[20px] font-bold text-good tabular-nums" data-testid="exam-checkmates">
+                    +{examCheckmates(rivalId)} checkmates
+                  </span>
+                ) : null}
+              </p>
               <p className="text-text">All production is doubled.</p>
             </div>
           ) : (

@@ -29,7 +29,7 @@ export function CeremonyMissionComplete({ item, still, championBeaten }: Ceremon
         <div className="ig-cer-ribbon-face">
           <span className="ig-cer-ribbon-label">{formatCheckmates(MISSION_TARGET)} checkmates</span>
           <span className="ig-cer-ribbon-title">Mission complete</span>
-          <span className="ig-cer-ribbon-label">All production {percent(MISSION_MILESTONE_BONUS)}</span>
+          <span className="ig-cer-ribbon-label">Student production {percent(MISSION_MILESTONE_BONUS)}</span>
         </div>
         <span className="ig-cer-roller ig-cer-roller-right" aria-hidden="true" />
       </div>

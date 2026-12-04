@@ -31,6 +31,7 @@ import {
   HINT_FACTOR,
   INTUITION_COMBO_START,
   INTUITION_MANUAL_FACTOR,
+  EXAM_CHECKMATES_PER_INDEX,
   GAME_CHECKMATES,
   LESSON_BY_ID,
   LESSONS,
@@ -1428,7 +1429,7 @@ export function missionMilestonesReached(state: GameState): number {
   return MISSION_MILESTONES.filter((m) => n >= m).length;
 }
 
-/** +10 % to all student production per checkmate milestone reached. */
+/** +10 % to student production per checkmate milestone reached. */
 export function missionMultiplier(state: GameState): number {
   return 1 + MISSION_MILESTONE_BONUS * missionMilestonesReached(state);
 }
@@ -1465,6 +1466,15 @@ export function baseCheckmateRate(state: GameState): number {
 /** Checkmates per second right now (Blitz included while it runs at the game clock). */
 export function checkmateRate(state: GameState): number {
   return clampAmount(baseCheckmateRate(state) * blitzMultiplier(state));
+}
+
+/**
+ * Checkmates a title won against this rival counts (SPEC §12.6): `EXAM_CHECKMATES_PER_INDEX ×
+ * index` for an exam rival, 0 for a full-game rival (those count through `gameCheckmates`).
+ */
+export function examCheckmates(rivalId: string): number {
+  const rival = rivalById(rivalId);
+  return rival && rival.kind === "exam" ? EXAM_CHECKMATES_PER_INDEX * rival.index : 0;
 }
 
 /** Checkmates a won game by checkmate counts: max(min, minutes of the un-boosted rate). */

@@ -220,12 +220,12 @@ describe("ceremoniesFromToasts / enqueue", () => {
 
   it("checkmate milestones: a mission medal below 100,000, MISSION COMPLETE at it; their achievements are not repeated", () => {
     const medal = ceremoniesFromToasts([
-      toast("mission", "1", "Your first checkmate!", "All production +10 %."),
+      toast("mission", "1", "Your first checkmate!", "Student production +10 %."),
       toast("achievement", "first-checkmate"),
       toast("achievement", "first-solve"),
     ]);
     expect(medal.map((i) => i.kind)).toEqual(["mission", "achievement"]);
-    expect(medal[0]).toMatchObject({ milestone: 1, text: "Your first checkmate!", detail: "All production +10 %." });
+    expect(medal[0]).toMatchObject({ milestone: 1, text: "Your first checkmate!", detail: "Student production +10 %." });
     expect(medal[1]).toMatchObject({ names: ["First Move"] });
     expect(isBlocking(medal[0])).toBe(false);
     const done = ceremoniesFromToasts([
@@ -400,7 +400,7 @@ describe("CeremonyLayer", () => {
   it("a checkmate milestone plays a mission medal that leaves the game usable", () => {
     toastId = 1;
     const { rerender } = render(<Harness toasts={[]} />);
-    rerender(<Harness toasts={[toast("mission", "1000", "1,000 checkmates!", "All production +10 %.")]} />);
+    rerender(<Harness toasts={[toast("mission", "1000", "1,000 checkmates!", "Student production +10 %.")]} />);
     const medal = screen.getByTestId("ceremony");
     expect(medal).toHaveClass("ig-cer-light");
     expect(medal.querySelector('[data-ceremony="mission"]')).not.toBeNull();

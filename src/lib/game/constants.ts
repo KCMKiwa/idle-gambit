@@ -167,7 +167,7 @@ export const GAME_REWARD_FLOOR_SOLVES_PER_MINUTE = 5;
 
 // ---------------------------------------------------------------- the mission: 100,000 checkmates (SPEC §12.6)
 export const MISSION_TARGET = 100_000;
-/** Each one reached gives +MISSION_MILESTONE_BONUS to all student production, permanently. */
+/** Each one reached gives +MISSION_MILESTONE_BONUS to student production, permanently. */
 export const MISSION_MILESTONES: readonly number[] = [1, 10, 100, 1_000, 10_000, MISSION_TARGET];
 export const MISSION_MILESTONE_BONUS = 0.1;
 /** The lesson whose students deliver checkmates. */
@@ -183,6 +183,12 @@ export const MATE_STAR_BONUS = 0.05;
 export const MATE_BOT_FACTOR = 1.5;
 /** Checkmates by hand: a mate-in-two drill counts 2 through `chapterSolve.mates`. */
 export const MATES_PER_ENDGAME_ROUND = 3;
+/**
+ * Checkmates by hand: winning a title against an exam rival (rivals 1–5) counts this many
+ * checkmates × the rival's index (5, 10, 15, 20, 25), also when the rival concedes through
+ * Reputation and in every run.
+ */
+export const EXAM_CHECKMATES_PER_INDEX = 5;
 /** A game won by checkmate: at least `min` checkmates, or `minutes` of the (un-boosted) checkmate rate. */
 export const GAME_CHECKMATES = {
   rival: { min: 25, minutes: 5 },

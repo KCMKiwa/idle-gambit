@@ -114,8 +114,10 @@ describe("RoadModal", () => {
     const mission = screen.getByRole("region", { name: "Mission" });
     expect(screen.getByTestId("road-checkmates")).toHaveTextContent("1,234");
     expect(mission).toHaveTextContent("/ 100,000");
-    expect(mission).toHaveTextContent("Next: 10,000 → all production +10 %");
+    expect(mission).toHaveTextContent("Next: 10,000 → student production +10 %");
     expect(mission).toHaveTextContent("Checkmate in One");
+    // The first way to checkmate by hand: exam titles.
+    expect(within(mission).getAllByRole("listitem")[0]).toHaveTextContent("Beat a rival in an exam");
     expect(mission).toHaveTextContent("Mating Patterns");
     expect(mission).toHaveTextContent("Winning Endgames");
     expect(mission).toHaveTextContent(missionStatus(state).requirement);

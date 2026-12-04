@@ -114,6 +114,8 @@ describe("MatchModal", () => {
     expect(dispatch.mock.calls.some((c) => c[0].type === "solve" || c[0].type === "mistake")).toBe(false);
     expect(screen.getByRole("dialog", { name: "Match won" })).toBeInTheDocument();
     expect(screen.getByText("All production is doubled.")).toBeInTheDocument();
+    // The exam title counts 5 × the rival's index checkmates (SPEC §12.6).
+    expect(screen.getByTestId("exam-checkmates")).toHaveTextContent("+5 checkmates");
 
     wait(60_000);
     expect(results()).toHaveLength(1);

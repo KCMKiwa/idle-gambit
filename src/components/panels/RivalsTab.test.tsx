@@ -35,13 +35,46 @@ describe("RivalsTab", () => {
     expect(within(items[0]).getByText(`${RIVALS[0].questions} exercises, 1 mistake allowed`, { exact: false })).toBeInTheDocument();
   });
 
-  it("ticks met lines and keeps only the hints of the unmet ones", () => {
+  it("lists the open lines first, then one collapsed summary that expands to the met lines", () => {
     const state = ready((s) => (s.runInsight = 0));
     render(<RivalsTab state={state} now={TEST_NOW} onPlayMatch={vi.fn()} />);
-    const lines = within(screen.getByRole("list", { name: "Checklist" })).getAllByRole("listitem");
-    expect(lines.map((li) => li.getAttribute("data-met"))).toEqual(["false", "true", "true"]);
-    expect(lines[1]).toHaveTextContent("The Pawn: mastery 1 (done)");
+    const list = screen.getByRole("list", { name: "Checklist" });
+    let lines = within(list).getAllByRole("listitem");
+    expect(lines.map((li) => li.getAttribute("data-met"))).toEqual(["false", null]);
+    expect(lines[0]).toHaveTextContent(`Reach ${RIVALS[0].elo} Elo`);
+    const summary = within(list).getByRole("button", { name: /2 of 3 done/ });
+    expect(summary).toHaveAttribute("aria-expanded", "false");
+    expect(within(list).queryByText("The Pawn: mastery 1")).toBeNull();
+    fireEvent.click(summary);
+    expect(summary).toHaveAttribute("aria-expanded", "true");
+    lines = within(list).getAllByRole("listitem");
+    expect(lines.map((li) => li.getAttribute("data-met"))).toEqual(["false", null, "true", "true"]);
+    expect(lines[2]).toHaveTextContent("The Pawn: mastery 1 (done)");
+    fireEvent.click(summary);
+    expect(within(list).queryByText("The Pawn: mastery 1")).toBeNull();
     expect(screen.queryByRole("button", { name: "Play match" })).toBeNull();
+  });
+
+  it("with 13 of 16 met, the three open lines come first and the rest is one line", () => {
+    const state = makeState((s) => {
+      // Rival 6: Elo, lessons 1–12 and three chapter stars = 16 lines; open: Elo, a lesson, a star.
+      s.titles = 5;
+      s.bestTitle = 5;
+      for (const l of Object.values(s.lessons)) {
+        l.unlocked = true;
+        l.mastery = 5;
+      }
+      s.lessons.values.mastery = 0;
+      setChapters(s, 30);
+      s.chapters.safety = { ...s.chapters.safety, progress: 0 };
+      s.runInsight = 0;
+    });
+    render(<RivalsTab state={state} now={TEST_NOW} onPlayMatch={vi.fn()} />);
+    const list = within(screen.getByRole("listitem", { name: RIVALS[5].name })).getByRole("list", { name: "Checklist" });
+    const lines = within(list).getAllByRole("listitem");
+    expect(lines).toHaveLength(4);
+    expect(lines.slice(0, 3).map((li) => li.getAttribute("data-met"))).toEqual(["false", "false", "false"]);
+    expect(lines[3]).toHaveTextContent("13 of 16 done");
   });
 
   it("game rivals: full game with the player's colour and chapter stars in the checklist", () => {

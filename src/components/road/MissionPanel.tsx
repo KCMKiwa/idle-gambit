@@ -62,7 +62,7 @@ export function MissionPanel({ mission, endings }: MissionPanelProps) {
       />
       <p className="mt-1 text-[15px] text-text">
         {mission.nextMilestone !== null
-          ? `Next: ${formatCheckmates(mission.nextMilestone)} → all production ${percent(MISSION_MILESTONE_BONUS)}`
+          ? `Next: ${formatCheckmates(mission.nextMilestone)} → student production ${percent(MISSION_MILESTONE_BONUS)}`
           : `Mission complete: your academy delivered ${formatCheckmates(mission.target)} checkmates.`}
       </p>
 
@@ -70,6 +70,7 @@ export function MissionPanel({ mission, endings }: MissionPanelProps) {
         <div>
           <h4 className="text-[17px] font-bold text-text">By hand</h4>
           <ul className="mt-1 flex flex-col gap-0.5 text-[15px] leading-snug text-muted">
+            <li>· Beat a rival in an exam</li>
             <li>· Solve {mateLesson} exercises</li>
             <li>· Drills of {chapterName("mates")} in the Master Class</li>
             <li>· Win the endgames of {chapterName("endgames")}</li>

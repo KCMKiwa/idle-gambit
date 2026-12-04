@@ -2,13 +2,15 @@
 import { describe, expect, it } from "vitest";
 import { CHAPTER_IDS } from "../curriculumIds";
 import { LESSON_IDS } from "../lessonIds";
-import { BLITZ_MS, MATE_RATE, MISSION_MILESTONES, MISSION_TARGET } from "./constants";
+import { BLITZ_MS, EXAM_CHECKMATES_PER_INDEX, MATE_RATE, MISSION_MILESTONES, MISSION_TARGET, RIVALS } from "./constants";
+import { runInsightForElo } from "./math";
 import { reduce } from "./reducer";
 import {
   baseCheckmateRate,
   baseProduction,
   checkmateRate,
   endings,
+  examCheckmates,
   gameCheckmates,
   missionMultiplier,
   missionStatus,
@@ -88,6 +90,88 @@ describe("checkmates by hand", () => {
   });
 });
 
+describe("exam titles count as checkmates by hand", () => {
+  /** Ready to challenge rival `index` (an exam rival): Elo reached, pool lessons at mastery 1. */
+  function readyFor(index: number, edit: (s: GameState) => void = () => {}): GameState {
+    const rival = RIVALS[index - 1];
+    return make((s) => {
+      s.titles = index - 1;
+      s.bestTitle = Math.max(s.bestTitle, index - 1);
+      s.runInsight = runInsightForElo(rival.elo);
+      for (const id of rival.pool) {
+        s.lessons[id].unlocked = true;
+        s.lessons[id].mastery = 5;
+      }
+      edit(s);
+    });
+  }
+  const win = (s: GameState, rivalId: string) =>
+    reduce(s, { type: "matchResult", rivalId, won: true, mistakes: 0, now: NOW });
+
+  it("5 × the rival's index for exam rivals, 0 for game rivals", () => {
+    expect(EXAM_CHECKMATES_PER_INDEX).toBe(5);
+    expect(RIVALS.map((r) => examCheckmates(r.id))).toEqual([5, 10, 15, 20, 25, 0, 0, 0]);
+    expect(examCheckmates("nobody")).toBe(0);
+  });
+
+  it("a won exam adds them and names them in the title toast; a lost exam adds none", () => {
+    const s0 = readyFor(2, (s) => (s.stats.checkmates = 1));
+    const s1 = win(s0, "bianca");
+    expect(s1.titles).toBe(2);
+    expect(s1.stats.checkmates).toBe(11);
+    expect(s1.toasts.find((t) => t.kind === "title")).toMatchObject({
+      refId: "bianca",
+      detail: "All production ×2. +10 checkmates.",
+    });
+    const lost = reduce(s0, { type: "matchResult", rivalId: "bianca", won: false, mistakes: 3, now: NOW });
+    expect(lost.stats.checkmates).toBe(1);
+  });
+
+  it("crossing a milestone raises its toast (1 + 5 + 10 crosses 10 at the second title)", () => {
+    const first = win(readyFor(1, (s) => (s.stats.checkmates = 1)), "pete");
+    expect(first.stats.checkmates).toBe(6);
+    expect(first.toasts.filter((t) => t.kind === "mission")).toEqual([]);
+    const second = win(readyFor(2, (s) => (s.stats.checkmates = first.stats.checkmates)), "bianca");
+    expect(second.stats.checkmates).toBe(16);
+    expect(second.toasts.filter((t) => t.kind === "mission").map((t) => t.refId)).toEqual(["10"]);
+  });
+
+  it("counts again in every run and when a rival concedes through Reputation", () => {
+    const s0 = make((s) => {
+      s.crownUpgrades.reputation = true;
+      s.titles = 0;
+      s.bestTitle = 7;
+      s.stats.checkmates = 500;
+      s.runInsight = runInsightForElo(900);
+      s.lessons.pawn.students = 1;
+    });
+    const s1 = reduce(s0, { type: "tick", now: NOW + 100 });
+    expect(s1.titles).toBe(7);
+    // Exams 1–5 concede: 5 + 10 + 15 + 20 + 25 = 75; game rivals 6 and 7 add none.
+    expect(s1.stats.checkmates).toBeCloseTo(575, 6);
+    const pete = s1.toasts.find((t) => t.kind === "title" && t.refId === "pete");
+    expect(pete?.detail).toBe("Pete the Pawn-Pusher conceded. All production ×2. +5 checkmates.");
+    const castellan = s1.toasts.find((t) => t.kind === "title" && t.refId === "castellan");
+    expect(castellan?.detail).toBe("The Castellan conceded. All production ×2.");
+  });
+
+  it("a game rival's title adds none (its game counts through gameResult)", () => {
+    const s0 = make((s) => {
+      s.titles = 5;
+      s.bestTitle = 5;
+      s.runInsight = runInsightForElo(825);
+      for (const id of LESSON_IDS) {
+        s.lessons[id].unlocked = true;
+        s.lessons[id].mastery = 5;
+      }
+      for (const id of CHAPTER_IDS) s.chapters[id].progress = 100;
+    });
+    const s1 = reduce(s0, { type: "matchResult", rivalId: "castellan", won: true, result: "win", now: NOW });
+    expect(s1.titles).toBe(6);
+    expect(s1.stats.checkmates).toBe(0);
+  });
+});
+
 describe("the academy's checkmate rate", () => {
   it("is students × MATE_RATE × milestones × mastery × Crowns × stars × bots, without titles", () => {
     const s = academy(10, (s) => {
@@ -153,7 +237,7 @@ describe("milestones and the mission", () => {
   it("raises one toast for the highest milestone crossed", () => {
     const s1 = reduce(make(), { type: "introCheckmate" });
     expect(s1.toasts.filter((t) => t.kind === "mission")).toEqual([
-      expect.objectContaining({ refId: "1", text: "Your first checkmate!", detail: "All production +10 %." }),
+      expect.objectContaining({ refId: "1", text: "Your first checkmate!", detail: "Student production +10 %." }),
     ]);
     // 9 → 12 crosses 10 only; 95 → 1,005 crosses 100 and 1,000: one toast for 1,000.
     const at = (n: number) => make((s) => (s.stats.checkmates = n));
