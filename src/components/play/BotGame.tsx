@@ -10,11 +10,11 @@
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { CHARACTERS, Character, Icon, PieceSprite, type Mood } from "@/components/art";
 import { prefersReducedMotion, useFx } from "@/components/fx";
-import { payout } from "@/components/school/parts";
 import { NO_SQUARES, targetsFrom } from "@/components/school/view";
 import { useBeats } from "@/components/training/beats";
 import { Board, type BoardMove } from "@/components/training/Board";
 import { isTypingTarget } from "@/components/training/exercise";
+import { INSIGHT_TARGET } from "@/components/training/TrainingPanel";
 import { LAND_MS, SETTLE_MS, describeMove, type BoardMotion } from "@/components/training/motion";
 import { TOPPLE_MS, showMove, stampSpot } from "@/components/training/moveShow";
 import { Button } from "@/components/ui/Button";
@@ -31,7 +31,6 @@ import {
 } from "@/lib/bot";
 import {
   createGame,
-  findKing,
   gameStatus,
   legalMovesFrom,
   playMove,
@@ -280,7 +279,6 @@ export function BotGame({
     const reduced = isReduced();
     const root = boardRef.current;
     const settled = reduced ? 0 : reason === "resigned" ? 0 : LAND_MS + TOPPLE_MS;
-    const king = findKing(p.game.position, outcome === "win" ? botColor : playerColor) ?? 27;
     if (reason === "checkmate" && outcome === "loss") {
       beats.at(reduced ? 0 : LAND_MS + 80, () => {
         const at = stampSpot(root, null, "move", false);
@@ -293,7 +291,16 @@ export function BotGame({
       });
     }
     if (outcome === "loss") beats.at(settled, () => fx.shake(1));
-    payout({ fx, beats, root, square: king, amount: reward.amount, coins: outcome === "win" ? 10 : 3, settings: state.settings, at: settled + 300 });
+    // The coins leave from the reward line of the result card (shown by then) for the Insight counter.
+    const settings = state.settings;
+    beats.at(
+      settled + 300,
+      () => {
+        const from = rootRef.current?.querySelector('[data-testid="result-reward"]') ?? root;
+        if (from) fx.coins(from, INSIGHT_TARGET, outcome === "win" ? 10 : 3, { onLand: (i) => playSfx("coin", settings, { step: i }) });
+      },
+      true,
+    );
 
     const moment: BotMoment = reason === "resigned" ? "resigned" : outcome === "win" ? "loss" : outcome === "loss" ? "win" : "draw";
     return {

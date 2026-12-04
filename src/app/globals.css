@@ -3481,14 +3481,22 @@ html.reduced-motion .ig-tut-bubble {
   background-color: var(--info);
   opacity: 0.55;
 }
-/* Review: the played move red, the better move green. */
+/* Review: the played move red, the better move green, as framed squares (a plain green tint
+   would vanish on the green board squares). */
+.ig-play-review .ig-bd-sq-moved,
+.ig-play-review .ig-bd-sq-highlight {
+  opacity: 1;
+  box-shadow:
+    inset 0 0 0 3px var(--ink),
+    inset 0 0 0 8px var(--play-mark),
+    inset 0 0 0 11px var(--ink);
+  background-color: color-mix(in srgb, var(--play-mark) 30%, transparent);
+}
 .ig-play-review .ig-bd-sq-moved {
-  background-color: var(--bad);
-  opacity: 0.6;
+  --play-mark: var(--bad);
 }
 .ig-play-review .ig-bd-sq-highlight {
-  background-color: var(--good);
-  opacity: 0.6;
+  --play-mark: var(--good);
 }
 .ig-play-key {
   display: inline-block;

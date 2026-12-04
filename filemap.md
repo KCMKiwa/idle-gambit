@@ -142,6 +142,15 @@
     - `useAnchor.ts` — `useAnchor`: the anchor's on-screen rect through `useSyncExternalStore` (resize, scroll, DOM changes, ResizeObserver, `ANCHOR_POLL_MS` poll)
     - `placement.ts` — `placeBubble`: lower left unless that covers the anchor, then the first free spot beside it
     - tests: `IntroOverlay.test.tsx`, `TutorialCoach.test.tsx` (also `placeBubble`), `introMate.test.ts` (mate in one, unique)
+  - `play/` — the Play screens (SPEC §12.4, §12.7): sparring and the rival games; CSS in the "Play" block at the end of `globals.css` (`ig-play-*`)
+    - `PlayScreen.tsx` — centre stage in "Play" mode: bot cards → colour choice → `BotGame`; seeded RNG (clock read on the first pick); Play again / Other opponent / New game
+    - `RivalGame.tsx` — full-screen overlay for a game rival (6–8): pre-game card (colour, "Remember your opening", `Not yet` dispatches nothing), then `BotGame` in rival mode; `Continue` closes
+    - `BotGame.tsx` — one game against a bot: board (player's colour at the bottom), time-sliced bot search on timers (starts after the landing, answers ≥ `MIN_REPLY_MS` after the player's move, held while paused), promotion picker, bot mood and speech bubble, captured pieces with `+N`, SAN move list, Hint (3, time-sliced `createSearch` with `HINT_OPTIONS`) / Take back (sparring), Resign (asks once), `gameStatus` after every move, result card (reward and checkmates read before dispatching `gameResult`, then `matchResult` in rival games), time-sliced `createAnalysis`; keys `H`, `Backspace`, `Esc`
+    - `BotPicker.tsx` — `BotPicker` (five cards: character, name, strength, wins, reward or cooldown, lock with requirement) and `ColourPick` (White / Black / Random)
+    - `Review.tsx` — after-game review: one mistake at a time on a board (played move red, better move green), text from `mistakeText`, Next / Back
+    - `view.ts` — bot names and characters, captured pieces and material balance, move rows, numbered SAN, result titles, mistake texts per kind, the bot's lines, timing and slice constants
+    - `test-setup.ts` — scripted `@/lib/bot` for the tests, sparring state, click helpers
+    - tests: `PlayScreen.test.tsx` (picker, colours, moves, promotion, hints, take back, results, review, pause, Esc), `RivalGame.test.tsx` (pre-game, dispatch order, no hints, losses and stalemate), `smoke.test.tsx` (real `b400`), `view.test.ts`
   - `school/` — the Master Class screen (SPEC §12.3, §12.7); no CSS of its own (training `ig-tr-*` classes and utilities)
     - `MasterClass.tsx` — centre stage in "Master Class" mode: chapter list ↔ open chapter, session memory (chapters seen, lines learned), seeded RNG (clock read on the first chapter opened), `Esc` back to the list (capture phase, so the game's pause menu does not open)
     - `ChapterList.tsx` — eight chapter cards: icon piece, name, summary, stars, progress to the next star, kind label, lock with requirement

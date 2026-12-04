@@ -104,7 +104,7 @@ export function RivalGame({ state, rivalId, dispatch, now, onClose, seed }: Riva
         role="dialog"
         aria-modal="true"
         aria-label={`Game against ${rival.name}`}
-        className="ig-panel ig-pop flex h-full w-full max-w-[1240px] flex-col overflow-hidden"
+        className="ig-panel ig-pop flex h-full w-full max-w-[calc(100dvh+280px)] flex-col overflow-hidden"
         data-testid="rival-game"
       >
         <header className="flex shrink-0 flex-wrap items-center gap-3 border-b-[3px] border-ink bg-raised px-5 py-2.5">
