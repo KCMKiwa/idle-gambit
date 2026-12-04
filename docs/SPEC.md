@@ -8,14 +8,18 @@ students who drill that lesson for you, automatically. The further you get, the 
 runs itself (students → coaches → manager → analysis engine → auto-promotion), and the player's
 attention moves from "how does a bishop move" to tactics and checkmates.
 
-**Goal.** Climb the Elo ladder from *Novice* (400) by beating seven rivals in exam matches, earn
-the *Grandmaster* title, then defeat the **World Champion** (Elo 2800). That is the win screen.
-After it the game continues endlessly.
+**Goal (version 2, details in §12).** Become a real chess player: the game takes a complete
+beginner to roughly the level of a 1000-rated player. The Elo ladder runs from *Novice* (400) to
+1000; the game is won by beating the **Club Champion**, a bot tuned to about 1000 Elo, in a full
+game of chess. After that the game continues endlessly.
 
-**Learning promise.** A player who finishes knows: how all six pieces move, captures, check,
-the three ways out of check, piece values, checkmate in one, castling, en passant, promotion,
-and knight forks. Learning is never optional: students for a lesson can only be hired after the
-player solved that lesson by hand, and rival matches are timed exams on the lessons.
+**Learning promise.** A player who finishes knows the rules (all six pieces, captures, check,
+the ways out of check, piece values, checkmate in one, castling, en passant, promotion, forks),
+does not leave pieces hanging, sees pins, skewers and the common mating patterns, follows the
+opening principles, plays three openings (the Italian Game as White, an answer to 1.e4 and an
+answer to 1.d4 as Black), can win the basic endgames, and has beaten bots of rising strength in
+full games. Learning is never optional: students can only be hired for a lesson the player solved
+by hand, the Master Class cannot be automated at all, and the last three rivals are real games.
 
 ## 2. Non-goals
 
@@ -392,3 +396,118 @@ text, screenshots.
 **Needs the publisher (not doable from this repo):** a Steamworks partner account and app id,
 entering the store page and achievements in Steamworks, uploading builds with `steamcmd`,
 code signing, capsule artwork by an artist.
+
+## 12. Version 2: Road to 1000
+
+This section overrides the earlier sections wherever they disagree. Shared ids:
+`src/lib/curriculumIds.ts` (`CHAPTER_IDS`, `BOT_IDS`, `BOT_ELO`).
+
+### 12.1 Elo ladder
+
+- `ELO_SCALE` 150 → 37.5. Every rival keeps its `runInsight` requirement; only the numbers shown
+  change. Rival Elo and titles:
+
+| # | Elo | Rival | Title won | Match |
+| --- | --- | --- | --- | --- |
+| 1 | 450 | Pete the Pawn-Pusher | Beginner | exam: pawn, rook |
+| 2 | 525 | Bianca Bishop | Casual Player | exam: + bishop, knight |
+| 3 | 600 | Sir Knightley | Hobby Player | exam: + queen, king, capture |
+| 4 | 675 | Rookmaster Rosa | Club Rookie | exam: + check, escape |
+| 5 | 750 | Queenie Gambit | Club Player | exam: + values, mate1 |
+| 6 | 825 | The Castellan | Tournament Rookie | **full game** against bot `b800` |
+| 7 | 900 | Zara Zugzwang (id stays `zug`) | Tournament Player | **full game** against bot `b900` |
+| 8 | 1000 | The Club Champion (id stays `champion`) | Club Champion | **full game** against bot `b1000` |
+
+- **Elo cap.** Shown Elo = `min(formula, Elo of the next unbeaten rival)`. Nobody passes a rival's
+  rating without beating that rival. After rival 8 the cap is gone.
+- A full-game rival is won only by checkmating the bot or by its resignation; a draw or a loss is
+  a lost match (30 s cooldown as before). In rival games the player has White against rival 6,
+  Black against rival 7, White against rival 8.
+- Requirements to start a match (all shown as a checklist): the rival's Elo; mastery ≥ 1 in every
+  pool lesson (rivals 1–5); rival 6: lessons 1–12 at mastery ≥ 1 and one star in `safety`,
+  `tactics`, `mates`; rival 7: all 13 lessons and one star in `principles`, `italian`, `e4e5`,
+  `qgd`; rival 8: one star in `endgames` (and everything before).
+- Texts that said "World Champion" / "Grandmaster" follow the new names (victory screen,
+  achievements, Steam achievement names; achievement ids stay).
+
+### 12.2 Coaches: one Head Coach budget
+
+Bug: every coach bought as many students as it could, lesson by lesson in order, so the cheapest
+lesson ate all Insight. New rule (pure, in `src/lib/game`): once per tick the enabled coaches act
+as one buyer. Candidates = the next single student of every lesson with an enabled coach. The
+buyer picks the candidate with the shortest **payback time** (`cost ÷ production gained by that
+one student`, including a milestone that this student reaches). If it is affordable it is bought
+and the choice repeats (bounded per tick); if not, the coaches **save** for it and buy nothing
+else. Exception: while total production is 0, the cheapest affordable candidate is bought.
+Selector `coachPlan(state)` → `{ lessonId, cost, missing, etaSeconds } | null` for the UI line
+"Coaches are saving for: The Rook student (1.2K of 3.4K)". Because every purchase raises that
+lesson's price by 15 %, its payback worsens and the other lessons get their turn.
+
+### 12.3 Master Class (`src/lib/school`)
+
+Eight chapters the player works through personally (no students, no engine). Unlocked by title:
+`safety` at title 3; `tactics`, `mates` at title 4; `principles`, `italian`, `e4e5`, `qgd`,
+`endgames` at title 5. Progress per chapter: correct, un-hinted drills counted; stars at 5 / 15 / 30
+(openings: every line completed without a mistake 1 / 2 / 3 times; endgames: every endgame won
+1 / 2 / 3 times). Stars are permanent (kept through Promotion). Each correct drill pays twice the
+manual reward of the player's highest unlocked lesson (combo applies, hint halves it).
+
+| id | Name | Drill |
+| --- | --- | --- |
+| `safety` | Hanging Pieces | (a) Capture the piece that can be taken for free (a defended piece guarded by a cheaper attacker does not count). (b) A white piece is attacked: make a move after which Black cannot win material with a capture. |
+| `tactics` | Pins and Skewers | A bishop, rook or queen move that pins a piece to the king or skewers the king and wins material, on a square where the piece is safe. |
+| `mates` | Mating Patterns | Mate in one by pattern (back rank, ladder with two rooks, queen next to the king protected by a piece), then forced mate in two (verified by exhaustive search; the first move is the answer, the reply is played, the second move is asked). |
+| `principles` | Opening Principles | Curated early positions (at least 20): play a move that follows the principles (centre pawn, develop a knight or bishop, castle); every accepted move and the reason are in the data; moving a piece twice, an early queen sortie or an edge pawn is explained as wrong. |
+| `italian` | The Italian Game (White) | Line trainer: 1.e4 e5 2.Nf3 Nc6 3.Bc4 with the main replies 3...Bc5 (4.c3 Nf6 5.d3 d6 6.O-O) and 3...Nf6 (4.d3 Bc5 5.c3 d6 6.O-O), 8–10 plies each. |
+| `e4e5` | Meeting 1.e4 (Black) | Line trainer from Black's side: 1.e4 e5 2.Nf3 Nc6 against 3.Bc4 (3...Bc5 4.c3 Nf6 5.d3 d6) and against 3.Bb5 (3...a6 4.Ba4 Nf6 5.O-O Be7), and 2.Bc4 Nf6. |
+| `qgd` | Meeting 1.d4 (Black) | Line trainer: 1.d4 d5 2.c4 e6 3.Nc3 Nf6 4.Bg5 Be7 5.e3 O-O 6.Nf3 Nbd7, and against the London 2.Bf4 Nf6 3.e3 c5 4.c3 Nc6. |
+| `endgames` | Winning Endgames | Played out against the best defence: two rooks vs king (mate within 12 moves), queen vs king (within 15), rook vs king (within 25), from generated legal starting positions. |
+
+Line trainer: every player move has a one-sentence idea in the data. First pass "learn" (the move
+is shown with a pulse and its idea), later passes "recall" (no help; a wrong move shows the idea
+and the line restarts). The opponent's replies are played automatically. Black lines are shown
+with Black at the bottom (`Board` prop `orientation`). All chess content is validated by tests:
+every move in every line is legal, every drill's accepted moves are legal and meet the stated
+definition, generators run over 300 seeds.
+
+### 12.4 Bots and full games (`src/lib/chess`, `src/lib/bot`)
+
+- Full rules for a game: move history, check, checkmate, stalemate, threefold repetition,
+  fifty-move rule, insufficient material, promotion to any piece, SAN notation.
+- Bot = alpha-beta search with quiescence and a small evaluation (material, piece-square tables,
+  mobility, king safety, hanging pieces), made human-like by level: search depth, a chance to
+  overlook the opponent's threat, a chance to pick among the top few moves, and an opening book
+  that follows the three taught openings for the first moves so the player's preparation applies.
+  Five levels `b400 … b1000`. Deterministic for a given seed. A move must be found within about
+  one second on ordinary hardware without freezing the window (time-sliced search).
+- Strength is an **estimate**: levels must be ordered (each beats the one below clearly in
+  self-play, checked by a test) and are anchored against a reference engine where one is
+  available; the UI says "plays roughly like a 1000-rated player".
+- Sparring (free practice, any time): unlocked at title 5 once lesson `special` has mastery ≥ 1.
+  `b400` and `b600` first; a rival's bot becomes available for sparring when that rival is
+  unlocked. The player chooses the colour. Hints (3 per game) and take-backs are allowed in
+  sparring only. Rewards: a rival win gives 10 minutes of production, a sparring win 5 minutes
+  once per bot per 10 minutes, draws and losses 1 minute.
+- After every game a short **review**: up to three of the player's biggest mistakes (evaluation
+  swing of three pawns or more) with the position, what went wrong in words where it can be
+  named ("your knight on f3 was left undefended") and the better move.
+
+### 12.5 Introduction
+
+- **Intro** on the first start (skippable, also under "How to play" in the title screen and the
+  pause menu), three pages with the coach character: the goal (learn chess for real, beat the
+  1000-rated Club Champion); the loop (solve → Insight → students solve for you → Elo → rival
+  → new lessons); the road (rules → tactics → openings → endgames → real games).
+- **Guided steps** with a coach bubble and a highlight ring on the element to use, one at a
+  time, never blocking the rest of the screen: read the lesson card and start; click the pawn;
+  click a ★ it can reach; "that earned Insight, solve four more"; hire the first student; unlock
+  The Rook; "your Elo rises as you learn, at 450 Pete tests you"; open Rivals and challenge Pete;
+  after the first title: "you know the loop" with a pointer to the Road. "Skip tutorial" in every
+  bubble; "Replay tutorial" in Settings. A save that already has a title starts with it finished.
+- **Learning mode**: in the six movement lessons, while that lesson's mastery is 0, selecting a
+  piece shows its legal squares for free. Later only the Hint shows them.
+- **Road to 1000**: opened from the goal banner and the top bar. The eight stages as a path with
+  the player's position, what each stage teaches, and the checklist for the next rival (Elo,
+  lessons, chapters), each line saying what to do when it is not met.
+- The centre stage has three modes: **Lessons** (the existing training), **Master Class**,
+  **Play** (sparring). Locked modes say what unlocks them.

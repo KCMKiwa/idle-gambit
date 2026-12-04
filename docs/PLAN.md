@@ -17,6 +17,14 @@ is already in place. Status is updated as tasks are accepted.
 | 10 | Animated board and duels | fable | 8 | done |
 | 11 | Scenes, ceremonies and Golden Knight | careful | 8 | done |
 | 12 | Window scaling and release polish | careful | 9, 10, 11 | done |
+| 13 | Chess bot and game rules | heavy | – | open |
+| 14 | Master Class content | careful | – | open |
+| 15 | Economy for the Road to 1000 | careful | – | open |
+| 16 | Board orientation | medium | – | open |
+| 17 | Play screen for full games | careful | 13, 15, 16 | open |
+| 18 | Master Class screen | careful | 14, 15, 16 | open |
+| 19 | Introduction and Road to 1000 | careful | 15 | open |
+| 20 | Version 2 polish and release material | careful | 17, 18, 19 | open |
 
 ## 1. Chess engine and exercises
 
@@ -80,3 +88,12 @@ Blitz and the Golden Knight, ceremonies, CRT setting, wiring in `Game.tsx`.
 
 Scale the desktop window to a 1280×720 virtual resolution, hold ceremonies while a match is open,
 no Blitz reward without production, smoke test and store screenshots for the new look.
+
+## 13–20. Version 2: Road to 1000 (SPEC §12)
+
+13: full game rules, SAN, the bot with five levels (`src/lib/chess`, `src/lib/bot`). 14: Master
+Class chapters, drills and opening lines (`src/lib/school`). 15: Elo ladder, cap, rival kinds,
+Head Coach buying, chapter and tutorial state, rewards (`src/lib/game`). 16: `Board` orientation.
+17: the game screen against a bot with review (`src/components/play`). 18: Master Class screen and
+line trainer (`src/components/school`). 19: intro, guided steps, learning mode, Road to 1000, mode
+switch and wiring. 20: integration fixes, store screenshots and texts.
