@@ -48,6 +48,9 @@ async function play(): Promise<HTMLElement> {
   expect(title).not.toBeNull();
   fireEvent.click(screen.getByRole("button", { name: /^(Start|Continue)$/ }));
   await waitForElementToBeRemoved(title);
+  // The removal can be observed before React has run the effects of that commit (the one that
+  // tells the keyboard handler no overlay is open any more): flush them before the test goes on.
+  await act(async () => {});
   return insight;
 }
 
