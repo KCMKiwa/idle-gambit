@@ -4,7 +4,7 @@
 // headroom for hats, flags and crowns.
 import type { PieceType } from "@/lib/chess";
 import type { RivalId } from "@/lib/game";
-import { sprite, type Palette, type SpriteData } from "./sprite";
+import { sprite, type Palette, type SpriteData } from "./spriteData";
 
 export const CHARACTER_WIDTH = 24;
 export const CHARACTER_HEIGHT = 28;

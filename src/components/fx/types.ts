@@ -1,6 +1,6 @@
 // The contract of the FX layer (SPEC §9a). Components call these from event handlers through
 // `useFx()`; every method returns at once and nothing in the game waits for an effect.
-import type { SpritePixel } from "@/components/art/sprite";
+import type { SpritePixel } from "@/components/art/spriteData";
 
 /** Viewport coordinates in CSS pixels (as in `getBoundingClientRect`). */
 export interface FxXY {

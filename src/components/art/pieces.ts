@@ -3,7 +3,7 @@
 // overhangs, `d` deep shade along the base, `o` the 1 px outline. White at the bottom means the
 // knight looks left, towards the a-file, as on a printed diagram.
 import type { Color, PieceType } from "@/lib/chess";
-import { sprite, spriteColors, spritePixels, type Palette, type SpriteData, type SpritePixel } from "./sprite";
+import { sprite, spriteColors, spritePixels, type Palette, type SpriteData, type SpritePixel } from "./spriteData";
 
 export const PIECE_SIZE = 16;
 

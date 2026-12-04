@@ -1,6 +1,6 @@
 // The icon set, 12×12 (SPEC §9). All icons share one palette, so they sit together in a row:
 // ink outline, light from the top left, at most three tones per material.
-import { sprite, type Palette, type SpriteData } from "./sprite";
+import { sprite, type Palette, type SpriteData } from "./spriteData";
 
 export const ICON_SIZE = 12;
 

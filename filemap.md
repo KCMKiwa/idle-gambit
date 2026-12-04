@@ -26,6 +26,7 @@
 - `src/app/fonts/NotoSansSymbols2-symbols.woff2` — Noto Sans Symbols 2 "symbols" subset from `@fontsource/noto-sans-symbols-2` (holds the chess pieces U+2654–U+265F)
 - `src/app/page.tsx` — renders the game root
 - `src/app/globals.css` — Tailwind import, theme tokens (SPEC §9 palette, `font-sans`/`font-serif` = VT323 digits + Tiny5, `font-chess`), the stage checker, desktop feel (no selection/drag on chrome, themed scrollbars), the chunky kit (`ig-panel*`, `ig-inset`, `ig-btn*`, `ig-bar`, `ig-text-outline`, `ig-pixel`, `ig-sprite`, `ig-stage`), character blink, the FX layer and CRT classes (`ig-fx-*`, `ig-tone-*`, `ig-crt`), the training `ig-*` keyframes (shake, ring, hint pulse, float-up), reduced-motion rules; the "Arcade chrome" section (`ig-chip`, `ig-heading`, `ig-card*`, `ig-tile`, `ig-modal-backdrop`, `ig-pop`, `ig-tab`, `ig-pip`, `ig-scroll`, `ig-toast-in`, `ig-bump`, `ig-switch-*`, `ig-range`, `ig-desk*`, `ig-work-1..4` with student hop and coin toss, `ig-medal*`, `ig-grey`, `ig-silhouette`, `ig-logo`, title-screen `ig-float`/`ig-twinkle`/`ig-floor`/`ig-bob`/`ig-run`/`ig-hop`) and its reduced-motion block; the "training" block at the end (`ig-board*`, `ig-bd-*`, `ig-tr-*`, `ig-duel-*`: whole-pixel board sizing, move animations, training panel, duel) with its own reduced-motion rules
+- `src/filenames.test.ts` — guard: no two modules that differ only in case (Windows and macOS builds)
 - `src/lib/site.ts` — project name and description
 - `src/lib/desktop.ts` — `DesktopBridge` contract with the shell and `getDesktop()` (null in a browser); `desktop.fake.ts` — fake bridge for tests
 - `src/lib/lessonIds.ts` — the 13 lesson ids; shared contract, change only with the spec
@@ -73,7 +74,7 @@
     - `TopBar.test.tsx`, `chrome.test.tsx` (banner, tabs, pause, offline, Promote/victory) and one test per modal
   - `panels/` — side tabs: `AcademyTab` (desks with working students, `MAX_DRAWN_STUDENTS`, `workTier` view mapping), `UpgradesTab`, `RivalsTab` (ladder portraits), `PromotionTab`, `RecordsTab` (medals)
   - `art/` — pixel art as data, drawn as crisp SVG (SPEC §9); public API in `index.ts`
-    - `sprite.ts` — `SpriteData` / `Palette`, `sprite()`, cached path building (`spriteLayers`), `spritePixels`, `spriteColors`, `spriteHalo`, `outlineGaps`
+    - `spriteData.ts` — `SpriteData` / `Palette`, `sprite()`, cached path building (`spriteLayers`), `spritePixels`, `spriteColors`, `spriteHalo`, `outlineGaps`
     - `Sprite.tsx` — `Sprite` (one pixel map at an integer scale, optional halo / flip / label) and `SpritePaths` (a layer inside another SVG)
     - `pieces.ts`, `PieceSprite.tsx` — the six 16×16 chess pieces, the white and black palettes, `piecePixels` / `pieceColors` for capture effects
     - `icons.ts`, `Icon.tsx` — the 12×12 icon set and its palette (`IconName`)

@@ -1,5 +1,5 @@
 import { memo, type CSSProperties } from "react";
-import { spriteHalo, spriteLayers, type Palette, type SpriteData } from "./sprite";
+import { spriteHalo, spriteLayers, type Palette, type SpriteData } from "./spriteData";
 
 export interface SpritePathsProps {
   sprite: SpriteData;

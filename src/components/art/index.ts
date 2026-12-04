@@ -12,7 +12,7 @@ export {
   type SpriteData,
   type SpriteLayer,
   type SpritePixel,
-} from "./sprite";
+} from "./spriteData";
 export { PieceSprite, type PieceSpriteProps } from "./PieceSprite";
 export {
   BLACK_PIECE_PALETTE,

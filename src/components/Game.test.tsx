@@ -352,6 +352,7 @@ describe("Game in the desktop shell", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Start" }));
     await waitForElementToBeRemoved(titleScreen());
+    await act(async () => {});
     fireEvent.keyDown(window, { key: "Escape" });
     fireEvent.click(screen.getByRole("button", { name: "Quit to desktop" }));
     expect(desktop.quit).toHaveBeenCalledTimes(2);

@@ -2,7 +2,7 @@
 // parameter (`rng` returns 0..1), so every burst can be tested without a canvas or a clock.
 // Units are CSS pixels and seconds; the canvas in engine.ts draws them as crisp squares.
 import { ICON_PALETTE } from "@/components/art/icons";
-import { sprite, spritePixels, type SpritePixel } from "@/components/art/sprite";
+import { sprite, spritePixels, type SpritePixel } from "@/components/art/spriteData";
 import type { BurstOptions, BurstPreset } from "./types";
 
 export type Rng = () => number;
