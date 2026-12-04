@@ -563,3 +563,56 @@ The game has two goals that are always on screen. **Your skill:** the Road to 10
   `checkmates-1000`, `checkmates-100000` (24 in total).
 - Selector `missionStatus(state)` → `{ checkmates, target, ratePerSecond, nextMilestone,
   previousMilestone, unlocked, requirement, done }`.
+
+### 12.7 Screens of version 2
+
+Everything keeps the pixel-arcade look of §9 and the game feel of §9a; UI text is English.
+
+- **Mode switch**: a three-part switch above the centre stage: `LESSONS` · `MASTER CLASS` · `PLAY`
+  (keys F1 / F2 / F3). A locked mode shows a lock and, when clicked, one line saying what opens it
+  (`chapterStatus(...).requirement` of the first chapter; `sparringStatus(...).missing`). An alert
+  dot comes from `tabAlerts` (`masterClass`, `play`). The mode is UI state in `Game.tsx`; the three
+  stages are `TrainingPanel`, `MasterClass` (`src/components/school`), `PlayScreen`
+  (`src/components/play`).
+- **Top bar**: next to Elo a mission block: king icon, `Checkmates 1 / 100,000`, a thin bar from
+  the last milestone to the next one, and the academy's rate (`+0.4/s`) once it is above zero.
+  Clicking it or the Elo block opens the Road. While the Elo cap is active the Elo block says
+  `Beat <rival> to pass <cap>`.
+- **Road to 1000** (modal, key R, button in the goal banner): left a vertical path of the eight
+  stages (rival character, Elo, title, exam or full game, what the stage teaches; done ✓, current
+  with the player's marker, later ones dimmed); right the current stage's checklist
+  (`rivalRequirements`), each unmet line with its hint, and a button that jumps to the place where
+  it is done (lesson → Lessons with that lesson, chapter → Master Class, Elo → Academy). Below the
+  path the **mission** panel: checkmates, rate per second, next milestone and its bonus, the ways
+  to checkmate by hand (Checkmate in One, Mating Patterns, Winning Endgames, won games) and
+  automatically (students of Checkmate in One; stars and beaten bots raise the rate), and the two
+  endings with their state: Club Champion, 100,000 checkmates; both → Chess Legend.
+- **Rivals tab**: the next rival shows its checklist instead of one message. Game rivals say
+  `Full game · you play White/Black · no take-backs` and open `RivalGame` (a full-screen overlay
+  like the exam) instead of `MatchModal`.
+- **Head Coach line** in the Academy tab once a coach is owned: `Head Coach: saving for The Rook
+  student (1.2K of 3.4K · 12 s)` or `Head Coach: hiring The Rook students` (`coachPlan`).
+- **Intro** (`IntroOverlay`): full-screen, coach character left, text right, page dots, `Next`,
+  `Skip`. Page 4 is the guided first checkmate on a small board: a back-rank mate in one, the
+  rook pulsing, the mating square marked; after the move the CHECKMATE stamp and
+  `Checkmate 1 of 100,000`. Finishing or skipping dispatches `introSeen`; the mate `introCheckmate`.
+- **Tutorial** (`TutorialCoach`): the coach's head with a speech bubble in the lower left of the
+  centre stage, a brass highlight ring that pulses around the anchor element
+  (`data-tutorial`, names in `src/components/intro/anchors.ts`), `Got it` where the step has no
+  action of its own, `Skip tutorial` in every bubble. Never covers the anchor; pointer events
+  pass through the ring.
+- **Master Class**: chapter list (icon piece, name, three stars, progress `3 / 5`, lock line)
+  → chapter view: the lesson card of the chapter (rules, tip, demo position) then drills on the
+  board with the same answer feedback as lessons. Line trainer: move list of the line beside the
+  board, the idea of the move under it, `learn` (move shown) until the line was played once, then
+  `recall`; a round is every line of the chapter played clean in recall, shown as ticks per line;
+  a half-finished round is kept only while the chapter stays open. Endgames: the three endgames
+  as cards with move counter `7 / 12`; a round is all three won.
+- **Play**: bot cards (character, `plays roughly like a 600-rated player`, wins, reward state)
+  → colour choice → game: board (player's colour at the bottom), move list in SAN, captured
+  pieces, the bot's speech bubble, `Hint (3)`, `Take back`, `Resign`; the bot "thinks" for at
+  least 0.6 s. Result screen with the reward and checkmates counted, then the review (up to three
+  mistakes with position, words and the better move).
+- **Endings**: milestone toasts for the mission; at 100,000 a full ceremony `MISSION COMPLETE`;
+  when both endings are reached the `CHESS LEGEND` screen (statistics: time, games won, stars,
+  checkmates by hand and by the academy are not separated; show the totals that exist).
