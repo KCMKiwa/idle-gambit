@@ -111,7 +111,7 @@ squares for the intro diagram), `tip` (one practical sentence). Chess facts must
 
 ## 7. Economy (`src/lib/game`)
 
-**Currencies.** *Insight* (main). *Elo* = `floor(400 + 200·log10(1 + runInsight / 10))` where
+**Currencies.** *Insight* (main). *Elo* = `floor(400 + 150·log10(1 + runInsight / 20))` where
 `runInsight` is Insight earned in the current run. *Crowns* (prestige).
 
 **Manual solve.** Reward = lesson manual base × Focus upgrades × combo × global multiplier
@@ -125,7 +125,8 @@ Students of a lesson can only be hired at mastery level ≥ 1.
 
 **Students.** One generator per lesson. Cost `base · 1.15^owned`; production `base · owned ·
 milestones · mastery · global`. Milestones: ×2 at 10, 25, 50, 100, 150, 200 owned. Buy ×1 / ×10 /
-max. Starting table (the economy task may tune numbers, not structure):
+max. Starting table; the tuned numbers live in `src/lib/game/constants.ts`, which is the source of
+truth (costs as below, production and manual base grow about ×4.5 per lesson):
 
 | Lesson | Unlock cost | Student base cost | Base production /s | Manual base |
 | --- | --- | --- | --- | --- |
@@ -172,7 +173,7 @@ Losing only starts a 30 s cooldown. Each title doubles all production and unlock
   Pauses for 10 s after any manual board input.
 
 **Promotion** (prestige, themed as a pawn reaching the 8th rank). Available from title 5. Crowns
-gained = `floor(sqrt(runInsight / 1e8))` (tunable). Resets Insight, `runInsight`, students,
+gained = `floor(sqrt(runInsight / 5e10))`. Resets Insight, `runInsight`, students,
 Insight upgrades, titles. Keeps mastery, unlocked lessons, Crowns, Crown upgrades, achievements,
 stats, settings. Every Crown ever earned gives +5 % production. Crown upgrades (permanent):
 

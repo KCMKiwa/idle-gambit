@@ -25,5 +25,17 @@
   - `answer.ts` — `checkAnswer` with mistake-specific messages, `legalTargets`
   - `generate.test.ts` — per-lesson invariants over 300 seeds, determinism, fallbacks, variety
 - `src/lib/game/` — economy: state, constants, reducer, selectors, save, achievements, formatting
+  - `index.ts` — public API (the UI imports only from `@/lib/game`)
+  - `types.ts` — `GameState`, `GameAction`, ids, toasts, offline report
+  - `constants.ts` — balance numbers and tables: lessons, rivals/titles, upgrades, Crown upgrades
+  - `math.ts` — pure formulas: Elo, mastery, student costs / buy max, milestones, Crowns
+  - `state.ts` — `createInitialState`, run-start Crown bonuses
+  - `selectors.ts` — derived values for every panel (production, costs, combo, rivals, upgrades, Promotion)
+  - `reducer.ts` — `reduce(state, action)`: tick/offline, automation, purchases, matches, Promotion
+  - `achievements.ts` — achievement table and checks
+  - `sanitize.ts` — validation of untrusted save data
+  - `save.ts` — localStorage save/load, export/import (the only storage access)
+  - `format.ts` — `formatNumber`, `formatDuration`, rates and multipliers
+  - `simulate.ts` — scripted player for the pacing test (`simulate.test.ts`)
 - `src/lib/sfx.ts` — WebAudio sound effects
 - `src/components/` — React UI (`Game.tsx` is the client root)
