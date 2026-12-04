@@ -38,10 +38,10 @@ describe("Toasts", () => {
   it("opens the victory modal instead of showing a victory toast", () => {
     const onVictory = vi.fn();
     const dispatch = vi.fn();
-    const victory: Toast = { id: 9, kind: "victory", refId: "champion", text: "You are the World Champion!" };
+    const victory: Toast = { id: 9, kind: "victory", refId: "champion", text: "You are the Club Champion!" };
     render(<Toasts toasts={[victory]} settings={defaultSettings()} dispatch={dispatch} onVictory={onVictory} />);
     expect(onVictory).toHaveBeenCalledTimes(1);
-    expect(screen.queryByText("You are the World Champion!")).toBeNull();
+    expect(screen.queryByText("You are the Club Champion!")).toBeNull();
     act(() => vi.advanceTimersByTime(0));
     expect(dispatch).toHaveBeenCalledWith({ type: "dismissToasts", ids: [9] });
   });

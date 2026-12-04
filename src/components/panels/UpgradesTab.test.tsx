@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { UPGRADES, titleName } from "@/lib/game";
 import { makeState } from "@/components/testing";
 import { UpgradesTab } from "./UpgradesTab";
 
@@ -18,7 +19,7 @@ describe("UpgradesTab", () => {
     });
     render(<UpgradesTab state={state} act={vi.fn()} />);
     expect(within(screen.getByRole("listitem", { name: "Sharper Focus I" })).getByRole("button")).toBeDisabled();
-    expect(within(screen.getByRole("listitem", { name: "Academy Manager" })).getByText("Requires Expert")).toBeInTheDocument();
+    expect(within(screen.getByRole("listitem", { name: "Academy Manager" })).getByText(`Requires ${titleName(UPGRADES.find((u) => u.id === "academyManager")!.levels[0].requiresTitle)}`)).toBeInTheDocument();
     expect(within(screen.getByRole("listitem", { name: "Combo Training II" })).getByText("Maxed")).toBeInTheDocument();
   });
 });

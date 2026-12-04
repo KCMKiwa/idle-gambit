@@ -27,7 +27,7 @@ Each achievement also needs two icons (achieved and unachieved); see
 | 13 | `TITLE_4` | Club Rookie | Beat Rookmaster Rosa and earn the title Club Rookie. | no | `title-4` |
 | 14 | `TITLE_5` | Club Player | Beat Queenie Gambit and earn the title Club Player. | no | `title-5` |
 | 15 | `TITLE_6` | Tournament Rookie | Beat The Castellan and earn the title Tournament Rookie. | no | `title-6` |
-| 16 | `TITLE_7` | Tournament Player | Beat Zara Zugzwang and earn the title Tournament Player. | no | `title-7` |
+| 16 | `TITLE_7` | Tournament Player | Beat Professor Zugzwang and earn the title Tournament Player. | no | `title-7` |
 | 17 | `PERFECT_MATCH` | Flawless | Win a rival match without a single mistake. | no | `perfect-match` |
 | 18 | `FIRST_PROMOTION` | Promotion! | Promote for the first time. | no | `first-promotion` |
 | 19 | `CROWNS_10` | Crowned | Earn 10 Crowns in total. | no | `crowns-10` |

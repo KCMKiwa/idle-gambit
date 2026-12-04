@@ -2,7 +2,7 @@
 // Bot levels against Stockfish as a reference (dev tool, not shipped).
 //
 //   node tools/bot/anchor.mjs [b1000 b900 ...] [--ref elo1320|skill0] [--games 100] [--workers 4]
-//                             [--movetime 100] [--stockfish /usr/games/stockfish]
+//                             [--movetime 100] [--stockfish /usr/games/stockfish] [--set b1000.depth=3]
 //
 // --ref elo1320: UCI_LimitStrength with the lowest UCI_Elo Stockfish allows (1320);
 // --ref skill0:  "Skill Level" 0 (in Stockfish 16 UCI_Elo 1320 maps to the same skill level).
@@ -17,7 +17,7 @@ import readline from "node:readline";
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
 import { fileURLToPath } from "node:url";
 import { loadLib, loadModule } from "./load.mjs";
-import { eloFromResults } from "./stats.mjs";
+import { applyOverrides, eloFromResults } from "./stats.mjs";
 
 const LEVELS = ["b400", "b600", "b800", "b900", "b1000"];
 const REF_ELO = 1320;
@@ -71,9 +71,10 @@ class Engine {
   }
 }
 
-async function workerMain({ level, indices, ref, movetime, maxPlies, seed, stockfish }) {
+async function workerMain({ level, indices, ref, movetime, maxPlies, seed, stockfish, set }) {
   const chess = loadLib("chess");
   const bot = loadLib("bot");
+  applyOverrides(bot.BOTS, set);
   const { mulberry32 } = loadModule("puzzles/rng");
   const engine = new Engine(stockfish);
   await engine.init(ref);
@@ -121,7 +122,7 @@ async function runLevel(level, opts, stockfish) {
       for (let i = w; i < opts.games; i += workers) indices.push(i);
       return new Promise((resolve, reject) => {
         const worker = new Worker(fileURLToPath(import.meta.url), {
-          workerData: { level, indices, ref: opts.ref, movetime: opts.movetime, maxPlies: opts.maxPlies, seed: opts.seed, stockfish },
+          workerData: { level, indices, ref: opts.ref, movetime: opts.movetime, maxPlies: opts.maxPlies, seed: opts.seed, stockfish, set: opts.set },
         });
         worker.once("message", resolve);
         worker.once("error", reject);
@@ -149,6 +150,7 @@ async function main() {
     else if (a === "--movetime") opts.movetime = Number(argv[++i]);
     else if (a === "--seed") opts.seed = Number(argv[++i]);
     else if (a === "--stockfish") opts.stockfish = argv[++i];
+    else if (a === "--set") opts.set = argv[++i];
     else opts.levels.push(a);
   }
   const stockfish = findStockfish(opts.stockfish);

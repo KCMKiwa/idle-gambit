@@ -1,13 +1,13 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { CROWN_DIVISOR } from "@/lib/game";
+import { CROWN_DIVISOR, PROMOTION_MIN_TITLE, titleName } from "@/lib/game";
 import { makeState } from "@/components/testing";
 import { PromotionTab } from "./PromotionTab";
 
 describe("PromotionTab", () => {
   it("shows a teaser before Promotion is unlocked", () => {
     render(<PromotionTab state={makeState()} act={vi.fn()} onPromote={vi.fn()} />);
-    expect(screen.getByText(/Reach Candidate Master to unlock Promotion/)).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(`Reach ${titleName(PROMOTION_MIN_TITLE)} to unlock Promotion`))).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Promote" })).toBeNull();
   });
 

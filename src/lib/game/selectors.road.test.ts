@@ -257,7 +257,7 @@ describe("Play (SPEC §12.4)", () => {
       ["b900", false, "zug"],
       ["b1000", false, "champion"],
     ]);
-    expect(rows[3].requirement).toBe("Reach Zara Zugzwang first");
+    expect(rows[3].requirement).toBe("Reach Professor Zugzwang first");
   });
 
   it("pays minutes of un-boosted production with a floor; the sparring win reward waits 10 minutes per bot", () => {

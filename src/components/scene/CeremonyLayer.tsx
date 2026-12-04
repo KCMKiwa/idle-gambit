@@ -1,7 +1,7 @@
 "use client";
 
 // The ceremony layer (SPEC §9a): watches the toast queue for titles, achievements, Promotion and
-// the World Champion and plays one short celebration at a time. New toasts are detected while
+// the Club Champion and plays one short celebration at a time. New toasts are detected while
 // rendering (the documented "adjust state when a prop changes" pattern), never in an effect;
 // sounds, particles and the end-of-ceremony timer run in an effect keyed by the ceremony.
 import { memo, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
@@ -28,7 +28,7 @@ export interface CeremonyLayerProps {
   hold?: boolean;
   /**
    * Shown only while no ceremony plays or waits (held ones included), e.g. the victory modal, so
-   * it follows the World Champion ceremony instead of opening under it.
+   * it follows the Club Champion ceremony instead of opening under it.
    */
   whenIdle?: ReactNode;
 }

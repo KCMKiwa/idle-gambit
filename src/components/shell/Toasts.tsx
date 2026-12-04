@@ -20,6 +20,7 @@ const STYLE: Record<ToastKind, { label: string; icon: IconName; tile: string; te
   achievement: { label: "Achievement", icon: "star", tile: "bg-info", text: "text-text" },
   promotion: { label: "Promotion", icon: "crown", tile: "bg-crown", text: "text-crown" },
   victory: { label: "Victory", icon: "trophy", tile: "bg-brass", text: "text-brass" },
+  mission: { label: "Mission", icon: "check", tile: "bg-good", text: "text-good" },
 };
 
 export interface ToastsProps {

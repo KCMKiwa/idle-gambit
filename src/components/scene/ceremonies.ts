@@ -34,7 +34,7 @@ export function ceremonyMs(item: CeremonyItem): number {
 
 /**
  * The ceremonies for one batch of new toasts (those of one state change), in the order they play:
- * the title (or the World Champion), then Promotion, then one medal for all achievements. Several
+ * the title (or the Club Champion), then Promotion, then one medal for all achievements. Several
  * titles at once (rivals conceding) become one ceremony for the highest; the achievement that
  * repeats a title shown in the same batch is left to its toast.
  */

@@ -317,6 +317,23 @@ export function MatchModal({ state, rivalId, dispatch, onClose, seed, onExercise
 
   if (!rival) return null;
 
+  // Game rivals (kind "game") are played as a full game on their own screen, not as an exam.
+  if (rival.kind !== "exam") {
+    return (
+      <Modal
+        title={rival.name}
+        onClose={onClose}
+        footer={
+          <Button variant="primary" onClick={onClose}>
+            Back to training
+          </Button>
+        }
+      >
+        <p className="text-[17px] leading-normal text-muted">This match is a full game against {rival.name}.</p>
+      </Modal>
+    );
+  }
+
   // ------------------------------------------------------------------ result
   if (end) {
     return (

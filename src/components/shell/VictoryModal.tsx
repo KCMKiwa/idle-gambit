@@ -12,7 +12,7 @@ export interface VictoryModalProps {
   onClose: () => void;
 }
 
-/** Shown once, the first time the World Champion is beaten. */
+/** Shown once, the first time the Club Champion is beaten. */
 export function VictoryModal({ stats, onClose }: VictoryModalProps) {
   const fx = useFx();
   const crownRef = useRef<HTMLDivElement>(null);
@@ -25,7 +25,7 @@ export function VictoryModal({ stats, onClose }: VictoryModalProps) {
 
   return (
     <Modal
-      title="World Champion"
+      title="Club Champion"
       onClose={onClose}
       icon={<Icon name="trophy" scale={3} />}
       footer={
@@ -45,9 +45,9 @@ export function VictoryModal({ stats, onClose }: VictoryModalProps) {
           </span>
           <Icon name="trophy" scale={4} />
         </div>
-        <p className="ig-heading text-[26px]">You defeated the World Champion.</p>
+        <p className="ig-heading text-[26px]">You defeated the Club Champion.</p>
         <p className="max-w-md text-[17px] leading-normal text-muted">
-          From your first pawn move to the highest title in chess: your academy taught you every piece, every tactic
+          From your first pawn move to the highest title in the club: your academy taught you every piece, every tactic
           and every special move. The board is yours. The academy keeps running as long as you like.
         </p>
         <dl className="mt-2 grid w-full max-w-md grid-cols-3 gap-2">

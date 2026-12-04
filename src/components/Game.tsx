@@ -394,10 +394,10 @@ export function Game() {
           firstDelayMs={goldenFirstDelayOverride()}
         />
 
-        {/* One celebration at a time for titles, achievements, Promotion and the World Champion.
+        {/* One celebration at a time for titles, achievements, Promotion and the Club Champion.
             Held while a match is open (its result screen celebrates on its own): the title
             ceremony plays when the player leaves it. The victory modal waits for the queue too,
-            so the World Champion goes: result screen, champion ceremony, victory modal. */}
+            so the Club Champion goes: result screen, champion ceremony, victory modal. */}
         <CeremonyLayer
           toasts={state.toasts}
           nextToastId={state.nextToastId}

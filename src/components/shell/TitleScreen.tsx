@@ -202,7 +202,7 @@ export function TitleScreen({
             </span>
           </div>
           <p className="ig-text-outline mt-6 text-[20px] font-semibold text-text">
-            Learn chess. Teach it. Become World Champion.
+            Learn chess. Teach it. Become Club Champion.
           </p>
           {progress ? (
             <p

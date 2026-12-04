@@ -55,7 +55,7 @@ describe("nextGoal", () => {
     expect(g.rivalSteps).toEqual(["Reach 450 Elo (50 to go)", "Learn The Rook by hand (5 solves each)"]);
   });
 
-  it("agrees with the Rivals row for Zara Zugzwang (Elo, unmastered and locked lessons, chapter stars)", () => {
+  it("agrees with the Rivals row for Professor Zugzwang (Elo, unmastered and locked lessons, chapter stars)", () => {
     const s = pastTutorial((s) => {
       for (const id of LESSON_IDS) {
         s.lessons[id].unlocked = id !== "fork";
@@ -70,7 +70,7 @@ describe("nextGoal", () => {
     const g = nextGoal(s, NOW, (id) => (id === "principles" ? "Opening Principles" : id));
     expect(g.step).toBe("reachElo");
     expect(g.text).toBe(
-      "Reach 900 Elo (54 to go), learn Piece Values, Checkmate in One and Special Moves by hand, unlock Forks and earn a star in Opening Principles to face Zara Zugzwang.",
+      "Reach 900 Elo (54 to go), learn Piece Values, Checkmate in One and Special Moves by hand, unlock Forks and earn a star in Opening Principles to face Professor Zugzwang.",
     );
     expect(g.rivalSteps).toEqual([
       "Reach 900 Elo (54 to go)",

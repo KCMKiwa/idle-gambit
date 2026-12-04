@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { lessonDef, titleName } from "@/lib/game";
 import { makeState } from "@/components/testing";
 import { AcademyTab, MAX_DRAWN_STUDENTS, workTier } from "./AcademyTab";
 
@@ -47,7 +48,7 @@ describe("AcademyTab", () => {
     fireEvent.click(screen.getByRole("button", { name: "Unlock · 60" }));
     expect(act).toHaveBeenCalledWith({ type: "unlockLesson", lessonId: "rook" });
     const bishop = screen.getByRole("listitem", { name: "The Bishop (locked)" });
-    expect(within(bishop).getByText("Requires Club Rookie")).toBeInTheDocument();
+    expect(within(bishop).getByText(`Requires ${titleName(lessonDef("bishop").requiresTitle)}`)).toBeInTheDocument();
   });
 
   it("offers a coach from title 2 and then a switch", () => {

@@ -420,7 +420,7 @@ This section overrides the earlier sections wherever they disagree. Shared ids:
 | 4 | 675 | Rookmaster Rosa | Club Rookie | exam: + check, escape |
 | 5 | 750 | Queenie Gambit | Club Player | exam: + values, mate1 |
 | 6 | 825 | The Castellan | Tournament Rookie | **full game** against bot `b800` |
-| 7 | 900 | Zara Zugzwang (id stays `zug`) | Tournament Player | **full game** against bot `b900` |
+| 7 | 900 | Professor Zugzwang (id stays `zug`) | Tournament Player | **full game** against bot `b900` |
 | 8 | 1000 | The Club Champion (id stays `champion`) | Club Champion | **full game** against bot `b1000` |
 
 - **Elo cap.** Shown Elo = `min(formula, Elo of the next unbeaten rival)`. Nobody passes a rival's

@@ -73,6 +73,6 @@ describe("shell chrome", () => {
     unmount();
     const stats = makeState((s) => (s.stats.manualSolves = 1234)).stats;
     render(<VictoryModal stats={stats} onClose={vi.fn()} />);
-    expect(screen.getByRole("dialog", { name: "World Champion" })).toHaveTextContent("1,234");
+    expect(screen.getByRole("dialog", { name: "Club Champion" })).toHaveTextContent("1,234");
   });
 });

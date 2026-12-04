@@ -4,6 +4,7 @@
 //   node tools/bot/match.mjs b1000 b900 [--games 100] [--seed 1] [--workers 4] [--max-plies 400]
 //   node tools/bot/match.mjs --ladder [--games 100]     every level against the next one
 //   add --stats for behaviour statistics (slower: a reference search for every move)
+//   --set b1000.depth=3,b900.hang=0.1   try other profile numbers without editing the source
 //
 // Games are seeded (game i uses seeds derived from --seed and i) and alternate colours. Prints
 // wins/draws/losses of the first level, its score, the Elo difference that score implies with a
@@ -14,7 +15,7 @@ import os from "node:os";
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
 import { fileURLToPath } from "node:url";
 import { loadLib, loadModule } from "./load.mjs";
-import { eloFromResults } from "./stats.mjs";
+import { applyOverrides, eloFromResults } from "./stats.mjs";
 
 const LEVELS = ["b400", "b600", "b800", "b900", "b1000"];
 
@@ -29,6 +30,7 @@ function parseArgs(argv) {
     else if (a === "--ladder") opts.ladder = true;
     else if (a === "--json") opts.json = true;
     else if (a === "--stats") opts.stats = true;
+    else if (a === "--set") opts.set = argv[++i];
     else opts.levels.push(a);
   }
   return opts;
@@ -39,6 +41,7 @@ function parseArgs(argv) {
 function playGames({ a, b, indices, seed, maxPlies, opts }) {
   const chess = loadLib("chess");
   const bot = loadLib("bot");
+  applyOverrides(bot.BOTS, opts.set);
   const { mulberry32 } = loadModule("puzzles/rng");
   const { Board, F_CAPTURE, F_EP, PAWN, KING } = loadModule("bot/board");
   const { see } = loadModule("bot/see");
@@ -120,7 +123,7 @@ function runMatch(a, b, opts) {
     jobs.push(
       new Promise((resolve, reject) => {
         const worker = new Worker(fileURLToPath(import.meta.url), {
-          workerData: { a, b, indices, seed: opts.seed, maxPlies: opts.maxPlies, opts: { stats: opts.stats } },
+          workerData: { a, b, indices, seed: opts.seed, maxPlies: opts.maxPlies, opts: { stats: opts.stats, set: opts.set } },
         });
         worker.once("message", resolve);
         worker.once("error", reject);

@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitForElementToBeRemoved, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { installFakeDesktop, uninstallFakeDesktop } from "@/lib/desktop.fake";
-import { SAVE_KEY, serialize } from "@/lib/game";
+import { SAVE_KEY, SAVE_VERSION, serialize } from "@/lib/game";
 import { makeState } from "@/components/testing";
 import { Game } from "./Game";
 
@@ -329,7 +329,7 @@ describe("Game in the desktop shell", () => {
       vi.advanceTimersByTime(15_500);
     });
     expect(desktop.writeSave).toHaveBeenCalled();
-    expect(JSON.parse(desktop.disk ?? "{}").version).toBe(1);
+    expect(JSON.parse(desktop.disk ?? "{}").version).toBe(SAVE_VERSION);
     expect(localStorage.getItem(SAVE_KEY)).toBeNull();
   });
 

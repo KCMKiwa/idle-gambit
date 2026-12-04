@@ -344,7 +344,7 @@ export const RIVALS: readonly RivalDef[] = [
   exam("rosa", 4, "Rookmaster Rosa", 675, "Club Rookie", 6, POOL_4),
   exam("queenie", 5, "Queenie Gambit", 750, "Club Player", 6, POOL_5),
   game("castellan", 6, "The Castellan", 825, "Tournament Rookie", "b800", "white", POOL_6, CHAPTERS_6),
-  game("zug", 7, "Zara Zugzwang", 900, "Tournament Player", "b900", "black", POOL_7, CHAPTERS_7),
+  game("zug", 7, "Professor Zugzwang", 900, "Tournament Player", "b900", "black", POOL_7, CHAPTERS_7),
   game("champion", 8, "The Club Champion", 1000, "Club Champion", "b1000", "white", POOL_7, CHAPTERS_8),
 ];
 

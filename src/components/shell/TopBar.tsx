@@ -90,7 +90,7 @@ export const TopBar = memo(function TopBar(props: TopBarProps) {
           <div className="truncate text-[15px] leading-tight text-muted">
             {nextRivalName !== null && nextRivalElo !== null
               ? `Next: ${nextRivalName} at ${nextRivalElo}`
-              : "Every rival beaten: you are the World Champion"}
+              : "Every rival beaten: you are the Club Champion"}
           </div>
         </div>
 
