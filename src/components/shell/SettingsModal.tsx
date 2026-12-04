@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState, type ReactNode } from "react";
+import { getDesktop } from "@/lib/desktop";
 import { exportSave, importSave, type GameAction, type GameState } from "@/lib/game";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
@@ -24,9 +25,12 @@ function fullscreenElement(): Element | null {
   }
 }
 
+/** Desktop shell: the window's fullscreen through the bridge. Browser: the Fullscreen API. */
 async function toggleFullscreen(): Promise<void> {
   try {
-    if (fullscreenElement()) await document.exitFullscreen();
+    const desktop = getDesktop();
+    if (desktop) await desktop.setFullscreen(!(await desktop.isFullscreen()));
+    else if (fullscreenElement()) await document.exitFullscreen();
     else await document.documentElement.requestFullscreen();
   } catch {
     // Not allowed or not supported (e.g. iOS Safari): nothing to do.
@@ -56,6 +60,22 @@ export function SettingsModal({ state, dispatch, onClose, onImport, onHardReset 
   const [isFullscreen, setIsFullscreen] = useState(() => fullscreenElement() !== null);
 
   useEffect(() => {
+    const desktop = getDesktop();
+    if (desktop) {
+      // The window's state, also when F11 / Alt+Enter change it while the modal is open.
+      let live = true;
+      desktop
+        .isFullscreen()
+        .then((on) => {
+          if (live) setIsFullscreen(on);
+        })
+        .catch(() => {});
+      const unsubscribe = desktop.onFullscreenChange((on) => setIsFullscreen(on));
+      return () => {
+        live = false;
+        unsubscribe();
+      };
+    }
     const onChange = () => setIsFullscreen(fullscreenElement() !== null);
     document.addEventListener("fullscreenchange", onChange);
     return () => document.removeEventListener("fullscreenchange", onChange);

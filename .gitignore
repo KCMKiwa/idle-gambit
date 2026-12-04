@@ -17,8 +17,8 @@
 /.next/
 /out/
 
-# production
-/build
+# desktop: static export (out/, above) and unpacked builds; build/ holds the icon sources
+/release/
 
 # misc
 .DS_Store

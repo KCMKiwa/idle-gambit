@@ -2,10 +2,19 @@
 
 - `docs/SPEC.md` — game design, rules, economy, visual design; the source of truth
 - `docs/PLAN.md` — task list and status
+- `next.config.ts` — Next config; `DESKTOP_BUILD=1` switches to the static export in `out/` (no Cache Components / Partial Prefetching there)
+- `desktop/` — Electron shell (SPEC §11), plain CommonJS without a build step; `npm run desktop:*`
+  - `main.cjs` — main process: `app://game/` protocol on `out/` (CSP, 404), the window (size/fullscreen memory, F11 / Alt+Enter, no menu), single instance, navigation and permission lock, bridge IPC
+  - `preload.cjs` — exposes `window.idleGambit` (sandboxed; repeats the IPC channel names of `lib/ipc.cjs`)
+  - `steam.cjs` — Steam seam called by `main.cjs`: `init`, `isAvailable`, `unlock`, `shutdown` (no-ops until task 6)
+  - `lib/` — pure helpers, each with a `*.test.ts`: `static-files.cjs` (path-traversal-safe lookup in `out/`, MIME types), `atomic-file.cjs` (temp file + fsync + rename), `save-store.cjs` (`save.json`, `save.bak.json`, `save.unreadable.json`), `window-state.cjs` (`window.json` validation), `ipc.cjs` (channel names, argument checks)
+  - `scripts/` — npm script entry points (not packaged): `build.cjs` (static export), `dev.cjs`, `start.cjs`, `smoke.cjs` (Playwright end-to-end test), `icon.cjs` (renders the icon), `shared.cjs`
+- `build/icon.svg`, `build/icon.png` — app icon (source and 1024 px render) for the window and the builds
 - `src/app/layout.tsx` — html shell, metadata
 - `src/app/page.tsx` — renders the game root
 - `src/app/globals.css` — Tailwind import, theme variables, shared animations
 - `src/lib/site.ts` — project name and description
+- `src/lib/desktop.ts` — `DesktopBridge` contract with the shell and `getDesktop()` (null in a browser); `desktop.fake.ts` — fake bridge for tests
 - `src/lib/lessonIds.ts` — the 13 lesson ids; shared contract, change only with the spec
 - `src/lib/chess/` — chess rules engine (position, FEN, moves, check, mate); public API in `index.ts`
   - `types.ts` — Color, Piece, Position, Move, CastlingRights
@@ -34,7 +43,7 @@
   - `reducer.ts` — `reduce(state, action)`: tick/offline, automation, purchases, matches, Promotion
   - `achievements.ts` — achievement table and checks
   - `sanitize.ts` — validation of untrusted save data
-  - `save.ts` — localStorage save/load, export/import (the only storage access)
+  - `save.ts` — save/load through the storage adapter (desktop bridge → disk, else localStorage; async variants and `saveGameOnExit`), export/import (the only storage access)
   - `format.ts` — `formatNumber`, `formatDuration`, rates and multipliers
   - `simulate.ts` — scripted player for the pacing test (`simulate.test.ts`)
   - `guide.ts` — `nextGoal` (the "Next goal" banner text) and `tabAlerts` (brass dots on the side tabs)

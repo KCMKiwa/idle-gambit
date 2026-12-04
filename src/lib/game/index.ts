@@ -29,6 +29,9 @@ export { sanitizeState } from "./sanitize";
 export {
   saveGame,
   loadGame,
+  saveGameAsync,
+  loadGameAsync,
+  saveGameOnExit,
   clearSave,
   exportSave,
   importSave,

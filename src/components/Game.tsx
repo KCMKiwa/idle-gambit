@@ -2,16 +2,19 @@
 
 // Client root: owns the game state (reducer from @/lib/game), the tick loop, autosave, keyboard
 // shortcuts and which panel / modal is open. Everything on screen is derived from `state`.
+// Saves go through the storage adapter in @/lib/game (disk in the desktop shell, localStorage in
+// a browser); the desktop shell is reached only through @/lib/desktop.
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import {
   clearSave,
   createInitialState,
   crownsOnPromote,
   eloProgress,
-  loadGame,
+  loadGameAsync,
   nextGoal,
   reduce,
-  saveGame,
+  saveGameAsync,
+  saveGameOnExit,
   showCrowns,
   tabAlerts,
   totalProduction,
@@ -20,6 +23,7 @@ import {
   type LessonId,
   type RivalId,
 } from "@/lib/game";
+import { getDesktop } from "@/lib/desktop";
 import { playSfx } from "@/lib/sfx";
 import { MatchModal } from "@/components/training/MatchModal";
 import { TrainingPanel } from "@/components/training/TrainingPanel";
@@ -107,9 +111,18 @@ export function Game() {
 
   // ---------------------------------------------------------------- load, tick, autosave
   useEffect(() => {
+    // The save is read asynchronously (from disk in the desktop shell); the loading shell shows
+    // meanwhile. `cancelled` drops a result that arrives after unmount (React Strict Mode).
+    let cancelled = false;
     const now = Date.now();
-    dispatch({ type: "boot", save: loadGame(now).state, now });
-    loadedRef.current = true;
+    void loadGameAsync(now).then(({ state: save }) => {
+      if (cancelled) return;
+      dispatch({ type: "boot", save, now });
+      loadedRef.current = true;
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -121,20 +134,35 @@ export function Game() {
   useEffect(() => {
     if (!loaded) return;
     const save = () => {
-      if (loadedRef.current) saveGame(stateRef.current);
+      if (loadedRef.current) void saveGameAsync(stateRef.current);
+    };
+    // Synchronous: the page may be gone right after these events.
+    const saveNow = () => {
+      if (loadedRef.current) saveGameOnExit(stateRef.current);
     };
     const onVisibility = () => {
       if (document.visibilityState === "hidden") save();
     };
+    // Closing the desktop window fires beforeunload first; a browser keeps its pagehide-only path.
+    const onClose = getDesktop() !== null ? saveNow : null;
     const id = setInterval(save, AUTOSAVE_MS);
     document.addEventListener("visibilitychange", onVisibility);
-    window.addEventListener("pagehide", save);
+    window.addEventListener("pagehide", saveNow);
+    if (onClose) window.addEventListener("beforeunload", onClose);
     return () => {
       clearInterval(id);
       document.removeEventListener("visibilitychange", onVisibility);
-      window.removeEventListener("pagehide", save);
+      window.removeEventListener("pagehide", saveNow);
+      if (onClose) window.removeEventListener("beforeunload", onClose);
     };
   }, [loaded]);
+
+  // Earned achievements go to the desktop shell (Steam) once after load and whenever they change.
+  const achievementKey = state.achievements.join(",");
+  useEffect(() => {
+    if (!loaded || achievementKey === "") return;
+    getDesktop()?.unlockAchievements(achievementKey.split(","));
+  }, [loaded, achievementKey]);
 
   // ---------------------------------------------------------------- settings side effects
   const { reducedMotion } = state.settings;

@@ -2,6 +2,9 @@
   "name": "idle-gambit",
   "version": "0.1.0",
   "private": true,
+  "description": "A chess incremental game: learn how the pieces move, hire students to automate what you've mastered, and climb from Novice to World Champion.",
+  "author": "KCMKiwa",
+  "main": "desktop/main.cjs",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -10,9 +13,17 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "check": "npm run lint && npm run typecheck && npm test && npm run build"
+    "check": "npm run lint && npm run typecheck && npm test && npm run build",
+    "desktop:dev": "node desktop/scripts/dev.cjs",
+    "desktop:build": "node desktop/scripts/build.cjs",
+    "desktop:start": "node desktop/scripts/start.cjs",
+    "desktop:dist": "npm run desktop:build && electron-builder --dir",
+    "desktop:dist:win": "npm run desktop:build && electron-builder --win dir --x64",
+    "desktop:dist:linux": "npm run desktop:build && electron-builder --linux dir --x64",
+    "desktop:smoke": "node desktop/scripts/smoke.cjs"
   },
   "dependencies": {
+    "@fontsource/noto-sans-symbols-2": "5.3.0",
     "next": "16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0"
@@ -26,6 +37,8 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "^6.3.0",
+    "electron": "45.6.1",
+    "electron-builder": "26.18.0",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "jsdom": "^31.0.1",
@@ -36,5 +49,64 @@
   },
   "engines": {
     "node": ">=22"
+  },
+  "build": {
+    "appId": "com.kcmkiwa.idlegambit",
+    "productName": "Idle Gambit",
+    "copyright": "Copyright © 2026 KCMKiwa",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "desktop/**/*",
+      "!desktop/**/*.test.*",
+      "!desktop/scripts{,/**/*}",
+      "out/**/*",
+      "package.json",
+      "!node_modules{,/**/*}"
+    ],
+    "extraResources": [
+      {
+        "from": "build/icon.png",
+        "to": "icon.png"
+      }
+    ],
+    "asar": true,
+    "npmRebuild": false,
+    "publish": null,
+    "win": {
+      "target": [
+        {
+          "target": "dir",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "dir",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "executableName": "idle-gambit",
+      "category": "Game"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dir"
+        }
+      ],
+      "icon": "build/icon.png",
+      "category": "public.app-category.games"
+    }
   }
 }

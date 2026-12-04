@@ -42,9 +42,47 @@ import a save string in Settings.
 | `npm run build`     | Create a production build                    |
 | `npm run check`     | All of the above in order (like the CI pipeline) |
 
+## Desktop build
+
+The Steam version is the same game in its own Electron window (`desktop/`, SPEC §11). The shell
+serves a static export of the game from `app://game/` and keeps saves as files on disk.
+
+| Command                      | What it does                                                                 |
+| ---------------------------- | ---------------------------------------------------------------------------- |
+| `npm run desktop:dev`        | `next dev` and Electron against it in one command (F12 opens DevTools); closing the window or Ctrl+C stops both |
+| `npm run desktop:build`      | Static export of the game into `out/`                                        |
+| `npm run desktop:start`      | Electron on the existing `out/`                                              |
+| `npm run desktop:dist`       | `desktop:build`, then the unpacked app for the current OS in `release/`      |
+| `npm run desktop:dist:win`   | Unpacked Windows x64 app in `release/win-unpacked/` (works on Linux too)      |
+| `npm run desktop:dist:linux` | Unpacked Linux x64 app in `release/linux-unpacked/`                          |
+| `npm run desktop:smoke`      | End-to-end test: play, quit, relaunch, find the save (run `desktop:build` first; `-- <executable>` tests a packaged build) |
+
+On Linux without a display, run Electron through `xvfb-run -a` (for example
+`xvfb-run -a npm run desktop:smoke`); as root the scripts add `--no-sandbox`. The smoke test
+needs Playwright, which is not a project dependency. Builds are unpacked folders (electron-builder
+`dir` target), which is what a Steam depot takes; nothing is signed, and a macOS build has to be
+made on a Mac. The icon is `build/icon.png`, rendered from `build/icon.svg` with
+`node desktop/scripts/icon.cjs`.
+
+**Where the save lives**
+
+| OS      | Folder                                                 |
+| ------- | ------------------------------------------------------ |
+| Windows | `%APPDATA%\Idle Gambit\saves\`                      |
+| macOS   | `~/Library/Application Support/Idle Gambit/saves/`     |
+| Linux   | `~/.config/Idle Gambit/saves/` (`$XDG_CONFIG_HOME`)    |
+
+`save.json` is the save, written atomically every 15 s, when the window is hidden and when the
+game closes. `save.bak.json` is the previous save and is used when `save.json` is damaged;
+`save.unreadable.json` is a copy of a save the game could not read. Window size, position and
+fullscreen are kept in `window.json` one folder up. A browser save from `localStorage` is taken
+over once when there is no save on disk. Export/import in Settings works as in the browser.
+
 ## Project structure
 
 ```
+desktop/            Electron shell: main process, preload bridge, Steam seam, lib/ helpers, scripts/
+build/              App icon (icon.svg source, icon.png render)
 src/
   app/              Next.js App Router shell (layout, page, theme in globals.css)
   components/       React UI: Game.tsx (client root), shell/ (top bar, modals, toasts),
@@ -53,6 +91,7 @@ src/
   lib/puzzles/      Seeded exercise generators, lesson texts, answer checking
   lib/game/         Pure economy: state, reducer, selectors, saves, achievements, formatting
   lib/sfx.ts        Tiny WebAudio synth, no audio files
+  lib/desktop.ts    Contract with the desktop shell (window.idleGambit), getDesktop()
 docs/               SPEC.md (game design) and PLAN.md
 filemap.md          Where everything lives
 ```
@@ -77,6 +116,7 @@ The results of both workflows are also stored as JSON in the `factory-status` br
 
 What is in this repo:
 
+- An Electron desktop shell with saves on disk, fullscreen and unpacked Windows/Linux builds (see Desktop build).
 - A complete save system (autosave, offline progress, base64 export/import, hard reset).
 - Settings (volume, mute, relaxed timers, reduced motion) and a fullscreen toggle.
 - Full keyboard support for the main actions.
@@ -86,7 +126,6 @@ What is in this repo:
 
 What is still needed for a Steam release (not in this repo):
 
-- A desktop wrapper such as Electron or Tauri that serves the static build.
 - Steamworks integration: achievements and Steam Cloud saves.
 - Store assets: capsule images, screenshots, trailer, store texts.
 - Own piece artwork instead of the Unicode chess glyphs of the system font.

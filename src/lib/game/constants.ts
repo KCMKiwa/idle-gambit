@@ -6,6 +6,8 @@ import type { CrownUpgradeId, RivalId, UpgradeId } from "./types";
 export const SAVE_VERSION = 1;
 export const SAVE_KEY = "idle-gambit-save";
 export const SAVE_BACKUP_KEY = "idle-gambit-save-backup";
+/** Desktop only: set once a `localStorage` save has been adopted onto disk. */
+export const SAVE_ADOPTED_KEY = "idle-gambit-save-adopted";
 
 /** Largest value any currency may hold; keeps every number finite. */
 export const MAX_VALUE = 1e300;

@@ -1,5 +1,6 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { installFakeDesktop, uninstallFakeDesktop } from "@/lib/desktop.fake";
 import type { GameState } from "@/lib/game";
 import { makeState } from "@/components/testing";
 import { SettingsModal } from "./SettingsModal";
@@ -15,6 +16,8 @@ function setup(state = makeState()) {
   render(<SettingsModal {...props} />);
   return props;
 }
+
+afterEach(() => uninstallFakeDesktop());
 
 describe("SettingsModal", () => {
   it("exports a save that imports back to the same state", () => {
@@ -59,5 +62,30 @@ describe("SettingsModal", () => {
     expect(props.dispatch).toHaveBeenCalledWith({ type: "setSetting", key: "muted", value: true });
     fireEvent.change(screen.getByLabelText("Volume"), { target: { value: "30" } });
     expect(props.dispatch).toHaveBeenCalledWith({ type: "setSetting", key: "volume", value: 0.3 });
+  });
+
+  it("toggles the desktop window's fullscreen through the bridge and follows F11", async () => {
+    const desktop = installFakeDesktop();
+    const requestFullscreen = vi.fn(async () => {});
+    document.documentElement.requestFullscreen = requestFullscreen;
+    setup();
+    const toggle = screen.getByRole("switch", { name: "Fullscreen" });
+    await waitFor(() => expect(desktop.isFullscreen).toHaveBeenCalled());
+    await waitFor(() => expect(toggle).toHaveAttribute("aria-checked", "false"));
+    fireEvent.click(toggle);
+    await waitFor(() => expect(desktop.setFullscreen).toHaveBeenCalledWith(true));
+    expect(toggle).toHaveAttribute("aria-checked", "true");
+    expect(requestFullscreen).not.toHaveBeenCalled();
+    // Changed from outside (F11 / Alt+Enter in the shell).
+    act(() => desktop.emitFullscreen(false));
+    expect(toggle).toHaveAttribute("aria-checked", "false");
+  });
+
+  it("uses the Fullscreen API in a browser", async () => {
+    const requestFullscreen = vi.fn(async () => {});
+    document.documentElement.requestFullscreen = requestFullscreen;
+    setup();
+    fireEvent.click(screen.getByRole("switch", { name: "Fullscreen" }));
+    await waitFor(() => expect(requestFullscreen).toHaveBeenCalledTimes(1));
   });
 });

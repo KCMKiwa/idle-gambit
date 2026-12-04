@@ -1,9 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { installFakeDesktop, uninstallFakeDesktop } from "../desktop.fake";
 import { LESSON_IDS } from "../lessonIds";
-import { SAVE_BACKUP_KEY, SAVE_KEY } from "./constants";
+import { SAVE_ADOPTED_KEY, SAVE_BACKUP_KEY, SAVE_KEY } from "./constants";
 import { reduce } from "./reducer";
 import { sanitizeState } from "./sanitize";
-import { clearSave, exportSave, importSave, loadGame, saveGame, serialize } from "./save";
+import {
+  clearSave,
+  exportSave,
+  importSave,
+  loadGame,
+  loadGameAsync,
+  saveGame,
+  saveGameAsync,
+  saveGameOnExit,
+  serialize,
+} from "./save";
 import { createInitialState } from "./state";
 import type { GameState } from "./types";
 
@@ -19,7 +30,10 @@ function played(): GameState {
 }
 
 beforeEach(() => localStorage.clear());
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  uninstallFakeDesktop();
+});
 
 describe("saveGame / loadGame", () => {
   it("round-trips the state (without transient toasts and offline report)", () => {
@@ -62,6 +76,106 @@ describe("saveGame / loadGame", () => {
     saveGame(played());
     expect(clearSave()).toBe(true);
     expect(localStorage.getItem(SAVE_KEY)).toBeNull();
+  });
+});
+
+describe("storage adapter without the desktop bridge (browser)", () => {
+  it("loadGameAsync / saveGameAsync / saveGameOnExit use localStorage", async () => {
+    const s = played();
+    expect(await saveGameAsync(s)).toBe(true);
+    expect(localStorage.getItem(SAVE_KEY)).toBe(serialize(s));
+    expect(await loadGameAsync(NOW)).toEqual(loadGame(NOW));
+    localStorage.clear();
+    expect(saveGameOnExit(s)).toBe(true);
+    expect(localStorage.getItem(SAVE_KEY)).toBe(serialize(s));
+  });
+
+  it("keeps the corrupt-save backup behaviour", async () => {
+    localStorage.setItem(SAVE_KEY, "{broken");
+    const { status } = await loadGameAsync(NOW);
+    expect(status).toBe("corrupt");
+    expect(localStorage.getItem(SAVE_BACKUP_KEY)).toBe("{broken");
+  });
+});
+
+describe("storage adapter with the desktop bridge", () => {
+  it("loads the disk save", async () => {
+    const s = played();
+    const desktop = installFakeDesktop(serialize(s));
+    const { state, status } = await loadGameAsync(NOW + 10);
+    expect(status).toBe("loaded");
+    expect(state).toEqual({ ...s, toasts: [], nextToastId: 1, offline: null });
+    expect(desktop.loadSave).toHaveBeenCalledTimes(1);
+  });
+
+  it("writes to disk, not to localStorage", async () => {
+    const desktop = installFakeDesktop();
+    const s = played();
+    expect(await saveGameAsync(s)).toBe(true);
+    expect(desktop.writeSave).toHaveBeenCalledWith(serialize(s));
+    expect(saveGameOnExit(s)).toBe(true);
+    expect(desktop.writeSaveSync).toHaveBeenCalledWith(serialize(s));
+    expect(localStorage.getItem(SAVE_KEY)).toBeNull();
+  });
+
+  it("reports failed writes as false, also when the bridge throws", async () => {
+    const desktop = installFakeDesktop();
+    vi.mocked(desktop.writeSave).mockResolvedValueOnce(false).mockRejectedValueOnce(new Error("ipc"));
+    vi.mocked(desktop.writeSaveSync).mockImplementationOnce(() => {
+      throw new Error("ipc");
+    });
+    expect(await saveGameAsync(played())).toBe(false);
+    expect(await saveGameAsync(played())).toBe(false);
+    expect(saveGameOnExit(played())).toBe(false);
+  });
+
+  it("backs up a corrupt disk save and starts fresh", async () => {
+    for (const raw of ["{not json", JSON.stringify({ hello: "world" }), JSON.stringify({ version: 99, lessons: {} })]) {
+      const desktop = installFakeDesktop(raw);
+      const { state, status } = await loadGameAsync(NOW);
+      expect(status).toBe("corrupt");
+      expect(state).toEqual(createInitialState(NOW));
+      expect(desktop.backupSave).toHaveBeenCalledWith(raw);
+    }
+  });
+
+  it("still starts when the backup or the load fails", async () => {
+    const desktop = installFakeDesktop("{broken");
+    vi.mocked(desktop.backupSave).mockRejectedValueOnce(new Error("disk full"));
+    expect((await loadGameAsync(NOW)).status).toBe("corrupt");
+    vi.mocked(desktop.loadSave).mockRejectedValueOnce(new Error("ipc"));
+    expect((await loadGameAsync(NOW)).status).toBe("new");
+  });
+
+  it("adopts a localStorage save once when there is no disk save", async () => {
+    const s = played();
+    localStorage.setItem(SAVE_KEY, serialize(s));
+    const desktop = installFakeDesktop(null);
+    const first = await loadGameAsync(NOW);
+    expect(first.status).toBe("loaded");
+    expect(first.state.insight).toBe(s.insight);
+    expect(desktop.writeSave).toHaveBeenCalledWith(serialize(first.state));
+    expect(desktop.disk).toBe(serialize(first.state));
+    expect(localStorage.getItem(SAVE_ADOPTED_KEY)).not.toBeNull();
+
+    // The disk save wins from now on; and if it disappears, the old browser save does not return.
+    desktop.disk = null;
+    expect((await loadGameAsync(NOW)).status).toBe("new");
+  });
+
+  it("does not mark the adoption when the disk write fails", async () => {
+    localStorage.setItem(SAVE_KEY, serialize(played()));
+    const desktop = installFakeDesktop(null);
+    vi.mocked(desktop.writeSave).mockResolvedValueOnce(false);
+    expect((await loadGameAsync(NOW)).status).toBe("loaded");
+    expect(localStorage.getItem(SAVE_ADOPTED_KEY)).toBeNull();
+  });
+
+  it("ignores an unreadable localStorage save", async () => {
+    localStorage.setItem(SAVE_KEY, "{broken");
+    const desktop = installFakeDesktop(null);
+    expect((await loadGameAsync(NOW)).status).toBe("new");
+    expect(desktop.writeSave).not.toHaveBeenCalled();
   });
 });
 

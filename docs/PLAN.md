@@ -9,7 +9,7 @@ is already in place. Status is updated as tasks are accepted.
 | 2 | Game economy and saves | careful | – | done |
 | 3 | Game shell UI | careful | 2 | done |
 | 4 | Training board and matches | careful | 1, 2 | done |
-| 5 | Desktop shell and packaging | heavy | 4 | open |
+| 5 | Desktop shell and packaging | heavy | 4 | done |
 | 6 | Steam integration and release kit | careful | 5 | open |
 | 7 | Title screen and desktop polish | careful | 5 | open |
 
