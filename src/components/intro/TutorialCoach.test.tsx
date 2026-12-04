@@ -1,7 +1,14 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeState, skipTutorial } from "@/components/testing";
-import { RIVALS, TUTORIAL_STEPS, type GameAction, type GameState, type TutorialStep } from "@/lib/game";
+import {
+  RIVALS,
+  TUTORIAL_STEPS,
+  runInsightForElo,
+  type GameAction,
+  type GameState,
+  type TutorialStep,
+} from "@/lib/game";
 import { TUTORIAL_ANCHOR, type TutorialAnchor } from "./anchors";
 import { placeBubble, RING_PAD_PX } from "./placement";
 import { TutorialCoach } from "./TutorialCoach";
@@ -12,6 +19,14 @@ function atStep(step: TutorialStep, edit: (s: GameState) => void = () => {}): Ga
     s.tutorial.step = TUTORIAL_STEPS.indexOf(step);
     edit(s);
   });
+}
+
+/** Pete can be challenged: The Rook learned and 450 Elo. */
+function peteReady(s: GameState): void {
+  s.lessons.pawn.mastery = 5;
+  s.lessons.rook.unlocked = true;
+  s.lessons.rook.mastery = 5;
+  s.runInsight = runInsightForElo(RIVALS[0].elo);
 }
 
 function setup(state: GameState, hidden = false) {
@@ -68,7 +83,7 @@ describe("TutorialCoach", () => {
   });
 
   it.each<[TutorialStep, string]>([
-    ["lessonCard", "Read the card, then press Start."],
+    ["lessonCard", "Read the card, then press Start training."],
     ["selectPiece", "Click your pawn."],
     ["moveToStar", "Now click a ★ square it can reach."],
     ["solveMore", "That earned Insight. Solve 5 more to master the pawn (0 / 5)."],
@@ -78,7 +93,7 @@ describe("TutorialCoach", () => {
     ["challengeRival", "Open Rivals and challenge Pete."],
     ["finished", "You know the loop. The Road to 1000 shows what comes next."],
   ])("step %s says: %s", (step, line) => {
-    setup(atStep(step));
+    setup(atStep(step, step === "challengeRival" ? peteReady : undefined));
     // The ★ text keeps a plain copy for screen readers next to the drawn star.
     expect(text()).toContain(line);
     const index = TUTORIAL_STEPS.indexOf(step);
@@ -88,6 +103,30 @@ describe("TutorialCoach", () => {
   it("solveMore counts the pawn's mastery solves", () => {
     setup(atStep("solveMore", (s) => (s.lessons.pawn.mastery = 3)));
     expect(text()).toBe("That earned Insight. Solve 2 more to master the pawn (3 / 5).");
+  });
+
+  it("challengeRival says what Pete still needs: The Rook first, then the Elo", () => {
+    const rook = setup(atStep("challengeRival", (s) => {
+      s.lessons.pawn.mastery = 5;
+      s.lessons.rook.unlocked = true;
+      s.lessons.rook.mastery = 2;
+    }));
+    expect(text()).toBe("To face Pete, learn The Rook by hand: 2 / 5 solves.");
+    rook.unmount();
+    addAnchor(TUTORIAL_ANCHOR.rookLesson, { left: 150, top: 280, width: 40, height: 30 });
+    const ringed = setup(atStep("challengeRival", (s) => {
+      s.lessons.pawn.mastery = 5;
+      s.lessons.rook.unlocked = true;
+    }));
+    expect(ring()).toHaveAttribute("data-anchor", TUTORIAL_ANCHOR.rookLesson);
+    ringed.unmount();
+    setup(atStep("challengeRival", (s) => {
+      s.lessons.pawn.mastery = 5;
+      s.lessons.rook.unlocked = true;
+      s.lessons.rook.mastery = 5;
+      s.runInsight = runInsightForElo(RIVALS[0].elo - 24);
+    }));
+    expect(text()).toBe(`Keep solving and hiring students. Pete is ready for you at ${RIVALS[0].elo} Elo (24 to go).`);
   });
 
   it("Skip tutorial dispatches tutorialSkip; no Got it on steps with their own action", () => {
@@ -153,7 +192,7 @@ describe("TutorialCoach", () => {
 
     it("points at the Rivals tab, then at the challenge button once it is on screen", () => {
       addAnchor(TUTORIAL_ANCHOR.rivalsTab, { left: 700, top: 80, width: 90, height: 36 });
-      setup(atStep("challengeRival"));
+      setup(atStep("challengeRival", peteReady));
       expect(ring()).toHaveAttribute("data-anchor", TUTORIAL_ANCHOR.rivalsTab);
       addAnchor(TUTORIAL_ANCHOR.challenge, { left: 700, top: 400, width: 120, height: 40 });
       poll();
@@ -170,6 +209,30 @@ describe("TutorialCoach", () => {
       poll();
       expect(screen.getByTestId("tutorial-coach")).toHaveAttribute("data-step", "moveToStar");
       expect(screen.getByTestId("tutorial-count").textContent).toBe(`3 / ${TUTORIAL_STEPS.length}`);
+    });
+
+    it("waits behind a dialog that does not hold its anchor, and shows inside one that does", () => {
+      const dialog = document.createElement("div");
+      dialog.setAttribute("aria-modal", "true");
+      document.body.appendChild(dialog);
+      const { unmount } = setup(atStep("hireStudent"));
+      poll();
+      expect(screen.queryByTestId("tutorial-coach")).toBeNull();
+      dialog.remove();
+      poll();
+      expect(screen.getByTestId("tutorial-coach")).toBeInTheDocument();
+      unmount();
+
+      const card = document.createElement("div");
+      card.setAttribute("aria-modal", "true");
+      document.body.appendChild(card);
+      const start = addAnchor(TUTORIAL_ANCHOR.lessonStart, { left: 700, top: 500, width: 120, height: 40 });
+      card.appendChild(start.el);
+      setup(atStep("lessonCard"));
+      poll();
+      expect(screen.getByTestId("tutorial-coach")).toBeInTheDocument();
+      expect(ring()).toHaveAttribute("data-anchor", TUTORIAL_ANCHOR.lessonStart);
+      card.remove();
     });
 
     it("ignores a hidden board (the lessons kept mounted behind another mode)", () => {
@@ -208,5 +271,31 @@ describe("placeBubble", () => {
     const place = placeBubble({ left: 30, top: 150, width: 450, height: 450 }, size, 1280, 720);
     expect(place.left).toBeGreaterThanOrEqual(30 + 450 + RING_PAD_PX);
     expect(place.top).toBe(554);
+  });
+
+  it("keeps clear of the training board while the anchor is elsewhere", () => {
+    const board = { left: 95, top: 325, width: 345, height: 345 };
+    const hire = { left: 826, top: 445, width: 124, height: 40 };
+    const place = placeBubble(hire, size, 1280, 720, [board]);
+    const hits = (r: typeof board) =>
+      !(
+        place.left + size.width <= r.left - 10 ||
+        place.left >= r.left + r.width + 10 ||
+        place.top + size.height <= r.top - 10 ||
+        place.top >= r.top + r.height + 10
+      );
+    expect(hits(board)).toBe(false);
+    expect(hits(hire)).toBe(false);
+    // The bubble's real width (340) fits beside the hire button on the bottom line.
+    expect(placeBubble(hire, { width: 340, height: 150 }, 1280, 720, [board])).toEqual({ left: 826 - 16 - 340, top: 554 });
+    // Without an anchor the bubble still avoids the board when a corner is free.
+    expect(placeBubble(null, size, 1280, 720, [board]).left).toBe(1280 - 16 - 380);
+  });
+
+  it("lets the anchor win when no spot clears the board as well", () => {
+    const anchor = { left: 30, top: 150, width: 450, height: 450 };
+    const wall = { left: 0, top: 0, width: 1280, height: 720 };
+    const place = placeBubble(anchor, size, 1280, 720, [wall]);
+    expect(place.left).toBeGreaterThanOrEqual(30 + 450 + RING_PAD_PX);
   });
 });

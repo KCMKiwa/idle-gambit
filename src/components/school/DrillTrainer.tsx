@@ -435,7 +435,7 @@ export function DrillTrainer({ chapterId, state, dispatch, paused, rng, generate
         </div>
 
         <div className="order-3 lg:order-none lg:flex lg:min-h-0 lg:flex-1 lg:flex-col">
-          <Coach feedback={session.feedback} tip={CHAPTERS[chapterId].tip} beat={`${session.serial}-${shake}-${session.done}`} />
+          <Coach feedback={session.feedback} tip={CHAPTERS[chapterId].tip} beat={`${session.serial}-${shake}-${session.done}`} compact />
         </div>
 
         <div className="order-4 grid grid-cols-1 gap-2 pb-1 lg:order-none lg:mt-auto">

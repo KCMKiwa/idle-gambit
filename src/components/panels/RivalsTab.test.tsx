@@ -116,4 +116,28 @@ describe("RivalsTab", () => {
     expect(screen.queryByRole("button", { name: "Play match" })).toBeNull();
     expect(screen.getByText("Rematch in 25s")).toBeInTheDocument();
   });
+
+  it("brings the next rival's card into view when the tab opens, and only then", () => {
+    const state = makeState((s) => {
+      s.titles = 5;
+      s.bestTitle = 5;
+    });
+    const rect = (top: number, height: number) =>
+      ({ top, bottom: top + height, left: 0, right: 300, width: 300, height, x: 0, y: top, toJSON: () => ({}) }) as DOMRect;
+    const box = document.createElement("div");
+    box.style.overflowY = "auto";
+    document.body.appendChild(box);
+    box.getBoundingClientRect = () => rect(160, 520);
+    const spy = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      // The Castellan's card sits below the visible part of the panel until the panel scrolls.
+      return this.getAttribute("aria-label") === RIVALS[5].name ? rect(900 - box.scrollTop, 220) : rect(0, 0);
+    });
+    const { rerender } = render(<RivalsTab state={state} now={TEST_NOW} onPlayMatch={() => {}} />, { container: box });
+    expect(box.scrollTop).toBe(900 - 160 - 12);
+    box.scrollTop = 40;
+    rerender(<RivalsTab state={{ ...state }} now={TEST_NOW + 100} onPlayMatch={() => {}} />);
+    expect(box.scrollTop).toBe(40);
+    spy.mockRestore();
+    box.remove();
+  });
 });

@@ -1,5 +1,6 @@
 // Where the tutorial bubble sits: the lower left of the window (the centre stage's corner), unless
-// that would cover the element the coach points at; then the first free spot next to it. Pure.
+// that would cover the element the coach points at (or the training board, which the player needs
+// to earn the Insight a step asks for); then the first free spot next to it. Pure.
 import type { AnchorRect } from "./useAnchor";
 
 export interface BubbleSize {
@@ -38,10 +39,24 @@ function fits(place: BubblePlace, size: BubbleSize, vw: number, vh: number): boo
   );
 }
 
-export function placeBubble(anchor: AnchorRect | null, size: BubbleSize, vw: number, vh: number): BubblePlace {
+/**
+ * `avoid`: other rects the bubble should keep clear of when it can (the training board while the
+ * step points elsewhere). The anchor always wins: when no spot clears both, only the anchor counts.
+ */
+export function placeBubble(
+  anchor: AnchorRect | null,
+  size: BubbleSize,
+  vw: number,
+  vh: number,
+  avoid: readonly AnchorRect[] = [],
+): BubblePlace {
   const bottom = vh - EDGE_PX - size.height;
   const home: BubblePlace = { left: EDGE_PX, top: bottom };
-  if (!anchor) return home;
+  if (!anchor) {
+    if (avoid.length === 0) return home;
+    const free = [home, { left: vw - EDGE_PX - size.width, top: bottom }];
+    return free.find((c) => fits(c, size, vw, vh) && avoid.every((a) => !overlaps(a, c, size))) ?? home;
+  }
   const clampLeft = (x: number) => Math.max(EDGE_PX, Math.min(x, vw - EDGE_PX - size.width));
   const candidates: BubblePlace[] = [
     home,
@@ -55,5 +70,8 @@ export function placeBubble(anchor: AnchorRect | null, size: BubbleSize, vw: num
     { left: vw - EDGE_PX - size.width, top: bottom },
     { left: EDGE_PX, top: EDGE_PX },
   ];
-  return candidates.find((c) => fits(c, size, vw, vh) && !overlaps(anchor, c, size)) ?? home;
+  const clear = (c: BubblePlace) => fits(c, size, vw, vh) && !overlaps(anchor, c, size);
+  return (
+    candidates.find((c) => clear(c) && avoid.every((a) => !overlaps(a, c, size))) ?? candidates.find(clear) ?? home
+  );
 }

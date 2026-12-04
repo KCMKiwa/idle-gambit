@@ -193,6 +193,7 @@ const LessonStrip = memo(function LessonStrip({ activeLesson, locks, onSelectLes
                 className={`ig-btn ig-tr-chip ${active ? "ig-btn-brass" : ""}`}
                 aria-current={active ? "true" : undefined}
                 aria-disabled={locked ? true : undefined}
+                data-tutorial={id === "rook" ? TUTORIAL_ANCHOR.rookLesson : undefined}
                 aria-label={locked ? `${content.name}, locked: ${requirement}` : content.name}
                 title={locked ? requirement : content.name}
                 onClick={() => {

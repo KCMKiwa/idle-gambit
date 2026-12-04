@@ -271,14 +271,16 @@ in [`cloud.md`](cloud.md); no code is needed. Window size and position are delib
   logo, and screenshots; a trailer is optional but recommended. The exact sizes are listed in the
   Steamworks "Graphical Assets" documentation; this guide does not quote them (verify in Steamworks).
   Capsule art should be made by an artist; the game's icon is `build/icon.svg`.
-- Screenshots: seven 1920×1080 PNGs in `store/screenshots/` (`01-title`, `02-checkmate` (a
-  Brilliant checkmate with its stamps and coins), `03-academy` (students at their desks, late game),
-  `04-rival-duel`, `05-golden-knight`, `06-promotion` (the Promotion tab), `07-promotion-ceremony`),
-  made from prepared saves by `scripts/screenshots.cjs`. They show the game as a 1920×1080 window
-  shows it: the 1280×720 layout zoomed ×1.5. Regenerate after UI changes with
-  `npm run desktop:build` (if `out/` is stale), then
-  `xvfb-run -a -s "-screen 0 1920x1080x24" node steam/scripts/screenshots.cjs` (add `03 05` to
-  redo only some; the Golden Knight scene waits 90 s for the first knight).
+- Screenshots: nine 1920×1080 PNGs of version 2 in `store/screenshots/` (`01-title`,
+  `02-intro-checkmate` (the intro's guided first checkmate), `03-lessons-coach` (the tutorial coach
+  over the first lesson), `04-road-to-1000`, `05-master-class-opening` (the Italian Game in the line
+  trainer), `06-bot-game` (a full game against a bot), `07-game-review` (the review after the
+  game), `08-mission-complete` (the 100,000th checkmate), `09-promotion-ceremony`), made from
+  prepared saves by `scripts/screenshots.cjs`. They show the game as a 1920×1080 window shows it:
+  the 1280×720 layout zoomed ×1.5. Regenerate after UI changes with `npm run desktop:build` (if
+  `out/` is stale), then `xvfb-run -a -s "-screen 0 1920x1080x24" node steam/scripts/screenshots.cjs`
+  (add `03 05` to redo only some). The game scenes play against the real bot, so their positions
+  differ from run to run.
 - Content survey, pricing, release date and supported languages (English only) are filled in on
   the partner site.
 

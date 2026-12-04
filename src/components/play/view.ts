@@ -41,8 +41,11 @@ export function botCharacter(bot: BotId): CharacterId {
   return PRACTICE_CHARACTERS[bot] ?? rivalForBot(bot)?.id ?? "student";
 }
 
+/** "plays roughly like a 600-rated player" / "an 800-rated player" (said "eight hundred", "eleven hundred"). */
 export function strengthLine(elo: number): string {
-  return `plays roughly like a ${elo}-rated player`;
+  const digits = String(elo);
+  const vowel = (digits.length === 3 && digits.startsWith("8")) || (digits.length === 4 && /^1[18]/.test(digits));
+  return `plays roughly like ${vowel ? "an" : "a"} ${elo}-rated player`;
 }
 
 export const colorName = (c: Color): string => (c === "w" ? "White" : "Black");
@@ -180,14 +183,16 @@ export function mistakeText(game: Game, m: Mistake): string {
       const after = game.positions[m.ply + 1];
       const sq = m.square ?? -1;
       const where = sq >= 0 ? ` on ${squareName(sq)}` : "";
-      return `${played} left your ${pieceWord(after?.board[sq])}${where} undefended. Better: ${better}`;
+      // The opponent wins material there: the piece may be defended but attacked by a cheaper one.
+      const opponent = game.positions[m.ply]?.turn === "b" ? "White" : "Black";
+      return `${played} let ${opponent} win your ${pieceWord(after?.board[sq])}${where}. Better: ${better}`;
     }
     case "missedMate":
       return `You had checkmate with ${better}. You played ${numberedSan(game, m.ply, m.san)}.`;
     case "missedCapture": {
       const sq = m.square ?? -1;
       const piece = game.positions[m.ply]?.board[sq];
-      return `You could have taken the ${pieceWord(piece)} for free with ${better}. You played ${numberedSan(game, m.ply, m.san)}.`;
+      return `You could have won the ${pieceWord(piece)} with ${better}. You played ${numberedSan(game, m.ply, m.san)}.`;
     }
     case "allowedMate":
       return `${played} This allowed checkmate. Better: ${better}`;

@@ -44,7 +44,7 @@ export interface SimOptions {
   promoteAfterStallMinutes?: number;
   /**
    * Leave the Auto-Promotion toggle on once bought. Default false: the scripted player plays for
-   * the World Champion and promotes by hand (Auto-Promotion would otherwise chain promotions as
+   * the Club Champion and promotes by hand (Auto-Promotion would otherwise chain promotions as
    * soon as each run doubles the Crowns).
    */
   useAutoPromotion?: boolean;

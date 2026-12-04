@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   canStartMatch,
   masteryLevel,
@@ -199,10 +199,33 @@ function CurrentAction({
   );
 }
 
+/** Space left above the next rival's card when the tab scrolls to it (the panel's padding). */
+const CARD_MARGIN_PX = 12;
+
+/** The nearest ancestor that scrolls vertically (the side panel), or null. */
+function scrollParent(el: HTMLElement): HTMLElement | null {
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    if (/(auto|scroll)/.test(getComputedStyle(p).overflowY)) return p;
+  }
+  return null;
+}
+
 /** The rival ladder, rival 1 at the top: portraits on a wooden rail. */
 export function RivalsTab({ state, now, onPlayMatch }: RivalsTabProps) {
   const ladder = rivalLadder(state);
   const match = matchStatus(state, now, chapterName);
+  // When the tab opens, the next rival's card (and its Play match button) is brought into view,
+  // at once and only then: later the player's own scrolling is left alone.
+  const currentRef = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    const card = currentRef.current;
+    const box = card ? scrollParent(card) : null;
+    if (!card || !box) return;
+    const view = box.getBoundingClientRect();
+    const r = card.getBoundingClientRect();
+    if (r.top >= view.top && r.bottom <= view.bottom) return;
+    box.scrollTop = Math.max(0, box.scrollTop + r.top - view.top - CARD_MARGIN_PX);
+  }, []);
   return (
     <ol className="relative flex flex-col gap-3 pb-1">
       <span
@@ -216,6 +239,7 @@ export function RivalsTab({ state, now, onPlayMatch }: RivalsTabProps) {
         return (
           <li
             key={rival.id}
+            ref={current ? currentRef : undefined}
             aria-label={rival.name}
             className={`ig-card flex items-start gap-3 p-2.5 ${current ? "ig-card-active" : ""} ${upcoming ? "bg-panel!" : ""}`}
           >

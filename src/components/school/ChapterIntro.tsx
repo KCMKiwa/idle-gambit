@@ -20,34 +20,37 @@ export function ChapterIntro({ chapterId, startLabel, onStart }: ChapterIntroPro
   const chapter = CHAPTERS[chapterId];
   const orientation = isOpeningChapter(chapterId) && OPENINGS[chapterId].playerColor === "b" ? "black" : "white";
   return (
-    <div className="ig-panel ig-panel-raised flex min-h-0 flex-col gap-4 overflow-y-auto p-4" data-testid="chapter-intro">
-      <p className="text-[17px] leading-normal text-text">{chapter.summary}</p>
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
-        <div className="mx-auto w-full max-w-[260px] shrink-0 sm:mx-0 sm:w-[260px]">
-          <Board
-            position={chapter.demo.position}
-            highlights={chapter.demo.highlights}
-            orientation={orientation}
-            label={`Diagram: ${chapter.name}`}
-          />
+    <div className="ig-panel ig-panel-raised flex min-h-0 flex-col gap-3 p-4" data-testid="chapter-intro">
+      {/* The text scrolls; the Start button stays in view below it (720 p stage). */}
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
+        <p className="text-[17px] leading-normal text-text">{chapter.summary}</p>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+          <div className="mx-auto w-full max-w-[260px] shrink-0 sm:mx-0 sm:w-[260px]">
+            <Board
+              position={chapter.demo.position}
+              highlights={chapter.demo.highlights}
+              orientation={orientation}
+              label={`Diagram: ${chapter.name}`}
+            />
+          </div>
+          <ul className="flex min-w-0 flex-1 flex-col gap-2 text-[17px] leading-normal text-text">
+            {chapter.rules.map((rule) => (
+              <li key={rule} className="flex items-start gap-2">
+                <Icon name="check" scale={2} className="mt-0.5 shrink-0" />
+                <span className="min-w-0">{rule}</span>
+              </li>
+            ))}
+          </ul>
         </div>
-        <ul className="flex min-w-0 flex-1 flex-col gap-2 text-[17px] leading-normal text-text">
-          {chapter.rules.map((rule) => (
-            <li key={rule} className="flex items-start gap-2">
-              <Icon name="check" scale={2} className="mt-0.5 shrink-0" />
-              <span className="min-w-0">{rule}</span>
-            </li>
-          ))}
-        </ul>
+        <p className="ig-inset flex items-start gap-2 px-3 py-2 text-text">
+          <Icon name="insight" scale={2} className="mt-0.5 shrink-0" />
+          <span className="min-w-0">
+            <span className="font-semibold text-brass">Tip: </span>
+            {chapter.tip}
+          </span>
+        </p>
       </div>
-      <p className="ig-inset flex items-start gap-2 px-3 py-2 text-text">
-        <Icon name="insight" scale={2} className="mt-0.5 shrink-0" />
-        <span className="min-w-0">
-          <span className="font-semibold text-brass">Tip: </span>
-          {chapter.tip}
-        </span>
-      </p>
-      <div className="flex justify-end">
+      <div className="flex shrink-0 justify-end">
         <Button variant="primary" onClick={onStart}>
           {startLabel}
         </Button>

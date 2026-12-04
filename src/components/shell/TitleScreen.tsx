@@ -194,7 +194,7 @@ export function TitleScreen({
       <Stars />
 
       <div className="relative flex h-full flex-col">
-        <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-6 pt-8 pb-2 text-center">
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center-safe overflow-y-auto px-6 pt-2 pb-2 text-center">
           <div className="flex items-center gap-5">
             <span className="ig-float hidden sm:block" aria-hidden="true">
               <PieceSprite type="n" color="w" scale={5} halo="#0f0a14" />
@@ -204,7 +204,7 @@ export function TitleScreen({
               <PieceSprite type="n" color="b" scale={5} halo="#d9c2ff" flip />
             </span>
           </div>
-          <p className="ig-text-outline mt-6 text-[20px] font-semibold text-text">
+          <p className="ig-text-outline mt-4 text-[20px] font-semibold text-text">
             Learn chess. Teach it. Become Club Champion.
           </p>
           {progress ? (
@@ -220,7 +220,7 @@ export function TitleScreen({
             ref={menuRef}
             role="group"
             aria-label="Main menu"
-            className="mt-6 flex flex-col items-center gap-3"
+            className="mt-4 flex flex-col items-center gap-2"
             onFocus={(e) => {
               const key = e.target instanceof HTMLElement ? e.target.dataset.key : undefined;
               if (key) lastFocused.current = key;

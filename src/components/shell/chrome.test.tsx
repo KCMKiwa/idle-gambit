@@ -20,6 +20,14 @@ describe("shell chrome", () => {
     expect(screen.queryByRole("button", { name: /Road to 1000/ })).toBeNull();
   });
 
+  it("goal banner: two lines at most, the goal's extra wins over the mission line", () => {
+    render(<GoalBanner text="Unlock The Rook" extra="Promotion is ready" mission="Your academy still needs 99,999 checkmates." />);
+    expect(screen.getByTestId("goal-extra")).toHaveTextContent("Promotion is ready");
+    expect(screen.queryByTestId("goal-mission")).toBeNull();
+    expect(screen.getByTestId("goal-lines").children).toHaveLength(2);
+    expect(screen.getByRole("region", { name: "Next goal" })).toHaveAttribute("title", "Unlock The Rook\nPromotion is ready");
+  });
+
   it("goal banner: the mission line and the Road to 1000 button", () => {
     const onOpenRoad = vi.fn();
     render(<GoalBanner text="Unlock The Rook" extra={null} mission="Your academy still needs 99,999 checkmates." onOpenRoad={onOpenRoad} />);

@@ -18,13 +18,15 @@
 // screen) is logged and its no-scroll check skipped; the zoom rule is checked at whatever size the
 // window really has. Every failure says what was expected and what was found.
 //
-// What it does, with a fresh user-data folder (IDLE_GAMBIT_USER_DATA): close the lesson intro,
-// solve pawn exercises by clicking the ★ target square the pawn can reach, check Insight > 0,
+// What it does, with a fresh user-data folder (IDLE_GAMBIT_USER_DATA): check the version 2 title
+// screen, skip the intro, close the lesson card, solve pawn exercises by clicking the ★ target square the pawn can reach, check Insight > 0,
 // check the bridge (platform, version, steamAvailable() false, no Node in the page), check the
 // virtual resolution (zoom factor follows the window size, no page scroll), toggle fullscreen
 // through the bridge and with F11, close the window, check saves/save.json (written on
 // close), relaunch and find the same Insight (read once the counter has stopped rolling), then
-// quit through the bridge. Any console error or page error fails the run. Exit code 0 = passed.
+// quit through the bridge. Then a version 1 save file is put on disk in a second fresh folder: it
+// must load (its title on the title screen, its Insight in the game) without the intro or the
+// tutorial. Any console error or page error fails the run. Exit code 0 = passed.
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -36,6 +38,31 @@ const FULLSCREEN_TIMEOUT_MS = 20_000;
 const EXERCISES_TO_SOLVE = 2;
 /** Below this content size the layout reflows (SPEC §11 window minimum); no-scroll is not promised. */
 const LAYOUT_MIN = [1024, 640];
+/** The title screen's tagline since version 2. */
+const TAGLINE = "Learn chess. Teach it. Become Club Champion.";
+/** What the game writes into saves/save.json (SAVE_VERSION in src/lib/game/constants.ts). */
+const SAVE_VERSION = 2;
+/**
+ * A save as version 1 wrote it: no `chapters`, `play`, `tutorial` or `stats.checkmates`. Title 3
+ * (Sir Knightley beaten) is "Hobby Player" in version 2.
+ */
+const V1_SAVE = {
+  version: 1,
+  insight: 12345,
+  runInsight: 5e6,
+  combo: 0,
+  stats: { totalInsight: 9e7, manualSolves: 420, mistakes: 17, bestCombo: 31, matchesWon: 3, studentsHired: 60, timePlayedMs: 7_200_000 },
+  lessons: {
+    pawn: { unlocked: true, students: 30, mastery: 120 },
+    rook: { unlocked: true, students: 20, mastery: 90 },
+    bishop: { unlocked: true, students: 10, mastery: 40 },
+  },
+  titles: 3,
+  bestTitle: 3,
+  achievements: ["first-solve", "solves-10", "solves-100", "first-student", "title-1", "title-2", "title-3"],
+  introSeen: ["pawn", "rook", "bishop"],
+  won: false,
+};
 
 const argv = process.argv.slice(2);
 const screenshotArg = argv.find((a) => a.startsWith("--screenshot="));
@@ -87,7 +114,8 @@ async function poll(fn, what, timeout = 10_000, describe = null) {
   throw new Error(`Timed out after ${timeout} ms waiting for ${what} (last seen: ${seen})`);
 }
 
-async function launch(electron, userData) {
+/** `onTitle(page)` runs on the title screen, before Start or Continue is clicked. */
+async function launch(electron, userData, onTitle = null) {
   const app = await electron.launch({
     executablePath,
     args: electronArgs([], { packaged }),
@@ -104,6 +132,8 @@ async function launch(electron, userData) {
   await page.locator('[data-testid="insight-value"]').waitFor();
   // Every launch opens on the title screen: "Start" for a fresh save, "Continue" otherwise.
   const enter = page.getByRole("button", { name: /^(Start|Continue)$/ });
+  await enter.waitFor();
+  if (onTitle) await onTitle(page);
   await enter.click();
   await enter.waitFor({ state: "detached" });
   return { app, page, exited };
@@ -188,17 +218,27 @@ async function main() {
   }
   const userData = fs.mkdtempSync(path.join(os.tmpdir(), "idle-gambit-smoke-"));
   const saveFile = path.join(userData, "saves", "save.json");
+  const v1UserData = fs.mkdtempSync(path.join(os.tmpdir(), "idle-gambit-smoke-v1-"));
   log(`${packaged ? `packaged app ${executablePath}` : "electron on out/"}, user data ${userData}`);
   log(`${process.platform} ${process.arch}, node ${process.version}, sandbox ${noSandboxReason() ? `off (--no-sandbox: ${noSandboxReason()})` : "on"}`);
 
   let session = null;
   try {
     // ---------------------------------------------------------------- first run
-    session = await launch(electron, userData);
+    session = await launch(electron, userData, async (title) => {
+      check(await title.getByText(TAGLINE, { exact: true }).isVisible(), `title screen shows "${TAGLINE}"`);
+      check(await title.getByRole("button", { name: "Start", exact: true }).isVisible(), "title screen offers Start for a fresh save");
+    });
     let { page } = session;
     checkEqual(page.url(), "app://game/", "the game is served from");
     checkEqual(await page.title(), "Idle Gambit", "window title");
 
+    // A new player gets the intro first (SPEC §12.5); the smoke test skips it.
+    const intro = page.getByTestId("intro-overlay");
+    await intro.waitFor();
+    await intro.getByRole("button", { name: "Skip", exact: true }).click();
+    await intro.waitFor({ state: "detached" });
+    log("intro skipped");
     await page.getByRole("button", { name: "Start training" }).click();
     await page.getByRole("dialog").waitFor({ state: "detached" });
     log("lesson intro closed");
@@ -351,7 +391,7 @@ async function main() {
 
     check(fs.existsSync(saveFile), `saves/save.json exists after closing (${saveFile})`);
     const saved = JSON.parse(fs.readFileSync(saveFile, "utf8"));
-    checkEqual(saved !== null && typeof saved === "object" ? saved.version : saved, 1, "save.json version");
+    checkEqual(saved !== null && typeof saved === "object" ? saved.version : saved, SAVE_VERSION, "save.json version");
     // The top bar rounds (2.111 shows as "2.1").
     const closeEnough = Math.abs(saved.insight - insightAtClose) <= Math.max(0.05, insightAtClose * 0.005);
     check(closeEnough, `save.json holds the Insight shown at close: expected about ${insightAtClose}, found ${saved.insight}`);
@@ -372,15 +412,45 @@ async function main() {
     checkEqual(quit.code, 0, "exit code after quit() through the bridge");
     check(JSON.parse(fs.readFileSync(saveFile, "utf8")).insight >= insightAtClose, "save still there after quit()");
 
+    // ---------------------------------------------------------------- a version 1 save on disk
+    const v1Saves = path.join(v1UserData, "saves");
+    fs.mkdirSync(v1Saves, { recursive: true });
+    fs.writeFileSync(path.join(v1Saves, "save.json"), JSON.stringify({ ...V1_SAVE, lastSeen: Date.now() }));
+    session = await launch(electron, v1UserData, async (title) => {
+      const summary = (await title.getByTestId("title-summary").innerText()).trim();
+      check(summary.includes("Hobby Player"), `title screen shows the version 1 progress: "${summary}"`);
+      check(await title.getByRole("button", { name: "Continue", exact: true }).isVisible(), "title screen offers Continue");
+    });
+    page = session.page;
+    const v1Insight = await poll(async () => {
+      const value = await readInsight(page);
+      return value >= V1_SAVE.insight ? value : null;
+    }, `Insight of at least ${V1_SAVE.insight} from the version 1 save`);
+    check(true, `version 1 save loaded with ${v1Insight} Insight`);
+    await page.waitForTimeout(1_500);
+    checkEqual(await page.getByTestId("intro-overlay").count(), 0, "intro overlays for the version 1 save");
+    checkEqual(await page.getByTestId("tutorial-coach").count(), 0, "tutorial bubbles for the version 1 save");
+    checkEqual(await page.getByRole("dialog").count(), 0, "dialogs open over the version 1 save");
+    await page.evaluate(() => window.idleGambit.quit());
+    const v1Quit = await Promise.race([
+      session.exited,
+      new Promise((_, reject) => setTimeout(() => reject(new Error("expected the app to exit within 15 s after quit(); it is still running")), 15_000)),
+    ]);
+    session = null;
+    checkEqual(v1Quit.code, 0, "exit code after quit() with the version 1 save");
+    checkEqual(JSON.parse(fs.readFileSync(path.join(v1Saves, "save.json"), "utf8")).version, SAVE_VERSION, "the version 1 save is written back as version");
+
     if (problems.length > 0) throw new Error(`Console or page errors:\n  ${problems.join("\n  ")}`);
     log("PASSED");
   } finally {
     if (session) await session.app.close().catch(() => {});
     // Windows may hold files of a process that just exited for a moment; never mask the result.
-    try {
-      fs.rmSync(userData, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
-    } catch (err) {
-      log(`note - could not remove ${userData}: ${err && err.message}`);
+    for (const dir of [userData, v1UserData]) {
+      try {
+        fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
+      } catch (err) {
+        log(`note - could not remove ${dir}: ${err && err.message}`);
+      }
     }
   }
 }

@@ -17,14 +17,17 @@ is already in place. Status is updated as tasks are accepted.
 | 10 | Animated board and duels | fable | 8 | done |
 | 11 | Scenes, ceremonies and Golden Knight | careful | 8 | done |
 | 12 | Window scaling and release polish | careful | 9, 10, 11 | done |
-| 13 | Chess bot and game rules | heavy | – | open |
-| 14 | Master Class content | careful | – | open |
-| 15 | Economy for the Road to 1000 | careful | – | open |
-| 16 | Board orientation | medium | – | open |
-| 17 | Play screen for full games | careful | 13, 15, 16 | open |
-| 18 | Master Class screen | careful | 14, 15, 16 | open |
-| 19 | Introduction and Road to 1000 | careful | 15 | open |
-| 20 | Version 2 polish and release material | careful | 17, 18, 19 | open |
+| 13 | Chess bot and game rules | heavy | – | done |
+| 14 | Master Class content | careful | – | done |
+| 15 | Economy for the Road to 1000 | careful | – | done |
+| 16 | Board orientation | medium | – | done |
+| 17 | Play screen for full games | careful | 13, 15, 16 | done |
+| 18 | Master Class screen | careful | 14, 15, 16 | done |
+| 19 | Introduction and Road to 1000 | careful | 15 | done |
+| 20 | Version 2 polish and release material | careful | 17, 18, 19 | done |
+| 21 | Introduction and tutorial | careful | 19 | done |
+| 22 | Road to 1000 and mission | careful | 19 | done |
+| 23 | Mission and screen fixes | careful | 21, 22 | done |
 
 ## 1. Chess engine and exercises
 
@@ -97,3 +100,11 @@ Head Coach buying, chapter and tutorial state, rewards (`src/lib/game`). 16: `Bo
 17: the game screen against a bot with review (`src/components/play`). 18: Master Class screen and
 line trainer (`src/components/school`). 19: intro, guided steps, learning mode, Road to 1000, mode
 switch and wiring. 20: integration fixes, store screenshots and texts.
+
+## 21–23. Version 2 follow-ups (SPEC §12.5–§12.7)
+
+21: the intro with the guided first checkmate and the tutorial coach (bubble, highlight ring,
+steps derived from the game state). 22: the Road to 1000 modal and the mission of 100,000
+checkmates (counter, milestones, ceremonies, Chess Legend ending). 23: fixes from playing it
+through: goal banner at most two lines, Rivals tab scrolls to the next rival, coach bubble keeps
+off the board and says what Pete still needs, release material for 2.0.0.

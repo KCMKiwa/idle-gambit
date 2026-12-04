@@ -1,6 +1,14 @@
 // What the tutorial coach says and points at for each step (SPEC §12.5). Pure: the texts come
 // from the state through selectors, the component only adds where the anchor is on screen.
-import { RIVALS, formatNumber, masteryProgress, type GameState, type TutorialStep } from "@/lib/game";
+import {
+  RIVALS,
+  eloUncapped,
+  formatNumber,
+  masteryProgress,
+  rivalRequirements,
+  type GameState,
+  type TutorialStep,
+} from "@/lib/game";
 import { LESSONS } from "@/lib/puzzles";
 import { TUTORIAL_ANCHOR, type TutorialAnchor } from "./anchors";
 
@@ -32,7 +40,7 @@ export function coachLine(state: GameState, step: TutorialStep): CoachLine {
       return {
         ...base,
         anchors: [TUTORIAL_ANCHOR.lessonStart],
-        text: "Read the card, then press Start.",
+        text: "Read the card, then press Start training.",
         where: `Open ${LESSONS.pawn.name} in Lessons.`,
       };
     case "selectPiece":
@@ -75,13 +83,36 @@ export function coachLine(state: GameState, step: TutorialStep): CoachLine {
         text: `Your Elo rises as you learn. At ${FIRST_RIVAL.elo} ${FIRST_RIVAL.name} tests you.`,
         gotIt: true,
       };
-    case "challengeRival":
+    case "challengeRival": {
+      // Pete also needs The Rook learned and 450 Elo: the coach says what is still missing
+      // instead of sending the player to a challenge button that is not there yet.
+      const open = rivalRequirements(state, FIRST_RIVAL.id).filter((r) => !r.met);
+      const lesson = open.find((r) => r.kind === "lesson" && r.lessonId);
+      if (lesson?.lessonId) {
+        const m = masteryProgress(state, lesson.lessonId);
+        const name = LESSONS[lesson.lessonId].name;
+        return {
+          ...base,
+          anchors: lesson.lessonId === "rook" ? [TUTORIAL_ANCHOR.rookLesson] : [TUTORIAL_ANCHOR.board],
+          text: `To face ${FIRST_RIVAL_SHORT}, learn ${name} by hand: ${formatNumber(Math.floor(m.points))} / ${formatNumber(m.nextAt)} solves.`,
+          where: TO_LESSONS,
+        };
+      }
+      if (open.some((r) => r.kind === "elo")) {
+        const left = Math.max(1, Math.ceil(FIRST_RIVAL.elo - eloUncapped(state)));
+        return {
+          ...base,
+          anchors: [TUTORIAL_ANCHOR.elo],
+          text: `Keep solving and hiring students. ${FIRST_RIVAL_SHORT} is ready for you at ${FIRST_RIVAL.elo} Elo (${formatNumber(left)} to go).`,
+        };
+      }
       return {
         ...base,
         anchors: [TUTORIAL_ANCHOR.challenge, TUTORIAL_ANCHOR.rivalsTab],
         text: `Open Rivals and challenge ${FIRST_RIVAL_SHORT}.`,
         where: "Open the Rivals tab on the right.",
       };
+    }
     case "finished":
       return {
         ...base,

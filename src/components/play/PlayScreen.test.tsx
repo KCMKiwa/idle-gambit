@@ -303,7 +303,7 @@ describe("PlayScreen", () => {
     expect(screen.getByTestId("review-text").textContent).toBe("1. e4? This lost about 4 pawns of material. Better: 1. d4");
     expect(screen.getByRole("button", { name: "Back" })).toBeDisabled();
     clickButton("Next");
-    expect(screen.getByTestId("review-text").textContent).toBe("2. Nf3? left your knight on f3 undefended. Better: 2. Nc3");
+    expect(screen.getByTestId("review-text").textContent).toBe("2. Nf3? let Black win your knight on f3. Better: 2. Nc3");
     expect(screen.getAllByTestId("highlight")).toHaveLength(2);
     clickButton("Back");
     expect(screen.getByTestId("review-count").textContent).toBe("Mistake 1 of 2");

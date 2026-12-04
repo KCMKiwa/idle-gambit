@@ -437,7 +437,7 @@ export function currentTitle(state: GameState): TitleInfo {
   return { index: state.titles, name: titleName(state.titles) };
 }
 
-/** The rival to beat next this run, or null after the World Champion. */
+/** The rival to beat next this run, or null after the Club Champion. */
 export function nextRival(state: GameState): RivalDef | null {
   return rivalByIndex(state.titles + 1) ?? null;
 }
@@ -942,7 +942,7 @@ export interface UpgradeRow {
   /** Requirements met (title, lesson unlocked). */
   available: boolean;
   affordable: boolean;
-  /** e.g. "Requires Expert"; null when met. */
+  /** e.g. "Requires Club Rookie"; null when met. */
   requirement: string | null;
   /** Dispatch this to buy; null when maxed. */
   action: GameAction | null;

@@ -127,7 +127,11 @@ export const TopBar = memo(function TopBar(props: TopBarProps) {
         <button
           type="button"
           data-tutorial={TUTORIAL_ANCHOR.elo}
-          title="Elo: open the Road to 1000 (R)"
+          title={
+            eloCap
+              ? `Your Elo stays at ${eloCap.cap} until you beat ${eloCap.rivalName}. Open the Road to 1000 (R)`
+              : "Elo: open the Road to 1000 (R)"
+          }
           onClick={onOpenRoad}
           className="-mx-1.5 w-60 min-w-0 shrink-0 cursor-pointer rounded-[6px] px-1.5 text-left hover:bg-raised"
         >
@@ -146,7 +150,7 @@ export const TopBar = memo(function TopBar(props: TopBarProps) {
           />
           <span className={`block truncate text-[15px] leading-tight ${eloCap ? "text-brass" : "text-muted"}`}>
             {eloCap
-              ? `Beat ${eloCap.rivalName} to pass ${eloCap.cap}`
+              ? `Next: beat ${eloCap.rivalName}`
               : nextRivalName !== null && nextRivalElo !== null
                 ? `Next: ${nextRivalName} at ${nextRivalElo}`
                 : "Every rival beaten"}

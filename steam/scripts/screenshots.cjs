@@ -1,5 +1,6 @@
 "use strict";
-// Store screenshots for the Steam page (steam/README.md, section 9). Not part of npm run check.
+// Store screenshots for the Steam page (steam/README.md, section 9), version 2. Not part of npm
+// run check.
 //
 //   npm run desktop:build        # writes out/ (once; the script stops if out/index.html is missing)
 //   xvfb-run -a -s "-screen 0 1920x1080x24" node steam/scripts/screenshots.cjs
@@ -7,16 +8,18 @@
 //
 // Needs Playwright with its Electron support (`require("playwright")`, global install; not a
 // project dependency) and the dev dependency `typescript` (to load the rules engine from
-// src/lib/chess for the checkmate scene). --no-sandbox is added automatically when running as
-// root on Linux.
+// src/lib/chess for the checkmate and full-game scenes). --no-sandbox is added automatically when
+// running as root on Linux.
 //
 // How: one fresh game is launched and closed to get the save a new game writes. Each scene then
-// patches that JSON (progress, lessons, upgrades, `lastSeen` = now, every lesson intro seen),
+// patches that JSON (progress, lessons, upgrades, `lastSeen` = now, every lesson intro seen, the
+// intro and tutorial finished unless the scene shows them; a `fresh` scene keeps it as it is),
 // writes it to `<temp user data>/saves/save.json`, launches the app on it with the window content
 // at exactly 1920×1080 (the shell zooms the 1280×720 stage ×1.5, SPEC §11), plays its way to the
 // scene and saves `steam/store/screenshots/<scene>.png`. Still scenes wait until no toast is on
 // screen and no finite animation runs; action scenes (a checkmate, the Golden Knight, Promotion)
-// are captured at a fixed moment of their animation. Captures come from the window itself
+// are captured at a fixed moment of their animation; the full-game scenes play White's moves
+// with the rules engine against the real bot. Captures come from the window itself
 // (`webContents.capturePage()`): the real device pixels, CRT filter included.
 const fs = require("node:fs");
 const os = require("node:os");
@@ -35,6 +38,8 @@ const TOAST_WAIT_MS = 30_000;
 
 const HOUR = 3_600_000;
 const MINUTE = 60_000;
+/** The intro and the tutorial are over (SPEC §12.5): no overlay, no coach bubbles. */
+const TUTORIAL_DONE = { step: 8, done: true, introSeen: true, introCheckmate: true };
 const ALL_LESSONS = ["pawn", "rook", "bishop", "knight", "queen", "king", "capture", "check", "escape", "values", "mate1", "special", "fork"];
 
 function log(message) {
@@ -237,12 +242,6 @@ async function openTab(page, label) {
   await poll(async () => (await tab.getAttribute("aria-selected")) === "true", `the ${label} tab`);
 }
 
-async function pickLesson(page, name) {
-  const button = () => page.getByRole("navigation", { name: "Lessons" }).getByRole("button", { name, exact: true });
-  await button().click();
-  await poll(async () => (await button().getAttribute("aria-current")) === "true", `lesson ${name} on the board`);
-}
-
 /** Mouse parked on the empty top-left corner of the title, so no hover state shows. */
 async function parkMouse(page) {
   await page.mouse.move(2, 2);
@@ -348,8 +347,16 @@ function statsFor(lessons, extra) {
   return { manualSolves: solves, studentsHired: students, ...extra };
 }
 
+/** Master Class progress per chapter (correct drills or clean rounds); the rest stay at 0. */
+function chapters(progress) {
+  const out = {};
+  for (const [id, n] of Object.entries(progress)) out[id] = { progress: n, streak: 0, best: Math.min(n, 12) };
+  return out;
+}
+const ALL_CHAPTERS_DONE = chapters({ safety: 30, tactics: 30, mates: 30, principles: 30, italian: 6, e4e5: 6, qgd: 6, endgames: 6 });
+
 // Coached lessons hire whenever a student is affordable, so every coached lesson's next student
-// costs more than the seeded Insight (~2e10 and up): the balance stays in the billions.
+// costs more than the seeded Insight: the balance stays where the scene puts it.
 const MID_LESSONS = {
   pawn: lesson(150, 140, true),
   rook: lesson(140, 120, true),
@@ -361,7 +368,7 @@ const MID_LESSONS = {
   check: lesson(32, 40, true),
   escape: lesson(13, 30, true),
   values: lesson(4, 22),
-  mate1: lesson(2, 9),
+  mate1: lesson(12, 30),
 };
 
 const LATE_LESSONS = {
@@ -380,13 +387,13 @@ const LATE_LESSONS = {
   fork: lesson(10, 18, true),
 };
 
+/** Every achievement the seeded state already deserves, so loading it raises no toast. */
 const ACH = {
-  early: ["first-solve", "solves-10", "combo-10", "first-student"],
-  mid: ["first-solve", "solves-10", "solves-100", "combo-10", "combo-25", "first-student", "students-100", "title-1", "title-2", "title-3", "title-4", "perfect-match"],
+  mid: ["first-solve", "solves-10", "solves-100", "combo-10", "combo-25", "first-student", "students-100", "title-1", "title-2", "title-3", "title-4", "perfect-match", "first-checkmate", "checkmates-1000"],
 };
-ACH.late = [...ACH.mid, "solves-1000", "students-1000", "title-5", "title-6"];
+ACH.late = [...ACH.mid, "solves-1000", "students-1000", "title-5"];
 
-/** Title 4 (Expert): coaches everywhere, Insight in the billions. */
+/** Title 4 (Club Rookie), 741 Elo, Queenie Gambit next: coaches everywhere, Insight in the billions. */
 function midSave(now, extra = {}) {
   return {
     insight: 3.6e9,
@@ -397,6 +404,7 @@ function midSave(now, extra = {}) {
     lessons: MID_LESSONS,
     upgrades: { sharperFocus: 4, deepFocus: 2, comboTraining: 2 },
     achievements: ACH.mid,
+    chapters: chapters({ safety: 30, tactics: 12, mates: 6 }),
     stats: statsFor(MID_LESSONS, {
       totalInsight: 2.6e10,
       hintedSolves: 41,
@@ -405,6 +413,7 @@ function midSave(now, extra = {}) {
       matchesWon: 4,
       matchesLost: 2,
       perfectMatches: 2,
+      checkmates: 1_240,
       timePlayedMs: 2 * HOUR + 47 * MINUTE,
     }),
     lastSeen: now,
@@ -413,31 +422,31 @@ function midSave(now, extra = {}) {
 }
 
 /**
- * Second run, title 6 (Master), 2245 Elo; Academy Manager and coaches spend what the students
- * earn; 8 Crowns from the first Promotion.
+ * Title 5 (Club Player), 790 Elo, The Castellan next: the Master Class chapters and Play are open,
+ * the openings not started yet; two sparring wins.
  */
-function lateSave(now, extra = {}) {
+function playSave(now, extra = {}) {
   return {
-    insight: 2.2e12,
-    runInsight: 4e13,
+    insight: 4e10,
+    runInsight: 5e11,
     combo: 0,
-    titles: 6,
-    bestTitle: 6,
-    crowns: 8,
-    crownsEarned: 8,
+    titles: 5,
+    bestTitle: 5,
     lessons: LATE_LESSONS,
     upgrades: { sharperFocus: 6, deepFocus: 3, comboTraining: 2, academyManager: 1 },
-    achievements: [...ACH.late, "first-promotion"],
+    achievements: ACH.late,
+    chapters: chapters({ safety: 30, tactics: 30, mates: 30, principles: 9 }),
+    play: { botWins: { b400: 2, b600: 1 }, bestBotBeaten: "b600" },
     stats: statsFor(LATE_LESSONS, {
-      totalInsight: 9e13,
-      promotions: 1,
+      totalInsight: 6e11,
       hintedSolves: 88,
       mistakes: 140,
       bestCombo: 44,
-      matchesWon: 6,
+      matchesWon: 5,
       matchesLost: 3,
       perfectMatches: 3,
-      timePlayedMs: 6 * HOUR + 12 * MINUTE,
+      checkmates: 6_420,
+      timePlayedMs: 4 * HOUR + 12 * MINUTE,
     }),
     lastSeen: now,
     ...extra,
@@ -462,7 +471,9 @@ function promotionSave(now) {
       coachingTradition: true,
       grandmastersIntuition: true,
     },
-    achievements: [...ACH.late, "title-7", "first-promotion", "crowns-10"],
+    achievements: [...ACH.late, "title-6", "title-7", "first-promotion", "crowns-10"],
+    chapters: ALL_CHAPTERS_DONE,
+    play: { botWins: { b400: 3, b600: 2, b800: 2, b900: 1 }, bestBotBeaten: "b900" },
     stats: statsFor(LATE_LESSONS, {
       totalInsight: 2.1e15,
       hintedSolves: 120,
@@ -472,11 +483,92 @@ function promotionSave(now) {
       matchesLost: 5,
       perfectMatches: 7,
       promotions: 3,
+      checkmates: 31_800,
       timePlayedMs: 11 * HOUR + 38 * MINUTE,
     }),
     lastSeen: now,
   };
 }
+
+// ---------------------------------------------------------------------------------- full games
+
+/** The SAN moves in the move list of the game on screen. */
+async function readSans(page) {
+  return page.locator('[data-testid="move-list"] li.contents').evaluateAll((lis) => {
+    const out = [];
+    for (const li of lis) {
+      const spans = li.querySelectorAll("span");
+      for (const k of [1, 2]) {
+        const text = (spans[k]?.textContent ?? "").trim();
+        if (text && text !== "…") out.push(text);
+      }
+    }
+    return out;
+  });
+}
+
+/** White's plan for a quiet Italian-style opening, as from-to squares. */
+const WHITE_PLAN = ["e2e4", "g1f3", "f1c4", "b1c3", "d2d3", "e1g1", "c1e3", "h2h3", "a2a3", "f1e1"];
+
+/** A move for White: the next step of the plan that does not put the piece en prise, else any such move. */
+function quietMove(chess, game) {
+  const pos = game.position;
+  const moves = chess.legalMoves(pos);
+  const uci = (m) => chess.squareName(m.from) + chess.squareName(m.to);
+  const safe = (m) => !chess.isSquareAttacked(chess.applyMove(pos, m), m.to, "b");
+  for (const step of WHITE_PLAN) {
+    const m = moves.find((x) => uci(x) === step);
+    if (m && safe(m)) return m;
+  }
+  return moves.find(safe) ?? moves[0];
+}
+
+/** A beginner's blunder for White: the queen (else the strongest piece) to a square Black attacks. */
+function blunderMove(chess, game) {
+  const pos = game.position;
+  const value = { q: 9, r: 5, b: 3, n: 3, p: 1, k: 0 };
+  const hanging = chess
+    .legalMoves(pos)
+    .filter((m) => pos.board[m.from].type !== "k" && chess.isSquareAttacked(chess.applyMove(pos, m), m.to, "b"))
+    .sort((a, b) => value[pos.board[b.from].type] - value[pos.board[a.from].type]);
+  return hanging[0] ?? quietMove(chess, game);
+}
+
+/**
+ * Plays White's moves on the game screen: `pick(chess, game, moveNumber)` chooses each one. Waits
+ * for the bot's answer after every move; returns the SAN list once `moves` moves are played.
+ */
+async function playWhite(page, chess, moves, pick) {
+  const game = page.getByTestId("bot-game");
+  const frame = game.getByTestId("board-frame");
+  for (let n = 1; n <= moves; n++) {
+    let sans = null;
+    await poll(async () => {
+      sans = await readSans(page);
+      return sans.length === 2 * (n - 1) ? true : sans;
+    }, `White's move ${n}`);
+    const position = chess.gameFromSan(sans);
+    const move = pick(chess, position, n);
+    const from = frame.locator(`button[aria-label^="white "][aria-label*=" on ${chess.squareName(move.from)}"]`).first();
+    if (!((await from.getAttribute("aria-label")) ?? "").includes("selected")) await from.click();
+    await frame.locator(`button[aria-label*=" ${chess.squareName(move.to)}"]`).first().click();
+    await poll(async () => (await readSans(page)).length >= 2 * n - 1, `move ${n} on the board`);
+  }
+  await poll(async () => (await readSans(page)).length >= 2 * moves, "the bot's answer");
+  return readSans(page);
+}
+
+/** Play mode, The Regular (the 600 bot), White. */
+async function startSparring(page) {
+  await enterGame(page);
+  await page.keyboard.press("F3");
+  await page.getByTestId("bot-picker").waitFor();
+  await page.getByTestId("bot-card-b600").click();
+  await page.getByTestId("colour-pick").getByRole("button", { name: /White/ }).click();
+  await page.getByTestId("bot-game").waitFor();
+}
+
+// ---------------------------------------------------------------------------------- the scenes
 
 const SCENES = [
   {
@@ -511,161 +603,149 @@ const SCENES = [
     },
   },
   {
-    file: "02-checkmate.png",
-    title: "Checkmate in One solved in a flash: BRILLIANT !! and CHECKMATE! stamps, coins flying",
-    save: (now) => midSave(now),
-    async run({ app, page, file, seenToasts, chess }) {
-      await enterGame(page);
-      await openTab(page, "Academy");
-      await pickLesson(page, "Checkmate in One");
-      await settle(page, seenToasts);
-      await checkDialogs(page, []);
-      // The mate in one, found with the rules engine; the target square's button.
-      const findMate = async () => {
-        const position = await readBoard(page, chess);
-        const mate = chess.legalMoves(position).find((m) => chess.isCheckmate(chess.applyMove(position, m)));
-        if (!mate) throw new Error("no mate in one on the board");
-        const from = chess.squareName(mate.from);
-        const to = chess.squareName(mate.to);
-        const fromButton = page.locator(`button[aria-label*=" on ${from}"]`).first();
-        if (!((await fromButton.getAttribute("aria-label")) ?? "").includes("selected")) await fromButton.click();
-        const target = page.locator(`button[aria-label^="black "][aria-label*=" on ${to}"], button[aria-label^="empty ${to}"]`).first();
-        return { from, to, target };
-      };
-      // The exercise on screen has waited too long for a speed grade: solve it, then play the
-      // next one at once (within 2 s: Brilliant).
-      const first = await findMate();
-      await first.target.click();
-      await page.getByTestId("ring-good").waitFor();
-      await page.getByTestId("ring-good").waitFor({ state: "detached" });
-      const { from, to, target } = await findMate();
-      await parkMouse(page);
-      // ~0.55 s after the move: BRILLIANT !! and CHECKMATE! have slammed in on the rim and the
-      // coins are on their way to the Insight counter (the next exercise comes at 0.9 s).
-      await clickAndCapture(app, target, 550, file);
-      const stamps = await page.locator('[data-fx="stamp"]').allInnerTexts();
-      log(`  ${from}→${to}; stamps after the capture: ${stamps.join(", ") || "none"}`);
-    },
-  },
-  {
-    file: "03-academy.png",
-    title: "late game Academy: students at their desks, coaches, Insight in the trillions",
-    save: (now) => lateSave(now),
-    async run({ app, page, file, seenToasts }) {
-      await enterGame(page);
-      await openTab(page, "Academy");
-      await pickLesson(page, "Forks");
-      await settle(page, seenToasts);
-      await checkDialogs(page, []);
-      await capture(app, file);
-    },
-  },
-  {
-    file: "04-rival-duel.png",
-    title: "rival duel: the first question answered, the rival reacts",
-    attempts: 5,
-    save: (now) =>
-      // Queenie Gambit (rival 5, 1800 Elo): run Insight 6e10 is 1821 Elo.
-      midSave(now, {
-        insight: 9.2e9,
-        runInsight: 6e10,
-        combo: 0,
-        stats: statsFor(MID_LESSONS, {
-          totalInsight: 6e10,
-          hintedSolves: 41,
-          mistakes: 63,
-          bestCombo: 31,
-          matchesWon: 4,
-          matchesLost: 2,
-          perfectMatches: 2,
-          timePlayedMs: 3 * HOUR + 5 * MINUTE,
-        }),
-      }),
-    async run({ app, page, file, seenToasts, chess, lastAttempt }) {
-      await enterGame(page);
-      await settle(page, seenToasts);
-      await openTab(page, "Rivals");
-      await page.getByRole("button", { name: "Play match", exact: true }).click();
-      await page.getByRole("button", { name: "Start match", exact: true }).click();
-      const timer = page.getByRole("progressbar", { name: "Time left" });
-      await timer.waitFor();
-      // A few seconds into the first question: the fuse has visibly burnt down.
-      await poll(async () => Number(await timer.getAttribute("aria-valuenow")) <= 17, "the match timer to run");
+    file: "02-intro-checkmate.png",
+    title: "a new game: the intro's guided first checkmate, CHECKMATE! and checkmate 1 of 100,000",
+    fresh: true,
+    async run({ app, page, file, chess }) {
+      await page.getByRole("button", { name: "Start", exact: true }).click();
+      const intro = page.getByTestId("intro-overlay");
+      await intro.waitFor();
+      // Page 4 of the intro holds the board.
+      for (let i = 0; i < 3; i++) await intro.getByRole("button", { name: /^Next/ }).click();
+      await intro.getByTestId("intro-page-mate").waitFor();
       await parkMouse(page);
       await waitForStill(page);
-      await checkDialogs(page, ["Queenie Gambit"]);
-      // A ★ question is answered (the rival reacts, the first pip fills); any other question is
-      // shown as it stands.
-      const duel = page.getByRole("dialog");
-      const position = await readBoard(duel, chess);
-      const targets = await duel
-        .locator('button[aria-label*=", target"]')
-        .evaluateAll((els) => els.map((el) => (el.getAttribute("aria-label") ?? "").match(/([a-h][1-8]), target/)?.[1]).filter(Boolean));
-      const move = chess.legalMoves(position).find((m) => targets.includes(chess.squareName(m.to)));
-      if (!move) {
-        // The questions are random: try another match a few times before settling for this one.
-        if (!lastAttempt) throw new RetryScene("the first question has no ★");
-        await capture(app, file);
-        log("  no ★ question first: the duel as it stands");
-        return;
-      }
-      const from = duel.locator(`button[aria-label*=" on ${chess.squareName(move.from)}"]`).first();
+      const position = await readBoard(intro, chess);
+      const mate = chess.legalMoves(position).find((m) => chess.isCheckmate(chess.applyMove(position, m)));
+      if (!mate) throw new Error("no mate in one on the intro board");
+      const from = intro.locator(`button[aria-label*=" on ${chess.squareName(mate.from)}"]`).first();
       if (!((await from.getAttribute("aria-label")) ?? "").includes("selected")) await from.click();
       await parkMouse(page);
-      const target = duel.locator(`button[aria-label*="${chess.squareName(move.to)}, target"]`).first();
-      await clickAndCapture(app, target, 650, file);
-      await duel.getByTestId("ring-good").waitFor({ timeout: 1_000 });
-      log(`  answered ${chess.squareName(move.from)}→${chess.squareName(move.to)}: ${await page.getByTestId("duel-speech").first().innerText()}`);
+      // ~1.2 s after the move: the king has toppled, the stamp and "Checkmate 1 of 100,000" show.
+      await clickAndCapture(app, intro.locator(`button[aria-label^="empty ${chess.squareName(mate.to)}"]`).first(), 1200, file);
+      log(`  ${chess.squareName(mate.from)}→${chess.squareName(mate.to)}`);
     },
   },
   {
-    file: "05-golden-knight.png",
-    title: "the Golden Knight hopping across the window",
-    // The first knight comes after 90 s of play.
+    file: "03-lessons-coach.png",
+    title: "Lessons with the tutorial coach: the pawn mastered, hire the first student",
+    save: (now) => ({
+      insight: 38,
+      runInsight: 64,
+      tutorial: { step: 0, done: false, introSeen: true, introCheckmate: true },
+      lessons: { pawn: lesson(0, 6) },
+      achievements: ["first-solve", "first-checkmate"],
+      stats: { manualSolves: 6, totalInsight: 64, bestCombo: 6, checkmates: 1, timePlayedMs: 3 * MINUTE },
+      lastSeen: now,
+    }),
+    async run({ app, page, file, seenToasts }) {
+      await enterGame(page);
+      const coach = page.getByTestId("tutorial-coach");
+      await coach.waitFor();
+      await settle(page, seenToasts);
+      await checkDialogs(page, []);
+      await capture(app, file);
+      log(`  coach: ${(await page.getByTestId("tutorial-text").innerText()).trim()}`);
+    },
+  },
+  {
+    file: "04-road-to-1000.png",
+    title: "the Road to 1000: eight rivals, the current checklist and the mission",
+    save: (now) => midSave(now),
+    async run({ app, page, file, seenToasts }) {
+      await enterGame(page);
+      await settle(page, seenToasts);
+      await page.keyboard.press("r");
+      await page.getByRole("dialog").waitFor();
+      await parkMouse(page);
+      await waitForStill(page);
+      await capture(app, file);
+    },
+  },
+  {
+    file: "05-master-class-opening.png",
+    title: "Master Class: the Italian Game in the line trainer",
+    save: (now) => playSave(now),
+    async run({ app, page, file, seenToasts }) {
+      await enterGame(page);
+      await settle(page, seenToasts);
+      await page.keyboard.press("F2");
+      await page.getByTestId("chapter-italian").click();
+      await page.getByRole("button", { name: /^Start/ }).click();
+      await page.getByRole("button", { name: /^Start/ }).waitFor({ state: "detached" });
+      await settle(page, seenToasts);
+      await capture(app, file);
+    },
+  },
+  {
+    file: "06-bot-game.png",
+    title: "a full game against The Regular, a bot that plays roughly like a 600-rated player",
     timeoutMs: 150_000,
-    save: (now) => midSave(now, { combo: 0 }),
-    async run({ app, page, file, seenToasts }) {
-      await enterGame(page);
-      await openTab(page, "Academy");
-      await pickLesson(page, "Check");
+    save: (now) => playSave(now),
+    async run({ app, page, file, seenToasts, chess }) {
+      await startSparring(page);
+      const sans = await playWhite(page, chess, 7, quietMove);
       await settle(page, seenToasts);
-      await checkDialogs(page, []);
-      const knight = page.getByTestId("golden-knight");
-      await knight.waitFor({ timeout: 120_000 });
-      // Captured once it has landed on the board (or, if its route misses the board, a few hops
-      // in); a hop takes 0.52 s of the ~0.96 s each jump lasts.
-      const field = await page.locator("[data-board-field]").first().boundingBox();
-      const onBoard = (b) => b && b.x > field.x && b.x + b.width < field.x + field.width && b.y > field.y && b.y + b.height < field.y + field.height;
-      let box = null;
-      for (let seen = -1; ; ) {
-        await poll(async () => Number(await knight.getAttribute("data-hop")) > seen, "the next hop", 3_000);
-        seen = Number(await knight.getAttribute("data-hop"));
-        await sleep(560);
-        box = await knight.boundingBox();
-        if (onBoard(box) || seen >= 8) break;
-      }
-      if (!box || box.x < 0 || box.y < 0 || box.x + box.width > STAGE.width || box.y + box.height > STAGE.height) {
-        throw new Error(`the knight is not inside the window: ${JSON.stringify(box)}`);
-      }
       await capture(app, file);
-      log(`  knight at hop ${await knight.getAttribute("data-hop")}, ${Math.round(box.x)},${Math.round(box.y)} (stage px)`);
+      log(`  moves: ${sans.join(" ")}`);
     },
   },
   {
-    file: "06-promotion.png",
-    title: "Promotion tab with Crowns and Crown upgrades",
-    save: (now) => promotionSave(now),
-    async run({ app, page, file, seenToasts }) {
-      await enterGame(page);
-      await openTab(page, "Promotion");
-      await pickLesson(page, "Special Moves");
+    file: "07-game-review.png",
+    title: "after the game: the review names the mistake and the better move",
+    timeoutMs: 150_000,
+    save: (now) => playSave(now),
+    async run({ app, page, file, seenToasts, chess }) {
+      await startSparring(page);
+      // Six quiet moves, then the queen walks into an attack; the game is resigned after the answer.
+      const sans = await playWhite(page, chess, 7, (c, game, n) => (n === 7 ? blunderMove(c, game) : quietMove(c, game)));
+      const game = page.getByTestId("bot-game");
+      await game.getByRole("button", { name: "Resign", exact: true }).click();
+      await game.getByRole("group", { name: "Resign this game?" }).getByRole("button", { name: "Resign", exact: true }).click();
+      await game.getByTestId("result-card").waitFor();
+      const review = game.getByRole("button", { name: /^Review/ });
+      await poll(async () => !/analys/i.test(await review.innerText()) && (await review.isEnabled()), "the analysis", 60_000);
+      await review.click();
+      await game.getByTestId("result-card").waitFor({ state: "detached" });
       await settle(page, seenToasts);
-      await checkDialogs(page, []);
       await capture(app, file);
+      log(`  moves: ${sans.join(" ")}`);
     },
   },
   {
-    file: "07-promotion-ceremony.png",
+    file: "08-mission-complete.png",
+    title: "the 100,000th checkmate: MISSION COMPLETE",
+    timeoutMs: 120_000,
+    // Checkmate in One students deliver about 30 checkmates a second here: the 100,000th comes
+    // some 20 s in, after the title screen (which drops ceremonies) has closed.
+    save: (now) =>
+      merge(promotionSave(now), {
+        titles: 7,
+        insight: 2e14,
+        runInsight: 6e14,
+        lessons: { mate1: lesson(400, 60, true) },
+        crownUpgrades: { reputation: false },
+        stats: { checkmates: 99_400 },
+      }),
+    async run({ app, page, file, seenToasts }) {
+      await enterGame(page);
+      const ceremony = page.getByTestId("ceremony");
+      await poll(
+        async () =>
+          ((await ceremony.count()) > 0 && /mission/i.test(await ceremony.first().innerText())) ||
+          (await page.locator("header").first().innerText()).replace(/\s+/g, " "),
+        "the mission ceremony",
+        60_000,
+      );
+      await parkMouse(page);
+      // The banner has unrolled and the confetti is falling.
+      await sleep(1400);
+      await capture(app, file);
+      seenToasts.clear();
+    },
+  },
+  {
+    file: "09-promotion-ceremony.png",
     title: "Promotion ceremony: the pawn is crowned, Crowns rain",
     // Without Reputation: no rival concedes (and raises a toast) when the new run starts.
     save: (now) => merge(promotionSave(now), { crownUpgrades: { reputation: false }, crowns: 19 }),
@@ -697,7 +777,7 @@ async function shoot(electron, base, scene, chess, lastAttempt) {
   let sizing = "";
   try {
     fs.mkdirSync(path.join(userData, "saves"), { recursive: true });
-    const save = merge(base, { introSeen: ALL_LESSONS, ...scene.save(Date.now()) });
+    const save = scene.fresh ? base : merge(base, { introSeen: ALL_LESSONS, tutorial: TUTORIAL_DONE, ...scene.save(Date.now()) });
     fs.writeFileSync(path.join(userData, "saves", "save.json"), JSON.stringify(save));
     fs.writeFileSync(
       path.join(userData, "window.json"),

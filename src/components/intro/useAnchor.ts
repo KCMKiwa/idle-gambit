@@ -20,6 +20,10 @@ export interface AnchorSnapshot {
   rect: AnchorRect | null;
   /** A piece is selected on the training board (the board anchor holds a selected square). */
   boardSelected: boolean;
+  /** The training board while it is on screen and is not the anchor (the bubble keeps clear of it). */
+  board: AnchorRect | null;
+  /** A modal dialog is open that does not hold the anchor (a lesson card of another lesson): the coach waits. */
+  covered: boolean;
   /** Viewport size, for placing the bubble. */
   vw: number;
   vh: number;
@@ -28,7 +32,15 @@ export interface AnchorSnapshot {
 /** How often the anchor is measured again when nothing else woke the store (ms). */
 export const ANCHOR_POLL_MS = 300;
 
-const EMPTY: AnchorSnapshot = { anchor: null, rect: null, boardSelected: false, vw: 0, vh: 0 };
+const EMPTY: AnchorSnapshot = {
+  anchor: null,
+  rect: null,
+  boardSelected: false,
+  board: null,
+  covered: false,
+  vw: 0,
+  vh: 0,
+};
 
 /** On screen: a hidden element (display: none, a closed tab or mode kept in the DOM) has no size. */
 function onScreen(rect: DOMRect): boolean {
@@ -45,15 +57,24 @@ function findAnchor(list: readonly TutorialAnchor[]): { anchor: TutorialAnchor; 
   return null;
 }
 
+function sameRect(a: AnchorRect | null, b: AnchorRect | null): boolean {
+  if (a === null || b === null) return a === b;
+  return a.left === b.left && a.top === b.top && a.width === b.width && a.height === b.height;
+}
+
 function same(a: AnchorSnapshot, b: AnchorSnapshot): boolean {
-  if (a.anchor !== b.anchor || a.boardSelected !== b.boardSelected || a.vw !== b.vw || a.vh !== b.vh) return false;
-  if (a.rect === null || b.rect === null) return a.rect === b.rect;
-  return (
-    a.rect.left === b.rect.left &&
-    a.rect.top === b.rect.top &&
-    a.rect.width === b.rect.width &&
-    a.rect.height === b.rect.height
-  );
+  if (a.anchor !== b.anchor || a.boardSelected !== b.boardSelected || a.covered !== b.covered) return false;
+  if (a.vw !== b.vw || a.vh !== b.vh) return false;
+  return sameRect(a.rect, b.rect) && sameRect(a.board, b.board);
+}
+
+function rounded(rect: DOMRect): AnchorRect {
+  return {
+    left: Math.round(rect.left),
+    top: Math.round(rect.top),
+    width: Math.round(rect.width),
+    height: Math.round(rect.height),
+  };
 }
 
 interface AnchorStore {
@@ -71,18 +92,17 @@ function createAnchorStore(): AnchorStore {
       if (typeof document === "undefined") return EMPTY;
       const found = findAnchor(list);
       const board = document.querySelector(anchorSelector(TUTORIAL_ANCHOR.board));
+      // Only a board on screen counts (the lessons stay mounted, hidden, in the other modes).
+      const boardRect = board?.getBoundingClientRect() ?? null;
+      const boardShown = !!boardRect && onScreen(boardRect);
       const next: AnchorSnapshot = {
         anchor: found?.anchor ?? null,
-        rect: found
-          ? {
-              left: Math.round(found.rect.left),
-              top: Math.round(found.rect.top),
-              width: Math.round(found.rect.width),
-              height: Math.round(found.rect.height),
-            }
-          : null,
-        // Only a board on screen counts (the lessons stay mounted, hidden, in the other modes).
-        boardSelected: !!board && onScreen(board.getBoundingClientRect()) && !!board.querySelector(".ig-bd-sq-selected"),
+        rect: found ? rounded(found.rect) : null,
+        boardSelected: boardShown && !!board?.querySelector(".ig-bd-sq-selected"),
+        board: boardShown && boardRect && found?.el !== board ? rounded(boardRect) : null,
+        covered: [...document.querySelectorAll('[aria-modal="true"]')].some(
+          (dialog) => !(found && dialog.contains(found.el)),
+        ),
         vw: window.innerWidth,
         vh: window.innerHeight,
       };

@@ -127,6 +127,30 @@ describe("exam titles count as checkmates by hand", () => {
     expect(lost.stats.checkmates).toBe(1);
   });
 
+  it("the title toast says when the Master Class, new chapters or Play open for the first time", () => {
+    const third = win(readyFor(3), "knightley");
+    expect(third.toasts.find((t) => t.kind === "title")?.detail).toBe(
+      "All production ×2. +15 checkmates. The Master Class opens.",
+    );
+    const fourth = win(readyFor(4, (s) => (s.bestTitle = 3)), "rosa");
+    expect(fourth.toasts.find((t) => t.kind === "title")?.detail).toBe(
+      "All production ×2. +20 checkmates. New chapters in the Master Class.",
+    );
+    const fifth = win(
+      readyFor(5, (s) => {
+        s.bestTitle = 4;
+        s.lessons.special.mastery = 5;
+      }),
+      "queenie",
+    );
+    expect(fifth.toasts.find((t) => t.kind === "title")?.detail).toBe(
+      "All production ×2. +25 checkmates. New chapters in the Master Class. Play opens: full games against bots.",
+    );
+    // A second run through the same titles opens nothing new.
+    const again = win(readyFor(3, (s) => (s.bestTitle = 7)), "knightley");
+    expect(again.toasts.find((t) => t.kind === "title")?.detail).toBe("All production ×2. +15 checkmates.");
+  });
+
   it("crossing a milestone raises its toast (1 + 5 + 10 crosses 10 at the second title)", () => {
     const first = win(readyFor(1, (s) => (s.stats.checkmates = 1)), "pete");
     expect(first.stats.checkmates).toBe(6);

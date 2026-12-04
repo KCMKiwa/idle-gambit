@@ -14,6 +14,7 @@ import {
   openingNames,
   outcomeOf,
   resultTitle,
+  strengthLine,
 } from "./view";
 
 const sq = parseSquare;
@@ -23,6 +24,14 @@ function mistake(m: Partial<Mistake>): Mistake {
 }
 
 describe("play view helpers", () => {
+  it("says the strength with the right article", () => {
+    expect(strengthLine(400)).toBe("plays roughly like a 400-rated player");
+    expect(strengthLine(800)).toBe("plays roughly like an 800-rated player");
+    expect(strengthLine(900)).toBe("plays roughly like a 900-rated player");
+    expect(strengthLine(1000)).toBe("plays roughly like a 1000-rated player");
+    expect(strengthLine(1100)).toBe("plays roughly like an 1100-rated player");
+  });
+
   it("names the bots and their characters", () => {
     expect(botName("b400")).toBe("The Freshman");
     expect(botName("b600")).toBe("The Regular");
@@ -92,13 +101,13 @@ describe("play view helpers", () => {
     // 1. e4 e5 2. Nf3 d6 3. Ng5? (the knight is not lost, but the text only follows the kind).
     const game = gameFromSan(["e4", "e5", "Nf3", "Nc6", "Ng5", "Qxg5"]);
     expect(mistakeText(game, mistake({ ply: 4, san: "Ng5", bestSan: "Bc4", kind: "hungPiece", square: sq("g5") }))).toBe(
-      "3. Ng5? left your knight on g5 undefended. Better: 3. Bc4",
+      "3. Ng5? let Black win your knight on g5. Better: 3. Bc4",
     );
     expect(mistakeText(game, mistake({ ply: 2, san: "Nf3", bestSan: "Qh5#", kind: "missedMate" }))).toBe(
       "You had checkmate with 2. Qh5#. You played 2. Nf3.",
     );
     expect(mistakeText(game, mistake({ ply: 5, san: "Qxg5", bestSan: "Nxe5", kind: "missedCapture", square: sq("e4") }))).toBe(
-      "You could have taken the pawn for free with 3... Nxe5. You played 3... Qxg5.",
+      "You could have won the pawn with 3... Nxe5. You played 3... Qxg5.",
     );
     expect(mistakeText(game, mistake({ ply: 2, san: "Nf3", bestSan: "d4", kind: "allowedMate" }))).toBe(
       "2. Nf3? This allowed checkmate. Better: 2. d4",

@@ -112,9 +112,10 @@ describe("TopBar", () => {
   it("says who holds the Elo cap and opens the Road from the Elo block and the mission", () => {
     const p = props({ eloCap: { rivalName: "Bianca Bishop", cap: 525 } });
     render(<TopBar {...p} />);
-    expect(screen.getByText("Beat Bianca Bishop to pass 525")).toBeInTheDocument();
+    // Short enough for the 240 px block with the longest rival name ("Pete the Pawn-Pusher").
+    expect(screen.getByText("Next: beat Bianca Bishop")).toBeInTheDocument();
     expect(screen.queryByText("Next: Bianca Bishop at 900")).toBeNull();
-    const eloBlock = screen.getByTitle("Elo: open the Road to 1000 (R)");
+    const eloBlock = screen.getByTitle("Your Elo stays at 525 until you beat Bianca Bishop. Open the Road to 1000 (R)");
     expect(eloBlock).toHaveAttribute("data-tutorial", "elo");
     fireEvent.click(eloBlock);
     fireEvent.click(screen.getByRole("button", { name: /^Checkmates/ }));

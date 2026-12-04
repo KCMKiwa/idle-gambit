@@ -1,12 +1,22 @@
 # Idle Gambit
 
-A chess incremental game: learn how the pieces move, hire students to automate what you've mastered, and climb from Novice to World Champion.
+A chess incremental game: learn how the pieces move, hire students to automate what you've mastered, and climb from Novice to Club Champion, a bot that plays roughly like a 1000-rated player.
 
 You found a chess academy knowing nothing. You learn chess one concept at a time by solving
 bite-size exercises on a real board, from how a pawn moves to castling, en passant and knight
 forks. Whatever you have learned, you can teach: students drill that lesson for you and earn
-Insight while you are away. **Goal:** beat seven rivals in timed duels, earn the
-Grandmaster title, then defeat the World Champion (Elo 2800). The game continues after that.
+Insight while you are away.
+
+**Two goals** are always on screen:
+
+- **Your skill: the Road to 1000.** Climb from Novice (400 Elo) past eight rivals. The first five
+  test you with timed exercises; the last three play a full game of chess against you. Beat the
+  **Club Champion**, a bot that plays roughly like a 1000-rated player, to win the last title.
+- **Your academy: 100,000 checkmates.** Your first checkmate is part of the introduction; after
+  that you deliver checkmates by hand (exams, mate exercises, endgames, won games) until the
+  students of *Checkmate in One* take over.
+
+Both done makes you a **Chess Legend**. The game continues after that.
 
 It looks and plays like a pixel arcade game: pixel-art pieces and characters on a dark stage, an
 animated board (sliding pieces, captures that burst into pixels, CHECK! and CHECKMATE! stamps,
@@ -14,6 +24,26 @@ coins that fly to the Insight counter), speed grades for fast answers (Brilliant
 ×2, Great ! within 5 s ×1.5), rival duels with hearts and a burning fuse, a Golden Knight that
 hops across the screen every few minutes (Blitz: production ×7 for 30 s, or a lump of Insight),
 short ceremonies for titles, achievements and Promotion, and an optional CRT filter.
+
+## What's new in 2.0
+
+- **Road to 1000**: a new Elo ladder from 400 to 1000 with new titles (Beginner to Club
+  Champion). Your Elo stops at the next rival until you beat them. A Road screen (key `R`) shows
+  every stage and what is still missing, with a button that takes you there.
+- **Full games against bots**: The Castellan, Professor Zugzwang and the Club Champion play
+  complete games. In **Play** you can spar against five bots that play roughly like 400- to
+  1000-rated players, with hints, take-backs and a review of your biggest mistakes afterwards.
+  The bots are estimates, not rated engines.
+- **Master Class**: eight chapters that no student can do for you: hanging pieces, pins and
+  skewers, mating patterns, opening principles, the Italian Game, answers to 1.e4 and 1.d4, and
+  winning endgames (queen, rook and two rooks against a king).
+- **The mission**: 100,000 checkmates, with milestones at 1, 10, 100, 1,000 and 10,000 that each
+  add 10 % to student production.
+- **Introduction and tutorial**: a short intro with a guided first checkmate, then a coach who
+  points at the next thing to do until your first title.
+- **Head Coach**: coaches now share one budget and buy the student that pays back fastest.
+- Saves from version 1 load and keep their progress; titles map onto the new ladder by number,
+  and a player who was past the first steps skips the intro and the tutorial.
 
 Created with the [Software Factory](https://github.com/KCMKiwa/software-factory).
 
@@ -23,15 +53,18 @@ Created with the [Software Factory](https://github.com/KCMKiwa/software-factory)
 2. Five solves of a lesson by hand let you hire students for it in the **Academy** tab.
 3. Insight raises your Elo; buy **Upgrades**, unlock new lessons and hire coaches.
 4. At a rival's Elo, play the match in the **Rivals** tab: each title doubles all production.
-5. From Candidate Master on, **Promotion** restarts the run for Crowns, permanent bonuses.
+5. From the third title on, the **Master Class** opens chapters; from the fifth title (and
+   Special Moves) **Play** opens full games against bots.
+6. From Club Player (title 5) on, **Promotion** restarts the run for Crowns, permanent bonuses.
 
-The "Next goal" line above the board always says what to do next. Keys: `1`–`5` side tabs,
-`H` hint, `N` lesson notes, `M` mute, `Esc` closes dialogs.
+The "Next goal" banner above the board always says what to do next. Keys: `F1`–`F3` Lessons,
+Master Class and Play, `R` Road to 1000, `1`–`5` side tabs, `H` hint, `N` lesson notes, `M` mute,
+`Esc` closes dialogs.
 
 ## Download and run
 
 Every GitHub release lists ready-made files under *Assets*. Download the one for your system
-(`<version>` is the release number, for example `1.0.1`):
+(`<version>` is the release number, for example `2.0.0`):
 
 | System | File | How to start it |
 | --- | --- | --- |
@@ -57,7 +90,8 @@ None of the files is signed by a certificate, so the first start needs one extra
   23.10 and newer restrict the user namespaces Electron's sandbox uses), start it with
   `--no-sandbox`.
 
-Status of 1.0.1: both Linux files were started and played through by the smoke test (in a Linux
+Status of 1.0.1, the last published release (2.0.0 is prepared in this repository but has no
+release files yet): both Linux files were started and played through by the smoke test (in a Linux
 container). The Windows and macOS files are built by the release workflow on GitHub's runners,
 which runs the smoke test against the unpacked Windows app and the Apple Silicon app before the
 upload; the Intel app is built there but not started. Nobody has started the downloads on a
@@ -105,7 +139,7 @@ instead of staying small; the browser version is not zoomed.
 | `npm run desktop:release:win` | `desktop:build`, then `release/Idle-Gambit-<version>-windows-x64.zip` (and `release/win-unpacked/`); works on Linux too |
 | `npm run desktop:release:mac` | macOS only: `desktop:build`, then `release/Idle-Gambit-<version>-macos-apple-silicon.dmg` and `-macos-intel.dmg` (and `release/mac-arm64/`, `release/mac/`), ad-hoc signed |
 | `node desktop/scripts/release-files.cjs <linux\|win\|mac>` | Prints the paths of that system's download files; fails if one is missing or under 30 MB |
-| `npm run desktop:smoke`      | End-to-end test: play, quit, relaunch, find the save (run `desktop:build` first; `-- <executable>` tests a packaged build) |
+| `npm run desktop:smoke`      | End-to-end test: title screen, play, quit, relaunch, find the save, load a version 1 save file (run `desktop:build` first; `-- <executable>` tests a packaged build) |
 
 On Linux without a display, run Electron through `xvfb-run -a` (for example
 `xvfb-run -a npm run desktop:smoke`); when Chromium's sandbox cannot start (as root, or with user
@@ -179,7 +213,7 @@ What is in this repo:
 - An Electron desktop shell with saves on disk, fullscreen and unpacked Windows/Linux builds (see Desktop build),
   plus download files for Windows, macOS and Linux for GitHub releases (see Download and run).
 - Steamworks through `steamworks.js` in the main process (`desktop/steam.cjs`): started in try/catch, Steam
-  overlay, the 21 achievements mapped to Steam API names (`first-solve` → `FIRST_SOLVE`) and unlocked with
+  overlay, the 24 achievements mapped to Steam API names (`first-solve` → `FIRST_SOLVE`) and unlocked with
   catch-up for unlocks earned offline, and an opt-in "relaunch through Steam" guard. Without Steam (not
   running, no app id, unsupported system) the game runs normally and logs one line.
 - The app id goes into `desktop/steam-config.cjs` (release builds without it run without Steam);
@@ -195,7 +229,8 @@ What is in this repo:
 - No network access at runtime and no external assets: sounds are synthesised.
 - A layout designed for 1280×720, the Steam minimum resolution, that also works on phones; in the desktop
   window it is zoomed to fill bigger windows (virtual resolution, SPEC §11).
-- Seven 1920×1080 store screenshots in `steam/store/screenshots/`, generated from prepared saves.
+- 1920×1080 store screenshots of version 2 in `steam/store/screenshots/`, generated from prepared saves
+  (`steam/scripts/screenshots.cjs`).
 
 What the publisher still has to do (not doable from this repo, see `steam/README.md`):
 

@@ -55,11 +55,15 @@ export function TutorialCoach({ state, dispatch, hidden, onOpenRoad }: TutorialC
   const shownLine = picked ? coachLine(state, step) : line;
   const number = Math.min(progress.total, progress.index + 1 + (picked ? 1 : 0));
 
+  // A dialog the step does not point into (another lesson's card) hides the coach until it closes.
+  const visible = shown && !spot.covered;
+
   const bubbleRef = useRef<HTMLElement>(null);
   const [size, setSize] = useState<BubbleSize>(FIRST_SIZE);
+  // Measured again whenever the bubble (re)appears or its step changes (another text, other buttons).
   useEffect(() => {
     const el = bubbleRef.current;
-    if (!shown || !el || typeof ResizeObserver === "undefined") return;
+    if (!visible || !el || typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(() => {
       const next = { width: el.offsetWidth, height: el.offsetHeight };
       if (next.width > 0 && next.height > 0) {
@@ -68,13 +72,14 @@ export function TutorialCoach({ state, dispatch, hidden, onOpenRoad }: TutorialC
     });
     ro.observe(el);
     return () => ro.disconnect();
-  }, [shown]);
+  }, [visible, step]);
 
-  if (!shown || !progress.step) return null;
+  if (!visible || !progress.step) return null;
 
   const rect = spot.rect;
-  // Until the window has been measured the CSS default holds (lower left).
-  const place = spot.vw > 0 ? placeBubble(rect, size, spot.vw, spot.vh) : null;
+  // Until the window has been measured the CSS default holds (lower left). The bubble keeps clear
+  // of the training board when it can: the player earns a step's Insight there.
+  const place = spot.vw > 0 ? placeBubble(rect, size, spot.vw, spot.vh, spot.board ? [spot.board] : []) : null;
   const bubbleStyle: CSSProperties = place ? { left: place.left, top: place.top, bottom: "auto" } : {};
 
   function advance() {

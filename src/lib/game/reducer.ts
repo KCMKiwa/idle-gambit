@@ -1,10 +1,11 @@
 // The pure game reducer. Never mutates; invalid actions return the same state object.
-import { BOT_ELO, isBotId, isChapterId, type BotId, type ChapterId } from "../curriculumIds";
+import { BOT_ELO, CHAPTER_IDS, isBotId, isChapterId, type BotId, type ChapterId } from "../curriculumIds";
 import { LESSON_IDS, type LessonId } from "../lessonIds";
 import { pendingAchievements, achievementById } from "./achievements";
 import {
   BLITZ_MS,
   BLITZ_MULTIPLIER,
+  CHAPTER_REQUIRES_TITLE,
   COACH_MAX_BUYS_OFFLINE,
   COACH_MAX_BUYS_PER_TICK,
   COACH_REQUIRES_TITLE,
@@ -51,6 +52,7 @@ import {
   offlineRules,
   promotionStatus,
   rivalRequirements,
+  sparringStatus,
   tutorialProgress,
 } from "./selectors";
 import { applyRunStartBonuses, createInitialState, defaultUpgrades } from "./state";
@@ -175,6 +177,17 @@ export function tryBuyCoach(state: GameState, id: LessonId): GameState {
 
 // ================================================================ titles and promotion
 
+/** What a title opens for the first time (said in its toast): the Master Class, new chapters, Play. */
+function titleOpens(before: GameState, after: GameState): string[] {
+  const opens = (best: number) => CHAPTER_IDS.filter((id) => CHAPTER_REQUIRES_TITLE[id] <= best);
+  const was = opens(before.bestTitle).length;
+  const now = opens(after.bestTitle).length;
+  const parts: string[] = [];
+  if (now > was) parts.push(was === 0 ? "The Master Class opens." : "New chapters in the Master Class.");
+  if (!sparringStatus(before).unlocked && sparringStatus(after).unlocked) parts.push("Play opens: full games against bots.");
+  return parts;
+}
+
 function grantTitle(state: GameState, index: number, via: "match" | "reputation"): GameState {
   const rival = rivalByIndex(index);
   if (!rival) return state;
@@ -188,7 +201,13 @@ function grantTitle(state: GameState, index: number, via: "match" | "reputation"
   // Exam titles count as checkmates by hand, in every run and through Reputation (SPEC §12.6).
   const mates = examCheckmates(rival.id);
   s = addCheckmates(s, mates);
-  const detail = `All production ×2.${mates > 0 ? ` +${mates} checkmates.` : ""}`;
+  const detail = [
+    "All production ×2.",
+    mates > 0 ? `+${mates} checkmates.` : "",
+    ...titleOpens(state, s),
+  ]
+    .filter((part) => part !== "")
+    .join(" ");
   s = pushToast(
     s,
     "title",

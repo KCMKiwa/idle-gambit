@@ -10,6 +10,8 @@ export const TUTORIAL_ANCHOR = {
   hirePawn: "hire-pawn",
   /** The unlock button of The Rook (AcademyTab). */
   unlockRook: "unlock-rook",
+  /** The Rook's button in the lesson strip above the board (TrainingPanel). */
+  rookLesson: "lesson-rook",
   /** The Elo block in the top bar (TopBar). */
   elo: "elo",
   /** The Rivals tab button (SidePanel). */
