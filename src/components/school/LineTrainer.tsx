@@ -338,8 +338,8 @@ export function LineTrainer({ openingId, state, dispatch, paused, learned, onLea
         </div>
       </div>
 
-      <div className="ig-tr-info contents lg:flex lg:shrink-0 lg:flex-col lg:gap-2.5 lg:overflow-y-auto">
-        <div className="order-1 flex flex-col gap-2 lg:order-none">
+      <div className="ig-tr-info ig-sc-info ig-sc-snug contents lg:flex lg:shrink-0 lg:flex-col lg:gap-1.5 lg:overflow-y-auto">
+        <div className="order-1 flex flex-col gap-2 lg:order-none lg:gap-1.5">
           <div className="flex flex-wrap items-center gap-2">
             <Chip tone={mode === "learn" ? "info" : "brass"}>{mode === "learn" ? "Learn" : "Recall"}</Chip>
             <span className="text-[15px] text-muted">You play {opening.playerColor === "w" ? "White" : "Black"}</span>
@@ -352,15 +352,15 @@ export function LineTrainer({ openingId, state, dispatch, paused, learned, onLea
           </p>
         </div>
 
-        <div className="order-3 flex flex-col gap-2 lg:order-none">
-          <ul className="flex flex-col gap-1" aria-label="Lines of this round" data-testid="line-list">
+        <div className="order-3 flex flex-col gap-2 lg:order-none lg:gap-1.5">
+          <ul className="flex flex-col gap-1 lg:gap-0.5" aria-label="Lines of this round" data-testid="line-list">
             {opening.lines.map((l, i) => {
               const current = i === session.lineIndex;
               return (
                 <li key={l.name}>
                   <button
                     type="button"
-                    className={`ig-inset flex w-full items-center gap-2 px-2 py-1 text-left text-[15px] ${current ? "outline-3 outline-brass" : ""}`}
+                    className={`ig-inset flex w-full items-center gap-2 px-2 py-1 text-left lg:py-0.5 text-[15px] ${current ? "outline-3 outline-brass" : ""}`}
                     aria-current={current ? "true" : undefined}
                     aria-label={`${l.name}${ticks[i] ? ", played clean this round" : ""}`}
                     onClick={() => pickLine(i)}
@@ -375,7 +375,7 @@ export function LineTrainer({ openingId, state, dispatch, paused, learned, onLea
             })}
           </ul>
 
-          <ol className="ig-inset flex flex-wrap gap-x-2 gap-y-1 px-2 py-1.5 text-[15px] tabular-nums" aria-label={`Moves of ${line.name}`} data-testid="move-list">
+          <ol className="ig-inset flex flex-wrap gap-x-2 gap-y-1 px-2 py-1.5 text-[15px] lg:py-1 tabular-nums" aria-label={`Moves of ${line.name}`} data-testid="move-list">
             {sans.map((san, i) => {
               if (i > run.ply) return null;
               const current = i === run.ply && phase === "play";
@@ -400,7 +400,7 @@ export function LineTrainer({ openingId, state, dispatch, paused, learned, onLea
           <Coach feedback={session.feedback} tip={CHAPTERS[openingId].tip} beat={`${session.serial}-${run.ply}-${shake}`} compact />
         </div>
 
-        <div className="order-4 flex flex-col gap-2 pb-1 lg:order-none lg:mt-auto">
+        <div className="order-4 flex flex-col gap-2 pb-1 lg:order-none lg:mt-auto lg:pb-0.5">
           <span className="flex items-center gap-1.5 text-[15px] text-brass tabular-nums">
             <Icon name="insight" scale={2} />
             <span data-testid="round-reward">+{formatNumber(roundReward)} Insight per clean round</span>

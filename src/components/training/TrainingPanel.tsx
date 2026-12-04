@@ -760,7 +760,10 @@ export function TrainingPanel({
           </div>
         </div>
 
-        <div className="ig-tr-info contents lg:flex lg:shrink-0 lg:flex-col lg:gap-2.5">
+        <div
+          className="ig-tr-info contents lg:flex lg:shrink-0 lg:flex-col lg:gap-2.5"
+          data-tutorial={TUTORIAL_ANCHOR.lessonInfo}
+        >
           <div className="order-1 flex flex-col gap-2 lg:order-none">
             <p className="ig-tr-prompt" data-testid="prompt">
               {session ? <PromptText text={session.ex.prompt} /> : "\u00a0"}
@@ -831,7 +834,8 @@ export function TrainingPanel({
           </div>
 
           <div className="order-4 flex flex-col gap-2.5 lg:order-none lg:mt-auto">
-            <ComboFlame combo={combo} breaks={breaks} flameRef={flameRef} />
+            {/* Learning mode needs the room for its banner: the combo keeps counting, unseen. */}
+            {learning ? null : <ComboFlame combo={combo} breaks={breaks} flameRef={flameRef} />}
             <div className="flex flex-col gap-1">
               <div className="flex items-baseline justify-between gap-2 text-[15px]" title={masteryHint}>
                 <span className="font-semibold text-muted">Mastery {mastery.level}</span>

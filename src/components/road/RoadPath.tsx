@@ -41,6 +41,15 @@ function StageMarker({ stage }: { stage: RoadStage }) {
 }
 
 /**
+ * Brings the current stage into view when the Road opens (the list starts at the Club Champion, the
+ * player may be further down). A ref callback, so no effect and no state; with every rival beaten
+ * no stage is current and the list stays at the top.
+ */
+function showCurrent(el: HTMLLIElement | null): void {
+  el?.scrollIntoView?.({ block: "center", inline: "nearest" });
+}
+
+/**
  * The eight stages as a climbing path: the Club Champion at the top, Pete at the bottom. Beaten
  * stages carry a tick, the current one the player's marker, later ones are dimmed.
  */
@@ -56,6 +65,7 @@ export function RoadPath({ stages }: RoadPathProps) {
         return (
           <li
             key={stage.rivalId}
+            ref={current ? showCurrent : undefined}
             aria-label={`${stage.index}. ${stage.name}`}
             aria-current={current ? "step" : undefined}
             data-status={stage.status}

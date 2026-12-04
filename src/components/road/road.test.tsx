@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { RIVALS, missionStatus, runInsightForElo, type GameState } from "@/lib/game";
 import { makeState, setChapters } from "@/components/testing";
 import { formatCheckmates, formatMateRate, milestoneFraction } from "./format";
@@ -139,6 +139,35 @@ describe("RoadModal", () => {
     expect(mission).toHaveTextContent("Mission complete");
     expect(mission.querySelectorAll('[data-done="true"]')).toHaveLength(2);
     expect(mission.querySelector('[data-legend="true"]')).not.toBeNull();
+  });
+
+  describe("opens scrolled to the player's stage", () => {
+    // jsdom has no scrollIntoView: a spy on the prototype records the element it was called on.
+    function spyScroll() {
+      const calls: { el: Element; arg: unknown }[] = [];
+      const spy = vi.fn(function (this: Element, arg?: unknown) {
+        calls.push({ el: this, arg });
+      });
+      Element.prototype.scrollIntoView = spy as unknown as Element["scrollIntoView"];
+      return calls;
+    }
+    afterEach(() => {
+      delete (Element.prototype as Partial<Element>).scrollIntoView;
+    });
+
+    it("centres the current stage", () => {
+      const calls = spyScroll();
+      open(makeState((s) => (s.titles = 2)));
+      const current = screen.getByRole("listitem", { current: "step" });
+      expect(current).toHaveAccessibleName(`3. ${RIVALS[2].name}`);
+      expect(calls).toEqual([{ el: current, arg: { block: "center", inline: "nearest" } }]);
+    });
+
+    it("stays at the top once every rival is beaten", () => {
+      const calls = spyScroll();
+      open(makeState((s) => ((s.titles = 8), (s.bestTitle = 8), (s.won = true))));
+      expect(calls).toEqual([]);
+    });
   });
 
   it("closes with Esc and the close button", () => {

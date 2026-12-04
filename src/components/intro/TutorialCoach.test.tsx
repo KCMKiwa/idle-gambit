@@ -292,6 +292,34 @@ describe("placeBubble", () => {
     expect(placeBubble(null, size, 1280, 720, [board]).left).toBe(1280 - 16 - 380);
   });
 
+  describe("a step that points at the board (cornerFirst)", () => {
+    const board = { left: 95, top: 120, width: 480, height: 480 };
+    const info = { left: 591, top: 120, width: 230, height: 560 };
+
+    it("sits in the lower right corner, over the side panel, clear of the info column", () => {
+      expect(placeBubble(board, { width: 340, height: 150 }, 1280, 720, [info], { cornerFirst: true })).toEqual({
+        left: 1280 - 16 - 340,
+        top: 720 - 16 - 150,
+      });
+    });
+
+    it("without the option the same step keeps the old order (beside the board)", () => {
+      expect(placeBubble(board, { width: 340, height: 150 }, 1280, 720).left).toBe(95 + 480 + 10 + RING_PAD_PX);
+    });
+
+    it("leaves the corner when it would cover the board", () => {
+      const right = { left: 700, top: 300, width: 500, height: 400 };
+      expect(placeBubble(right, size, 1280, 720, [], { cornerFirst: true })).toEqual({ left: 16, top: 554 });
+    });
+
+    it("leaves the corner when it would cover the info column", () => {
+      const low = { left: 95, top: 300, width: 300, height: 300 };
+      const wideInfo = { left: 411, top: 300, width: 800, height: 400 };
+      // The corner and the bottom line are taken: above the board is the first free spot.
+      expect(placeBubble(low, size, 1280, 720, [wideInfo], { cornerFirst: true })).toEqual({ left: 95, top: 134 });
+    });
+  });
+
   it("lets the anchor win when no spot clears the board as well", () => {
     const anchor = { left: 30, top: 150, width: 450, height: 450 };
     const wall = { left: 0, top: 0, width: 1280, height: 720 };

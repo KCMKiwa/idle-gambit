@@ -22,6 +22,9 @@ export const TUTORIAL_ANCHOR = {
   road: "road",
   /** The checkmate counter in the top bar (TopBar). */
   mission: "mission",
+  /** The info column beside the training board (TrainingPanel): never pointed at; the bubble of a
+   *  board step keeps clear of it. */
+  lessonInfo: "lesson-info",
 } as const;
 
 export type TutorialAnchor = (typeof TUTORIAL_ANCHOR)[keyof typeof TUTORIAL_ANCHOR];

@@ -196,7 +196,7 @@ export function EndgameTrainer({ state, dispatch, paused, rng, generate = genera
   if (!play) {
     const roundReward = chapterReward(state, { round: true });
     return (
-      <div className="flex flex-col gap-3" data-testid="endgame-cards">
+      <div className="ig-sc-snug flex flex-col gap-3" data-testid="endgame-cards">
         <p className="ig-tr-prompt">Win all three endgames for a round. Pick one to play.</p>
         <ul className="grid grid-cols-1 gap-3 md:grid-cols-3">
           {ENDGAME_KINDS.map((kind) => {
@@ -259,7 +259,7 @@ export function EndgameTrainer({ state, dispatch, paused, rng, generate = genera
         </div>
       </div>
 
-      <div className="ig-tr-info contents lg:flex lg:shrink-0 lg:flex-col lg:gap-2.5 lg:overflow-y-auto">
+      <div className="ig-tr-info ig-sc-info contents lg:flex lg:shrink-0 lg:flex-col lg:gap-2.5 lg:overflow-y-auto">
         <div className="flex flex-col gap-2">
           <div className="flex items-baseline justify-between gap-2">
             <span className="text-[17px] font-semibold text-text">{setup.name}</span>

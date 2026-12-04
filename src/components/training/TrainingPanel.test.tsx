@@ -50,6 +50,11 @@ function makeState(patch: (s: GameState) => void = () => {}): GameState {
   return s;
 }
 
+/** Learning mode over for the Pawn (mastery level 1): the combo block is shown. */
+function trained(s: GameState): void {
+  s.lessons.pawn.mastery = masteryThreshold(1);
+}
+
 function setup(opts: { state?: GameState; paused?: boolean; lesson?: LessonId } = {}) {
   const dispatch = vi.fn<(a: GameAction) => void>();
   const onSelectLesson = vi.fn<(id: LessonId) => void>();
@@ -318,7 +323,7 @@ describe("TrainingPanel", () => {
     });
 
     it("breaks a running combo visibly and audibly", () => {
-      const { current } = setup({ state: makeState((s) => (s.combo = 6)) });
+      const { current } = setup({ state: makeState((s) => ((s.combo = 6), trained(s))) });
       expect(screen.queryByTestId("combo-break")).not.toBeInTheDocument();
       playMove(current().solutions[0].from, wrongTarget(current()));
       expect(fx.floatText).toHaveBeenCalledWith(expect.anything(), "Combo lost", "bad");
@@ -337,18 +342,18 @@ describe("TrainingPanel", () => {
 
   describe("combo", () => {
     it("shows the flame lit with the multiplier, cold at a streak of 0", () => {
-      const { unmount } = setup();
+      const { unmount } = setup({ state: makeState(trained) });
       expect(screen.getByTestId("combo-value").textContent).toBe("×1");
       expect(document.querySelector(".ig-tr-flame-cold")).toBeInTheDocument();
       unmount();
-      setup({ state: makeState((s) => (s.combo = 5)) });
+      setup({ state: makeState((s) => ((s.combo = 5), trained(s))) });
       expect(screen.getByTestId("combo-value").textContent).toBe("×1.5");
       expect(document.querySelector(".ig-tr-flame")).toBeInTheDocument();
       expect(document.querySelector(".ig-tr-flame-cold")).not.toBeInTheDocument();
     });
 
     it("the flame puffs out when the streak is lost", () => {
-      const state = makeState((s) => (s.combo = 6));
+      const state = makeState((s) => ((s.combo = 6), trained(s)));
       const { current, rerender, props } = setup({ state });
       playMove(current().solutions[0].from, wrongTarget(current()));
       // The reducer resets the streak.
@@ -359,7 +364,7 @@ describe("TrainingPanel", () => {
 
     it("pops with the combo sound when the multiplier reaches a new whole step", () => {
       // 1.9 → 2.0 with this solve.
-      const { solve } = setup({ state: makeState((s) => (s.combo = 9)) });
+      const { solve } = setup({ state: makeState((s) => ((s.combo = 9), trained(s))) });
       solve();
       wait(LAND_MS + 140);
       expect(sounds()).toContain("combo");
@@ -537,6 +542,14 @@ describe("TrainingPanel", () => {
     it("counts the remaining solves down and says 1 solve", () => {
       setup({ state: makeState((s) => (s.lessons.pawn.mastery = masteryThreshold(1) - 1)) });
       expect(screen.getByTestId("learning-mode").textContent).toContain("1 more solve until it ends");
+    });
+
+    it("hides the combo while it is on; the combo shows again once it ends", () => {
+      const { unmount } = setup({ state: makeState((s) => (s.combo = 5)) });
+      expect(screen.queryByTestId("combo")).not.toBeInTheDocument();
+      unmount();
+      setup({ state: makeState((s) => ((s.combo = 5), trained(s))) });
+      expect(screen.getByTestId("combo-value").textContent).toBe("×1.5");
     });
 
     it("is off at mastery level 1 and in lessons that are not about one piece's moves", () => {

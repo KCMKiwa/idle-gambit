@@ -22,6 +22,8 @@ export interface AnchorSnapshot {
   boardSelected: boolean;
   /** The training board while it is on screen and is not the anchor (the bubble keeps clear of it). */
   board: AnchorRect | null;
+  /** The info column beside the training board while it is on screen (a board step's bubble keeps clear of it). */
+  info: AnchorRect | null;
   /** A modal dialog is open that does not hold the anchor (a lesson card of another lesson): the coach waits. */
   covered: boolean;
   /** Viewport size, for placing the bubble. */
@@ -37,6 +39,7 @@ const EMPTY: AnchorSnapshot = {
   rect: null,
   boardSelected: false,
   board: null,
+  info: null,
   covered: false,
   vw: 0,
   vh: 0,
@@ -65,7 +68,7 @@ function sameRect(a: AnchorRect | null, b: AnchorRect | null): boolean {
 function same(a: AnchorSnapshot, b: AnchorSnapshot): boolean {
   if (a.anchor !== b.anchor || a.boardSelected !== b.boardSelected || a.covered !== b.covered) return false;
   if (a.vw !== b.vw || a.vh !== b.vh) return false;
-  return sameRect(a.rect, b.rect) && sameRect(a.board, b.board);
+  return sameRect(a.rect, b.rect) && sameRect(a.board, b.board) && sameRect(a.info, b.info);
 }
 
 function rounded(rect: DOMRect): AnchorRect {
@@ -95,11 +98,13 @@ function createAnchorStore(): AnchorStore {
       // Only a board on screen counts (the lessons stay mounted, hidden, in the other modes).
       const boardRect = board?.getBoundingClientRect() ?? null;
       const boardShown = !!boardRect && onScreen(boardRect);
+      const infoRect = document.querySelector(anchorSelector(TUTORIAL_ANCHOR.lessonInfo))?.getBoundingClientRect() ?? null;
       const next: AnchorSnapshot = {
         anchor: found?.anchor ?? null,
         rect: found ? rounded(found.rect) : null,
         boardSelected: boardShown && !!board?.querySelector(".ig-bd-sq-selected"),
         board: boardShown && boardRect && found?.el !== board ? rounded(boardRect) : null,
+        info: infoRect && onScreen(infoRect) ? rounded(infoRect) : null,
         covered: [...document.querySelectorAll('[aria-modal="true"]')].some(
           (dialog) => !(found && dialog.contains(found.el)),
         ),

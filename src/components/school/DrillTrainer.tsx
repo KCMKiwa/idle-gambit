@@ -416,7 +416,7 @@ export function DrillTrainer({ chapterId, state, dispatch, paused, rng, generate
         </div>
       </div>
 
-      <div className="ig-tr-info contents lg:flex lg:shrink-0 lg:flex-col lg:gap-2.5">
+      <div className="ig-tr-info ig-sc-info contents lg:flex lg:shrink-0 lg:flex-col lg:gap-2.5">
         <div className="order-1 flex flex-col gap-2 lg:order-none">
           {openingName || stepChip ? (
             <div className="flex flex-wrap gap-2">

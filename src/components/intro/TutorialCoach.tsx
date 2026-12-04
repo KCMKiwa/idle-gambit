@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Character, Icon } from "@/components/art";
 import { Button } from "@/components/ui/Button";
 import { tutorialProgress, type GameAction, type GameState } from "@/lib/game";
+import { TUTORIAL_ANCHOR } from "./anchors";
 import { coachLine } from "./coachSteps";
 import { RING_PAD_PX, placeBubble, type BubbleSize } from "./placement";
 import { useAnchor } from "./useAnchor";
@@ -78,8 +79,12 @@ export function TutorialCoach({ state, dispatch, hidden, onOpenRoad }: TutorialC
 
   const rect = spot.rect;
   // Until the window has been measured the CSS default holds (lower left). The bubble keeps clear
-  // of the training board when it can: the player earns a step's Insight there.
-  const place = spot.vw > 0 ? placeBubble(rect, size, spot.vw, spot.vh, spot.board ? [spot.board] : []) : null;
+  // of the training board when it can: the player earns a step's Insight there. A board step puts
+  // it in the lower right corner first and keeps the lesson's info column (Hint, Mastery) clear.
+  const onBoard = spot.anchor === TUTORIAL_ANCHOR.board;
+  const avoid = [spot.board, onBoard ? spot.info : null].filter((r) => r !== null);
+  const place =
+    spot.vw > 0 ? placeBubble(rect, size, spot.vw, spot.vh, avoid, { cornerFirst: onBoard }) : null;
   const bubbleStyle: CSSProperties = place ? { left: place.left, top: place.top, bottom: "auto" } : {};
 
   function advance() {

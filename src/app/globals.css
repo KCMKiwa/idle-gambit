@@ -2637,6 +2637,25 @@ html.reduced-motion .ig-golden-blink {
     width: 400px;
   }
 }
+/* The Master Class trainers carry longer text (prompts, tips, line names). At 1280×720 the board
+   is bound by its height, so their info column takes the room beside it: the board keeps its size
+   and the text wraps on fewer lines instead of being cut off. */
+@media (min-width: 1024px) and (max-width: 1439.98px) {
+  .ig-sc-info {
+    width: 320px;
+  }
+}
+/* There the coach's bubble is as tall as its text (the Training column sizes it to the free room). */
+@media (min-width: 1024px) {
+  .ig-sc-info .ig-tr-bubble {
+    flex-basis: auto;
+  }
+  /* The fullest views (the line trainer's column, the endgame cards): the bubble hugs its text. */
+  .ig-sc-snug .ig-tr-bubble {
+    flex-basis: auto;
+    min-height: 0;
+  }
+}
 
 .ig-tr-prompt {
   min-height: 60px;
