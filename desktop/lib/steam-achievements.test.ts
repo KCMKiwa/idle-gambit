@@ -1,15 +1,15 @@
 // @vitest-environment node
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { ACHIEVEMENT_IDS, ACHIEVEMENTS } from "../../src/lib/game/achievements";
+import { ACHIEVEMENT_IDS, ACHIEVEMENTS } from "../../src/lib/factory/achievements";
 import { renderAchievementsTable } from "../../steam/scripts/achievements.cjs";
 import { GAME_ACHIEVEMENT_IDS, STEAM_API_NAME, STEAM_API_NAMES, steamApiNameFor, toSteamApiName } from "./steam-achievements.cjs";
 
 describe("toSteamApiName", () => {
   it("turns a game id into upper snake case", () => {
-    expect(toSteamApiName("first-solve")).toBe("FIRST_SOLVE");
-    expect(toSteamApiName("mastery-all-5")).toBe("MASTERY_ALL_5");
-    expect(toSteamApiName("title-7")).toBe("TITLE_7");
+    expect(toSteamApiName("first-pawn")).toBe("FIRST_PAWN");
+    expect(toSteamApiName("checks-blocked-25")).toBe("CHECKS_BLOCKED_25");
+    expect(toSteamApiName("boards-8")).toBe("BOARDS_8");
   });
 
   it("rejects what cannot become a valid API name", () => {
@@ -22,9 +22,9 @@ describe("toSteamApiName", () => {
 });
 
 describe("STEAM_API_NAMES", () => {
-  it("lists exactly the achievements of src/lib/game/achievements.ts, in order", () => {
+  it("lists exactly the achievements of src/lib/factory/achievements.ts (version 3), in order", () => {
     expect([...GAME_ACHIEVEMENT_IDS]).toEqual([...ACHIEVEMENT_IDS]);
-    expect(GAME_ACHIEVEMENT_IDS).toHaveLength(24);
+    expect(GAME_ACHIEVEMENT_IDS).toHaveLength(25);
   });
 
   it("maps every game id to a valid Steam API name", () => {

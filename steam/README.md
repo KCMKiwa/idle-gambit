@@ -16,7 +16,7 @@ Files in this folder:
 | File | What it is |
 | --- | --- |
 | `README.md` | This guide |
-| `achievements.md` | The 24 achievements to enter in Steamworks (generated, do not edit) |
+| `achievements.md` | The 25 achievements to enter in Steamworks (generated, do not edit) |
 | `cloud.md` | Steam Auto-Cloud settings for the save folder |
 | `store/description.md` | Store page text, tags, system requirements |
 | `scripts/app_build.vdf`, `scripts/depot_build_windows.vdf`, `scripts/depot_build_linux.vdf` | SteamPipe upload scripts |
@@ -109,7 +109,8 @@ npm run desktop:smoke -- "release/mac-arm64/Idle Gambit.app/Contents/MacOS/Idle 
 ```
 
 The smoke test needs Playwright (`npm install --no-save playwright` or `npm i -g playwright`); it
-plays, quits, relaunches and finds the save. It runs without Steam. On a small display it checks
+starts a new game of version 3, plays, checks the save on disk, quits, relaunches and continues,
+and checks that a version 2 save on disk is kept as a backup while a new game starts. It runs without Steam. On a small display it checks
 the window zoom at the sizes the display allows and logs the sizes it had to skip.
 
 ### Download files for a GitHub release (not for Steam)
@@ -224,8 +225,8 @@ to be unreliable (verify on a real machine).
 ## 7. Achievements
 
 1. In Steamworks, open App Admin → Stats & Achievements → Achievements (verify in Steamworks).
-2. Enter the 24 achievements from [`achievements.md`](achievements.md). The **API name** must match
-   exactly (`FIRST_SOLVE`, …): the game unlocks by that name. Display name and description are
+2. Enter the 25 achievements from [`achievements.md`](achievements.md). The **API name** must match
+   exactly (`FIRST_PAWN`, …): the game unlocks by that name. Display name and description are
    free text you may polish.
 3. Upload two icons per achievement (achieved and unachieved/greyed). The required size and format
    are listed on that Steamworks page; this guide does not quote them (verify in Steamworks). The
@@ -234,7 +235,9 @@ to be unreliable (verify on a real machine).
    (verify in Steamworks).
 
 How the game unlocks them: the game sends all earned achievement ids once after loading a save
-and each new one when it is earned (`src/components/Game.tsx` → bridge → `desktop/steam.cjs`).
+and each new one when it is earned (`src/components/factory/FactoryGame.tsx` → bridge →
+`desktop/steam.cjs`). The list is the one of version 3 (`src/lib/factory/achievements.ts`); the
+parked version 2 list was never entered in Steamworks.
 Each id is mapped to its API name (`desktop/lib/steam-achievements.cjs`), activated once if Steam
 does not already have it, and stats are stored. Unlocks earned while Steam was not running are
 therefore sent on the next start with Steam.
@@ -246,8 +249,8 @@ therefore sent on the next start with Steam.
 2. Put a `steam_appid.txt` with your app id next to the executable of a local build (or start it
    with `STEAM_APP_ID=<id>`), start Steam, then start the game. The console shows
    `Steam: connected (app id …)`.
-3. Earn "First Move" (solve one exercise): the Steam notification should appear and the
-   achievement shows on your profile. A save with more progress (Settings → Import) unlocks the rest
+3. Earn "Woodworker" (carve one pawn at the workbench): the Steam notification should appear and
+   the achievement shows on your profile. A save with more progress (Settings → Import) unlocks the rest
    on load.
 4. Reset your achievements for another test with the Steam console (`steam://open/console`) and its
    achievement reset commands (verify in Steamworks), or temporarily with steamworks.js
@@ -271,16 +274,16 @@ in [`cloud.md`](cloud.md); no code is needed. Window size and position are delib
   logo, and screenshots; a trailer is optional but recommended. The exact sizes are listed in the
   Steamworks "Graphical Assets" documentation; this guide does not quote them (verify in Steamworks).
   Capsule art should be made by an artist; the game's icon is `build/icon.svg`.
-- Screenshots: nine 1920×1080 PNGs of version 2 in `store/screenshots/` (`01-title`,
-  `02-intro-checkmate` (the intro's guided first checkmate), `03-lessons-coach` (the tutorial coach
-  over the first lesson), `04-road-to-1000`, `05-master-class-opening` (the Italian Game in the line
-  trainer), `06-bot-game` (a full game against a bot), `07-game-review` (the review after the
-  game), `08-mission-complete` (the 100,000th checkmate), `09-promotion-ceremony`), made from
-  prepared saves by `scripts/screenshots.cjs`. They show the game as a 1920×1080 window shows it:
-  the 1280×720 layout zoomed ×1.5. Regenerate after UI changes with `npm run desktop:build` (if
-  `out/` is stale), then `xvfb-run -a -s "-screen 0 1920x1080x24" node steam/scripts/screenshots.cjs`
-  (add `03 05` to redo only some). The game scenes play against the real bot, so their positions
-  differ from run to run.
+- Screenshots: nine 1920×1080 PNGs of version 3 in `store/screenshots/` (`01-title`,
+  `02-first-checkmate` (the first checkmate with the coach bubble), `03-hall-four-boards` (the hall
+  with four boards mid-game), `04-eight-coached-boards` (late game, eight coached boards),
+  `05-boss-at-the-gate` (the boss panel at the gate), `06-boss-fight-check` (a boss fight with
+  CHECK! open), `07-league-up` (the LEAGUE UP ceremony), `08-brilliancy` (the Brilliancy puzzle),
+  `09-one-million` (the ONE MILLION ceremony)), made from prepared saves by
+  `scripts/screenshots.cjs`. They show the game as a 1920×1080 window shows it: the 1280×720 layout
+  zoomed ×1.5. Regenerate after UI changes with `npm run desktop:build` (if `out/` is stale), then
+  `xvfb-run -a -s "-screen 0 1920x1080x24" node steam/scripts/screenshots.cjs` (add `03 05` to redo
+  only some).
 - Content survey, pricing, release date and supported languages (English only) are filled in on
   the partner site.
 
@@ -292,7 +295,7 @@ and the minimum Coming Soon period on the partner site (verify in Steamworks).
 
 - [ ] App id in `desktop/steam-config.cjs`; depot ids and app id in `steam/scripts/*.vdf`.
 - [ ] Depots created with the right operating systems; launch options for Windows and Linux.
-- [ ] 24 achievements entered with icons, published.
+- [ ] 25 achievements entered with icons, published.
 - [ ] Auto-Cloud configured as in `cloud.md`; tested by playing on one machine and continuing on another.
 - [ ] Store page text, tags, system requirements, capsules, screenshots, content survey, price.
 - [ ] `npm run check` green, then `npm run desktop:dist:win` and `npm run desktop:dist:linux`.
@@ -340,7 +343,7 @@ testing it (verify in Steamworks).
 - Electron desktop shell, disk saves, fullscreen, unpacked Windows and Linux builds.
 - Download files for GitHub releases (section 3): Linux AppImage and tar.gz, Windows zip, macOS DMGs
   for Apple Silicon and Intel (ad-hoc signed, not notarised; built only on a Mac, untested there).
-- Steamworks (`steamworks.js` 0.4.0) in the main process: start in try/catch, overlay, 24
+- Steamworks (`steamworks.js` 0.4.0) in the main process: start in try/catch, overlay, 25
   achievements mapped to Steam API names and unlocked with catch-up, optional relaunch through
   Steam. Without Steam the game runs normally (tested).
 - Native Steam files packaged outside the asar archive for Windows and Linux.

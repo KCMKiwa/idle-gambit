@@ -1,26 +1,27 @@
 "use strict";
-// Store screenshots for the Steam page (steam/README.md, section 9), version 2. Not part of npm
-// run check.
+// Store screenshots for the Steam page (steam/README.md, section 9), version 3: the Checkmate
+// Factory. Not part of npm run check.
 //
 //   npm run desktop:build        # writes out/ (once; the script stops if out/index.html is missing)
 //   xvfb-run -a -s "-screen 0 1920x1080x24" node steam/scripts/screenshots.cjs
 //   ... node steam/scripts/screenshots.cjs 02 05   # only the scenes whose file name starts with these
 //
 // Needs Playwright with its Electron support (`require("playwright")`, global install; not a
-// project dependency) and the dev dependency `typescript` (to load the rules engine from
-// src/lib/chess for the checkmate and full-game scenes). --no-sandbox is added automatically when
-// running as root on Linux.
+// project dependency) and the dev dependency `typescript` (the saves are built with the game's own
+// rules from src/lib/factory, and the Champion's final mate in one is found with src/lib/chess).
+// --no-sandbox is added automatically when running as root on Linux.
 //
-// How: one fresh game is launched and closed to get the save a new game writes. Each scene then
-// patches that JSON (progress, lessons, upgrades, `lastSeen` = now, every lesson intro seen, the
-// intro and tutorial finished unless the scene shows them; a `fresh` scene keeps it as it is),
-// writes it to `<temp user data>/saves/save.json`, launches the app on it with the window content
-// at exactly 1920×1080 (the shell zooms the 1280×720 stage ×1.5, SPEC §11), plays its way to the
-// scene and saves `steam/store/screenshots/<scene>.png`. Still scenes wait until no toast is on
-// screen and no finite animation runs; action scenes (a checkmate, the Golden Knight, Promotion)
-// are captured at a fixed moment of their animation; the full-game scenes play White's moves
-// with the rules engine against the real bot. Captures come from the window itself
-// (`webContents.capturePage()`): the real device pixels, CRT filter included.
+// How: each scene builds a version 3 save with the factory rules (league, workshops, stock, boards,
+// coaches; the tutorial finished and the achievements its progress implies already earned, so no
+// toast pops; `lastSeen` = now, so no "while you were away" card), writes it to
+// `<temp user data>/saves/save.json` (a `fresh` scene writes none), launches the app on it with the
+// window content at exactly 1920×1080 (the shell zooms the 1280×720 stage ×1.5, SPEC §11), plays its
+// way to the scene and saves `steam/store/screenshots/<scene>.png`. Still scenes wait until no toast
+// is on screen and no finite animation runs; action scenes (a checkmate, a CHECK!, LEAGUE UP, ONE
+// MILLION) are captured at a fixed moment. The Brilliancy scene waits for the incident to come by
+// itself (the save's random seed is picked so that it is a Brilliancy, about 30 s after loading).
+// Captures come from the window itself (`webContents.capturePage()`): the real device pixels, CRT
+// filter included.
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -33,14 +34,9 @@ const HEIGHT = 1080;
 const STAGE = { width: 1280, height: 720 };
 const SCENE_TIMEOUT_MS = 90_000;
 const STEP_TIMEOUT_MS = 20_000;
-/** Toasts stay 4 s each, at most three at a time; a seeded save should raise none. */
+/** Toasts stay 4 s each, at most three at a time; a prepared save should raise none. */
 const TOAST_WAIT_MS = 30_000;
-
 const HOUR = 3_600_000;
-const MINUTE = 60_000;
-/** The intro and the tutorial are over (SPEC §12.5): no overlay, no coach bubbles. */
-const TUTORIAL_DONE = { step: 8, done: true, introSeen: true, introCheckmate: true };
-const ALL_LESSONS = ["pawn", "rook", "bishop", "knight", "queen", "king", "capture", "check", "escape", "values", "mate1", "special", "fork"];
 
 function log(message) {
   console.log(`[screenshots] ${message}`);
@@ -62,40 +58,40 @@ async function poll(fn, what, timeout = STEP_TIMEOUT_MS) {
   throw new Error(`timed out waiting for ${what} (last value: ${JSON.stringify(last)})`);
 }
 
-function isObject(value) {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-
-/** Deep merge of plain objects; arrays and primitives in `patch` replace. */
-function merge(base, patch) {
-  const out = { ...base };
-  for (const [key, value] of Object.entries(patch)) {
-    out[key] = isObject(value) && isObject(base[key]) ? merge(base[key], value) : value;
-  }
-  return out;
-}
-
 /** The width and height stored in a PNG's IHDR chunk. */
 function pngSize(file) {
   const buf = fs.readFileSync(file);
   return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20), bytes: buf.length };
 }
 
-/** The pure rules engine (src/lib/chess, TypeScript) through a transpile-on-require hook. */
-function loadChess() {
+/**
+ * The game's TypeScript modules (src/lib/factory, src/lib/chess) through a transpile-on-require
+ * hook that also resolves the `@/` path alias.
+ */
+function loadGame() {
   const ts = require("typescript");
+  const Module = require("node:module");
+  const resolve = Module._resolveFilename;
+  Module._resolveFilename = function (request, parent, ...rest) {
+    const mapped = request.startsWith("@/") ? path.join(ROOT, "src", request.slice(2)) : request;
+    return resolve.call(this, mapped, parent, ...rest);
+  };
   const previous = require.extensions[".ts"];
   require.extensions[".ts"] = (module, filename) => {
-    const source = fs.readFileSync(filename, "utf8");
-    const { outputText } = ts.transpileModule(source, {
+    const { outputText } = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
       fileName: filename,
       compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
     });
     module._compile(outputText, filename);
   };
   try {
-    return require(path.join(ROOT, "src", "lib", "chess", "index.ts"));
+    return {
+      factory: require(path.join(ROOT, "src", "lib", "factory", "index.ts")),
+      testing: require(path.join(ROOT, "src", "lib", "factory", "testing.ts")),
+      chess: require(path.join(ROOT, "src", "lib", "chess", "index.ts")),
+    };
   } finally {
+    Module._resolveFilename = resolve;
     if (previous) require.extensions[".ts"] = previous;
     else delete require.extensions[".ts"];
   }
@@ -103,6 +99,7 @@ function loadChess() {
 
 // ---------------------------------------------------------------------------------- the app
 
+/** Starts the app and waits for the title screen. */
 async function launch(electron, userData, problems) {
   const app = await electron.launch({
     executablePath: require("electron"),
@@ -116,7 +113,7 @@ async function launch(electron, userData, problems) {
     if (msg.type() === "error") problems.push(`console error: ${msg.text()}`);
   });
   page.on("pageerror", (err) => problems.push(`page error: ${err.message}`));
-  await page.locator('[data-testid="insight-value"]').waitFor();
+  await page.getByRole("region", { name: "Title screen" }).waitFor();
   return { app, page };
 }
 
@@ -183,28 +180,6 @@ async function capture(app, file) {
   fs.writeFileSync(file, Buffer.from(png, "base64"));
 }
 
-/**
- * Clicks `target` (a Playwright locator) from inside the page and captures the window `delayMs`
- * later; the delay is timed in the main process, right next to the click.
- */
-async function clickAndCapture(app, target, delayMs, file) {
-  await target.evaluate((el) => el.setAttribute("data-shot-target", ""));
-  const selector = "[data-shot-target]";
-  const png = await app.evaluate(
-    async ({ BrowserWindow }, { selector, delayMs, rect }) => {
-      const contents = BrowserWindow.getAllWindows()[0].webContents;
-      const clicked = await contents.executeJavaScript(
-        `(() => { const el = document.querySelector(${JSON.stringify(selector)}); if (!el) return false; el.click(); return true; })()`,
-      );
-      if (!clicked) throw new Error(`nothing to click at ${selector}`);
-      await new Promise((r) => setTimeout(r, delayMs));
-      return (await contents.capturePage(rect)).toPNG().toString("base64");
-    },
-    { selector, delayMs, rect: CAPTURE_RECT },
-  );
-  fs.writeFileSync(file, Buffer.from(png, "base64"));
-}
-
 async function closeApp(app) {
   const exited = new Promise((resolve) => app.process().once("exit", resolve));
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.close()).catch(() => {});
@@ -212,28 +187,7 @@ async function closeApp(app) {
   await app.close().catch(() => {});
 }
 
-/** The save a brand-new game writes when its window is closed. */
-async function freshSave(electron) {
-  const userData = fs.mkdtempSync(path.join(os.tmpdir(), "idle-gambit-shots-"));
-  try {
-    const { app, page } = await launch(electron, userData, []);
-    await page.getByRole("button", { name: "Start", exact: true }).waitFor();
-    await closeApp(app);
-    const file = path.join(userData, "saves", "save.json");
-    if (!fs.existsSync(file)) throw new Error("a fresh game wrote no saves/save.json on close");
-    return JSON.parse(fs.readFileSync(file, "utf8"));
-  } finally {
-    fs.rmSync(userData, { recursive: true, force: true });
-  }
-}
-
 // ---------------------------------------------------------------------------------- page helpers
-
-async function enterGame(page) {
-  const enter = page.getByRole("button", { name: /^(Start|Continue)$/ });
-  await enter.click();
-  await enter.waitFor({ state: "detached" });
-}
 
 async function openTab(page, label) {
   // An alert dot adds " (something to do)" to the accessible name.
@@ -247,7 +201,7 @@ async function parkMouse(page) {
   await page.mouse.move(2, 2);
 }
 
-/** No toast on screen for a moment; lists any that appeared (a seeded save should raise none). */
+/** No toast on screen for a moment; lists any that appeared (a prepared save should raise none). */
 async function waitForNoToasts(page, seen) {
   const toasts = page.locator('div[aria-live="polite"].fixed > div');
   const deadline = Date.now() + TOAST_WAIT_MS;
@@ -267,8 +221,8 @@ async function waitForNoToasts(page, seen) {
 }
 
 /**
- * No finite CSS animation or transition is running. Infinite ones (a hint pulse, blinking eyes,
- * working students) and the tick-driven progress bar transitions are not waited for.
+ * No finite CSS animation or transition is running. Infinite ones (a hint pulse, blinking eyes, a
+ * floating crest) and the tick-driven progress bar transitions are not waited for.
  */
 async function waitForStill(page) {
   await poll(
@@ -329,447 +283,306 @@ async function readBoard(root, chess) {
   return { board, turn: "w", castling: { wK: false, wQ: false, bK: false, bQ: false }, epSquare: null };
 }
 
-// ---------------------------------------------------------------------------------- scenes
+// ---------------------------------------------------------------------------------- saves
 
-/** Lesson patch: students, mastery (manual solves) and an optional coach. */
-function lesson(students, mastery, coach = false) {
-  return { unlocked: true, students, mastery, coach, coachEnabled: coach };
+/**
+ * A save at `league` built with the game's rules: its boards, the given workshops, stock and gold,
+ * the tutorial finished, an hour played, every piece kind of the league made before and the
+ * achievements that progress implies already earned (so no toast pops). `lastSeen` is now.
+ */
+function saveAt(lib, now, league, patch = {}) {
+  const { factory: F, testing: T } = lib;
+  const { workshops = {}, stock = {}, coaches = 0, ...rest } = patch;
+  const s = T.atLeague(league, { lastSeen: now, gold: 0, ...rest });
+  s.workshops = T.stockOf(workshops);
+  s.stock = T.stockOf(stock);
+  s.boards.forEach((b, i) => (b.coach = i < coaches));
+  s.stats.timePlayedMs = HOUR;
+  s.stats.clicks = 1_500;
+  for (const p of F.PIECES) if (league >= F.PIECE_UNLOCK_LEAGUE[p]) s.stats.made[p] = Math.max(s.stats.made[p], 500);
+  s.stats.attacks = Math.max(s.stats.attacks, s.mates);
+  s.stats.workshopsBought = Object.values(s.workshops).reduce((a, b) => a + b, 0);
+  s.stats.bossesWon = Math.min(league, 7);
+  s.foreman = false;
+  s.tutorial = { step: F.TUTORIAL_STEPS.length - 1, skipped: false };
+  s.achievements = F.ACHIEVEMENTS.filter((a) => a.check(s)).map((a) => a.id);
+  return s;
 }
 
-function sum(values) {
-  return values.reduce((a, b) => a + b, 0);
-}
-
-/** stats.manualSolves etc. consistent with the lessons' mastery points. */
-function statsFor(lessons, extra) {
-  const solves = sum(Object.values(lessons).map((l) => l.mastery));
-  const students = sum(Object.values(lessons).map((l) => l.students));
-  return { manualSolves: solves, studentsHired: students, ...extra };
-}
-
-/** Master Class progress per chapter (correct drills or clean rounds); the rest stay at 0. */
-function chapters(progress) {
-  const out = {};
-  for (const [id, n] of Object.entries(progress)) out[id] = { progress: n, streak: 0, best: Math.min(n, 12) };
-  return out;
-}
-const ALL_CHAPTERS_DONE = chapters({ safety: 30, tactics: 30, mates: 30, principles: 30, italian: 6, e4e5: 6, qgd: 6, endgames: 6 });
-
-// Coached lessons hire whenever a student is affordable, so every coached lesson's next student
-// costs more than the seeded Insight: the balance stays where the scene puts it.
-const MID_LESSONS = {
-  pawn: lesson(150, 140, true),
-  rook: lesson(140, 120, true),
-  bishop: lesson(120, 95, true),
-  knight: lesson(105, 90, true),
-  queen: lesson(88, 75, true),
-  king: lesson(72, 60, true),
-  capture: lesson(52, 52, true),
-  check: lesson(32, 40, true),
-  escape: lesson(13, 30, true),
-  values: lesson(4, 22),
-  mate1: lesson(12, 30),
-};
-
-const LATE_LESSONS = {
-  pawn: lesson(150, 230, true),
-  rook: lesson(150, 210, true),
-  bishop: lesson(130, 180, true),
-  knight: lesson(120, 170, true),
-  queen: lesson(110, 150, true),
-  king: lesson(100, 140, true),
-  capture: lesson(90, 120, true),
-  check: lesson(75, 100, true),
-  escape: lesson(60, 85, true),
-  values: lesson(50, 70, true),
-  mate1: lesson(40, 60, true),
-  special: lesson(25, 40, true),
-  fork: lesson(10, 18, true),
-};
-
-/** Every achievement the seeded state already deserves, so loading it raises no toast. */
-const ACH = {
-  mid: ["first-solve", "solves-10", "solves-100", "combo-10", "combo-25", "first-student", "students-100", "title-1", "title-2", "title-3", "title-4", "perfect-match", "first-checkmate", "checkmates-1000"],
-};
-ACH.late = [...ACH.mid, "solves-1000", "students-1000", "title-5"];
-
-/** Title 4 (Club Rookie), 741 Elo, Queenie Gambit next: coaches everywhere, Insight in the billions. */
-function midSave(now, extra = {}) {
-  return {
-    insight: 3.6e9,
-    runInsight: 2.6e10,
-    combo: 18,
-    titles: 4,
-    bestTitle: 4,
-    lessons: MID_LESSONS,
-    upgrades: { sharperFocus: 4, deepFocus: 2, comboTraining: 2 },
-    achievements: ACH.mid,
-    chapters: chapters({ safety: 30, tactics: 12, mates: 6 }),
-    stats: statsFor(MID_LESSONS, {
-      totalInsight: 2.6e10,
-      hintedSolves: 41,
-      mistakes: 63,
-      bestCombo: 31,
-      matchesWon: 4,
-      matchesLost: 2,
-      perfectMatches: 2,
-      checkmates: 1_240,
-      timePlayedMs: 2 * HOUR + 47 * MINUTE,
-    }),
-    lastSeen: now,
-    ...extra,
-  };
+/** Stock for `strikes` strikes against the boss of `league`. */
+function strikeStock(lib, league, strikes) {
+  const recipe = lib.factory.LEAGUES[league].recipe;
+  const factor = lib.factory.BOSSES[league].factor * strikes;
+  return Object.fromEntries(Object.entries(recipe).map(([p, n]) => [p, n * factor]));
 }
 
 /**
- * Title 5 (Club Player), 790 Elo, The Castellan next: the Master Class chapters and Play are open,
- * the openings not started yet; two sparring wins.
+ * A random seed whose first incident after loading is `kind` and comes soon: loading replays the
+ * time away, which draws the next incident 30–90 s ahead.
  */
-function playSave(now, extra = {}) {
-  return {
-    insight: 4e10,
-    runInsight: 5e11,
-    combo: 0,
-    titles: 5,
-    bestTitle: 5,
-    lessons: LATE_LESSONS,
-    upgrades: { sharperFocus: 6, deepFocus: 3, comboTraining: 2, academyManager: 1 },
-    achievements: ACH.late,
-    chapters: chapters({ safety: 30, tactics: 30, mates: 30, principles: 9 }),
-    play: { botWins: { b400: 2, b600: 1 }, bestBotBeaten: "b600" },
-    stats: statsFor(LATE_LESSONS, {
-      totalInsight: 6e11,
-      hintedSolves: 88,
-      mistakes: 140,
-      bestCombo: 44,
-      matchesWon: 5,
-      matchesLost: 3,
-      perfectMatches: 3,
-      checkmates: 6_420,
-      timePlayedMs: 4 * HOUR + 12 * MINUTE,
-    }),
-    lastSeen: now,
-    ...extra,
-  };
+function seedForIncident(lib, state, kind) {
+  const { factory: F } = lib;
+  const s = { ...state, incidents: { ...state.incidents, nextAt: state.lastSeen + 6_000 } };
+  for (let seed = 1; seed < 50_000; seed++) {
+    let r = F.reduce({ ...s, rng: seed }, { type: "offline", now: s.lastSeen + 500 });
+    if (r.incidents.nextAt - s.lastSeen > 34_000) continue;
+    r = F.reduce(r, { type: "tick", now: r.incidents.nextAt + 50 });
+    if (r.incidents.active?.kind === kind) return { ...s, rng: seed };
+  }
+  throw new Error(`no seed gives a ${kind} soon`);
 }
 
-/** Fourth run: 34 Crowns earned, 19 spent on five upgrades; the run would promote for 26. */
-function promotionSave(now) {
-  return {
-    insight: 6.5e12,
-    runInsight: 3.4e13,
-    titles: 6,
-    bestTitle: 7,
-    lessons: LATE_LESSONS,
-    upgrades: { sharperFocus: 6, deepFocus: 3, comboTraining: 2, academyManager: 1 },
-    crowns: 15,
-    crownsEarned: 34,
-    crownUpgrades: {
-      openingPreparation: true,
-      reputation: true,
-      endgameTablebase: true,
-      coachingTradition: true,
-      grandmastersIntuition: true,
+// ---------------------------------------------------------------------------------- scene helpers
+
+/** Leaves the title screen through `name` ("Continue" or "New game") and waits for the factory. */
+async function enterGame(page, name = "Continue") {
+  const title = page.getByRole("region", { name: "Title screen" });
+  await title.getByRole("button", { name, exact: true }).click();
+  await title.waitFor({ state: "detached" });
+  await page.getByRole("button", { name: /^Carve an? / }).waitFor();
+}
+
+const mates = async (page) => Number((await page.getByTestId("mates-value").innerText()).replace(/[^0-9]/g, ""));
+
+/** Strikes (Space) and blocks (B) until `done()`; the fight's pace is the game's own. */
+async function fight(page, done, what, timeout = 60_000) {
+  await poll(
+    async () => {
+      if (await done()) return true;
+      if ((await page.getByTestId("block-button").count()) > 0) await page.keyboard.press("b");
+      else await page.keyboard.press("Space");
+      await sleep(120);
+      return false;
     },
-    achievements: [...ACH.late, "title-6", "title-7", "first-promotion", "crowns-10"],
-    chapters: ALL_CHAPTERS_DONE,
-    play: { botWins: { b400: 3, b600: 2, b800: 2, b900: 1 }, bestBotBeaten: "b900" },
-    stats: statsFor(LATE_LESSONS, {
-      totalInsight: 2.1e15,
-      hintedSolves: 120,
-      mistakes: 190,
-      bestCombo: 52,
-      matchesWon: 19,
-      matchesLost: 5,
-      perfectMatches: 7,
-      promotions: 3,
-      checkmates: 31_800,
-      timePlayedMs: 11 * HOUR + 38 * MINUTE,
-    }),
-    lastSeen: now,
-  };
+    what,
+    timeout,
+  );
 }
 
-// ---------------------------------------------------------------------------------- full games
-
-/** The SAN moves in the move list of the game on screen. */
-async function readSans(page) {
-  return page.locator('[data-testid="move-list"] li.contents').evaluateAll((lis) => {
-    const out = [];
-    for (const li of lis) {
-      const spans = li.querySelectorAll("span");
-      for (const k of [1, 2]) {
-        const text = (spans[k]?.textContent ?? "").trim();
-        if (text && text !== "…") out.push(text);
-      }
-    }
-    return out;
-  });
+/** The mate in one on the board in `root`, found with the rules engine. */
+async function mateInOne(root, chess) {
+  const pos = await readBoard(root, chess);
+  const move = chess.legalMoves(pos).find((m) => chess.isCheckmate(chess.applyMove(pos, m)));
+  if (!move) throw new Error("no mate in one on the board");
+  return { from: chess.squareName(move.from), to: chess.squareName(move.to) };
 }
 
-/** White's plan for a quiet Italian-style opening, as from-to squares. */
-const WHITE_PLAN = ["e2e4", "g1f3", "f1c4", "b1c3", "d2d3", "e1g1", "c1e3", "h2h3", "a2a3", "f1e1"];
-
-/** A move for White: the next step of the plan that does not put the piece en prise, else any such move. */
-function quietMove(chess, game) {
-  const pos = game.position;
-  const moves = chess.legalMoves(pos);
-  const uci = (m) => chess.squareName(m.from) + chess.squareName(m.to);
-  const safe = (m) => !chess.isSquareAttacked(chess.applyMove(pos, m), m.to, "b");
-  for (const step of WHITE_PLAN) {
-    const m = moves.find((x) => uci(x) === step);
-    if (m && safe(m)) return m;
-  }
-  return moves.find(safe) ?? moves[0];
+async function clickSquare(root, name) {
+  await root.locator(`button[aria-label^="white "][aria-label*=" on ${name}"], button[aria-label^="black "][aria-label*=" on ${name}"], button[aria-label^="empty ${name}"]`).first().click();
 }
 
-/** A beginner's blunder for White: the queen (else the strongest piece) to a square Black attacks. */
-function blunderMove(chess, game) {
-  const pos = game.position;
-  const value = { q: 9, r: 5, b: 3, n: 3, p: 1, k: 0 };
-  const hanging = chess
-    .legalMoves(pos)
-    .filter((m) => pos.board[m.from].type !== "k" && chess.isSquareAttacked(chess.applyMove(pos, m), m.to, "b"))
-    .sort((a, b) => value[pos.board[b.from].type] - value[pos.board[a.from].type]);
-  return hanging[0] ?? quietMove(chess, game);
-}
-
-/**
- * Plays White's moves on the game screen: `pick(chess, game, moveNumber)` chooses each one. Waits
- * for the bot's answer after every move; returns the SAN list once `moves` moves are played.
- */
-async function playWhite(page, chess, moves, pick) {
-  const game = page.getByTestId("bot-game");
-  const frame = game.getByTestId("board-frame");
-  for (let n = 1; n <= moves; n++) {
-    let sans = null;
-    await poll(async () => {
-      sans = await readSans(page);
-      return sans.length === 2 * (n - 1) ? true : sans;
-    }, `White's move ${n}`);
-    const position = chess.gameFromSan(sans);
-    const move = pick(chess, position, n);
-    const from = frame.locator(`button[aria-label^="white "][aria-label*=" on ${chess.squareName(move.from)}"]`).first();
-    if (!((await from.getAttribute("aria-label")) ?? "").includes("selected")) await from.click();
-    await frame.locator(`button[aria-label*=" ${chess.squareName(move.to)}"]`).first().click();
-    await poll(async () => (await readSans(page)).length >= 2 * n - 1, `move ${n} on the board`);
-  }
-  await poll(async () => (await readSans(page)).length >= 2 * moves, "the bot's answer");
-  return readSans(page);
-}
-
-/** Play mode, The Regular (the 600 bot), White. */
-async function startSparring(page) {
-  await enterGame(page);
-  await page.keyboard.press("F3");
-  await page.getByTestId("bot-picker").waitFor();
-  await page.getByTestId("bot-card-b600").click();
-  await page.getByTestId("colour-pick").getByRole("button", { name: /White/ }).click();
-  await page.getByTestId("bot-game").waitFor();
-}
-
-// ---------------------------------------------------------------------------------- the scenes
+// ---------------------------------------------------------------------------------- scenes
 
 const SCENES = [
   {
     file: "01-title.png",
-    title: "title screen with progress",
-    save: (now) => midSave(now, { insight: 4.1e9, runInsight: 2.4e10, combo: 4 }),
-    async run({ app, page, file }) {
+    title: "title screen with a game in progress",
+    save: (lib, now) =>
+      saveAt(lib, now, 3, { mates: 2_400, gold: 84_000, workshops: { pawn: 45, knight: 20, bishop: 14, rook: 6 }, coaches: 2 }),
+    async run({ app, page, file, seenToasts }) {
       await page.getByRole("button", { name: "Continue", exact: true }).waitFor();
-      await page.getByTestId("title-summary").waitFor();
-      await page.evaluate(() => document.fonts.ready.then(() => true));
-      await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
-      await parkMouse(page);
-      await waitForStill(page);
+      await settle(page, seenToasts);
       await checkDialogs(page, []);
-      // The knight that runs along the floor (a 9 s loop of 0.75 s hops) is held at the top of a
-      // hop, between two pieces, instead of wherever the loop happens to be.
-      const held = await page.evaluate(() => {
-        const names = [];
-        for (const a of document.getAnimations()) {
-          names.push(a.animationName ?? "");
-          if (a.animationName === "ig-run") a.currentTime = 9000 * 0.43;
-          else if (a.animationName === "ig-hop") a.currentTime = 375;
-          else continue;
-          a.pause();
-        }
-        return names;
-      });
-      if (!held.includes("ig-run")) throw new Error("the running knight's animation is missing");
-      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-      await sleep(150);
       await capture(app, file);
     },
   },
   {
-    file: "02-intro-checkmate.png",
-    title: "a new game: the intro's guided first checkmate, CHECKMATE! and checkmate 1 of 100,000",
+    file: "02-first-checkmate.png",
+    title: "a new game: the first checkmate, with the coach",
     fresh: true,
-    async run({ app, page, file, chess }) {
-      await page.getByRole("button", { name: "Start", exact: true }).click();
-      const intro = page.getByTestId("intro-overlay");
-      await intro.waitFor();
-      // Page 4 of the intro holds the board.
-      for (let i = 0; i < 3; i++) await intro.getByRole("button", { name: /^Next/ }).click();
-      await intro.getByTestId("intro-page-mate").waitFor();
+    async run({ app, page, file }) {
+      await enterGame(page, "New game");
+      const bench = page.getByRole("button", { name: /^Carve an? / });
+      const board = page.locator('[data-board="0"]');
+      // Carve pawns until board 1 can attack, then attack it.
+      await poll(
+        async () => {
+          await bench.click();
+          await sleep(150);
+          return board.getByRole("button", { name: /^Attack/ }).isEnabled();
+        },
+        "enough pawns for an attack",
+      );
       await parkMouse(page);
-      await waitForStill(page);
-      const position = await readBoard(intro, chess);
-      const mate = chess.legalMoves(position).find((m) => chess.isCheckmate(chess.applyMove(position, m)));
-      if (!mate) throw new Error("no mate in one on the intro board");
-      const from = intro.locator(`button[aria-label*=" on ${chess.squareName(mate.from)}"]`).first();
-      if (!((await from.getAttribute("aria-label")) ?? "").includes("selected")) await from.click();
-      await parkMouse(page);
-      // ~1.2 s after the move: the king has toppled, the stamp and "Checkmate 1 of 100,000" show.
-      await clickAndCapture(app, intro.locator(`button[aria-label^="empty ${chess.squareName(mate.to)}"]`).first(), 1200, file);
-      log(`  ${chess.squareName(mate.from)}→${chess.squareName(mate.to)}`);
-    },
-  },
-  {
-    file: "03-lessons-coach.png",
-    title: "Lessons with the tutorial coach: the pawn mastered, hire the first student",
-    save: (now) => ({
-      insight: 38,
-      runInsight: 64,
-      tutorial: { step: 0, done: false, introSeen: true, introCheckmate: true },
-      lessons: { pawn: lesson(0, 6) },
-      achievements: ["first-solve", "first-checkmate"],
-      stats: { manualSolves: 6, totalInsight: 64, bestCombo: 6, checkmates: 1, timePlayedMs: 3 * MINUTE },
-      lastSeen: now,
-    }),
-    async run({ app, page, file, seenToasts }) {
-      await enterGame(page);
-      const coach = page.getByTestId("tutorial-coach");
-      await coach.waitFor();
-      await settle(page, seenToasts);
-      await checkDialogs(page, []);
-      await capture(app, file);
-      log(`  coach: ${(await page.getByTestId("tutorial-text").innerText()).trim()}`);
-    },
-  },
-  {
-    file: "04-road-to-1000.png",
-    title: "the Road to 1000: eight rivals, the current checklist and the mission",
-    save: (now) => midSave(now),
-    async run({ app, page, file, seenToasts }) {
-      await enterGame(page);
-      await settle(page, seenToasts);
-      await page.keyboard.press("r");
-      await page.getByRole("dialog").waitFor();
-      await parkMouse(page);
-      await waitForStill(page);
+      await page.keyboard.press("1");
+      await poll(async () => (await mates(page)) >= 1, "the first checkmate", 15_000);
+      await sleep(350);
       await capture(app, file);
     },
   },
   {
-    file: "05-master-class-opening.png",
-    title: "Master Class: the Italian Game in the line trainer",
-    save: (now) => playSave(now),
-    async run({ app, page, file, seenToasts }) {
-      await enterGame(page);
-      await settle(page, seenToasts);
-      await page.keyboard.press("F2");
-      await page.getByTestId("chapter-italian").click();
-      await page.getByRole("button", { name: /^Start/ }).click();
-      await page.getByRole("button", { name: /^Start/ }).waitFor({ state: "detached" });
-      await settle(page, seenToasts);
-      await capture(app, file);
-    },
-  },
-  {
-    file: "06-bot-game.png",
-    title: "a full game against The Regular, a bot that plays roughly like a 600-rated player",
-    timeoutMs: 150_000,
-    save: (now) => playSave(now),
-    async run({ app, page, file, seenToasts, chess }) {
-      await startSparring(page);
-      const sans = await playWhite(page, chess, 7, quietMove);
-      await settle(page, seenToasts);
-      await capture(app, file);
-      log(`  moves: ${sans.join(" ")}`);
-    },
-  },
-  {
-    file: "07-game-review.png",
-    title: "after the game: the review names the mistake and the better move",
-    timeoutMs: 150_000,
-    save: (now) => playSave(now),
-    async run({ app, page, file, seenToasts, chess }) {
-      await startSparring(page);
-      // Six quiet moves, then the queen walks into an attack; the game is resigned after the answer.
-      const sans = await playWhite(page, chess, 7, (c, game, n) => (n === 7 ? blunderMove(c, game) : quietMove(c, game)));
-      const game = page.getByTestId("bot-game");
-      await game.getByRole("button", { name: "Resign", exact: true }).click();
-      await game.getByRole("group", { name: "Resign this game?" }).getByRole("button", { name: "Resign", exact: true }).click();
-      await game.getByTestId("result-card").waitFor();
-      const review = game.getByRole("button", { name: /^Review/ });
-      await poll(async () => !/analys/i.test(await review.innerText()) && (await review.isEnabled()), "the analysis", 60_000);
-      await review.click();
-      await game.getByTestId("result-card").waitFor({ state: "detached" });
-      await settle(page, seenToasts);
-      await capture(app, file);
-      log(`  moves: ${sans.join(" ")}`);
-    },
-  },
-  {
-    file: "08-mission-complete.png",
-    title: "the 100,000th checkmate: MISSION COMPLETE",
-    timeoutMs: 120_000,
-    // Checkmate in One students deliver about 30 checkmates a second here: the 100,000th comes
-    // some 20 s in, after the title screen (which drops ceremonies) has closed.
-    save: (now) =>
-      merge(promotionSave(now), {
-        titles: 7,
-        insight: 2e14,
-        runInsight: 6e14,
-        lessons: { mate1: lesson(400, 60, true) },
-        crownUpgrades: { reputation: false },
-        stats: { checkmates: 99_400 },
+    file: "03-hall-four-boards.png",
+    title: "the hall with four boards attacking, mid-game",
+    save: (lib, now) =>
+      saveAt(lib, now, 3, {
+        mates: 3_150,
+        gold: 46_000,
+        workshops: { pawn: 60, knight: 28, bishop: 22, rook: 12 },
+        stock: { pawn: 900, knight: 300, bishop: 260, rook: 120 },
       }),
     async run({ app, page, file, seenToasts }) {
       await enterGame(page);
-      const ceremony = page.getByTestId("ceremony");
-      await poll(
-        async () =>
-          ((await ceremony.count()) > 0 && /mission/i.test(await ceremony.first().innerText())) ||
-          (await page.locator("header").first().innerText()).replace(/\s+/g, " "),
-        "the mission ceremony",
-        60_000,
-      );
-      await parkMouse(page);
-      // The banner has unrolled and the confetti is falling.
-      await sleep(1400);
+      await settle(page, seenToasts);
+      for (const key of ["1", "2", "3", "4"]) {
+        await page.keyboard.press(key);
+        await sleep(450);
+      }
+      await page.keyboard.press("1");
+      await page.keyboard.press("2");
+      await sleep(900);
+      await checkDialogs(page, []);
       await capture(app, file);
-      seenToasts.clear();
     },
   },
   {
-    file: "09-promotion-ceremony.png",
-    title: "Promotion ceremony: the pawn is crowned, Crowns rain",
-    // Without Reputation: no rival concedes (and raises a toast) when the new run starts.
-    save: (now) => merge(promotionSave(now), { crownUpgrades: { reputation: false }, crowns: 19 }),
+    file: "04-eight-coached-boards.png",
+    title: "late game: eight coached boards",
+    save: (lib, now) => {
+      const s = saveAt(lib, now, 7, {
+        mates: 612_000,
+        gold: 3.2e9,
+        workshops: { pawn: 180, knight: 120, bishop: 110, rook: 90, queen: 70 },
+        stock: { pawn: 40_000, knight: 12_000, bishop: 11_000, rook: 9_000, queen: 5_000 },
+        coaches: 8,
+      });
+      s.upgrades.clocks = 6;
+      s.upgrades.tables = 7;
+      s.achievements = lib.factory.ACHIEVEMENTS.filter((a) => a.check(s)).map((a) => a.id);
+      return s;
+    },
     async run({ app, page, file, seenToasts }) {
       await enterGame(page);
-      await openTab(page, "Promotion");
-      await settle(page, seenToasts);
-      await page.getByRole("region", { name: "Promote" }).getByRole("button", { name: /Promote/ }).click();
-      const confirm = page.getByRole("button", { name: /^Promote for \d+ Crowns?$/ });
-      await confirm.waitFor();
+      await openTab(page, "Coaches");
+      await waitForNoToasts(page, seenToasts);
       await parkMouse(page);
-      // The pawn is crowned at ~1.35 s, when the Crowns start to rain over the window.
-      await clickAndCapture(app, confirm, 2200, file);
-      await poll(async () => (await page.getByTestId("ceremony").count()) === 1, "the ceremony", 2_000);
+      await sleep(2_500);
+      await checkDialogs(page, []);
+      await capture(app, file);
+    },
+  },
+  {
+    file: "05-boss-at-the-gate.png",
+    title: "the boss panel at the gate",
+    save: (lib, now) =>
+      saveAt(lib, now, 2, {
+        mates: 1_000,
+        gold: 12_000,
+        workshops: { pawn: 40, knight: 18, bishop: 12 },
+        stock: strikeStock(lib, 2, 9),
+      }),
+    async run({ app, page, file, seenToasts }) {
+      await enterGame(page);
+      await page.getByRole("button", { name: /^CHALLENGE/ }).waitFor();
+      await settle(page, seenToasts);
+      await checkDialogs(page, []);
+      await capture(app, file);
+    },
+  },
+  {
+    file: "06-boss-fight-check.png",
+    title: "a boss fight with CHECK! open",
+    save: (lib, now) =>
+      saveAt(lib, now, 2, { mates: 1_000, gold: 12_000, workshops: { pawn: 40, knight: 18, bishop: 12 }, stock: strikeStock(lib, 2, 14) }),
+    async run({ app, page, file, seenToasts }) {
+      await enterGame(page);
+      await waitForNoToasts(page, seenToasts);
+      await page.getByRole("button", { name: /^CHALLENGE/ }).click();
+      await page.getByTestId("strike-button").waitFor();
+      await parkMouse(page);
+      // Strike until the boss gives CHECK! (strikes only, so the check stays open).
+      await poll(
+        async () => {
+          if ((await page.getByTestId("block-button").count()) > 0) return true;
+          await page.keyboard.press("Space");
+          await sleep(250);
+          return false;
+        },
+        "a CHECK!",
+        60_000,
+      );
+      await sleep(500);
+      await capture(app, file);
+    },
+  },
+  {
+    file: "07-league-up.png",
+    title: "LEAGUE UP after beating Pete",
+    save: (lib, now) => saveAt(lib, now, 0, { mates: 10, gold: 30, workshops: { pawn: 2 }, stock: strikeStock(lib, 0, 12) }),
+    async run({ app, page, file, seenToasts }) {
+      await enterGame(page);
+      await waitForNoToasts(page, seenToasts);
+      await page.getByRole("button", { name: /^CHALLENGE/ }).click();
+      await page.getByTestId("strike-button").waitFor();
+      await parkMouse(page);
+      await fight(page, async () => (await page.getByTestId("arena-won").count()) > 0, "the fight won");
+      await page.getByTestId("factory-ceremony").waitFor({ timeout: 15_000 });
+      await sleep(1_600);
+      await capture(app, file);
+    },
+  },
+  {
+    file: "08-brilliancy.png",
+    title: "a Brilliancy puzzle",
+    timeoutMs: 120_000,
+    save: (lib, now) =>
+      seedForIncident(
+        lib,
+        saveAt(lib, now, 3, { mates: 2_900, gold: 60_000, workshops: { pawn: 50, knight: 22, bishop: 16, rook: 8 } }),
+        "brilliancy",
+      ),
+    async run({ app, page, file, seenToasts }) {
+      await enterGame(page);
+      const offer = page.getByRole("button", { name: /Brilliancy! Click to solve/ });
+      await offer.waitFor({ timeout: 60_000 });
+      await offer.click();
+      const modal = page.getByTestId("brilliancy-modal");
+      await modal.waitFor();
+      await waitForNoToasts(page, seenToasts);
+      await parkMouse(page);
+      await sleep(400);
+      await capture(app, file);
+    },
+  },
+  {
+    file: "09-one-million.png",
+    title: "checkmate number 1,000,000",
+    timeoutMs: 150_000,
+    save: (lib, now) => {
+      const s = saveAt(lib, now, 7, {
+        mates: lib.factory.MILLION - 1,
+        gold: 4e10,
+        workshops: { pawn: 220, knight: 150, bishop: 140, rook: 110, queen: 90 },
+        stock: strikeStock(lib, 7, 30),
+        coaches: 8,
+      });
+      for (const b of s.boards) b.benched = true;
+      return s;
+    },
+    async run({ app, page, file, seenToasts, chess }) {
+      await enterGame(page);
+      await waitForNoToasts(page, seenToasts);
+      await page.getByRole("button", { name: /^CHALLENGE/ }).click();
+      await page.getByTestId("strike-button").waitFor();
+      await parkMouse(page);
+      const arena = page.getByTestId("boss-arena");
+      await fight(page, async () => (await arena.getAttribute("data-phase")) === "finalMove", "the final move", 120_000);
+      const board = page.getByTestId("final-move");
+      await board.waitFor();
+      await sleep(600);
+      const move = await mateInOne(board, chess);
+      await clickSquare(board, move.from);
+      await sleep(150);
+      await clickSquare(board, move.to);
+      await page.getByTestId("factory-ceremony").waitFor({ timeout: 20_000 });
+      await sleep(1_800);
+      await capture(app, file);
     },
   },
 ];
 
 // ---------------------------------------------------------------------------------- main
 
-/** Thrown by a scene that wants another try (a random situation did not fit). */
-class RetryScene extends Error {}
-
-async function shoot(electron, base, scene, chess, lastAttempt) {
+async function shoot(electron, lib, scene) {
   const userData = fs.mkdtempSync(path.join(os.tmpdir(), "idle-gambit-shots-"));
   const problems = [];
   const seenToasts = new Set();
@@ -777,8 +590,10 @@ async function shoot(electron, base, scene, chess, lastAttempt) {
   let sizing = "";
   try {
     fs.mkdirSync(path.join(userData, "saves"), { recursive: true });
-    const save = scene.fresh ? base : merge(base, { introSeen: ALL_LESSONS, tutorial: TUTORIAL_DONE, ...scene.save(Date.now()) });
-    fs.writeFileSync(path.join(userData, "saves", "save.json"), JSON.stringify(save));
+    if (!scene.fresh) {
+      const save = lib.factory.serialize(scene.save(lib, Date.now()));
+      fs.writeFileSync(path.join(userData, "saves", "save.json"), save);
+    }
     fs.writeFileSync(
       path.join(userData, "window.json"),
       JSON.stringify({ x: 0, y: 0, width: WIDTH, height: HEIGHT, fullscreen: false, maximized: false }),
@@ -788,7 +603,7 @@ async function shoot(electron, base, scene, chess, lastAttempt) {
       const launched = await launch(electron, userData, problems);
       app = launched.app;
       sizing = await sizeWindow(app, launched.page);
-      await scene.run({ app, page: launched.page, file, seenToasts, chess, lastAttempt });
+      await scene.run({ app, page: launched.page, file, seenToasts, chess: lib.chess });
       return file;
     })();
     let timer;
@@ -803,7 +618,6 @@ async function shoot(electron, base, scene, chess, lastAttempt) {
     const toastNote = seenToasts.size > 0 ? ` (waited out toasts: ${[...seenToasts].join(" | ")})` : "";
     log(`ok - ${scene.file}: ${size.width}×${size.height}, ${Math.round(size.bytes / 1024)} KB (${sizing})${toastNote}`);
   } catch (err) {
-    if (err instanceof RetryScene) throw err;
     throw new Error(`scene ${scene.file} (${scene.title}) failed: ${err && err.message ? err.message : err}`, { cause: err });
   } finally {
     if (app) await closeApp(app);
@@ -820,21 +634,9 @@ async function main() {
   const scenes = only.length > 0 ? SCENES.filter((s) => only.some((p) => s.file.startsWith(p))) : SCENES;
   if (scenes.length === 0) throw new Error(`no scene matches ${only.join(", ")}`);
   fs.mkdirSync(OUT_DIR, { recursive: true });
-  const chess = loadChess();
-  const base = await freshSave(electron);
-  log(`fresh save read (version ${base.version}); ${scenes.length} scene(s) → ${path.relative(ROOT, OUT_DIR)}/`);
-  for (const scene of scenes) {
-    const attempts = scene.attempts ?? 1;
-    for (let i = 1; i <= attempts; i++) {
-      try {
-        await shoot(electron, base, scene, chess, i === attempts);
-        break;
-      } catch (err) {
-        if (!(err instanceof RetryScene)) throw err;
-        log(`  ${scene.file}: ${err.message}; again (${i + 1}/${attempts})`);
-      }
-    }
-  }
+  const lib = loadGame();
+  log(`${scenes.length} scene(s) → ${path.relative(ROOT, OUT_DIR)}/`);
+  for (const scene of scenes) await shoot(electron, lib, scene);
   log("done");
 }
 

@@ -2,6 +2,7 @@
 
 Chess incremental game for Steam: an Electron desktop shell (`desktop/`, SPEC §11) around a Next.js web game. Next.js 16.4 (App Router) · React 19 · TypeScript strict · Tailwind 4 · Vitest.
 
+- **Current game: version 3, the Checkmate Factory (SPEC §13)** in `src/lib/factory` and `src/components/factory`. The v2 learning game is parked (SPEC §13.2): import from it if useful, never change its behaviour.
 - Spec: `docs/SPEC.md` · Plan: `docs/PLAN.md` · Navigation: `filemap.md` (update it when you add or move files).
 - Next.js 16 differs from older versions: read the relevant guide in `node_modules/next/dist/docs/` before using a Next API.
 

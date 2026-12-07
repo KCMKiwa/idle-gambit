@@ -1,37 +1,39 @@
 "use strict";
-// Game achievement id → Steam achievement API name (SPEC §11): "first-solve" → "FIRST_SOLVE".
+// Game achievement id → Steam achievement API name (SPEC §11): "first-pawn" → "FIRST_PAWN".
 // The main process cannot import the game's TypeScript, so the ids of
-// `src/lib/game/achievements.ts` are repeated here; `steam-achievements.test.ts` fails when the two
-// lists differ, and `steam/achievements.md` (the table for Steamworks) is generated from both by
-// `steam/scripts/achievements.cjs`. An API name, once entered in Steamworks and released, must
-// never change: rename a game id only together with a mapping that keeps the old API name.
+// `src/lib/factory/achievements.ts` (version 3, the Checkmate Factory) are repeated here;
+// `steam-achievements.test.ts` fails when the two lists differ, and `steam/achievements.md` (the
+// table for Steamworks) is generated from both by `steam/scripts/achievements.cjs`. An API name,
+// once entered in Steamworks and released, must never change: rename a game id only together with
+// a mapping that keeps the old API name. (The parked version 2 list was never released on Steam.)
 
-/** The 24 game achievement ids, in the order of `ACHIEVEMENTS` in src/lib/game/achievements.ts. */
+/** The 25 game achievement ids, in the order of `ACHIEVEMENTS` in src/lib/factory/achievements.ts. */
 const GAME_ACHIEVEMENT_IDS = Object.freeze([
-  "first-solve",
-  "solves-10",
-  "solves-100",
-  "solves-1000",
-  "combo-10",
-  "combo-25",
-  "first-student",
-  "students-100",
-  "students-1000",
-  "title-1",
-  "title-2",
-  "title-3",
-  "title-4",
-  "title-5",
-  "title-6",
-  "title-7",
-  "perfect-match",
-  "first-promotion",
-  "crowns-10",
-  "mastery-all-5",
-  "world-champion",
+  "first-pawn",
   "first-checkmate",
-  "checkmates-1000",
-  "checkmates-100000",
+  "first-knight",
+  "first-bishop",
+  "first-rook",
+  "first-queen",
+  "beat-pete",
+  "beat-knightley",
+  "beat-bianca",
+  "beat-rosa",
+  "beat-queenie",
+  "beat-castellan",
+  "beat-zug",
+  "boards-4",
+  "boards-8",
+  "first-coach",
+  "foreman",
+  "checks-blocked-25",
+  "flawless-boss",
+  "first-brilliancy",
+  "brilliancies-10",
+  "golden-knight",
+  "mates-1000",
+  "mates-100000",
+  "one-million",
 ]);
 
 /** Characters this project allows in a Steam API name: upper-case letters, digits, underscore. */

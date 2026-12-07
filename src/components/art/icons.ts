@@ -265,6 +265,233 @@ const CROSS = sprite([
   ".oo......oo.",
 ]);
 
+// ---------------------------------------------------------------- version 3 (the Checkmate Factory)
+/** Several boards: checkmates per attack (the Tables upgrade). */
+const TABLES = sprite([
+  "....oooooooo",
+  "....occeecco",
+  "....occeecco",
+  "....oeecceeo",
+  "ooooooooceeo",
+  "occeeccoecco",
+  "occeeccoecco",
+  "oeecceeooooo",
+  "oeecceeo....",
+  "occeecco....",
+  "occeecco....",
+  "oooooooo....",
+]);
+/** Queue dots: attacks waiting on a board. */
+const QUEUE = sprite([
+  "............",
+  "............",
+  "............",
+  "............",
+  ".oo..oo..oo.",
+  "oygooygooygo",
+  "ogGoogGoogGo",
+  ".oo..oo..oo.",
+  "............",
+  "............",
+  "............",
+  "............",
+]);
+/** A stopwatch: faster attacks (the Faster Clocks upgrade). */
+const CLOCK = sprite([
+  "....oooo....",
+  "....omMo....",
+  "..oooooooo..",
+  ".owccccccmo.",
+  "owcccrccccmo",
+  "occccrccccmo",
+  "occccoooccmo",
+  "occcccccccmo",
+  "omcccccccmmo",
+  ".ommcccmmmo.",
+  "..oooooooo..",
+  "............",
+]);
+/** The foreman's hard hat. */
+const HARD_HAT = sprite([
+  "............",
+  "............",
+  "....oooo....",
+  "...oywggo...",
+  "..oyyyggGo..",
+  ".oyyyggggGo.",
+  ".oyygggggGo.",
+  ".oygggggGGo.",
+  "oooooooooooo",
+  "oyyggggggGGo",
+  "oooooooooooo",
+  "............",
+]);
+/** Night shift: offline production. */
+const MOON = sprite([
+  "...o.....o..",
+  "..oyo...oyo.",
+  ".oygo..oywyo",
+  "oygo....oyo.",
+  "oygo.....o..",
+  "oygyo.......",
+  "oyggoo......",
+  "oyggyyoooo..",
+  "oGggggyyyGo.",
+  ".oGgggggGo..",
+  "..oGGGGGo...",
+  "...ooooo....",
+]);
+/** The `!!` Brilliancy badge. */
+const BRILLIANCY = sprite([
+  ".oooooooooo.",
+  "obbbbbbbbbBo",
+  "obBwwBBwwBBo",
+  "obBwwBBwwBBo",
+  "obBwwBBwwBBo",
+  "obBwwBBwwBBo",
+  "obBBBBBBBBBo",
+  "obBwwBBwwBBo",
+  "oBBBBBBBBBBo",
+  ".oooooooooo.",
+  "............",
+  "............",
+]);
+/** CHECK alarm: a red shield with an exclamation mark. */
+const ALARM = sprite([
+  ".oooooooooo.",
+  "oprrrrrrrrRo",
+  "orrrrwwrrrRo",
+  "orrrrwwrrrRo",
+  "orrrrwwrrrRo",
+  "orrrrwwrrRRo",
+  ".orrrrrrrRo.",
+  ".orrrwwrrRo.",
+  "..orrrrrRo..",
+  "...orrrRo...",
+  "....oRRo....",
+  ".....oo.....",
+]);
+/** An ice crystal: a frozen workshop (Zugzwang). */
+const ICE = sprite([
+  ".....oo.....",
+  "....owbo....",
+  "...owbbBo...",
+  "..owwbbbBo..",
+  "..owbwbbBo..",
+  "..owbbwbBo..",
+  "..owbbbwBo..",
+  "..owbbbbBo..",
+  "..obbbbBBo..",
+  "...obbBBo...",
+  "....obBo....",
+  ".....oo.....",
+]);
+/** Two chain links: the gate. */
+const CHAIN = sprite([
+  ".oooooo.....",
+  "ommmmmMo....",
+  "omooooMo....",
+  "omo..oMo....",
+  "omooooMo....",
+  "omMMMMMoooo.",
+  ".oooommmmmMo",
+  "....omooooMo",
+  "....omo..oMo",
+  "....omooooMo",
+  "....omMMMMMo",
+  ".....oooooo.",
+]);
+/** Crossed swords: challenge the boss. */
+const SWORDS = sprite([
+  ".o........o.",
+  "owo......omo",
+  ".omo....omo.",
+  "..omo..omo..",
+  "...omoomo...",
+  "....ommo....",
+  "..o.ommo.o..",
+  ".ogomoomogo.",
+  "..ogo..ogo..",
+  ".oTogoogoTo.",
+  "oGo.o..o.oGo",
+  ".o........o.",
+]);
+/** A boss hit still to land. */
+const PIP_FULL = sprite([
+  "............",
+  ".....oo.....",
+  "....oppo....",
+  "...oprrro...",
+  "..oprrrrRo..",
+  ".oprrrrrrRo.",
+  ".orrrrrrRRo.",
+  "..orrrrRRo..",
+  "...orRRko...",
+  "....oRko....",
+  ".....oo.....",
+  "............",
+]);
+/** A boss hit already landed. */
+const PIP_EMPTY = sprite([
+  "............",
+  ".....oo.....",
+  "....oMMo....",
+  "...oMooMo...",
+  "..oMo..oMo..",
+  ".oMo....oMo.",
+  ".oMo....oMo.",
+  "..oMo..oMo..",
+  "...oMooMo...",
+  "....oMMo....",
+  ".....oo.....",
+  "............",
+]);
+/** A stack of coins: the gold counter. */
+const COIN_STACK = sprite([
+  "............",
+  "...oooooo...",
+  "..oywyyggo..",
+  "..oGgGgGGo..",
+  ".oooooooooo.",
+  ".oyyyyyggGo.",
+  ".oGgGgGgGGo.",
+  "..oooooooooo",
+  "..oyyyyyggGo",
+  "..oGgGgGgGGo",
+  ".oooooooooo.",
+  "............",
+]);
+/** A small pile of coins. */
+const COIN_PILE = sprite([
+  "............",
+  "............",
+  "....oooo....",
+  "...oywggo...",
+  "..oooooooo..",
+  ".oywgoywggo.",
+  ".oGGooooGGo.",
+  ".oooywgoooo.",
+  "oywoGGoywggo",
+  "oGGGoooGGGGo",
+  ".oooo..oooo.",
+  "............",
+]);
+/** The carving chisel. */
+const CHISEL = sprite([
+  ".........oo.",
+  "........otTo",
+  ".......otTo.",
+  "......otTo..",
+  ".....otTo...",
+  "....oooo....",
+  "...omMo.....",
+  "..omMo......",
+  ".omMo.......",
+  "owMo........",
+  "oMo.........",
+  ".o..........",
+]);
+
 export const ICONS = {
   insight: INSIGHT,
   coin: COIN,
@@ -283,6 +510,21 @@ export const ICONS = {
   hourglass: HOURGLASS,
   check: CHECK,
   cross: CROSS,
+  tables: TABLES,
+  queue: QUEUE,
+  clock: CLOCK,
+  hardHat: HARD_HAT,
+  moon: MOON,
+  brilliancy: BRILLIANCY,
+  alarm: ALARM,
+  ice: ICE,
+  chain: CHAIN,
+  swords: SWORDS,
+  pipFull: PIP_FULL,
+  pipEmpty: PIP_EMPTY,
+  coinStack: COIN_STACK,
+  coinPile: COIN_PILE,
+  chisel: CHISEL,
 } as const satisfies Record<string, SpriteData>;
 
 export type IconName = keyof typeof ICONS;

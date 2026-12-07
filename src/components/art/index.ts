@@ -49,3 +49,23 @@ export {
   type Mood,
   type StaffId,
 } from "./characters";
+export {
+  CHAIN_TILE,
+  CLAMP,
+  FACTORY_PALETTE,
+  FACTORY_PIECE_IDS,
+  FACTORY_PIECE_TYPE,
+  GOLD_HEAP,
+  ICICLES,
+  MINI_PIECE_SIZE,
+  MINI_PIECE_SPRITES,
+  STOOL,
+  WORKBENCH,
+  WORKSHOP_ART,
+  WORKSHOP_HEIGHT,
+  WORKSHOP_WIDTH,
+  frozenPalette,
+  type FactoryPieceId,
+  type WorkshopArt,
+} from "./factory";
+export { CREST_SIZE, LEAGUE_CRESTS, leagueCrest } from "./crests";

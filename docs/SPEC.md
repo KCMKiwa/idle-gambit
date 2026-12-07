@@ -1,5 +1,9 @@
 # Idle Gambit — Game Spec
 
+> **Version 3 (§13) is the current game:** a factory incremental with the goal of 1,000,000
+> checkmates. §1–§8, §10 and §12 describe the learning game of versions 1–2, which is parked
+> (§13.2). §9 (art direction) and §11 (desktop shell) apply to every version.
+
 ## 1. Idea and goal
 
 **Fantasy.** You found a chess academy knowing nothing. You learn chess one concept at a time by
@@ -627,3 +631,293 @@ Everything keeps the pixel-arcade look of §9 and the game feel of §9a; UI text
 - **Endings**: milestone toasts for the mission; at 100,000 a full ceremony `MISSION COMPLETE`;
   when both endings are reached the `CHESS LEGEND` screen (statistics: time, games won, stars,
   checkmates by hand and by the academy are not separated; show the totals that exist).
+
+## 13. Version 3: the Checkmate Factory
+
+Version 3 replaces the game the player sees. **This section wins over §1–§12 wherever they
+disagree.** §9 (art direction) and §11 (desktop shell) stay in force.
+
+### 13.1 Idea
+
+Idle Gambit is now a pure incremental game: **make chess pieces, spend them on checkmates, reach
+1,000,000 checkmates.** You start alone at a workbench carving pawns and mating one king at a
+time. You end with a hall of boards run by coaches, fed by workshops for all five pieces, and
+you play checkmate number 1,000,000 yourself.
+
+The loop: **pieces → checkmates → gold → more pieces.**
+
+- You *make* pieces: by hand at the workbench, then in workshops that you buy with gold.
+- You *spend* pieces on boards. Every board holds an enemy king; an attack uses up the pieces of
+  the league's recipe and ends in checkmate.
+- Every checkmate counts toward the million and pays prize money (gold).
+- It gets harder: eight leagues, each with a bigger recipe that needs the next piece, and a boss
+  who blocks the way at the end of each league.
+- It gets more automated: workshops first, then more boards and more checkmates per attack,
+  later coaches who play the boards for you, and last a foreman who buys workshops.
+
+No chess knowledge is needed. The only real chess in the game is optional: the Brilliancy puzzle
+(a mate in one for a bonus) and the very last checkmate.
+
+### 13.2 Parked, not deleted
+
+The learning game of version 2 is **parked**: lessons, Master Class, Play against bots, Road to
+1000, students and Promotion. Its code stays in the repository untouched and unmounted
+(`src/lib/game`, `src/lib/school`, `src/lib/bot`, `src/lib/puzzles`, `src/components/{Game.tsx,
+training, panels, school, play, road, intro}` and the v2-only parts of `shell` and `scene`), and
+its tests keep running. Version 3 lives in new folders (`src/lib/factory`,
+`src/components/factory`) and may import from the parked code (the board, the mate-in-one
+generator, art, FX, UI kit, sfx, format helpers) but never changes its behaviour. A later version
+may bring the school back as an optional Chess Club that gives bonuses. `docs/PARKED.md` lists
+what is parked and how to mount it again.
+
+### 13.3 Economy (`src/lib/factory`, pure and deterministic like `src/lib/game`)
+
+**Pieces.** `pawn, knight, bishop, rook, queen` with the real values 1, 3, 3, 5, 9. The pawn is
+available from the start; knight, bishop, rook and queen unlock in this order by beating bosses.
+The stock of each piece is a number (fractions allowed internally, shown rounded down).
+
+**Workbench (by hand).** The player picks an unlocked piece and clicks. Each click adds
+`clickPower` strokes; a piece is finished after as many strokes as its value (pawn 1, knight 3,
+bishop 3, rook 5, queen 9). `clickPower` starts at 1 and grows with upgrades. Holding the button
+or the Space key repeats at 8 clicks per second at most.
+
+**Workshops.** One kind per piece: Pawn Carver, Knight Stable, Bishop Chapel, Rook Masonry,
+Queen's Court. A workshop makes its piece on its own. Rate of piece p =
+`count_p × baseRate_p × toolMultiplier_p × globalMultiplier`. The next workshop costs
+`baseCost_p × 1.15^count_p` gold. Buttons buy 1, 10 or the maximum.
+
+**Leagues, recipes and bosses.** The league is the number of bosses beaten (0–7; 8 after the
+end). A checkmate in league L costs that league's recipe:
+
+| L | League | Checkmates | Recipe per checkmate | Boss at the gate | Beating the boss unlocks |
+| --- | --- | --- | --- | --- | --- |
+| 0 | Park Bench | 0 – 10 | 2 pawns | Pete the Pawn-Pusher | Knight, board 2 |
+| 1 | Chess Café | 10 – 100 | 3 pawns, 1 knight | Sir Knightley | Bishop, board 3, incidents |
+| 2 | Local Club | 100 – 1,000 | 4 pawns, 1 knight, 1 bishop | Bianca Bishop | Rook, board 4, **coaches** |
+| 3 | City League | 1,000 – 5,000 | 5 pawns, 1 knight, 1 bishop, 1 rook | Rookmaster Rosa | **Queen**, board 5 |
+| 4 | National Open | 5,000 – 25,000 | 6 pawns, 2 knights, 1 bishop, 1 rook, 1 queen | Queenie Gambit | Board 6, **foreman** |
+| 5 | Grand Prix | 25,000 – 100,000 | 7 pawns, 2 knights, 2 bishops, 1 rook, 1 queen | The Castellan | Board 7 |
+| 6 | Candidates | 100,000 – 400,000 | 8 pawns, 2 knights, 2 bishops, 2 rooks, 1 queen (a full army) | Professor Zugzwang | Board 8 |
+| 7 | World Championship | 400,000 – 1,000,000 | two full armies | The Champion | The end |
+
+Prize money per checkmate starts at 1 gold in league 0 and is multiplied by 4 per league (1, 4,
+16, 64, 256, 1,024, 4,096, 16,384; the Hall of Fame pays like league 7).
+
+**Boards.** The player owns 1 to 8 boards (bought with gold; the league caps how many). One
+attack on a board: the recipe × `tables` is taken from the stock at the start, the attack runs
+for `attackMs` (starts at 4 s, upgrades bring it down to 0.5 s at best), then `tables`
+checkmates are scored and paid. `tables` ("checkmates per attack": 1, 2, 3, 5, 8, 12, 20, 30,
+50, …) is an upgrade line: *first one checkmate at a time, then two, and so on.* A board without
+a coach is started by hand (click, or key 1–8); clicking a busy board queues one more attack (the
+queue holds 2 at first, upgrades raise it; queued attacks take their pieces when they start). A
+board with a coach starts by itself whenever it is idle and the pieces are there.
+
+**The gate.** The checkmate counter never passes the end of the current league. When it reaches
+the gate, the boards stop (nothing is taken, nothing is scored), the workshops keep producing,
+and the boss can be challenged. The stock that piles up at the gate is what the boss fight eats.
+
+**Boss fight.** Started by the player at the gate. The boss has `hits` (5 for Pete up to 20 for
+the Champion) and a fuse (45–75 s). Each strike is launched by hand (button or Space), costs the
+boss recipe (the league recipe × a boss factor, fixed per boss). Measured with the scripted players at
+the moment they reach the gate: Pete's five strikes (50 pawns each, 250 pawns) cost about 75 s of
+an active player's carving and workshops and about 2.5 min for a lazy one; every later boss's
+strikes together cost about 115–155 s of the production at the gate (Sir Knightley and Bianca the
+most, about 2.5 min). A strike lands after 1.2 s. Two to four times per fight the boss gives
+**CHECK!**: the player has 2.5 s to block (button or key B); a missed check costs 5 s of the fuse
+and heals the boss by one hit. The CHECK!s are spread over the fuse, but a boss never goes down
+without giving all of them: once the hits left (before the Champion's final move) are no more
+than the CHECK!s still to come, the next one comes 0.4 s after a hit lands. All hits landed in time: the boss is beaten, the league rises, the
+unlocks apply, the counter moves on. Fuse burnt down: the fight is lost, the spent pieces are
+gone, the boss can be challenged again after 20 s. A fight can also be left early (counts as
+lost). The pre-fight card shows how many strikes the stock pays for (`14 / 20 strikes in stock`)
+so the player can judge when to go in. Coaches never fight bosses.
+
+**The last checkmate.** The Champion's last hit is not a button: the fuse stops and the player
+plays a real mate in one on a full board (from `src/lib/puzzles`, lesson `mateInOne`). A wrong
+move heals the Champion by two hits and the fight goes on. The right move is checkmate number
+1,000,000 and ends the game (§13.5). After the end the game continues without gates ("Hall of
+Fame", recipe of league 7).
+
+**Coaches (from league 3 on).** One coach per board, hired with gold, price rising per coach. A
+coached board attacks by itself. Coach training (upgrade levels) makes coached boards faster.
+A coach can be benched with a switch (to pile up stock before a boss).
+
+**Foreman (from league 5 on).** A toggle. When on, he spends gold on workshops by himself: always
+the workshop of the piece that currently limits the checkmate rate, as long as it costs at most a
+fixed share of the gold on hand.
+
+**Upgrades** (gold, side panel): Sharper Chisel (click power), tools per piece (×2 production of
+one workshop kind, offered at 10/25/50/100/150/200 workshops of that kind), Faster Clocks (attack
+time), Tables (checkmates per attack), Longer Queue, Prize Money (×1.5 per level), Coach Training,
+Night Shift (offline rate). Each upgrade names its league requirement; the list shows what is
+affordable first.
+
+**Incidents** (from league 2 on, only while the game is open and no boss fight runs; one at a
+time; one every 90–180 s, seeded):
+
+- *Golden Knight*: hops across the hall; click it for Blitz (all production and board speed ×5
+  for 30 s).
+- *Brilliancy*: a board shows `!!` for 20 s. Clicking it opens a real mate in one with a 30 s
+  fuse. Solved: an instant burst of checkmates (the larger of 5 × tables and 30 s of the current
+  checkmate rate; never past the gate) with their prize money. Wrong or ignored: nothing happens.
+- *Zugzwang*: the next boss freezes one kind of workshop for 45 s ("Your knights are going
+  nowhere."). Five clicks on the frozen workshop break it free at once.
+
+**Offline.** On load the time away (at most 8 h) is replayed in coarse steps at 50 % (Night Shift
+raises it): workshops and coached boards only, no incidents, stopping at the gate. Blitz caught
+before closing counts for its time left. A modal says what happened, and while nothing (or only
+the workshops) runs on its own it says so in one line ("No coaches yet: the workshops kept
+producing, the boards waited for you."). A boss fight that was open when the game closed is
+called off: no verdict, no cooldown, the pieces of its strikes go back into the stock, and a
+toast (and the offline modal) says so.
+
+**Saves.** `version: 3`, own sanitizer. A save of version 1 or 2 is not migrated: it is kept as a
+backup copy (the desktop bridge already has a backup call; in the browser under a second
+localStorage key) and a new game starts. Same single save slot and bridge as before.
+
+**Achievements.** About 20, own list (`src/lib/factory/achievements.ts`), mirrored in
+`desktop/lib/steam-achievements.cjs` and `steam/achievements.md` with a test that the ids agree.
+
+**Pacing (tuned by simulation, `src/lib/factory/simulate.ts`, a scripted active player).**
+Targets: first checkmate within 20 s; Pete beaten after 2–4 min; coaches after 30–45 min; every
+league 15–45 min; no stretch longer than 5 min in which nothing useful can be bought; the million
+after 3.5–5 h. The constants in this section's table (recipes, gates, unlock order) are fixed;
+rates, costs, prize money, boss factors and upgrade prices are tuned to hit the targets and the
+measured times are written back into this section.
+
+*Tuned numbers* (`src/lib/factory/constants.ts`; prices are set in "checkmates' worth" at a
+league's prize money, the gold figures below are the result):
+
+| Piece | Base rate /s | First workshop | Unlocked in |
+| --- | --- | --- | --- |
+| Pawn | 0.25 | 5 gold | L0 |
+| Knight | 0.15 | 120 gold | L1 |
+| Bishop | 0.15 | 4,800 gold | L2 |
+| Rook | 0.12 | 40,960 gold | L3 |
+| Queen | 0.10 | 102,400 gold | L4 |
+
+- `globalMultiplier` = league fame × Blitz. Fame per league 0–7: 1, 1, 1, 1, 1.3, 1.3, 2.2, 4.4
+  (the Hall of Fame keeps 4.4); Blitz ×5. Tools ×2 per level; a tool costs 3 × the price of the
+  workshop that triggers it (offered at 10/25/50/100/150/200 workshops).
+- Boards 2–8: 60; 3,200; 9,600; 153,600; 2.04 M; 20.4 M; 245 M gold. The league allows league + 1
+  boards.
+- Coaches: 44,800 gold for the first, ×2 for each next one.
+- Bosses (hits / fuse / factor / CHECK!s per fight): Pete 5 / 45 s / 25 / 2; Sir Knightley
+  7 / 50 s / 17 / 2–3; Bianca 9 / 55 s / 18 / 2–3; Rosa 11 / 60 s / 30 / 3; Queenie
+  13 / 60 s / 140 / 3–4; Castellan 15 / 65 s / 430 / 3–4; Zugzwang 17 / 70 s / 670 / 3–4;
+  the Champion 20 / 75 s / 1,500 / 4.
+- Attack time 4 s, 3.2, 2.5, 2, 1.6, 1.25, 1, 0.8, 0.65, 0.5 s (Faster Clocks, 9 levels from L3:
+  512 gold to 24.5 M). Tables 1, 2, 3, 5, 8, 12, 20, 30, 50, 80, 120, 200 (11 levels from L3:
+  3,840 gold to 131 M). Queue 2, 3, 4, 5, 6, 8 (5 levels from L1: 40 gold to 409,600).
+- Click power 1, 2, 3, 5, 8, 12, 20 (Sharper Chisel, 6 levels from L2: 640 gold to 16.3 M).
+  Prize Money ×1.5 per level (15 levels from L1: 100 gold to 81.9 M). Coach Training: coached
+  attacks take ×0.8, 0.64, 0.5, 0.4 of the time (4 levels from L3: 9,600 gold to 3.27 M). Night
+  Shift: offline 50 % up to 100 % in steps of 10 (5 levels from L2: 800 gold to 3.27 M).
+- Foreman: buys the limiting workshop while it costs at most 25 % of the gold on hand, up to 10
+  per second. Incidents every 90–180 s (and not before 30 s after a fight), weights Golden Knight
+  4, Brilliancy 4, Zugzwang 2.
+
+*Measured* (`npx vitest run src/lib/factory/simulate.test.ts`; the scripted players share their
+clicks between the bench and the boards, buy the best payback, save up for a coach when it costs
+at most 5 min of income, and fight once the stock pays for the fight with a margin):
+
+| Event | Active (3 clicks/s) | Lazy (1.5 clicks/s, no Brilliancies) | Idle-heavy (looks in every 5 min once coached) |
+| --- | --- | --- | --- |
+| First checkmate | 5 s | 6 s | 5 s |
+| Pete | 2 min 22 s | 4 min 17 s | 2 min 22 s |
+| Sir Knightley | 8 min 22 s | 12 min 27 s | 8 min 22 s |
+| Bianca (coaches unlock) | 25 min 05 s | 37 min 09 s | 32 min 23 s |
+| First coach hired | 30 min 49 s | 48 min 59 s | 39 min 20 s |
+| Rosa | 1 h 03 min | 1 h 35 min | 1 h 26 min |
+| All boards coached | 1 h 33 min | 2 h 14 min | 2 h 11 min |
+| Queenie (foreman) | 1 h 41 min | 2 h 23 min | 2 h 26 min |
+| The Castellan | 2 h 09 min | 2 h 55 min | 3 h 10 min |
+| Professor Zugzwang | 2 h 51 min | 3 h 36 min | 4 h 09 min |
+| The Champion: the million | 3 h 35 min | 4 h 13 min | 5 h 02 min |
+| Longest stretch with nothing to buy | 3 min 51 s | 6 min 38 s | 10 min (looks in every 5 min) |
+| Boss fights lost | 0 | 0 | 0 |
+
+League lengths for the active player, L1 to L7: 5 min 59 s, 16 min 42 s, 38 min 43 s,
+37 min 55 s, 27 min 22 s, 42 min 21 s, 44 min 13 s. The Chess Café is shorter than 15 min on
+purpose (a short second league after Pete); coaches count from the first hire (they unlock with
+Bianca at 25 min).
+
+### 13.4 Screens (1280×720 stage, the pixel arcade look of §9)
+
+**Top bar.** Logo · gold (with +/s) · the checkmate counter, the biggest number on screen:
+`12,345 / 1,000,000` with a progress bar and the checkmate rate · league name and "Boss in 655"
+· sound, settings.
+
+**Left column, the workshop (about 380 px).** On top the workbench: a large pixel piece on a
+bench, the click target, with a stroke bar (`2 / 3`) and a row of small piece buttons to choose
+what to carve. Each click throws wood chips and a `+1` floats up when a piece is finished. Below
+it one row per piece: sprite, stock, rate per second, number of workshops, buy buttons. Locked
+rows say who must be beaten ("Beat Sir Knightley"). A frozen row (Zugzwang) is iced over and
+shakes when clicked.
+
+**Centre, the hall (about 540 px).** A banner on top with the next goal in one line and, at the
+gate, the pulsing button `CHALLENGE PETE`. Below it the boards in a grid: 1 board large, 2 side
+by side, 3–4 in a 2×2 grid, 5–8 in a 4×2 grid. A board card shows a small pixel board with the
+enemy king (the face of the league's boss as his crest) and the attacking pieces walking in, the
+recipe as piece icons with a red mark on what is missing, the attack bar, the `×tables` badge,
+the queue dots, and either the `Attack` button or the coach at the board with his bench switch.
+A finished attack topples the king, stamps CHECKMATE!, and coins fly to the gold counter. At the
+gate the boards are dimmed with a chain across them.
+
+**Right column (about 320 px).** Tabs: Upgrades · Coaches (locked until league 3, shows who
+unlocks it) · Records (statistics, achievements, the league ladder with the bosses and what each
+unlocks).
+
+**Boss panel (in the hall).** Pinned to the bottom of the hall under the boards: the next boss
+(about 96 px) with his league, the league's progress bar (`655 / 1,000 checkmates`), what beating
+him unlocks ("Beat Bianca to unlock: Rook · Board 4 · Coaches") and, from 80 % of the league on,
+his taunts in a speech bubble. At the gate the same panel becomes the challenge card: the pulsing
+`CHALLENGE <BOSS>` button (a rematch countdown after a loss), the strikes in stock (`3 / 5`,
+green when enough, red when short), hits and fuse, and while the stock is short the hint "Keep
+producing: the boards are closed, your pieces pile up for the fight." With 5–8 boards it shrinks
+to a 56 px strip; in the Hall of Fame it shows the beaten Champion. It is also the first-minutes
+coach's last anchor ("Ten checkmates and Pete wants a word").
+
+**Boss arena.** A full-stage overlay in three columns under the burning fuse (seconds left on the
+right of it). Left: the boss at 2× on a plinth with his name plate and speech bubbles (taunts at
+the start, on a check, when hit, when losing) and moods (grin, flinch with a red flash, sweat at
+1–2 hits left, bow when beaten). Middle: the hit pips (`5 hits to go`), his king on a 360 px board
+(the hit flashes the king's square with a `HIT!` stamp), and one action spot where the big
+`STRIKE` (Space) and `BLOCK` (B, with its countdown bar) swap; under it one line says why STRIKE
+is greyed out ("Block the check first!", "Strike in the air…", "Not enough pieces for a strike.").
+Right: the army (stock and cost per strike per piece, strikes in stock) and the **fight log**, the
+last three events ("Strike landed", "Check parried", "Check missed: −5 s"), and "Leave the fight"
+(asks once: it counts as lost). A one-second **versus card** ("YOU vs PETE THE PAWN-PUSHER",
+hits and fuse) opens every fight; a click or any key skips it. CHECK! flashes the screen edge red,
+shakes the board and shows `BLOCK`; a missed check quakes the arena, the burnt-off stretch of the
+fuse blinks with `−5 s` and a pip refills; in the last 10 s the edge glows red and the fuse
+pulses. Win: the king topples, "Beaten!", then the LEAGUE UP ceremony with the new league's name
+and the unlocks. Loss: the boss laughs, "Fight lost" with "Come back with a bigger army." and
+`Back to the hall`. The Champion's final move replaces the king's board with the real board and
+"The fuse has stopped. Take your time." on the right.
+
+**Pause.** The title screen, the pause menu (`Esc`, also during a boss fight), settings, credits
+and the offline report stop the game clock: nothing is produced, no attack runs on, the boss fuse
+and a CHECK! hold still, and the arena shows "Paused". Keys never act through a dialog. Every
+greyed-out button says why in its tooltip (not enough gold, missing pieces, the gate, a full
+queue, a locked league).
+
+**Brilliancy puzzle.** A modal with the real board (the parked `Board` component), "White to
+move: mate in one", a fuse, the reward shown before solving.
+
+**First minutes.** No intro pages. The title screen starts the game directly; a coach bubble
+(the knight mascot) gives one line at a time and rings the thing to click: carve a pawn → carve
+one more → attack the king → checkmate, prize money → buy a Pawn Carver → ten checkmates bring
+Pete. Then it is gone. It can be skipped and replayed from the settings.
+
+**Boss taunts in the hall.** From 80 % of a league on, the boss comments in a bubble on the
+banner once in a while.
+
+### 13.5 The end
+
+Checkmate 1,000,000 → the ONE MILLION ceremony (full screen, confetti, the toppled Champion) →
+the victory card with time played, clicks, pieces made, boss fights lost, Brilliancies solved →
+"Keep playing" (Hall of Fame, no gates, counter runs on).
+
+Milestone ceremonies at 100, 1,000, 10,000 and 100,000 checkmates (short, like the title
+ceremonies of §9).

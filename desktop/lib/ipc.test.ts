@@ -22,7 +22,7 @@ describe("CHANNELS", () => {
 
 describe("parseAchievementIds", () => {
   it("keeps well-formed game ids once", () => {
-    expect(parseAchievementIds(["first-solve", "titles-3", "first-solve"])).toEqual(["first-solve", "titles-3"]);
+    expect(parseAchievementIds(["first-pawn", "beat-pete", "first-pawn"])).toEqual(["first-pawn", "beat-pete"]);
     expect(parseAchievementIds([])).toEqual([]);
   });
 
@@ -31,7 +31,7 @@ describe("parseAchievementIds", () => {
   });
 
   it("rejects anything that is not a small array", () => {
-    expect(parseAchievementIds("first-solve")).toBeNull();
+    expect(parseAchievementIds("first-pawn")).toBeNull();
     expect(parseAchievementIds(undefined)).toBeNull();
     expect(parseAchievementIds({ 0: "a", length: 1 })).toBeNull();
     expect(parseAchievementIds(Array.from({ length: MAX_ACHIEVEMENT_IDS + 1 }, (_, i) => `a${i}`))).toBeNull();

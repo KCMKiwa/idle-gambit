@@ -1,70 +1,76 @@
 # Idle Gambit
 
-A chess incremental game: learn how the pieces move, hire students to automate what you've mastered, and climb from Novice to Club Champion, a bot that plays roughly like a 1000-rated player.
+A chess incremental game: carve chess pieces, spend them on checkmates, beat eight bosses and reach
+**1,000,000 checkmates**. No chess knowledge needed.
 
-You found a chess academy knowing nothing. You learn chess one concept at a time by solving
-bite-size exercises on a real board, from how a pawn moves to castling, en passant and knight
-forks. Whatever you have learned, you can teach: students drill that lesson for you and earn
-Insight while you are away.
+You start alone at a workbench, carving pawns by hand and mating one king at a time in the park.
+Every checkmate pays prize money; prize money buys workshops that carve for you, more boards, more
+checkmates per attack and faster clocks. Each league needs a bigger army (a knight in the Chess
+Café, a bishop at the Local Club, all the way to two full armies at the World Championship), and
+at the end of each league a boss blocks the gate. You end with a hall of eight boards run by
+coaches, fed by five workshops and a foreman who buys more of them, and you play checkmate number
+1,000,000 yourself.
 
-**Two goals** are always on screen:
+The loop: **pieces → checkmates → gold → more pieces.**
 
-- **Your skill: the Road to 1000.** Climb from Novice (400 Elo) past eight rivals. The first five
-  test you with timed exercises; the last three play a full game of chess against you. Beat the
-  **Club Champion**, a bot that plays roughly like a 1000-rated player, to win the last title.
-- **Your academy: 100,000 checkmates.** Your first checkmate is part of the introduction; after
-  that you deliver checkmates by hand (exams, mate exercises, endgames, won games) until the
-  students of *Checkmate in One* take over.
-
-Both done makes you a **Chess Legend**. The game continues after that.
-
-It looks and plays like a pixel arcade game: pixel-art pieces and characters on a dark stage, an
-animated board (sliding pieces, captures that burst into pixels, CHECK! and CHECKMATE! stamps,
-coins that fly to the Insight counter), speed grades for fast answers (Brilliant !! within 2 s pays
-×2, Great ! within 5 s ×1.5), rival duels with hearts and a burning fuse, a Golden Knight that
-hops across the screen every few minutes (Blitz: production ×7 for 30 s, or a lump of Insight),
-short ceremonies for titles, achievements and Promotion, and an optional CRT filter.
-
-## What's new in 2.0
-
-- **Road to 1000**: a new Elo ladder from 400 to 1000 with new titles (Beginner to Club
-  Champion). Your Elo stops at the next rival until you beat them. A Road screen (key `R`) shows
-  every stage and what is still missing, with a button that takes you there.
-- **Full games against bots**: The Castellan, Professor Zugzwang and the Club Champion play
-  complete games. In **Play** you can spar against five bots that play roughly like 400- to
-  1000-rated players, with hints, take-backs and a review of your biggest mistakes afterwards.
-  The bots are estimates, not rated engines.
-- **Master Class**: eight chapters that no student can do for you: hanging pieces, pins and
-  skewers, mating patterns, opening principles, the Italian Game, answers to 1.e4 and 1.d4, and
-  winning endgames (queen, rook and two rooks against a king).
-- **The mission**: 100,000 checkmates, with milestones at 1, 10, 100, 1,000 and 10,000 that each
-  add 10 % to student production.
-- **Introduction and tutorial**: a short intro with a guided first checkmate, then a coach who
-  points at the next thing to do until your first title.
-- **Head Coach**: coaches now share one budget and buy the student that pays back fastest.
-- Saves from version 1 load and keep their progress; titles map onto the new ladder by number,
-  and a player who was past the first steps skips the intro and the tutorial.
-
-Created with the [Software Factory](https://github.com/KCMKiwa/software-factory).
+It looks and plays like a pixel arcade game: pixel-art pieces, workshops and bosses on a dark
+stage, wood chips at the bench, attackers walking onto the mini boards, CHECKMATE! stamps and coins
+that fly to the gold counter, boss fights with a burning fuse, a LEAGUE UP ceremony for every boss
+beaten, and an optional CRT filter.
 
 ## How to play
 
-1. Solve exercises on the board (click a white piece, then a square) to earn Insight and mastery.
-2. Five solves of a lesson by hand let you hire students for it in the **Academy** tab.
-3. Insight raises your Elo; buy **Upgrades**, unlock new lessons and hire coaches.
-4. At a rival's Elo, play the match in the **Rivals** tab: each title doubles all production.
-5. From the third title on, the **Master Class** opens chapters; from the fifth title (and
-   Special Moves) **Play** opens full games against bots.
-6. From Club Player (title 5) on, **Promotion** restarts the run for Crowns, permanent bonuses.
+1. **Carve.** Click the workbench (or hold `Space`) to carve pawns. A knight takes three strokes,
+   a queen nine.
+2. **Checkmate.** Click a board (or press `1`–`8`) to attack its king. The attack uses the
+   league's recipe (two pawns in the park) and scores checkmates that pay gold.
+3. **Build.** Buy workshops (Pawn Carver, Knight Stable, …) that make pieces by themselves, and
+   upgrades in the side panel: more checkmates per attack, faster clocks, a longer queue, prize money.
+4. **Beat the boss.** At the end of each league the boards stop at the gate. Let the pieces pile
+   up, then **CHALLENGE** the boss: `STRIKE` (`Space`) until his hits run out before the fuse burns
+   down, and `BLOCK` (`B`) his CHECK!s.
+5. **Automate.** Each boss unlocks the next piece and a new board; Bianca Bishop unlocks
+   **coaches** who play the boards for you, Queenie Gambit the **foreman** who buys workshops.
+6. **Reach the million.** The last checkmate is a real mate in one against the Champion. After it
+   the Hall of Fame opens: no more gates, the counter runs on.
 
-The "Next goal" banner above the board always says what to do next. Keys: `F1`–`F3` Lessons,
-Master Class and Play, `R` Road to 1000, `1`–`5` side tabs, `H` hint, `N` lesson notes, `M` mute,
-`Esc` closes dialogs.
+The banner above the boards always says what to do next; a coach bubble walks you through the
+first minutes. Keys: `Space` carve (and strike in a boss fight), `1`–`8` attack a board (or open a
+Brilliancy on it), `B` block a CHECK!, `Esc` pause. On the desktop `F11` or `Alt+Enter` toggles
+fullscreen.
+
+## What's new in 3.0
+
+Version 3 is a new game, **the Checkmate Factory**:
+
+- A pure incremental: workbench, five workshops, up to eight boards, upgrades, coaches and a
+  foreman, from one pawn at a time to millions of pieces.
+- **Eight leagues and eight bosses**, from Pete the Pawn-Pusher on the park bench to the Champion,
+  each with his own fight: strikes, CHECK!s to block, a fuse, a rematch after a loss.
+- **Incidents** from the Local Club on: the Golden Knight (catch him for Blitz, ×5 for 30 s), the
+  Brilliancy (an optional mate in one for a burst of checkmates) and Professor Zugzwang's frozen
+  workshops.
+- **The goal: 1,000,000 checkmates**, with ceremonies at 100, 1,000, 10,000 and 100,000, the ONE
+  MILLION ceremony and a victory card with your run in numbers.
+- 25 new achievements (Steam). Offline progress: workshops and coached boards keep working while
+  you are away (50 %, more with Night Shift, at most 8 hours).
+- Saves of versions 1 and 2 are not carried over: the old save is kept as a backup and a new game
+  starts (the title screen says so).
+
+### What happened to the chess school
+
+The learning game of versions 1 and 2 (lessons, Master Class, games against bots, the Road to
+1000, students and Promotion) is **parked**: its code is still in the repository and its tests
+still run, but the game no longer shows it. [`docs/PARKED.md`](docs/PARKED.md) lists what is
+parked, where it lives and how to mount it again. A later version may bring it back as an optional
+Chess Club inside the factory.
+
+Created with the [Software Factory](https://github.com/KCMKiwa/software-factory).
 
 ## Download and run
 
 Every GitHub release lists ready-made files under *Assets*. Download the one for your system
-(`<version>` is the release number, for example `2.0.0`):
+(`<version>` is the release number, for example `3.0.0`):
 
 | System | File | How to start it |
 | --- | --- | --- |
@@ -90,9 +96,9 @@ None of the files is signed by a certificate, so the first start needs one extra
   23.10 and newer restrict the user namespaces Electron's sandbox uses), start it with
   `--no-sandbox`.
 
-Status of 1.0.1, the last published release (2.0.0 is prepared in this repository but has no
-release files yet): both Linux files were started and played through by the smoke test (in a Linux
-container). The Windows and macOS files are built by the release workflow on GitHub's runners,
+Status: 2.0.0 is the last published release; 3.0.0 is prepared in this repository but has no
+release files yet. For 1.0.1 both Linux files were started and played through by the smoke test (in
+a Linux container). The Windows and macOS files are built by the release workflow on GitHub's runners,
 which runs the smoke test against the unpacked Windows app and the Apple Silicon app before the
 upload; the Intel app is built there but not started. Nobody has started the downloads on a
 Windows PC or a Mac yet (unverified). Progress is saved on disk (see "Where the save lives"
@@ -139,7 +145,7 @@ instead of staying small; the browser version is not zoomed.
 | `npm run desktop:release:win` | `desktop:build`, then `release/Idle-Gambit-<version>-windows-x64.zip` (and `release/win-unpacked/`); works on Linux too |
 | `npm run desktop:release:mac` | macOS only: `desktop:build`, then `release/Idle-Gambit-<version>-macos-apple-silicon.dmg` and `-macos-intel.dmg` (and `release/mac-arm64/`, `release/mac/`), ad-hoc signed |
 | `node desktop/scripts/release-files.cjs <linux\|win\|mac>` | Prints the paths of that system's download files; fails if one is missing or under 30 MB |
-| `npm run desktop:smoke`      | End-to-end test: title screen, play, quit, relaunch, find the save, load a version 1 save file (run `desktop:build` first; `-- <executable>` tests a packaged build) |
+| `npm run desktop:smoke`      | End-to-end test: title screen, a new game reaches the factory and plays, a version 3 save on disk, quit, relaunch and continue, a version 2 save on disk is kept as a backup and a new game starts (run `desktop:build` first; `-- <executable>` tests a packaged build) |
 
 On Linux without a display, run Electron through `xvfb-run -a` (for example
 `xvfb-run -a npm run desktop:smoke`); when Chromium's sandbox cannot start (as root, or with user
@@ -165,7 +171,7 @@ runs normally. Releasing on Steam is described in [`steam/README.md`](steam/READ
 | macOS   | `~/Library/Application Support/Idle Gambit/saves/`     |
 | Linux   | `~/.config/Idle Gambit/saves/` (`$XDG_CONFIG_HOME`)    |
 
-`save.json` is the save, written atomically every 15 s, when the window is hidden and when the
+`save.json` is the save, written atomically every 30 s, when the window is hidden and when the
 game closes. `save.bak.json` is the previous save and is used when `save.json` is damaged;
 `save.unreadable.json` is a copy of a save the game could not read. Window size, position and
 fullscreen are kept in `window.json` one folder up. A browser save from `localStorage` is taken
@@ -179,14 +185,18 @@ steam/              Steam release kit: guide, SteamPipe scripts, achievements ta
 build/              App icon (icon.svg source, icon.png render)
 src/
   app/              Next.js App Router shell (layout, page, theme in globals.css)
-  components/       React UI: Game.tsx (client root), shell/ (top bar, modals, toasts),
-                    panels/ (side tabs), training/ (board, lessons, matches), ui/ (primitives)
+  components/
+    factory/        Version 3 UI: FactoryGame.tsx (client root), shell/, workshop/, hall/,
+                    panels/, coach/, drama/ (boss arena, incidents, ceremonies), art/
+    art/ fx/ ui/    Pixel sprites, the effects layer, UI primitives (shared)
+    ...             The parked version 2 UI (Game.tsx, training/, school/, play/, road/, …)
+  lib/factory/      Version 3 economy, pure: state, reducer, selectors, saves, achievements, pacing simulation
   lib/chess/        Pure chess rules engine (moves, check, mate, perft-tested)
-  lib/puzzles/      Seeded exercise generators, lesson texts, answer checking
-  lib/game/         Pure economy: state, reducer, selectors, saves, achievements, formatting
+  lib/puzzles/      Seeded exercise generators (the mate in one of the Brilliancy and the last checkmate)
+  lib/game/, lib/school/, lib/bot/   The parked version 2 economy, Master Class and bots
   lib/sfx.ts        Tiny WebAudio synth, no audio files
   lib/desktop.ts    Contract with the desktop shell (window.idleGambit), getDesktop()
-docs/               SPEC.md (game design) and PLAN.md
+docs/               SPEC.md (game design), PLAN.md, PARKED.md (the parked chess school)
 filemap.md          Where everything lives
 ```
 
@@ -213,7 +223,7 @@ What is in this repo:
 - An Electron desktop shell with saves on disk, fullscreen and unpacked Windows/Linux builds (see Desktop build),
   plus download files for Windows, macOS and Linux for GitHub releases (see Download and run).
 - Steamworks through `steamworks.js` in the main process (`desktop/steam.cjs`): started in try/catch, Steam
-  overlay, the 24 achievements mapped to Steam API names (`first-solve` → `FIRST_SOLVE`) and unlocked with
+  overlay, the 25 achievements mapped to Steam API names (`first-pawn` → `FIRST_PAWN`) and unlocked with
   catch-up for unlocks earned offline, and an opt-in "relaunch through Steam" guard. Without Steam (not
   running, no app id, unsupported system) the game runs normally and logs one line.
 - The app id goes into `desktop/steam-config.cjs` (release builds without it run without Steam);
@@ -224,12 +234,12 @@ What is in this repo:
   placeholders for app and depot ids, the achievements table for Steamworks (generated, checked by a test),
   Steam Auto-Cloud settings for the save folder, store page text and system requirements.
 - A complete save system (autosave, offline progress, base64 export/import, hard reset).
-- Settings (volume, mute, relaxed timers, reduced motion, CRT filter) and a fullscreen toggle; full keyboard
-  support for the main actions.
+- Settings (volume, mute, reduced motion, replay the first-minutes coach, CRT filter) and a fullscreen
+  toggle; keyboard support for the main actions (`Space`, `1`–`8`, `B`, `Esc`).
 - No network access at runtime and no external assets: sounds are synthesised.
-- A layout designed for 1280×720, the Steam minimum resolution, that also works on phones; in the desktop
-  window it is zoomed to fill bigger windows (virtual resolution, SPEC §11).
-- 1920×1080 store screenshots of version 2 in `steam/store/screenshots/`, generated from prepared saves
+- A layout designed for a 1280×720 stage, the Steam minimum resolution; in the desktop window it is
+  zoomed to fill bigger windows (virtual resolution, SPEC §11).
+- 1920×1080 store screenshots of version 3 in `steam/store/screenshots/`, generated from prepared saves
   (`steam/scripts/screenshots.cjs`).
 
 What the publisher still has to do (not doable from this repo, see `steam/README.md`):
