@@ -108,3 +108,21 @@ steps derived from the game state). 22: the Road to 1000 modal and the mission o
 checkmates (counter, milestones, ceremonies, Chess Legend ending). 23: fixes from playing it
 through: goal banner at most two lines, Rivals tab scrolls to the next rival, coach bubble keeps
 off the board and says what Pete still needs, release material for 2.0.0.
+
+## Version 3: the Checkmate Factory (SPEC §13)
+
+| # | Task | Tier | After | Status |
+| --- | --- | --- | --- | --- |
+| 24 | Factory economy | careful | – | open |
+| 25 | Factory art | careful | – | open |
+| 26 | Factory screen | careful | 24, 25 | open |
+| 27 | Bosses and incidents | careful | 24, 25 | open |
+| 28 | Version 3 polish and release material | careful | 26, 27 | open |
+
+24: `src/lib/factory` (state, reducer, selectors, saves, achievements, simulation and tuning to
+the pacing targets of §13.3). 25: new sprites and animations (workbench, five workshops, gold,
+board card pieces, ice, chain, check alarm). 26: the main screen (top bar, workshop column, hall
+of boards, side panel, first-minutes coach, title/pause/settings wiring, offline modal). 27: boss
+arena, the last checkmate, incidents (Golden Knight, Brilliancy puzzle, Zugzwang), ceremonies and
+the ending. 28: play-through, fixes, docs, store text and screenshots, achievements for Steam,
+desktop smoke test, version 3.0.0.
