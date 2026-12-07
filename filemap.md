@@ -91,10 +91,38 @@
   - `simulate.ts` — scripted player for the pacing test (`simulate.test.ts`): lessons, chapter stars, rival games, the mission
   - `guide.ts` — `nextGoal` (the "Next goal" banner text and the mission line) and `tabAlerts` (brass dots on the side tabs)
   - tests: one per module, plus `selectors.road.test.ts` / `reducer.road.test.ts` (version 2) and `mission.test.ts`
+- `src/lib/factory/` — version 3, the Checkmate Factory economy (SPEC §13.3): pure and deterministic (clock and RNG in the state); public API in `index.ts` (the UI imports only from `@/lib/factory`)
+  - `types.ts` — `FactoryState` (gold, stock, bench, workshops, checkmates, league, boards with attack/queue/coach, upgrades, foreman, boss fight, incidents and Blitz, stats, achievements, toasts, ceremonies, tutorial, settings, RNG), `FactoryAction`, ids, offline report
+  - `constants.ts` — the fixed league table (recipes, gates, bosses, unlocks), boss display names, and the tuned numbers: workshop prices and rates, hall's fame, prize money, boards, coaches, upgrades (`UPGRADE_SPEC` in checkmates' worth), boss factors, incidents, time steps, save keys (`SAVE_V2_BACKUP_KEY`)
+  - `rules.ts` — pure rules: gates (`gateOf`, `gateRoom`), recipes, prices (`workshopCost`, `bulkCost`, `maxAffordable`, `boardCost`, `coachCost`, `upgradeLevels`, `nextUpgrade`), rates (`pieceRate`, `sustainedMateRate`, `bottleneckPiece`), attack time, prize, Brilliancy reward
+  - `rng.ts` — the RNG state in the save: `nextRandom` (the `mulberry32` sequence), `seedFrom`, `draw` / `drawInt` cursors
+  - `state.ts` — `createInitialState`, defaults, `cloneState` (the reducer's working copy)
+  - `engine.ts` — time steps on a draft: production → foreman → boards (start, finish, gate) → boss events → incidents; boss win/loss, incident spawning, toasts
+  - `reducer.ts` — `reduce(state, action)`: tick, offline replay, bench, workshops, boards, upgrades, coaches, foreman, boss fight and the final move, incidents, tutorial, settings, reset; milestones, tutorial steps and achievements after every change
+  - `selectors.ts` — view models: `leagueInfo`, `recipe`, `bossRecipe`, `workshopRows`, `benchView`, `boardViews`, `boardPurchase`, `upgradeRows`, `coachRows`, `foremanView`, `mateRate`, `goldRate`, `bottleneck`, `gateStatus`, `bossCard`, `bossView`, `incidentView`, `blitzView`, `recordsView`, `ending`
+  - `guide.ts` — `nextGoal` (the banner line), `tutorialView` (the first-minutes coach), `bossTauntsActive`
+  - `achievements.ts` — the 25 achievements (stable ids) and their checks
+  - `sanitize.ts` — validation of untrusted version 3 saves; `isLegacySave` (version 1/2)
+  - `save.ts` — save/load through the storage adapter (same slot as version 2; a version 1/2 save is kept as a backup), export/import (the only storage access)
+  - `simulate.ts` — scripted players (active, lazy, idle-heavy) for the pacing test and `formatTimeline`
+  - `testing.ts` — test helpers (`makeState`, `atLeague`, `deepFreeze`, `tickTo`)
+  - tests: one per module (`reducer.test.ts`, `selectors.test.ts`, `sanitize.test.ts` with a fuzz, `save.test.ts`, `rules.test.ts`, `state.test.ts`, `guide.test.ts`, `achievements.test.ts`), `simulate.test.ts` (the pacing targets; `FACTORY_TIMELINE=1` prints the timelines)
 - `src/lib/sfx.ts` — WebAudio sound effects (lazy AudioContext, never throws): UI, board (`move`, `capture`, `check`, `mate`), rewards (`coin` with a pitch step, `brilliant`, `combo`, `comboBreak`, `golden`), `heartBreak`, `ceremony`
 - `src/components/` — React UI (`Game.tsx` is the client root)
   - `Game.tsx` — reducer, boot (load + offline), 100 ms tick, autosave, keyboard (`Esc` pause menu, `1`–`5` tabs, `M` mute, `R` Road to 1000), title screen, layout, open panel/modal; version 2: the centre-stage mode (`ModeSwitch`: `TrainingPanel` / `MasterClass` / `PlayScreen`, a locked pick falls back to Lessons; `TrainingPanel` stays mounted, hidden and `background`, in the other modes so the Analysis Engine keeps solving), `RivalGame` for full-game rivals (else `MatchModal`), the `RoadModal` and its `Go` jumps, `IntroOverlay` after the title screen until seen and on "How to play" (title screen, pause menu), `TutorialCoach` (hidden under any overlay), the endings (victory modal, then `LegendModal` when both endings are reached); mounts `FxProvider` around the game (`data-fx-stage` = what a shake moves), the `GoldenKnight` (dev only: `?golden=5` brings the first one after 5 s), `Toasts` (not while the title screen or the intro is up; at the centre stage while the tutorial runs), the `CeremonyLayer` (held while a match or the intro is open; the victory and legend modals wait for it), the `BlitzChip` in the top bar and the `CrtOverlay` (`settings.crt`)
   - `testing.ts` — `makeState` helper for component tests, `skipTutorial` / `setChapters` edits
+  - `factory/art/` — version 3 presentational art (SPEC §13.4): props in, no game state; motion is CSS keyed by `*Key` props (`usePlayed`), reduced motion through `useReducedMotion`; CSS in the "factory art" block of `globals.css` (`ig-fa-*`); public API in `index.ts`
+    - `Workbench.tsx` — the 220×180 bench: piece in a clamp, carved from the base up (`carvedRows`), stroke bar, chisel strike, wood chips, finished hop and `+1`
+    - `WorkshopSprite.tsx` — one workshop at a whole scale (`workshopScale`): working frames, frozen (ice palette + `IceOverlay`), shake
+    - `MiniBoard.tsx` — a board card's mini board (96 / 144 / 240 px): league crest over the black king, attackers walking in (`attackersFor`, `walkFraction`), mating net (`litNetSquares`), mate topple and stamp, dimmed / chained / Brilliancy / idle
+    - `RecipeRow.tsx` (`recipeText`), `HitPips.tsx` (boss hits, crack / heal), `Fuse.tsx` (the duel fuse), `CheckAlarm.tsx` (CHECK! rim, stamp and block bar)
+    - `IceOverlay.tsx`, `ChainOverlay.tsx`, `SpriteStrip.tsx` (tiled sprite strip), `ChipBurst.tsx` (CSS wood chips, `chipsFor`)
+    - `BoardCoach.tsx` — the coach or the foreman (`FOREMAN_CHARACTER`) standing or on a stool, benched grey
+    - `Ceremonies.tsx` — `CeremonyLeagueUp`, `CeremonyMilestone`, `CeremonyMillion` (`formatCount`)
+    - `fx.ts` — `burstWoodChips`, `flyGold` (to `[data-gold-counter]`), `celebrateFactory`, `FACTORY_CEREMONY_MS`
+    - `motion.ts` — `usePlayed`, `useReducedMotion`, `hashString`
+    - `Gallery.tsx` — dev-only gallery of every sprite and state (not routed; mount it on a temporary page to look)
+    - `factoryArt.test.tsx` — sprite data, every component state, key replay, reduced motion, FX helpers, the gallery
   - `shell/` — `TopBar` (knight wordmark, hidden to the screen reader only when Crowns and Blitz fill the bar; Insight with `useRollingNumber`, Elo block with the cap line, the mission block (checkmates, bar between milestones, rate); both open the Road; Crowns, `extra` slot),
     `GoalBanner` (quest scroll, at most two lines: the goal, then its `extra` line or else the mission line; `Road to 1000` button), `ModeSwitch` (LESSONS · MASTER CLASS · PLAY, F1–F3, lock line, alert pips), `SidePanel` (tabs with icons and alert pips), `Toasts` (silent: the ceremony
     layer plays title/achievement/Promotion/victory/mission sounds; mission toasts with the king; the 100,000 one is not shown, it calls `onMissionComplete`; `placement` corner / stage), `TitleScreen` (animated launch menu: Continue/Start,
@@ -115,8 +143,10 @@
     - `spriteData.ts` — `SpriteData` / `Palette`, `sprite()`, cached path building (`spriteLayers`), `spritePixels`, `spriteColors`, `spriteHalo`, `outlineGaps`
     - `Sprite.tsx` — `Sprite` (one pixel map at an integer scale, optional halo / flip / label) and `SpritePaths` (a layer inside another SVG)
     - `pieces.ts`, `PieceSprite.tsx` — the six 16×16 chess pieces, the white and black palettes, `piecePixels` / `pieceColors` for capture effects
-    - `icons.ts`, `Icon.tsx` — the 12×12 icon set and its palette (`IconName`)
-    - `characters.ts`, `Character.tsx` — pieces with faces: 24×24 bodies, faces per mood, accessories, `RIVAL_CHARACTERS`, `STAFF_CHARACTERS` (student, coach, manager), the `Character` component (blinks through CSS)
+    - `icons.ts`, `Icon.tsx` — the 12×12 icon set and its palette (`IconName`); version 3 icons: `tables`, `queue`, `clock`, `hardHat`, `moon`, `brilliancy`, `alarm`, `ice`, `chain`, `swords`, `pipFull`, `pipEmpty`, `coinStack`, `coinPile`, `chisel`
+    - `characters.ts`, `Character.tsx` — pieces with faces: 24×24 bodies, faces per mood, accessories (incl. the foreman's `hardHat`), `RIVAL_CHARACTERS`, `STAFF_CHARACTERS` (student, coach, manager), the `Character` component (blinks through CSS)
+    - `factory.ts` — version 3 sprites (SPEC §13.4): `FACTORY_PALETTE`, `FactoryPieceId`, the five 20×22 workshops with two working frames each (`WORKSHOP_ART`), `WORKBENCH`, `CLAMP`, `GOLD_HEAP`, tileable `CHAIN_TILE` / `ICICLES`, `STOOL`, the 8×8 `MINI_PIECE_SPRITES`, `frozenPalette` (ice colours, ink kept)
+    - `crests.ts` — the eight 16×16 league crests (`LEAGUE_CRESTS`, `leagueCrest`)
     - `art.test.tsx` — data is rectangular and inside its palette, outlines are closed, every piece / icon / character renders
   - `fx/` — the effects layer (SPEC §9a); public API in `index.ts`
     - `types.ts` — `FxApi` and its argument types (the contract for callers)

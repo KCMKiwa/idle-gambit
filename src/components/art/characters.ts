@@ -769,6 +769,38 @@ const ACC_GLASSES = sprite([
   "........................",
 ]);
 
+// Version 3: the foreman's hard hat (on the knight, brim to the front, left). Tones A–C.
+const ACC_HARD_HAT = sprite([
+  "........................",
+  "..........oooooo........",
+  "........ooAABBBBoo......",
+  ".......oAABBBBBBBCo.....",
+  "......oAABBBBBBBBCCo....",
+  "......oABBBBBBBBBCCo....",
+  "..oooooooooooooooooooo..",
+  "..oAAABBBBBBBBBBBBBCCo..",
+  "..oooooooooooooooooooo..",
+  "........................",
+  "........................",
+  "........................",
+  "........................",
+  "........................",
+  "........................",
+  "........................",
+  "........................",
+  "........................",
+  "........................",
+  "........................",
+  "........................",
+  "........................",
+  "........................",
+  "........................",
+  "........................",
+  "........................",
+  "........................",
+  "........................",
+]);
+
 // ---------------------------------------------------------------- composition tables
 export interface CharacterBody {
   readonly sprite: SpriteData;
@@ -834,6 +866,7 @@ export const ACCESSORIES = {
   mortarboard: { front: ACC_MORTARBOARD },
   whistle: { front: ACC_WHISTLE },
   glasses: { front: ACC_GLASSES, under: ACC_LENSES },
+  hardHat: { front: ACC_HARD_HAT },
 } as const satisfies Record<string, Accessory>;
 
 export type AccessoryName = keyof typeof ACCESSORIES;
