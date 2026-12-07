@@ -22,8 +22,6 @@ export const BRILLIANCY_FAILED_MS = 2200;
 export const FUSE_URGENT_MS = 10_000;
 /** The versus card at the start of a fight ("YOU vs PETE THE PAWN-PUSHER"); a click or key skips it. */
 export const VERSUS_MS = 1000;
-/** Side of the king's board in the arena: the 240 `MiniBoard` drawn at 1.5×. */
-export const ARENA_BOARD_PX = 360;
 /** Lines in the arena's fight log. */
 export const FIGHT_LOG_LINES = 3;
 
