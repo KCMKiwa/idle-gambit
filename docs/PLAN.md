@@ -115,7 +115,7 @@ off the board and says what Pete still needs, release material for 2.0.0.
 | --- | --- | --- | --- | --- |
 | 24 | Factory economy | careful | – | done |
 | 25 | Factory art | careful | – | done |
-| 26 | Factory screen | careful | 24, 25 | open |
+| 26 | Factory screen | careful | 24, 25 | done |
 | 27 | Bosses and incidents | careful | 24, 25 | done |
 | 28 | Version 3 polish and release material | careful | 26, 27 | open |
 
