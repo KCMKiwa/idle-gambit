@@ -4,13 +4,22 @@
 // 8 clicks per second at most), a row of small piece buttons chooses what to carve, the stroke
 // count and the click power. The parent dispatches `carve` / `selectBench`.
 import { memo, useEffect, useRef } from "react";
-import { PIECE_NAME, type BenchView, type PieceId } from "@/lib/factory";
+import { PIECE_NAME, PIECE_UNLOCK_LEAGUE, beatText, type BenchView, type PieceId } from "@/lib/factory";
 import { FACTORY_PIECE_TYPE, Icon, PieceSprite } from "@/components/art";
 import { Workbench } from "@/components/factory/art";
 
 /** A held button repeats at this interval (8 per second at most) after `HOLD_DELAY_MS`. */
 export const REPEAT_MS = 125;
 export const HOLD_DELAY_MS = 300;
+
+/** How many strokes each piece takes (its value), for the picker's tooltips. */
+const PIECE_VALUE_TEXT: Readonly<Record<PieceId, string>> = {
+  pawn: "1 stroke each",
+  knight: "3 strokes each",
+  bishop: "3 strokes each",
+  rook: "5 strokes each",
+  queen: "9 strokes each",
+};
 
 export interface BenchPanelProps {
   bench: BenchView;
@@ -82,7 +91,7 @@ export const BenchPanel = memo(function BenchPanel({ bench, hitKey, finishedKey,
               className={`ig-fx3-pick ${o.selected ? "ig-fx3-pick-on" : ""}`}
               aria-pressed={o.selected}
               aria-label={o.unlocked ? `Carve ${PIECE_NAME[o.piece]}s` : `${PIECE_NAME[o.piece]}: locked`}
-              title={o.unlocked ? PIECE_NAME[o.piece] : `${PIECE_NAME[o.piece]} (locked)`}
+              title={o.unlocked ? `Carve ${PIECE_NAME[o.piece]}s (${PIECE_VALUE_TEXT[o.piece]})` : `${PIECE_NAME[o.piece]}: ${beatText(PIECE_UNLOCK_LEAGUE[o.piece])} to unlock`}
               disabled={!o.unlocked}
               onClick={() => onSelect(o.piece)}
             >

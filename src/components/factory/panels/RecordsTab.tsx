@@ -2,9 +2,9 @@
 
 // The Records tab (SPEC §13.4): the league ladder (crest, boss, checkmate range, what beating
 // the boss unlocks; done / current / locked), the statistics and the achievements.
-import { HALL_OF_FAME_NAME, formatDuration, formatNumber, recordsView, type FactoryState } from "@/lib/factory";
+import { HALL_OF_FAME_NAME, formatDuration, recordsView, type FactoryState } from "@/lib/factory";
 import { FACTORY_PALETTE, Icon, Sprite, leagueCrest } from "@/components/art";
-import { formatWhole } from "../view";
+import { formatAmount, formatWhole } from "../view";
 
 export interface RecordsTabProps {
   state: FactoryState;
@@ -15,7 +15,7 @@ export function RecordsTab({ state }: RecordsTabProps) {
   const stats: [string, string][] = [
     ["Time played", formatDuration(r.timePlayedMs)],
     ["Checkmates", formatWhole(r.mates)],
-    ["Gold earned", formatNumber(r.goldEarned)],
+    ["Gold earned", formatAmount(r.goldEarned)],
     ["Clicks at the bench", formatWhole(r.clicks)],
     ["Pieces made", formatWhole(r.piecesMade)],
     ["Attacks", formatWhole(r.attacks)],

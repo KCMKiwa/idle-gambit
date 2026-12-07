@@ -40,6 +40,11 @@ describe("FactoryTitleScreen", () => {
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
+  it("says checkmate in the singular for one", () => {
+    render(<FactoryTitleScreen {...props({ progress: { mates: "1", leagueName: "Park Bench", played: "6s" } })} />);
+    expect(screen.getByTestId("title-summary")).toHaveTextContent("1 checkmate · Park Bench · 6s played");
+  });
+
   it("names the kept backup of an old save", () => {
     render(<FactoryTitleScreen {...props({ legacy: true })} />);
     expect(screen.getByTestId("title-legacy")).toHaveTextContent("Version 3 is a new game. Your old save is kept as a backup.");

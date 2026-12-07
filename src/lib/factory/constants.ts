@@ -206,6 +206,11 @@ export const CHECK_BLOCK_MS = 2_500;
 export const CHECK_MISS_FUSE_MS = 5_000;
 /** CHECK!s fall between these fractions of the fuse. */
 export const CHECK_WINDOW: readonly [number, number] = [0.15, 0.8];
+/**
+ * A boss never goes down without giving all his CHECK!s: once the hits left (before the final
+ * move) are no more than the CHECK!s still to come, the next one comes this soon after a hit lands.
+ */
+export const CHECK_AFTER_HIT_MS = 400;
 export const BOSS_COOLDOWN_MS = 20_000;
 /** A wrong final move heals the Champion by this many hits. */
 export const FINAL_MOVE_HEAL = 2;

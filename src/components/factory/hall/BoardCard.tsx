@@ -5,7 +5,7 @@
 // Attack button or the coach at the board with his bench switch. A finished attack topples the
 // king (the art), sends coins to the gold counter and floats `+N`. Memoised on plain props.
 import { memo, useEffect, useMemo, useRef } from "react";
-import type { PieceId, Recipe, Settings } from "@/lib/factory";
+import { PIECE_PLURAL, type PieceId, type Recipe, type Settings } from "@/lib/factory";
 import { Icon } from "@/components/art";
 import { BoardCoach, GOLD_COUNTER, MiniBoard, RecipeRow, flyGold, type MiniBoardSize } from "@/components/factory/art";
 import { useFx } from "@/components/fx";
@@ -86,7 +86,8 @@ export const BoardCard = memo(function BoardCard(props: BoardCardProps) {
     fx.floatText(from, `+${lastMates}`, "good");
     flyGold(fx, from, GOLD_COUNTER, Math.min(6, 1 + Math.floor(Math.log2(Math.max(1, lastMates)))), {
       onLand: (i) => {
-        if (i === 0) playThrottled("coin", settingsRef.current, 90);
+        // At most four coin blips a second: eight coached boards in Blitz land coins all the time.
+        if (i === 0) playThrottled("coin", settingsRef.current, 250);
       },
     });
     playThrottled("mate", settingsRef.current, 500);
@@ -102,6 +103,18 @@ export const BoardCard = memo(function BoardCard(props: BoardCardProps) {
       : `Board ${number}: ${running ? "attacking" : "idle"}`;
 
   const click = () => (brilliancy ? onBrilliancy() : onAttack(index));
+  // Why the button is greyed out (every disabled button says why).
+  const attackTitle = brilliancy
+    ? `Solve the Brilliancy (${number})`
+    : canAttack
+      ? `${running ? "Queue one more attack" : "Attack"} (key ${number})`
+      : gate
+        ? "Stopped at the gate: beat the boss to go on"
+        : running && queue >= queueCap
+          ? `Queue full (${queue} / ${queueCap}): wait for the attack to finish`
+          : missingList.length > 0
+            ? `Not enough pieces: make more ${missingList.map((p) => PIECE_PLURAL[p]).join(" and ")}`
+            : "Not ready";
   // A benched coach leaves the board to the player. Only the 240 px cards have room for the coach,
   // his switch and the Attack button; on the smaller ones the board itself is the button.
   const showAttack = !coach || (benched && (variant === "large" || variant === "tall"));
@@ -131,7 +144,7 @@ export const BoardCard = memo(function BoardCard(props: BoardCardProps) {
           type="button"
           className={`ig-btn ig-btn-sm ${brilliancy ? "ig-btn-crown" : "ig-btn-good"} ig-fx3-attack ${coach ? "" : "flex-1"}`}
           disabled={!brilliancy && !canAttack}
-          title={`Attack (${number})`}
+          title={attackTitle}
           data-factory-tutorial={index === 0 ? "board-0-attack" : undefined}
           onClick={click}
         >

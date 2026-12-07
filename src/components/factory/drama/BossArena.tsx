@@ -16,7 +16,6 @@ import {
   CHECK_MISS_FUSE_MS,
   PIECE_PLURAL,
   bossView,
-  formatNumber,
   leagueName,
   type BossId,
   type BossView,
@@ -53,6 +52,7 @@ import {
   puzzleSeedOf,
   secondsLeft,
 } from "./shared";
+import { formatAmount } from "../view";
 
 /** What changes between renders and makes the boss react (primitive fields only). */
 interface Snap {
@@ -350,16 +350,16 @@ function ArmyPanel({ view, log }: { view: BossView; log: LogLine[] }) {
               data-short={row.short || undefined}
             >
               <PieceSprite type={FACTORY_PIECE_TYPE[row.piece]} color="w" scale={2} label={capital(PIECE_PLURAL[row.piece])} />
-              <span className="ig-dr-count tabular-nums">{formatNumber(row.stock)}</span>
+              <span className="ig-dr-count tabular-nums">{formatAmount(row.stock)}</span>
               <span className={`ig-dr-cost ${row.short ? "text-bad" : "text-muted"}`}>
-                {formatNumber(row.cost)} per strike{row.short ? <span className="sr-only">, not enough</span> : null}
+                {formatAmount(row.cost)} per strike{row.short ? <span className="sr-only">, not enough</span> : null}
               </span>
             </li>
           ))}
         </ul>
         <div className="ig-dr-stockline">
           <span className={`ig-dr-big ${low ? "ig-dr-big-low" : ""}`} data-testid="strikes-in-stock" data-low={low || undefined}>
-            {formatNumber(view.strikesInStock)}
+            {formatAmount(view.strikesInStock)}
           </span>
           <span className="text-[17px] leading-tight text-text">strikes in stock</span>
         </div>
@@ -526,16 +526,22 @@ export const BossArena = memo(function BossArena({ state, dispatch, now, clock, 
         <div className="ig-dr-confirm" role="group" aria-label="Leave the fight?">
           <span className="text-[15px] text-text">Leave? The fight counts as lost.</span>
           <span className="flex gap-2">
-            <button type="button" className="ig-btn ig-btn-sm ig-btn-bad" onClick={leave} disabled={paused}>
+            <button type="button" className="ig-btn ig-btn-sm ig-btn-bad" onClick={leave} disabled={paused} title={paused ? "The game is paused" : undefined}>
               Leave
             </button>
-            <button type="button" className="ig-btn ig-btn-sm" onClick={() => setConfirmLeave(null)} disabled={paused}>
+            <button type="button" className="ig-btn ig-btn-sm" onClick={() => setConfirmLeave(null)} disabled={paused} title={paused ? "The game is paused" : undefined}>
               Stay
             </button>
           </span>
         </div>
       ) : (
-        <button type="button" className="ig-dr-textbtn" onClick={() => setConfirmLeave(fightId)} disabled={paused}>
+        <button
+          type="button"
+          className="ig-dr-textbtn"
+          onClick={() => setConfirmLeave(fightId)}
+          disabled={paused}
+          title={paused ? "The game is paused" : "Give up: the fight counts as lost"}
+        >
           Leave the fight
         </button>
       )}

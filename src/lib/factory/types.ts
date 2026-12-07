@@ -195,6 +195,12 @@ export interface OfflineReport {
   made: Record<PieceId, number>;
   /** The checkmate counter reached the gate (the boards stopped there). */
   stoppedAtGate: boolean;
+  /** Boards whose coach played on while away (0: the boards waited for the player). */
+  coachedBoards: number;
+  /** Workshops working while away (0: nothing was made). */
+  workshops: number;
+  /** A boss fight was open when the game closed: called off (boss name), else null. */
+  fightCalledOff: string | null;
 }
 
 export interface FactoryState {

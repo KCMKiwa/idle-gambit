@@ -60,8 +60,29 @@ type ModalId = "settings" | "pause" | "credits";
 /** Purchases: "buy" when they go through, "wrong" when not. */
 const PURCHASES = new Set<FactoryAction["type"]>(["buyWorkshop", "buyBoard", "buyUpgrade", "hireCoach"]);
 
-/** The game clock: wall time, as in version 2 (ticks and actions share it). */
-const clock = () => Date.now();
+/**
+ * The game clock: wall time minus the time spent paused (title screen, pause menu, settings,
+ * offline report). While paused it stands still, so nothing runs: no production, no attacks, no
+ * boss fuse, no incident timers. Ticks and actions share it.
+ */
+interface PauseClock {
+  /** Total time paused so far, ms. */
+  offset: number;
+  /** Wall time the current pause began, null while running. */
+  since: number | null;
+}
+
+function readClock(p: PauseClock): number {
+  return (p.since ?? Date.now()) - p.offset;
+}
+
+function setPaused(p: PauseClock, paused: boolean): void {
+  if (paused && p.since === null) p.since = Date.now();
+  else if (!paused && p.since !== null) {
+    p.offset += Date.now() - p.since;
+    p.since = null;
+  }
+}
 
 function isTyping(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
@@ -111,6 +132,9 @@ export function FactoryGame() {
 
   const stateRef = useRef<FactoryState>(state);
   const loadedRef = useRef(false);
+  // The title screen is up on mount: the clock starts paused (see `readClock`).
+  const pauseRef = useRef<PauseClock>({ offset: 0, since: null });
+  const clock = useCallback(() => readClock(pauseRef.current), []);
   useEffect(() => {
     stateRef.current = state;
   }, [state]);
@@ -118,6 +142,7 @@ export function FactoryGame() {
   // ---------------------------------------------------------------- load, tick, autosave
   useEffect(() => {
     let cancelled = false;
+    setPaused(pauseRef.current, true);
     const now = clock();
     void loadGameAsync(now).then(({ state: save, status }) => {
       if (cancelled) return;
@@ -127,13 +152,15 @@ export function FactoryGame() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [clock]);
 
   useEffect(() => {
     if (!loaded) return;
-    const id = setInterval(() => dispatchRoot({ type: "tick", now: clock() }), TICK_MS);
+    const id = setInterval(() => {
+      if (pauseRef.current.since === null) dispatchRoot({ type: "tick", now: clock() });
+    }, TICK_MS);
     return () => clearInterval(id);
-  }, [loaded]);
+  }, [loaded, clock]);
 
   useEffect(() => {
     if (!loaded) return;
@@ -179,14 +206,14 @@ export function FactoryGame() {
     dispatchRoot(action);
   }, []);
 
-  const carve = useCallback(() => act({ type: "carve", now: clock() }), [act]);
+  const carve = useCallback(() => act({ type: "carve", now: clock() }), [act, clock]);
   const selectBench = useCallback((piece: PieceId) => act({ type: "selectBench", piece }), [act]);
   const buyWorkshop = useCallback((piece: PieceId, amount: BuyAmount) => act({ type: "buyWorkshop", piece, amount }), [act]);
-  const breakFreeze = useCallback(() => act({ type: "breakFreeze", now: clock() }), [act]);
-  const attack = useCallback((board: number) => act({ type: "attack", board, now: clock() }), [act]);
-  const openBrilliancy = useCallback(() => act({ type: "brilliancyOpen", now: clock() }), [act]);
+  const breakFreeze = useCallback(() => act({ type: "breakFreeze", now: clock() }), [act, clock]);
+  const attack = useCallback((board: number) => act({ type: "attack", board, now: clock() }), [act, clock]);
+  const openBrilliancy = useCallback(() => act({ type: "brilliancyOpen", now: clock() }), [act, clock]);
   const benchCoach = useCallback((board: number, benched: boolean) => act({ type: "setCoachBenched", board, benched }), [act]);
-  const challenge = useCallback(() => act({ type: "bossStart", now: clock() }), [act]);
+  const challenge = useCallback(() => act({ type: "bossStart", now: clock() }), [act, clock]);
   const buyBoard = useCallback(() => act({ type: "buyBoard" }), [act]);
   const buyUpgrade = useCallback((id: UpgradeId) => act({ type: "buyUpgrade", id }), [act]);
   const hireCoach = useCallback((board: number) => act({ type: "hireCoach", board }), [act]);
@@ -229,7 +256,7 @@ export function FactoryGame() {
     clearSave();
     dispatchRoot({ type: "reset", now: clock() });
     setTab("upgrades");
-  }, []);
+  }, [clock]);
   const hardReset = useCallback(() => {
     newGame();
     setModal(null);
@@ -239,18 +266,30 @@ export function FactoryGame() {
     dispatchRoot({ type: "load", save: imported, now: clock() });
     setModal(null);
     setModalReturn(null);
-  }, []);
+  }, [clock]);
   const dismissOffline = useCallback(() => dispatchRoot({ type: "dismissOffline" }), []);
 
   // ---------------------------------------------------------------- what is open
   const offlineOpen = !titleOpen && state.offline !== null;
   const anyOverlay = titleOpen || modal !== null || offlineOpen;
   const fight = state.boss.fight !== null;
+  // The boards' "+N" and coins are drawn on the FX canvas above every layer: keep them back while
+  // something covers the hall (a fight, a ceremony or the victory card, an open Brilliancy).
+  const active = state.incidents.active;
+  const hallCovered =
+    anyOverlay || fight || state.ceremonies.length > 0 || (active !== null && active.kind === "brilliancy" && active.phase === "open");
+
+  // Pausing stops the game clock (and with it every timer of the game); resuming starts it again.
+  useEffect(() => {
+    setPaused(pauseRef.current, anyOverlay);
+  }, [anyOverlay]);
 
   // ---------------------------------------------------------------- keyboard
   const blockRef = useRef(true);
+  const blockedByOverlay = useRef(true);
   useEffect(() => {
     blockRef.current = anyOverlay || fight;
+    blockedByOverlay.current = anyOverlay;
   }, [anyOverlay, fight]);
   const lastRepeat = useRef(0);
 
@@ -266,6 +305,18 @@ export function FactoryGame() {
       stateRef.current.boss.fight !== null ||
       document.querySelector('[aria-modal="true"]') !== null;
     const onKey = (e: KeyboardEvent) => {
+      // Esc pauses during a boss fight too (the fuse stops), but not over another dialog.
+      if (
+        e.key === "Escape" &&
+        !e.defaultPrevented &&
+        !blockedByOverlay.current &&
+        stateRef.current.boss.fight !== null &&
+        document.querySelector('[aria-modal="true"]:not([data-testid="boss-arena"])') === null
+      ) {
+        setModalReturn(null);
+        setModal("pause");
+        return;
+      }
       if (blocked(e)) return;
       if (e.key === " " || e.code === "Space") {
         e.preventDefault();
@@ -372,7 +423,7 @@ export function FactoryGame() {
               onBench={benchCoach}
               onChallenge={challenge}
               onBuyBoard={buyBoard}
-              quiet={anyOverlay}
+              quiet={hallCovered}
             />
             <FactorySidePanel active={tab} alerts={tabAlerts} onChange={setTab}>
               {tab === "upgrades" ? (

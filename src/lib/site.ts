@@ -1,6 +1,9 @@
-// Zentrale Projektdaten. Die Software Factory ersetzt die Platzhalter beim Anlegen.
+// Project data shown on the title screen and in the page metadata (version 3, the Checkmate Factory).
 export const site = {
   name: "Idle Gambit",
-  description: "A chess incremental game: learn how the pieces move, hire students to automate what you've mastered, and climb from Novice to Club Champion, a bot that plays roughly like a 1000-rated player.",
+  description:
+    "Carve chess pieces, spend them on checkmates and build a factory that delivers one million of them. A pixel-art incremental game with eight bosses to beat; no chess knowledge needed.",
+  /** The line under the logo on the title screen. */
+  tagline: "Carve the pieces. Checkmate the kings. Reach one million.",
   repo: "https://github.com/KCMKiwa/idle-gambit",
 } as const;

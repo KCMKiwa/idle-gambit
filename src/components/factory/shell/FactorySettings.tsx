@@ -200,7 +200,12 @@ export function FactorySettings({ state, dispatch, onClose, onImport, onReset }:
           className="ig-inset w-full resize-none p-2 font-mono text-[15px] break-all text-text placeholder:text-muted"
         />
         <div className="mt-2 flex flex-wrap items-center gap-3">
-          <Button size="sm" onClick={doImport} disabled={importText.trim().length === 0}>
+          <Button
+            size="sm"
+            onClick={doImport}
+            disabled={importText.trim().length === 0}
+            title={importText.trim().length === 0 ? "Paste an export string first" : "Load this save"}
+          >
             Import
           </Button>
           <span className="text-[15px] text-muted">Replaces your current factory.</span>

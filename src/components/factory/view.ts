@@ -10,19 +10,46 @@ export function formatWhole(value: number): string {
   return whole < 1e10 ? whole.toLocaleString("en-US") : formatNumber(whole);
 }
 
-/** Short prices for small buttons: `950`, `9,999`, `45.6K`, `1.23M`. */
-export function formatPrice(value: number): string {
-  if (!Number.isFinite(value)) return "–";
+/**
+ * Amounts (gold, stock, rewards), floored so the screen never shows more than there is:
+ * `0.2`, `9.5`, `1,234`, `9,999`, `12.3K`, `456K`, `4.56M`, `7.89B`.
+ */
+export function formatAmount(value: number): string {
+  if (Number.isNaN(value) || value <= 0) return "0";
   if (value >= 1e4 && value < 1e6) {
-    const k = Math.floor(value / 100) / 10;
+    const k = Math.floor(value / 100 + 1e-9) / 10;
     return `${k >= 100 ? Math.floor(k) : k}K`;
   }
   return formatNumber(value);
 }
 
-/** `+12.3 /s` (rates of the top bar and the workshop rows). */
+/**
+ * Prices, rounded *up* to what is shown so a price never looks cheaper than it is (the same
+ * scale as `formatAmount`): `5.8` for 5.75, `950`, `45.7K` for 45,678, `1.24M`.
+ */
+export function formatPrice(value: number): string {
+  if (!Number.isFinite(value)) return "–";
+  if (value <= 0) return "0";
+  if (value < 10) return formatNumber(Math.ceil(value * 10 - 1e-9) / 10);
+  if (value < 1e4) return formatNumber(Math.ceil(value - 1e-9));
+  if (value < 1e6) {
+    const k = Math.ceil(value / 100 - 1e-9) / 10;
+    if (k >= 1000) return formatNumber(1e6);
+    return `${k >= 100 ? Math.ceil(k) : k}K`;
+  }
+  const exponent = Math.floor(Math.log10(value));
+  const unit = Math.pow(10, exponent - (exponent % 3));
+  const mantissa = value / unit;
+  const scale = mantissa >= 100 ? 1 : mantissa >= 10 ? 10 : 100;
+  const up = Math.ceil(mantissa * scale - 1e-7) / scale;
+  return formatNumber(up * unit * (1 + 1e-12));
+}
+
+/** `+12.3 /s` (rates of the top bar and the workshop rows); small rates keep two decimals. */
 export function formatPerSecond(value: number): string {
-  return `+${formatNumber(Math.max(0, value))} /s`;
+  const v = Number.isFinite(value) ? Math.max(0, value) : 0;
+  if (v > 0 && v < 0.1) return `+${v < 0.01 ? "<0.01" : (Math.floor(v * 100 + 1e-9) / 100).toFixed(2)} /s`;
+  return `+${formatAmount(v)} /s`;
 }
 
 /** `45 s`, `1 min 30 s`. */

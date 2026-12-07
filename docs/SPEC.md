@@ -718,10 +718,15 @@ and the boss can be challenged. The stock that piles up at the gate is what the 
 
 **Boss fight.** Started by the player at the gate. The boss has `hits` (5 for Pete up to 20 for
 the Champion) and a fuse (45–75 s). Each strike is launched by hand (button or Space), costs the
-boss recipe (the league recipe × a boss factor, fixed per boss: all `hits` strikes together cost
-about 120–155 s of the production at the gate), and lands after 1.2 s. Two to four times per fight the boss gives
+boss recipe (the league recipe × a boss factor, fixed per boss). Measured with the scripted players at
+the moment they reach the gate: Pete's five strikes (50 pawns each, 250 pawns) cost about 75 s of
+an active player's carving and workshops and about 2.5 min for a lazy one; every later boss's
+strikes together cost about 115–155 s of the production at the gate (Sir Knightley and Bianca the
+most, about 2.5 min). A strike lands after 1.2 s. Two to four times per fight the boss gives
 **CHECK!**: the player has 2.5 s to block (button or key B); a missed check costs 5 s of the fuse
-and heals the boss by one hit. All hits landed in time: the boss is beaten, the league rises, the
+and heals the boss by one hit. The CHECK!s are spread over the fuse, but a boss never goes down
+without giving all of them: once the hits left (before the Champion's final move) are no more
+than the CHECK!s still to come, the next one comes 0.4 s after a hit lands. All hits landed in time: the boss is beaten, the league rises, the
 unlocks apply, the counter moves on. Fuse burnt down: the fight is lost, the spent pieces are
 gone, the boss can be challenged again after 20 s. A fight can also be left early (counts as
 lost). The pre-fight card shows how many strikes the stock pays for (`14 / 20 strikes in stock`)
@@ -759,8 +764,12 @@ time; one every 90–180 s, seeded):
   nowhere."). Five clicks on the frozen workshop break it free at once.
 
 **Offline.** On load the time away (at most 8 h) is replayed in coarse steps at 50 % (Night Shift
-raises it): workshops and coached boards only, no incidents, stopping at the gate. A modal says
-what happened.
+raises it): workshops and coached boards only, no incidents, stopping at the gate. Blitz caught
+before closing counts for its time left. A modal says what happened, and while nothing (or only
+the workshops) runs on its own it says so in one line ("No coaches yet: the workshops kept
+producing, the boards waited for you."). A boss fight that was open when the game closed is
+called off: no verdict, no cooldown, the pieces of its strikes go back into the stock, and a
+toast (and the offline modal) says so.
 
 **Saves.** `version: 3`, own sanitizer. A save of version 1 or 2 is not migrated: it is kept as a
 backup copy (the desktop bridge already has a backup call; in the browser under a second
@@ -859,12 +868,39 @@ gate the boards are dimmed with a chain across them.
 unlocks it) · Records (statistics, achievements, the league ladder with the bosses and what each
 unlocks).
 
-**Boss arena.** A full-stage overlay: the boss on the left with speech bubbles (taunts at the
-start, on a check, when hit, when losing), his king on a large board in the middle, hit pips
-above it, the burning fuse on top, the stock and "strikes in stock" on the right, the big
-`STRIKE` button. CHECK! flashes the screen edge red, shakes the board and shows `BLOCK`. Win:
-the king topples, LEAGUE UP ceremony with the new league's name and the unlocks. Loss: the boss
-laughs, "Come back with a bigger army."
+**Boss panel (in the hall).** Pinned to the bottom of the hall under the boards: the next boss
+(about 96 px) with his league, the league's progress bar (`655 / 1,000 checkmates`), what beating
+him unlocks ("Beat Bianca to unlock: Rook · Board 4 · Coaches") and, from 80 % of the league on,
+his taunts in a speech bubble. At the gate the same panel becomes the challenge card: the pulsing
+`CHALLENGE <BOSS>` button (a rematch countdown after a loss), the strikes in stock (`3 / 5`,
+green when enough, red when short), hits and fuse, and while the stock is short the hint "Keep
+producing: the boards are closed, your pieces pile up for the fight." With 5–8 boards it shrinks
+to a 56 px strip; in the Hall of Fame it shows the beaten Champion. It is also the first-minutes
+coach's last anchor ("Ten checkmates and Pete wants a word").
+
+**Boss arena.** A full-stage overlay in three columns under the burning fuse (seconds left on the
+right of it). Left: the boss at 2× on a plinth with his name plate and speech bubbles (taunts at
+the start, on a check, when hit, when losing) and moods (grin, flinch with a red flash, sweat at
+1–2 hits left, bow when beaten). Middle: the hit pips (`5 hits to go`), his king on a 360 px board
+(the hit flashes the king's square with a `HIT!` stamp), and one action spot where the big
+`STRIKE` (Space) and `BLOCK` (B, with its countdown bar) swap; under it one line says why STRIKE
+is greyed out ("Block the check first!", "Strike in the air…", "Not enough pieces for a strike.").
+Right: the army (stock and cost per strike per piece, strikes in stock) and the **fight log**, the
+last three events ("Strike landed", "Check parried", "Check missed: −5 s"), and "Leave the fight"
+(asks once: it counts as lost). A one-second **versus card** ("YOU vs PETE THE PAWN-PUSHER",
+hits and fuse) opens every fight; a click or any key skips it. CHECK! flashes the screen edge red,
+shakes the board and shows `BLOCK`; a missed check quakes the arena, the burnt-off stretch of the
+fuse blinks with `−5 s` and a pip refills; in the last 10 s the edge glows red and the fuse
+pulses. Win: the king topples, "Beaten!", then the LEAGUE UP ceremony with the new league's name
+and the unlocks. Loss: the boss laughs, "Fight lost" with "Come back with a bigger army." and
+`Back to the hall`. The Champion's final move replaces the king's board with the real board and
+"The fuse has stopped. Take your time." on the right.
+
+**Pause.** The title screen, the pause menu (`Esc`, also during a boss fight), settings, credits
+and the offline report stop the game clock: nothing is produced, no attack runs on, the boss fuse
+and a CHECK! hold still, and the arena shows "Paused". Keys never act through a dialog. Every
+greyed-out button says why in its tooltip (not enough gold, missing pieces, the gate, a full
+queue, a locked league).
 
 **Brilliancy puzzle.** A modal with the real board (the parked `Board` component), "White to
 move: mate in one", a fuse, the reward shown before solving.

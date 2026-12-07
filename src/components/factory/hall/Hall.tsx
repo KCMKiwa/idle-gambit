@@ -49,7 +49,13 @@ const BuyBoardCard = memo(function BuyBoardCard({
         {purchase.reason === "league" ? purchase.reasonText : `Board ${next}: one more king to mate`}
       </span>
       {purchase.reason === "league" ? null : (
-        <button type="button" className="ig-btn ig-btn-sm ig-btn-brass shrink-0" disabled={!purchase.canBuy} onClick={onBuy}>
+        <button
+          type="button"
+          className="ig-btn ig-btn-sm ig-btn-brass shrink-0"
+          disabled={!purchase.canBuy}
+          title={purchase.canBuy || purchase.nextCost === null ? `Buy board ${next}` : `Not enough gold: board ${next} costs ${formatPrice(purchase.nextCost)}`}
+          onClick={onBuy}
+        >
           Buy board
           <span className="flex items-center gap-0.5">
             <Icon name="coin" scale={1} />

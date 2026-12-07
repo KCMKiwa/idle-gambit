@@ -85,6 +85,7 @@ function ChallengeButton({ card, shortName, compact, onChallenge }: { card: Boss
       type="button"
       className={`ig-btn ${compact ? "" : "ig-btn-lg"} ig-btn-bad ig-fx3-challenge ${cooling ? "" : "ig-fx3-pulse"}`}
       disabled={!card.canChallenge}
+      title={cooling ? `${shortName} is catching breath: rematch in ${Math.ceil(card.cooldownMs / 1000)} s` : `Start the fight against ${shortName}`}
       onClick={onChallenge}
     >
       <Icon name="swords" scale={2} />

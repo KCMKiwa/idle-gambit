@@ -34,8 +34,13 @@ function assertValid(s: FactoryState): void {
     if (b.attack) inFlight += b.attack.mates;
   }
   expect(s.mates + inFlight).toBeLessThanOrEqual(gateOf(s.league));
-  expect(s.boss.fight).toBeNull();
+  // A fight from the save is only kept for the replay to call it off (its league, its strikes).
+  if (s.boss.fight) {
+    expect(s.boss.fight.league).toBe(s.league);
+    expect(s.boss.fight.strikes).toBeGreaterThanOrEqual(0);
+  }
   expect(s.incidents.active).toBeNull();
+  expect(s.incidents.blitzUntil).toBeLessThanOrEqual(s.lastSeen + 30_000);
   expect(s.toasts).toEqual([]);
   expect(s.offline).toBeNull();
   expect(s.tutorial.step).toBeLessThan(TUTORIAL_STEPS.length);
@@ -123,7 +128,7 @@ describe("sanitizeState", () => {
     expect(sanitizeState({ version: 3, league: 7, mates: 1_000_000 }, NOW)!.mates).toBe(999_999);
   });
 
-  it("ends a fight, an incident and Blitz in progress; drops attacks past the gate", () => {
+  it("ends an incident; keeps a fight (league, strikes) and Blitz for the replay; drops attacks past the gate", () => {
     const s = sanitizeState(
       {
         version: 3,
@@ -137,7 +142,10 @@ describe("sanitizeState", () => {
     )!;
     assertValid(s);
     expect(s.boss.cooldownUntil).toBeLessThanOrEqual(NOW + 20_000);
-    expect(s.incidents).toEqual({ nextAt: 5, active: null, blitzUntil: 0 });
+    expect(s.boss.fight).toMatchObject({ league: 0, strikes: 0, phase: "fight" });
+    expect(s.incidents).toEqual({ nextAt: 5, active: null, blitzUntil: NOW + 30_000 });
+    // A fight of another league than the save's is dropped.
+    expect(sanitizeState({ version: 3, league: 1, mates: 100, boss: { fight: { league: 0 } } }, NOW)!.boss.fight).toBeNull();
     expect(s.boards[0].attack).toBeNull();
     const ok = sanitizeState({ version: 3, boards: [{ attack: { endsAt: NOW + 1e9, durationMs: 4000, mates: 1 } }] }, NOW)!;
     expect(ok.boards[0].attack).toEqual({ endsAt: NOW + 4000, durationMs: 4000, mates: 1 });

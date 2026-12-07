@@ -1,7 +1,8 @@
 "use client";
 
 // The toasts of version 3 (`state.toasts`: achievement, unlock, incident, boss), bottom right,
-// three at a time, 4 s each, then `dismissToast`. Adapted from the version 2 `Toasts` (other
+// three at a time, 4 s each, then `dismissToast`. Clicks go through them (they sit over the side
+// panel's buy buttons). Adapted from the version 2 `Toasts` (other
 // kinds, a batch dismiss action and the victory / mission hooks).
 import { memo, useEffect, useRef } from "react";
 import type { FactoryAction, Settings, Toast, ToastKind } from "@/lib/factory";
@@ -66,7 +67,7 @@ export const FactoryToasts = memo(function FactoryToasts({ toasts, settings, dis
       {visible.map((t) => {
         const style = STYLE[t.kind] ?? STYLE.unlock;
         return (
-          <div key={t.id} data-kind={t.kind} className="ig-panel ig-panel-raised ig-toast-in pointer-events-auto flex items-center gap-2 p-1.5 pr-3">
+          <div key={t.id} data-kind={t.kind} className="ig-panel ig-panel-raised ig-toast-in flex items-center gap-2 p-1.5 pr-3">
             <span aria-hidden="true" className={`ig-tile h-11 w-11 ${style.tile}`}>
               <Icon name={style.icon} scale={2} />
             </span>

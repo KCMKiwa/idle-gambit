@@ -5,11 +5,11 @@
 // a "needed" marker; locked rows name the boss to beat; a frozen row (Zugzwang) is iced over and
 // every click on it chips at the ice.
 import { memo, useRef, useState } from "react";
-import { formatNumber, type BuyAmount, type PieceId, type WorkshopRow } from "@/lib/factory";
+import type { BuyAmount, PieceId, WorkshopRow } from "@/lib/factory";
 import { FACTORY_PIECE_TYPE, Icon, PieceSprite } from "@/components/art";
 import { IceOverlay, WorkshopSprite, usePlayed } from "@/components/factory/art";
 import { useRollingNumber } from "@/components/shell/useRollingNumber";
-import { formatPerSecond, formatPrice } from "../view";
+import { formatAmount, formatPerSecond, formatPrice } from "../view";
 
 export interface WorkshopRowsProps {
   rows: readonly WorkshopRow[];
@@ -24,10 +24,10 @@ function sameRow(a: WorkshopRow, b: WorkshopRow): boolean {
 
 function Stock({ value, rate }: { value: number; rate: number }) {
   const ref = useRef<HTMLSpanElement>(null);
-  useRollingNumber(ref, value, rate, formatNumber);
+  useRollingNumber(ref, value, rate, formatAmount);
   return (
     <span ref={ref} className="ig-text-outline inline-block origin-left text-[22px] leading-none font-bold text-text" data-testid="stock">
-      {formatNumber(value)}
+      {formatAmount(value)}
     </span>
   );
 }
@@ -53,6 +53,7 @@ function BuyButton({
       className="ig-btn ig-btn-sm ig-fx3-buy"
       disabled={!enabled}
       aria-label={ariaLabel}
+      title={enabled ? ariaLabel : cost === null ? "Not enough gold for one more" : `Not enough gold: costs ${formatPrice(cost)}`}
       data-factory-tutorial={tutorial}
       onClick={onClick}
     >
@@ -126,7 +127,7 @@ const Row = memo(
             {formatPerSecond(row.rate)}
           </span>
           {row.isBottleneck ? (
-            <span className="ig-fx3-needed" title="This piece limits your checkmates" data-testid="needed">
+            <span className="ig-fx3-needed" title="Made the slowest for what a checkmate needs: more of these workshops raise your checkmate rate" data-testid="needed">
               needed
             </span>
           ) : null}
@@ -142,7 +143,7 @@ const Row = memo(
             label="×1"
             cost={row.cost1}
             enabled={row.affordable1}
-            ariaLabel={`Buy 1 ${name} for ${formatNumber(row.cost1)} gold`}
+            ariaLabel={`Buy 1 ${name} for ${formatPrice(row.cost1)} gold`}
             tutorial={row.piece === "pawn" ? "workshop-pawn" : undefined}
             onClick={() => onBuy(row.piece, 1)}
           />
@@ -150,14 +151,14 @@ const Row = memo(
             label="×10"
             cost={row.cost10}
             enabled={row.affordable10}
-            ariaLabel={`Buy 10 ${name}s for ${formatNumber(row.cost10)} gold`}
+            ariaLabel={`Buy 10 ${name}s for ${formatPrice(row.cost10)} gold`}
             onClick={() => onBuy(row.piece, 10)}
           />
           <BuyButton
             label={row.maxCount > 0 ? `Max ${row.maxCount}` : "Max"}
             cost={row.maxCount > 0 ? row.costMax : null}
             enabled={row.maxCount > 0}
-            ariaLabel={row.maxCount > 0 ? `Buy ${row.maxCount} ${name}s for ${formatNumber(row.costMax)} gold` : `Buy as many ${name}s as you can afford`}
+            ariaLabel={row.maxCount > 0 ? `Buy ${row.maxCount} ${name}s for ${formatPrice(row.costMax)} gold` : `Buy as many ${name}s as you can afford`}
             onClick={() => onBuy(row.piece, "max")}
           />
         </div>

@@ -14,6 +14,8 @@ import {
 } from "./constants";
 import { reduce } from "./reducer";
 import { bulkCost, coachCost, prizeOf, recipeOf, workshopCost } from "./rules";
+import { sanitizeState } from "./sanitize";
+import { serialize } from "./save";
 import { createInitialState } from "./state";
 import { atLeague, deepFreeze, makeState, run, stockOf, tickTo } from "./testing";
 import type { FactoryAction, FactoryState } from "./types";
@@ -205,6 +207,26 @@ function atGate(league: number, strikes = 40): FactoryState {
 }
 
 describe("boss fights", () => {
+  it("a quick fight still gives every CHECK! before the boss goes down", () => {
+    // Pete: 5 hits and 2 CHECK!s; strikes back to back would end the fight before the first CHECK!.
+    let s = reduce(atGate(0), { type: "bossStart", now: 0 });
+    let t = 0;
+    let checks = 0;
+    for (let i = 0; i < 200 && s.boss.fight; i++) {
+      t += 100;
+      s = reduce(s, { type: "tick", now: t });
+      if (s.boss.fight?.check) {
+        checks += 1;
+        s = reduce(s, { type: "bossBlock", now: t });
+      }
+      s = reduce(s, { type: "bossStrike", now: t });
+    }
+    expect(s.boss.fight).toBeNull();
+    expect(s.league).toBe(1);
+    expect(checks).toBe(2);
+    expect(s.stats.checksBlocked).toBe(2);
+  });
+
   it("can only be challenged at the gate", () => {
     const s = makeState();
     expect(reduce(s, { type: "bossStart", now: 0 })).toBe(s);
@@ -524,6 +546,56 @@ describe("offline replay", () => {
     expect(o.boss.fight).toBeNull();
     expect(o.stats.bossesLost).toBe(0);
     expect(o.incidents.blitzUntil).toBe(0);
+    expect(o.boss.cooldownUntil).toBe(0);
+    expect(o.offline!.fightCalledOff).toBe("Bianca Bishop");
+    expect(o.toasts).toContainEqual(expect.objectContaining({ kind: "boss", text: "Boss fight called off" }));
+  });
+
+  it("gives back the pieces of the strikes of a fight called off", () => {
+    let s = reduce(atGate(2), { type: "bossStart", now: 0 });
+    const before = s.stock;
+    s = reduce(s, { type: "bossStrike", now: 2_000 });
+    expect(s.stock.pawn).toBeLessThan(before.pawn);
+    // Reloaded a moment later (no report, the toast tells).
+    const o = reduce(s, { type: "offline", now: 2_500 });
+    expect(o.boss.fight).toBeNull();
+    expect(o.stock.pawn).toBeGreaterThanOrEqual(before.pawn);
+    expect(o.offline).toBeNull();
+    expect(o.toasts.some((t) => t.text === "Boss fight called off")).toBe(true);
+  });
+
+  it("a fight saved mid-way and loaded again is called off with its pieces back (the real load path)", () => {
+    let s = reduce(atGate(2), { type: "bossStart", now: 0 });
+    const before = s.stock.pawn;
+    s = reduce(s, { type: "bossStrike", now: 2_000 });
+    s = reduce(s, { type: "tick", now: 5_000 });
+    const loaded = sanitizeState(JSON.parse(serialize(s)), 5_000)!;
+    expect(loaded.boss.fight).toMatchObject({ league: 2, strikes: 1 });
+    // Reloaded at once (no time away) and after an hour.
+    for (const now of [5_000, 3_600_000]) {
+      const o = reduce(loaded, { type: "offline", now });
+      expect(o.boss.fight).toBeNull();
+      expect(o.stats.bossesLost).toBe(0);
+      expect(o.boss.cooldownUntil).toBe(0);
+      expect(o.stock.pawn).toBeGreaterThanOrEqual(before);
+      expect(o.toasts.some((t) => t.text === "Boss fight called off")).toBe(true);
+    }
+  });
+
+  it("Blitz caught before closing counts for its time left", () => {
+    const s = coached();
+    const withBlitz = { ...s, incidents: { ...s.incidents, blitzUntil: 60_000 } };
+    const a = reduce(s, { type: "offline", now: 3_600_000 });
+    const b = reduce(withBlitz, { type: "offline", now: 3_600_000 });
+    expect(b.stats.made.pawn).toBeGreaterThan(a.stats.made.pawn);
+    expect(b.incidents.blitzUntil).toBe(0);
+  });
+
+  it("the report says what ran on its own", () => {
+    const o = reduce(coached(), { type: "offline", now: 3_600_000 });
+    expect(o.offline).toMatchObject({ coachedBoards: 1, workshops: 70, fightCalledOff: null });
+    const bare = reduce(makeState(), { type: "offline", now: 3_600_000 });
+    expect(bare.offline).toMatchObject({ coachedBoards: 0, workshops: 0 });
   });
 
   it("a short absence is replayed without a report; dismissOffline clears the report", () => {

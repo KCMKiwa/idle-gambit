@@ -154,12 +154,10 @@ export function FactoryTitleScreen({
               <PieceSprite type="k" color="b" scale={5} halo="#d9c2ff" />
             </span>
           </div>
-          <p className="ig-text-outline mt-3 text-[20px] font-semibold text-text">
-            Carve the pieces. Checkmate the kings. Reach one million.
-          </p>
+          <p className="ig-text-outline mt-3 text-[20px] font-semibold text-text">{site.tagline}</p>
           {progress ? (
             <p className="ig-inset mt-3 px-3 py-1 text-[17px] text-brass" data-testid="title-summary">
-              {progress.mates} checkmates · {progress.leagueName} · {progress.played} played
+              {progress.mates} {progress.mates === "1" ? "checkmate" : "checkmates"} · {progress.leagueName} · {progress.played} played
             </p>
           ) : null}
           {legacy ? (

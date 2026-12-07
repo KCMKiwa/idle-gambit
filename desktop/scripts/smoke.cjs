@@ -18,15 +18,17 @@
 // screen) is logged and its no-scroll check skipped; the zoom rule is checked at whatever size the
 // window really has. Every failure says what was expected and what was found.
 //
-// What it does, with a fresh user-data folder (IDLE_GAMBIT_USER_DATA): check the version 2 title
-// screen, skip the intro, close the lesson card, solve pawn exercises by clicking the ★ target square the pawn can reach, check Insight > 0,
-// check the bridge (platform, version, steamAvailable() false, no Node in the page), check the
-// virtual resolution (zoom factor follows the window size, no page scroll), toggle fullscreen
-// through the bridge and with F11, close the window, check saves/save.json (written on
-// close), relaunch and find the same Insight (read once the counter has stopped rolling), then
-// quit through the bridge. Then a version 1 save file is put on disk in a second fresh folder: it
-// must load (its title on the title screen, its Insight in the game) without the intro or the
-// tutorial. Any console error or page error fails the run. Exit code 0 = passed.
+// What it does, with a fresh user-data folder (IDLE_GAMBIT_USER_DATA): check the version 3 title
+// screen (tagline, "New game"), start a new game and reach the factory screen, carve pawns on the
+// workbench and attack board 1 until the first checkmate, check the bridge (platform, version,
+// steamAvailable() false, no Node in the page), check the virtual resolution (zoom factor follows
+// the window size, no page scroll), toggle fullscreen through the bridge and with F11, close the
+// window, check saves/save.json (version 3, written on close, the checkmates shown), relaunch, find
+// the progress on the title screen and the same checkmates after Continue, then quit through the
+// bridge. Then a version 2 save file is put on disk in a second fresh folder: the title screen must
+// say that version 3 is a new game, the old save must be kept as saves/save.unreadable.json, and
+// New game must start the factory and write a version 3 save. Any console error or page error
+// fails the run. Exit code 0 = passed.
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -35,32 +37,30 @@ const { ROOT, electronArgs, noSandboxReason, requirePlaywright } = require("./sh
 const STEP_TIMEOUT_MS = 30_000;
 // macOS animates fullscreen into its own Space; give every transition time.
 const FULLSCREEN_TIMEOUT_MS = 20_000;
-const EXERCISES_TO_SOLVE = 2;
+/** Checkmates to make by hand before closing the first run. */
+const MATES_TO_MAKE = 1;
 /** Below this content size the layout reflows (SPEC §11 window minimum); no-scroll is not promised. */
 const LAYOUT_MIN = [1024, 640];
-/** The title screen's tagline since version 2. */
-const TAGLINE = "Learn chess. Teach it. Become Club Champion.";
-/** What the game writes into saves/save.json (SAVE_VERSION in src/lib/game/constants.ts). */
-const SAVE_VERSION = 2;
-/**
- * A save as version 1 wrote it: no `chapters`, `play`, `tutorial` or `stats.checkmates`. Title 3
- * (Sir Knightley beaten) is "Hobby Player" in version 2.
- */
-const V1_SAVE = {
-  version: 1,
+/** The title screen's tagline of version 3 (`site.tagline` in src/lib/site.ts). */
+const TAGLINE = "Carve the pieces. Checkmate the kings. Reach one million.";
+/** The title screen's line when a version 1 or 2 save was found. */
+const LEGACY_LINE = "Version 3 is a new game. Your old save is kept as a backup.";
+/** What the game writes into saves/save.json (FactoryState.version, src/lib/factory/types.ts). */
+const SAVE_VERSION = 3;
+/** A save as version 2 wrote it (enough of it to be recognised: a version and the lessons). */
+const V2_SAVE = {
+  version: 2,
   insight: 12345,
   runInsight: 5e6,
   combo: 0,
-  stats: { totalInsight: 9e7, manualSolves: 420, mistakes: 17, bestCombo: 31, matchesWon: 3, studentsHired: 60, timePlayedMs: 7_200_000 },
+  stats: { totalInsight: 9e7, manualSolves: 420, mistakes: 17, bestCombo: 31, matchesWon: 3, studentsHired: 60, timePlayedMs: 7_200_000, checkmates: 900 },
   lessons: {
     pawn: { unlocked: true, students: 30, mastery: 120 },
     rook: { unlocked: true, students: 20, mastery: 90 },
-    bishop: { unlocked: true, students: 10, mastery: 40 },
   },
   titles: 3,
   bestTitle: 3,
-  achievements: ["first-solve", "solves-10", "solves-100", "first-student", "title-1", "title-2", "title-3"],
-  introSeen: ["pawn", "rook", "bishop"],
+  achievements: ["first-solve", "solves-10"],
   won: false,
 };
 
@@ -114,8 +114,12 @@ async function poll(fn, what, timeout = 10_000, describe = null) {
   throw new Error(`Timed out after ${timeout} ms waiting for ${what} (last seen: ${seen})`);
 }
 
-/** `onTitle(page)` runs on the title screen, before Start or Continue is clicked. */
-async function launch(electron, userData, onTitle = null) {
+/**
+ * Starts the app and waits for the title screen. `onTitle(title)` runs there; then `enter` is
+ * clicked ("New game" for a game without progress, "Continue" otherwise) and the factory screen
+ * is awaited.
+ */
+async function launch(electron, userData, { enter, onTitle = null }) {
   const app = await electron.launch({
     executablePath,
     args: electronArgs([], { packaged }),
@@ -129,76 +133,65 @@ async function launch(electron, userData, onTitle = null) {
     if (msg.type() === "error") problems.push(`console error: ${msg.text()}`);
   });
   page.on("pageerror", (err) => problems.push(`page error: ${err.message}`));
-  await page.locator('[data-testid="insight-value"]').waitFor();
-  // Every launch opens on the title screen: "Start" for a fresh save, "Continue" otherwise.
-  const enter = page.getByRole("button", { name: /^(Start|Continue)$/ });
-  await enter.waitFor();
-  if (onTitle) await onTitle(page);
-  await enter.click();
-  await enter.waitFor({ state: "detached" });
+  const title = page.getByRole("region", { name: "Title screen" });
+  const button = title.getByRole("button", { name: enter, exact: true });
+  try {
+    await button.waitFor();
+    if (onTitle) await onTitle(title);
+    await button.click();
+    await title.waitFor({ state: "detached" });
+    await workbench(page).waitFor();
+  } catch (err) {
+    // A failed check must not leave the app running (main's cleanup only knows a returned session).
+    await app.close().catch(() => {});
+    throw err;
+  }
   return { app, page, exited };
 }
 
-async function readInsight(page) {
-  const text = await page.locator('[data-testid="insight-value"]').innerText();
+/** The workbench, the click target of the factory screen. */
+function workbench(page) {
+  return page.getByRole("button", { name: /^Carve an? / });
+}
+
+async function readCount(page, testId) {
+  const text = await page.getByTestId(testId).innerText();
   return Number(text.replace(/[^0-9.]/g, ""));
 }
 
-/**
- * The Insight counter once it has stopped rolling: after a reward it rolls up for about half a
- * second (useRollingNumber), so a single read can catch an in-between value.
- */
-async function readSettledInsight(page) {
-  let last = await readInsight(page);
+/** The checkmate counter once it has stopped rolling (useRollingNumber rolls up after a change). */
+async function readSettledMates(page) {
+  let last = await readCount(page, "mates-value");
   return poll(async () => {
     await page.waitForTimeout(700);
-    const now = await readInsight(page);
+    const now = await readCount(page, "mates-value");
     const settled = now === last;
     last = now;
     return settled ? { value: now } : null;
-  }, "the Insight counter to stop rolling").then((r) => r.value);
+  }, "the checkmate counter to stop rolling").then((r) => r.value);
 }
 
-/** Squares a white pawn on `square` (e.g. "b6") can move to, from the board's aria labels. */
-function pawnMoves(square, labels) {
-  const file = square.charCodeAt(0) - 97;
-  const rank = Number(square[1]);
-  const at = (f, r) => (f >= 0 && f < 8 && r >= 1 && r <= 8 ? `${String.fromCharCode(97 + f)}${r}` : null);
-  const occupant = (sq) => labels.find((l) => new RegExp(`^(white|black) \\w+ on ${sq}(,|$)`).test(l)) ?? null;
-  const moves = [];
-  const one = at(file, rank + 1);
-  if (one && !occupant(one)) {
-    moves.push(one);
-    const two = at(file, rank + 2);
-    if (rank === 2 && two && !occupant(two)) moves.push(two);
-  }
-  for (const df of [-1, 1]) {
-    const diag = at(file + df, rank + 1);
-    if (diag && occupant(diag)?.startsWith("black")) moves.push(diag);
-  }
-  return moves;
-}
-
-async function solvePawnExercise(page) {
-  const labels = await page
-    .locator("button[aria-label]")
-    .evaluateAll((els) =>
-      els.map((el) => el.getAttribute("aria-label") ?? "").filter((l) => /^(empty [a-h][1-8]|(white|black) \w+ on [a-h][1-8])/.test(l)),
-    );
-  if (labels.length !== 64) throw new Error(`Expected 64 board squares, found ${labels.length}`);
-  const pawnLabel = labels.find((l) => /^white pawn on [a-h][1-8]/.test(l));
-  if (!pawnLabel) throw new Error(`No white pawn on the board: ${labels.join(" | ")}`);
-  const pawn = pawnLabel.slice("white pawn on ".length, "white pawn on ".length + 2);
-  const targets = labels.filter((l) => l.includes(", target")).map((l) => l.match(/([a-h][1-8]), target/)[1]);
-  const goal = pawnMoves(pawn, labels).find((sq) => targets.includes(sq));
-  if (!goal) throw new Error(`No ★ the pawn on ${pawn} can reach (targets: ${targets.join(", ")})`);
-  const before = await readInsight(page);
-  if (!pawnLabel.includes("selected")) await page.getByRole("button", { name: pawnLabel, exact: true }).click();
-  await page.locator(`button[aria-label*="${goal}, target"]`).first().click();
-  await poll(async () => (await readInsight(page)) > before, "Insight to grow after the move");
-  const feedback = page.locator('[aria-live="polite"]').first();
-  const tone = (await feedback.getAttribute("class")) ?? "";
-  check(tone.includes("text-good"), `pawn ${pawn} → ${goal} (★) is accepted: "${(await feedback.innerText()).trim()}"`);
+/** Carves pawns and attacks board 1 until `target` checkmates are on the counter. */
+async function makeCheckmates(page, target) {
+  const pawns = page.locator('[data-piece="pawn"] [data-testid="stock"]');
+  let lastPawns = "?";
+  const board = page.locator('[data-board="0"]');
+  await poll(
+    async () => {
+      if ((await readCount(page, "mates-value")) >= target) return true;
+      lastPawns = await pawns.innerText();
+      if ((await board.getAttribute("data-running")) !== "true") {
+        await workbench(page).click();
+        await page.keyboard.press("1");
+      }
+      await page.waitForTimeout(250);
+      return false;
+    },
+    `${target} checkmate(s) from carving pawns and attacking board 1`,
+    60_000,
+    () => `pawns in stock: ${lastPawns}`,
+  );
+  check(true, `carved pawns and attacked board 1: ${await readCount(page, "mates-value")} checkmate(s) on the counter`);
 }
 
 async function closeWindowAndWait(app, exited) {
@@ -218,37 +211,27 @@ async function main() {
   }
   const userData = fs.mkdtempSync(path.join(os.tmpdir(), "idle-gambit-smoke-"));
   const saveFile = path.join(userData, "saves", "save.json");
-  const v1UserData = fs.mkdtempSync(path.join(os.tmpdir(), "idle-gambit-smoke-v1-"));
+  const v2UserData = fs.mkdtempSync(path.join(os.tmpdir(), "idle-gambit-smoke-v2-"));
   log(`${packaged ? `packaged app ${executablePath}` : "electron on out/"}, user data ${userData}`);
   log(`${process.platform} ${process.arch}, node ${process.version}, sandbox ${noSandboxReason() ? `off (--no-sandbox: ${noSandboxReason()})` : "on"}`);
 
   let session = null;
   try {
     // ---------------------------------------------------------------- first run
-    session = await launch(electron, userData, async (title) => {
-      check(await title.getByText(TAGLINE, { exact: true }).isVisible(), `title screen shows "${TAGLINE}"`);
-      check(await title.getByRole("button", { name: "Start", exact: true }).isVisible(), "title screen offers Start for a fresh save");
+    session = await launch(electron, userData, {
+      enter: "New game",
+      onTitle: async (title) => {
+        check(await title.getByText(TAGLINE, { exact: true }).isVisible(), `title screen shows "${TAGLINE}"`);
+        checkEqual(await title.getByRole("button", { name: "Continue", exact: true }).count(), 0, "Continue buttons for a fresh save");
+        checkEqual(await title.getByTestId("title-legacy").count(), 0, "old-save lines for a fresh save");
+      },
     });
     let { page } = session;
     checkEqual(page.url(), "app://game/", "the game is served from");
     checkEqual(await page.title(), "Idle Gambit", "window title");
+    check(await page.getByTestId("goal-banner").isVisible(), `New game reaches the factory screen: "${(await page.getByTestId("goal-banner").innerText()).trim()}"`);
 
-    // A new player gets the intro first (SPEC §12.5); the smoke test skips it.
-    const intro = page.getByTestId("intro-overlay");
-    await intro.waitFor();
-    await intro.getByRole("button", { name: "Skip", exact: true }).click();
-    await intro.waitFor({ state: "detached" });
-    log("intro skipped");
-    await page.getByRole("button", { name: "Start training" }).click();
-    await page.getByRole("dialog").waitFor({ state: "detached" });
-    log("lesson intro closed");
-
-    for (let i = 0; i < EXERCISES_TO_SOLVE; i++) {
-      if (i > 0) await page.waitForTimeout(1_500); // the next exercise follows after ~0.9 s (a click would skip it)
-      await solvePawnExercise(page);
-    }
-    const insight = await poll(() => readInsight(page), "Insight above 0");
-    check(insight > 0, `Insight is ${insight}`);
+    await makeCheckmates(page, MATES_TO_MAKE);
 
     const bridge = await page.evaluate(async () => {
       const b = window.idleGambit;
@@ -382,7 +365,7 @@ async function main() {
     await waitFullscreen(false, "true,false,true,false", "fullscreen off after Alt+Enter");
     check(true, "F11 and Alt+Enter toggle fullscreen; the page heard every change");
 
-    const insightAtClose = await readSettledInsight(page);
+    const matesAtClose = await readSettledMates(page);
     const savedBeforeClose = fs.existsSync(saveFile);
     log(`save.json before closing: ${savedBeforeClose ? "present (autosave)" : "absent"}`);
     const exit = await closeWindowAndWait(session.app, session.exited);
@@ -392,17 +375,21 @@ async function main() {
     check(fs.existsSync(saveFile), `saves/save.json exists after closing (${saveFile})`);
     const saved = JSON.parse(fs.readFileSync(saveFile, "utf8"));
     checkEqual(saved !== null && typeof saved === "object" ? saved.version : saved, SAVE_VERSION, "save.json version");
-    // The top bar rounds (2.111 shows as "2.1").
-    const closeEnough = Math.abs(saved.insight - insightAtClose) <= Math.max(0.05, insightAtClose * 0.005);
-    check(closeEnough, `save.json holds the Insight shown at close: expected about ${insightAtClose}, found ${saved.insight}`);
+    check(saved.mates >= matesAtClose, `save.json holds the checkmates shown at close: expected at least ${matesAtClose}, found ${saved.mates}`);
     check(fs.existsSync(path.join(userData, "window.json")), "window.json written");
+    check(!fs.existsSync(path.join(userData, "saves", "save.unreadable.json")), "no old-save backup for a fresh game");
 
     // ---------------------------------------------------------------- second run
-    session = await launch(electron, userData);
+    session = await launch(electron, userData, {
+      enter: "Continue",
+      onTitle: async (title) => {
+        const summary = (await title.getByTestId("title-summary").innerText()).trim();
+        check(/^1 checkmate · /.test(summary), `title screen shows the progress: "${summary}"`);
+      },
+    });
     page = session.page;
-    await poll(async () => (await readInsight(page)) > 0, "Insight after relaunch");
-    const insightAgain = await readSettledInsight(page);
-    check(insightAgain >= insightAtClose, `Insight after relaunch: expected at least ${insightAtClose}, found ${insightAgain}`);
+    const matesAgain = await readSettledMates(page);
+    check(matesAgain >= matesAtClose, `checkmates after relaunch: expected at least ${matesAtClose}, found ${matesAgain}`);
     await page.evaluate(() => window.idleGambit.quit());
     const quit = await Promise.race([
       session.exited,
@@ -410,42 +397,44 @@ async function main() {
     ]);
     session = null;
     checkEqual(quit.code, 0, "exit code after quit() through the bridge");
-    check(JSON.parse(fs.readFileSync(saveFile, "utf8")).insight >= insightAtClose, "save still there after quit()");
+    const afterQuit = JSON.parse(fs.readFileSync(saveFile, "utf8"));
+    check(afterQuit.version === SAVE_VERSION && afterQuit.mates >= matesAtClose, "save still there after quit()");
 
-    // ---------------------------------------------------------------- a version 1 save on disk
-    const v1Saves = path.join(v1UserData, "saves");
-    fs.mkdirSync(v1Saves, { recursive: true });
-    fs.writeFileSync(path.join(v1Saves, "save.json"), JSON.stringify({ ...V1_SAVE, lastSeen: Date.now() }));
-    session = await launch(electron, v1UserData, async (title) => {
-      const summary = (await title.getByTestId("title-summary").innerText()).trim();
-      check(summary.includes("Hobby Player"), `title screen shows the version 1 progress: "${summary}"`);
-      check(await title.getByRole("button", { name: "Continue", exact: true }).isVisible(), "title screen offers Continue");
+    // ---------------------------------------------------------------- a version 2 save on disk
+    const v2Saves = path.join(v2UserData, "saves");
+    fs.mkdirSync(v2Saves, { recursive: true });
+    const v2Raw = JSON.stringify({ ...V2_SAVE, lastSeen: Date.now() });
+    fs.writeFileSync(path.join(v2Saves, "save.json"), v2Raw);
+    session = await launch(electron, v2UserData, {
+      enter: "New game",
+      onTitle: async (title) => {
+        const line = (await title.getByTestId("title-legacy").innerText()).trim();
+        checkEqual(line, LEGACY_LINE, "title screen line for a version 2 save");
+        checkEqual(await title.getByRole("button", { name: "Continue", exact: true }).count(), 0, "Continue buttons over a version 2 save");
+      },
     });
     page = session.page;
-    const v1Insight = await poll(async () => {
-      const value = await readInsight(page);
-      return value >= V1_SAVE.insight ? value : null;
-    }, `Insight of at least ${V1_SAVE.insight} from the version 1 save`);
-    check(true, `version 1 save loaded with ${v1Insight} Insight`);
-    await page.waitForTimeout(1_500);
-    checkEqual(await page.getByTestId("intro-overlay").count(), 0, "intro overlays for the version 1 save");
-    checkEqual(await page.getByTestId("tutorial-coach").count(), 0, "tutorial bubbles for the version 1 save");
-    checkEqual(await page.getByRole("dialog").count(), 0, "dialogs open over the version 1 save");
+    const unreadable = path.join(v2Saves, "save.unreadable.json");
+    check(fs.existsSync(unreadable), "the version 2 save is kept as saves/save.unreadable.json");
+    check(fs.readFileSync(unreadable, "utf8") === v2Raw, "the kept copy is the version 2 save, byte for byte");
+    checkEqual(await readCount(page, "mates-value"), 0, "checkmates of the new game started over a version 2 save");
+    await makeCheckmates(page, 1);
     await page.evaluate(() => window.idleGambit.quit());
-    const v1Quit = await Promise.race([
+    const v2Quit = await Promise.race([
       session.exited,
       new Promise((_, reject) => setTimeout(() => reject(new Error("expected the app to exit within 15 s after quit(); it is still running")), 15_000)),
     ]);
     session = null;
-    checkEqual(v1Quit.code, 0, "exit code after quit() with the version 1 save");
-    checkEqual(JSON.parse(fs.readFileSync(path.join(v1Saves, "save.json"), "utf8")).version, SAVE_VERSION, "the version 1 save is written back as version");
+    checkEqual(v2Quit.code, 0, "exit code after quit() over the version 2 save");
+    checkEqual(JSON.parse(fs.readFileSync(path.join(v2Saves, "save.json"), "utf8")).version, SAVE_VERSION, "the new game is written as version");
+    check(fs.readFileSync(unreadable, "utf8") === v2Raw, "the kept copy is unchanged after the new game was saved");
 
     if (problems.length > 0) throw new Error(`Console or page errors:\n  ${problems.join("\n  ")}`);
     log("PASSED");
   } finally {
     if (session) await session.app.close().catch(() => {});
     // Windows may hold files of a process that just exited for a moment; never mask the result.
-    for (const dir of [userData, v1UserData]) {
+    for (const dir of [userData, v2UserData]) {
       try {
         fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
       } catch (err) {

@@ -10,7 +10,6 @@ import { memo, useEffect, useMemo, useRef, useState } from "react";
 import {
   BLITZ_FACTOR,
   BRILLIANCY_PUZZLE_MS,
-  formatNumber,
   incidentView,
   type BossId,
   type IncidentView,
@@ -36,6 +35,7 @@ import {
   mateCounterTarget,
   secondsLeft,
 } from "./shared";
+import { formatAmount } from "../view";
 
 /** The hall on the 1280×720 stage, where the Golden Knight hops (centre column). */
 export const HALL_FIELD = { left: 400, top: 96, width: 540, height: 560 } as const;
@@ -134,8 +134,8 @@ function BrilliancyModal({
         <div className="ig-dr-brill-side">
           <p className="ig-heading text-[22px] leading-tight">White to move: mate in one</p>
           <p className="text-[17px] text-text" data-testid="brilliancy-reward">
-            Reward: <span className="text-good">+{formatNumber(rewardMates)} checkmates</span>
-            {rewardGold > 0 ? <span className="text-muted"> and {formatNumber(rewardGold)} gold</span> : null}
+            Reward: <span className="text-good">+{formatAmount(rewardMates)} {rewardMates === 1 ? "checkmate" : "checkmates"}</span>
+            {rewardGold > 0 ? <span className="text-muted"> and {formatAmount(rewardGold)} gold</span> : null}
           </p>
           {end ? null : (
             <div className="ig-dr-fuse ig-dr-fuse-small">
@@ -150,7 +150,7 @@ function BrilliancyModal({
             {end ? (
               end.solved ? (
                 <span className="text-[20px] text-good" data-testid="brilliancy-solved">
-                  Solved! +{formatNumber(end.rewardMates)} checkmates
+                  Solved! +{formatAmount(end.rewardMates)} {end.rewardMates === 1 ? "checkmate" : "checkmates"}
                 </span>
               ) : (
                 <span className="text-[20px] text-text" data-testid="brilliancy-failed">
@@ -270,7 +270,7 @@ export const IncidentLayer = memo(function IncidentLayer({ state, dispatch, now,
       playSfx("brilliant", state.settings);
       if (root) {
         fx.stamp(root, "BRILLIANT!!", "brass");
-        fx.floatText(root, `+${formatNumber(open.rewardMates)}`, "good");
+        fx.floatText(root, `+${formatAmount(open.rewardMates)}`, "good");
         fx.coins(root, mateCounterTarget(), 8, {
           onLand: (i) => {
             if (i % 2 === 0) playSfx("coin", settingsRef.current, { step: i });

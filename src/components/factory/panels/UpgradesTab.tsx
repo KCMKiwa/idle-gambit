@@ -4,7 +4,7 @@
 // level, what it does now → after the next level ("Checkmates per attack: 1 → 2"), the price,
 // and what it waits for when locked.
 import { memo } from "react";
-import { formatNumber, upgradeEffect, upgradeRows, type FactoryState, type UpgradeId, type UpgradeRow } from "@/lib/factory";
+import { upgradeEffect, upgradeRows, type FactoryState, type UpgradeId, type UpgradeRow } from "@/lib/factory";
 import { FACTORY_PIECE_TYPE, Icon, PieceSprite, type IconName } from "@/components/art";
 import { formatPrice } from "../view";
 
@@ -69,7 +69,14 @@ export const UpgradeCard = memo(function UpgradeCard({ row, effect, onBuy }: Upg
           type="button"
           className="ig-btn ig-btn-sm ig-btn-brass ig-fx3-price shrink-0"
           disabled={!row.affordable}
-          aria-label={`Buy ${row.name} for ${formatNumber(row.cost ?? 0)} gold`}
+          aria-label={`Buy ${row.name} for ${formatPrice(row.cost ?? 0)} gold`}
+          title={
+            row.affordable
+              ? `Buy ${row.name} for ${formatPrice(row.cost ?? 0)} gold`
+              : row.requirement
+                ? row.requirement
+                : `Not enough gold: costs ${formatPrice(row.cost ?? 0)}`
+          }
           onClick={() => onBuy(row.id)}
         >
           <Icon name="coin" scale={1} />

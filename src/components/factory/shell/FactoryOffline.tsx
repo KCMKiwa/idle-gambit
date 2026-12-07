@@ -3,12 +3,12 @@
 // "While you were away" (SPEC §13.3): the time away, checkmates, gold and pieces made, and a hint
 // when the boards stopped at the gate. Adapted from the version 2 `OfflineModal` (Insight report).
 import { useEffect, useRef } from "react";
-import { PIECE_PLURAL, PIECES, formatDuration, formatNumber, type OfflineReport } from "@/lib/factory";
+import { PIECE_PLURAL, PIECES, formatDuration, type OfflineReport } from "@/lib/factory";
 import { FACTORY_PIECE_TYPE, Icon, PieceSprite } from "@/components/art";
 import { useFx } from "@/components/fx";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
-import { formatWhole } from "../view";
+import { formatAmount, formatWhole } from "../view";
 
 export interface FactoryOfflineProps {
   report: OfflineReport;
@@ -26,6 +26,13 @@ export function FactoryOffline({ report, bossName, onClose }: FactoryOfflineProp
   }, [fx, report.gold]);
 
   const made = PIECES.filter((p) => Math.floor(report.made[p]) > 0);
+  const idle = report.workshops === 0 && report.coachedBoards === 0;
+  // What ran on its own, in one line, while nothing (or only the workshops) was automated.
+  const automation = idle
+    ? "Nothing works on its own yet: workshops make pieces and, later, coaches play the boards while you are away."
+    : report.coachedBoards === 0
+      ? "No coaches yet: the workshops kept producing, the boards waited for you."
+      : null;
   return (
     <Modal
       title="While you were away"
@@ -39,8 +46,14 @@ export function FactoryOffline({ report, bossName, onClose }: FactoryOfflineProp
       }
     >
       <p className="text-[17px] text-muted">
-        The factory kept working for <span className="font-bold text-text">{formatDuration(report.elapsedMs)}</span>.
+        {idle ? "You were away for " : "The factory kept working for "}
+        <span className="font-bold text-text">{formatDuration(report.elapsedMs)}</span>.
       </p>
+      {automation ? (
+        <p className="mt-1 text-[15px] text-brass" data-testid="offline-automation">
+          {automation}
+        </p>
+      ) : null}
       <div ref={gainRef} className="mt-3 grid grid-cols-2 gap-2">
         <div className="ig-inset flex items-center gap-2 px-2 py-1.5">
           <PieceSprite type="k" color="b" scale={2} className="rotate-90" />
@@ -55,7 +68,7 @@ export function FactoryOffline({ report, bossName, onClose }: FactoryOfflineProp
           <Icon name="coinStack" scale={2} />
           <span className="flex flex-col">
             <span className="ig-text-outline text-[26px] leading-none font-bold text-brass" data-testid="offline-gold">
-              +{formatNumber(report.gold)}
+              +{formatAmount(report.gold)}
             </span>
             <span className="text-[15px] text-muted">gold</span>
           </span>
@@ -78,6 +91,12 @@ export function FactoryOffline({ report, bossName, onClose }: FactoryOfflineProp
         Counted {formatDuration(report.creditedMs)} at {Math.round(report.efficiency * 100)} % (Night Shift raises it).
         {report.capped ? " Time away counts for at most 8 hours." : ""}
       </p>
+      {report.fightCalledOff ? (
+        <p className="mt-2 text-[15px] text-text" data-testid="offline-fight">
+          The fight against {report.fightCalledOff} was called off when the game closed. It does not count as lost, and
+          the pieces are back in stock.
+        </p>
+      ) : null}
       {report.stoppedAtGate ? (
         <p className="mt-2 text-[15px] font-bold text-bad" data-testid="offline-gate">
           The boards stopped at the gate{bossName ? `: ${bossName} is waiting` : ""}. Beat the boss to go on.

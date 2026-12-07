@@ -10,7 +10,9 @@ import {
   COACH_LEAGUE,
   FINAL_MOVE_HEAL,
   HALL_OF_FAME,
+  LEAGUES,
   MAX_TICK_MS,
+  MAX_VALUE,
   MILESTONES,
   OFFLINE_CAP_MS,
   OFFLINE_MAX_STEPS,
@@ -29,6 +31,7 @@ import {
   addPieces,
   blitzFactor,
   bossEvents,
+  bossName,
   foremanUnlocked,
   loseFight,
   pushToast,
@@ -82,21 +85,48 @@ function tick(state: FactoryState, now: number): FactoryState {
   return d;
 }
 
-/** Ends whatever was running when the game closed: boss fight, incident, Blitz. */
-function endTransients(d: FactoryState): void {
+/**
+ * Ends what was running when the game closed. A boss fight is called off without a verdict: it
+ * does not count as lost, no cooldown, and the pieces of its strikes go back into the stock (the
+ * player is told by a toast). An incident on screen is gone. Returns the boss's name of a fight
+ * that was called off. Blitz is ended by the caller after the replay (its time left still counts).
+ */
+function endTransients(d: FactoryState): string | null {
+  const fight = d.boss.fight;
+  let calledOff: string | null = null;
+  if (fight) {
+    const cost = bossRecipeOf(fight.league);
+    for (const p of PIECES) if (cost[p] > 0) d.stock[p] = Math.min(d.stock[p] + cost[p] * fight.strikes, MAX_VALUE);
+    calledOff = bossName(fight.league);
+    pushToast(d, {
+      kind: "boss",
+      refId: LEAGUES[fight.league].boss,
+      text: "Boss fight called off",
+      detail: `The game closed during the fight against ${calledOff}. It does not count as lost, and the pieces are back in stock.`,
+    });
+  }
   abandonFight(d);
   d.incidents.active = null;
-  d.incidents.blitzUntil = 0;
+  return calledOff;
 }
 
 function offline(state: FactoryState, now: number): FactoryState {
-  if (!Number.isFinite(now) || now <= state.lastSeen) return state;
+  if (!Number.isFinite(now)) return state;
+  if (now <= state.lastSeen) {
+    // No time to replay, but a fight or an incident from before the load still ends here.
+    if (!state.boss.fight && !state.incidents.active) return state;
+    const d = cloneState(state);
+    endTransients(d);
+    return d;
+  }
   const d = cloneState(state);
   const elapsed = now - state.lastSeen;
   const real = Math.min(elapsed, OFFLINE_CAP_MS);
   const efficiency = offlineEfficiency(d);
   const virtual = real * efficiency;
-  endTransients(d);
+  const coachedBoards = d.boards.filter((b) => b.coach && !b.benched).length;
+  const workshops = PIECES.reduce((n, p) => n + d.workshops[p], 0);
+  const calledOff = endTransients(d);
   const steps = Math.max(1, Math.min(OFFLINE_MAX_STEPS, Math.ceil(virtual / OFFLINE_MIN_STEP_MS)));
   const stepMs = virtual / steps;
   const start = state.lastSeen;
@@ -105,6 +135,8 @@ function offline(state: FactoryState, now: number): FactoryState {
     const t1 = i === steps - 1 ? start + virtual : t0 + stepMs;
     step(d, t0, t1, "offline");
   }
+  // Blitz caught before closing counted for its time left (at the offline rate); it ends now.
+  d.incidents.blitzUntil = 0;
   // Shift the virtual clock onto the real one: running attacks keep their remaining time.
   const shift = now - (start + virtual);
   for (const b of d.boards) if (b.attack) b.attack.endsAt += shift;
@@ -127,6 +159,9 @@ function offline(state: FactoryState, now: number): FactoryState {
       gold: d.stats.goldEarned - state.stats.goldEarned,
       made,
       stoppedAtGate: atGate(d),
+      coachedBoards,
+      workshops,
+      fightCalledOff: calledOff,
     };
     d.offline = report;
   }

@@ -8,6 +8,7 @@ import {
   BOSS_COOLDOWN_MS,
   BOSS_NAME,
   BRILLIANCY_OFFER_MS,
+  CHECK_AFTER_HIT_MS,
   CHECK_BLOCK_MS,
   CHECK_MISS_FUSE_MS,
   FINAL_LEAGUE,
@@ -228,6 +229,11 @@ export function bossEvents(d: FactoryState, t: number): void {
         fight.check = null;
         return;
       }
+      // A quick fight still sees every CHECK!: when the hits left before the end (the Champion's
+      // final move excluded) are no more than the CHECK!s to come, the next one comes right away.
+      const hitsBeforeEnd = fight.hitsLeft - (fight.league === FINAL_LEAGUE ? 1 : 0);
+      const soon = strike + CHECK_AFTER_HIT_MS;
+      if (!fight.check && fight.checks.length > 0 && hitsBeforeEnd <= fight.checks.length && fight.checks[0] > soon) fight.checks[0] = soon;
     } else if (deadline === first && deadline <= fuse) {
       fight.check = null;
       fight.missed += 1;

@@ -73,6 +73,25 @@ describe("FactoryGame", () => {
     await waitFor(() => expect(document.querySelector('[data-board="0"]')).toHaveAttribute("data-running", "true"));
   });
 
+  it("the pause menu stops the game clock: a running attack holds still until Resume", async () => {
+    await startNewGame();
+    fireEvent.keyDown(window, { key: " ", code: "Space" });
+    fireEvent.keyDown(window, { key: " ", code: "Space" });
+    await waitFor(() => expect(pawnStock()).toBe("2"));
+    fireEvent.keyDown(window, { key: "1" });
+    const bar = () => Number(document.querySelector('[data-board="0"] [role="progressbar"]')?.getAttribute("aria-valuenow"));
+    await waitFor(() => expect(bar()).toBeGreaterThan(0));
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(await screen.findByRole("dialog")).toHaveTextContent("Paused");
+    const held = bar();
+    await new Promise((r) => setTimeout(r, 500));
+    expect(bar()).toBe(held);
+    fireEvent.click(screen.getByRole("button", { name: "Resume" }));
+    await waitFor(() => expect(bar()).toBeGreaterThan(held));
+    // No time was lost or gained across the pause: the attack is still under way (4 s long).
+    expect(bar()).toBeLessThan(100);
+  });
+
   it("the side tabs switch panels", async () => {
     await startNewGame();
     fireEvent.click(screen.getByRole("tab", { name: /Records/ }));

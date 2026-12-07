@@ -7,7 +7,6 @@ import {
   WORKSHOP_NAME,
   coachRows,
   foremanView,
-  formatNumber,
   upgradeEffect,
   upgradeRows,
   type FactoryState,
@@ -79,7 +78,8 @@ export function CoachesTab({ state, foremanBuy, onHire, onBench, onForeman, onBu
                     type="button"
                     className="ig-btn ig-btn-sm ig-btn-brass ml-auto"
                     disabled={!r.canHire}
-                    aria-label={`Hire a coach for board ${r.index + 1} for ${formatNumber(coaches.cost)} gold`}
+                    aria-label={`Hire a coach for board ${r.index + 1} for ${formatPrice(coaches.cost)} gold`}
+                    title={r.canHire ? `Hire a coach for board ${r.index + 1}` : `Not enough gold: a coach costs ${formatPrice(coaches.cost)}`}
                     onClick={() => onHire(r.index)}
                   >
                     Hire

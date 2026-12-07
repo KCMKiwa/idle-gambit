@@ -1,12 +1,15 @@
 // Validation of untrusted save data (storage, imports). Pure. Turns any JSON object that claims to
 // be a version 3 save into a valid state: wrong types, negative or non-finite numbers, too many
-// boards and impossible league/unlock combinations are repaired; a boss fight, an incident or
-// Blitz in progress is ended cleanly (no verdict, no cooldown).
+// boards and impossible league/unlock combinations are repaired. An incident in progress ends; a
+// boss fight in progress is kept only as far as calling it off needs (its league and strikes) and
+// Blitz keeps its time left: the replay that always follows a load (`offline`) ends both.
 import { looksLikeSave as looksLikeLegacySave } from "../game/sanitize";
 import { isAchievementId } from "./achievements";
 import {
   ATTACK_MS,
+  BLITZ_MS,
   BOSS_COOLDOWN_MS,
+  BOSSES,
   COACH_LEAGUE,
   FOREMAN_LEAGUE,
   HALL_OF_FAME,
@@ -26,7 +29,7 @@ import {
 import { seedFrom } from "./rng";
 import { boardCap, gateOf, queueCap, toolPiece, upgradeLevels } from "./rules";
 import { createInitialState, defaultBoard, defaultSettings, defaultStats } from "./state";
-import type { AchievementId, Attack, BoardState, FactoryState, PieceId, Settings, Stats, UpgradeId } from "./types";
+import type { AchievementId, Attack, BoardState, BossFight, FactoryState, PieceId, Settings, Stats, UpgradeId } from "./types";
 
 type Obj = Record<string, unknown>;
 
@@ -101,6 +104,33 @@ function sanitizeAttack(raw: unknown, now: number): Attack | null {
   // A clock that went backwards must not leave an attack running for longer than its length.
   const endsAt = Math.min(raw.endsAt, now + durationMs);
   return { endsAt, durationMs, mates };
+}
+
+/**
+ * A boss fight that was open when the game closed. Only its league (the current one) and its
+ * strikes matter: the replay on load (`offline`) calls it off and gives the strikes' pieces back.
+ * The rest is a fresh, harmless fight of that boss.
+ */
+function sanitizeFight(raw: unknown, league: number, at: number): BossFight | null {
+  if (!isObj(raw) || league >= HALL_OF_FAME || raw.league !== league) return null;
+  const def = BOSSES[league];
+  return {
+    league,
+    phase: "fight",
+    startedAt: at,
+    hitsLeft: def.hits,
+    maxHits: def.hits,
+    fuseMs: def.fuseMs,
+    fuseEndsAt: at + def.fuseMs,
+    fuseLeftMs: def.fuseMs,
+    strikeLandsAt: null,
+    checks: [],
+    check: null,
+    strikes: int(raw.strikes, 0, 1_000),
+    blocked: 0,
+    missed: 0,
+    puzzleSeed: 0,
+  };
 }
 
 /**
@@ -186,12 +216,17 @@ export function sanitizeState(raw: unknown, now: number): FactoryState | null {
   }
   draft.boards = boards;
 
-  // Transient play: fights, incidents and Blitz end on load; the incident clock keeps its time.
+  // Transient play: an incident ends on load; a fight and Blitz are ended by the replay after the
+  // load (see `sanitizeFight`); the incident clock keeps its time.
   const rawBoss = isObj(raw.boss) ? raw.boss : {};
   const cooldown = num(rawBoss.cooldownUntil, 0);
-  draft.boss = { fight: null, cooldownUntil: Math.min(cooldown, draft.lastSeen + BOSS_COOLDOWN_MS) };
+  draft.boss = { fight: sanitizeFight(rawBoss.fight, league, draft.lastSeen), cooldownUntil: Math.min(cooldown, draft.lastSeen + BOSS_COOLDOWN_MS) };
   const rawIncidents = isObj(raw.incidents) ? raw.incidents : {};
-  draft.incidents = { nextAt: num(rawIncidents.nextAt, 0), active: null, blitzUntil: 0 };
+  draft.incidents = {
+    nextAt: num(rawIncidents.nextAt, 0),
+    active: null,
+    blitzUntil: Math.min(num(rawIncidents.blitzUntil, 0), draft.lastSeen + BLITZ_MS),
+  };
 
   const rawAchievements = Array.isArray(raw.achievements) ? raw.achievements : [];
   const achievements: AchievementId[] = [];

@@ -10,7 +10,6 @@ import { memo, useCallback, useEffect, useRef, useState } from "react";
 import {
   ending,
   formatDuration,
-  formatNumber,
   incidentView,
   leagueUpView,
   type Ceremony,
@@ -23,17 +22,18 @@ import { Modal } from "@/components/ui/Modal";
 import { CeremonyLeagueUp, CeremonyMilestone, CeremonyMillion, FACTORY_CEREMONY_MS, celebrateFactory, formatCount } from "../art";
 import type { DramaProps } from "./contracts";
 import { WIN_AFTERMATH_MS } from "./shared";
+import { formatAmount } from "../view";
 
 /** The victory card (§13.5): the run in numbers and "Keep playing". */
 export function VictoryCard({ state, onKeepPlaying }: { state: DramaProps["state"]; onKeepPlaying: () => void }) {
   const e = ending(state);
   const rows: [string, string][] = [
     ["Time played", formatDuration(e.wonAtMs ?? e.timePlayedMs)],
-    ["Clicks", formatNumber(e.clicks)],
-    ["Pieces made", formatNumber(e.piecesMade)],
-    ["Boss fights lost", formatNumber(e.bossesLost)],
-    ["Checks blocked", formatNumber(e.checksBlocked)],
-    ["Brilliancies solved", formatNumber(e.brilliancySolved)],
+    ["Clicks", formatAmount(e.clicks)],
+    ["Pieces made", formatAmount(e.piecesMade)],
+    ["Boss fights lost", formatAmount(e.bossesLost)],
+    ["Checks blocked", formatAmount(e.checksBlocked)],
+    ["Brilliancies solved", formatAmount(e.brilliancySolved)],
   ];
   return (
     <Modal

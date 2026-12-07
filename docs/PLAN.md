@@ -117,12 +117,49 @@ off the board and says what Pete still needs, release material for 2.0.0.
 | 25 | Factory art | careful | – | done |
 | 26 | Factory screen | careful | 24, 25 | done |
 | 27 | Bosses and incidents | careful | 24, 25 | done |
-| 28 | Version 3 polish and release material | careful | 26, 27 | open |
+| 28 | Version 3 polish and release material | careful | 26, 27 | done |
 
-24: `src/lib/factory` (state, reducer, selectors, saves, achievements, simulation and tuning to
-the pacing targets of §13.3). 25: new sprites and animations (workbench, five workshops, gold,
-board card pieces, ice, chain, check alarm). 26: the main screen (top bar, workshop column, hall
-of boards, side panel, first-minutes coach, title/pause/settings wiring, offline modal). 27: boss
-arena, the last checkmate, incidents (Golden Knight, Brilliancy puzzle, Zugzwang), ceremonies and
-the ending. 28: play-through, fixes, docs, store text and screenshots, achievements for Steam,
-desktop smoke test, version 3.0.0.
+**24. Factory economy** (`src/lib/factory`). The whole game as pure, deterministic code: state with
+the clock and the RNG inside it, a reducer that never mutates its input, time steps (production →
+foreman → boards → boss events → incidents), the fixed league table, prices, rates, upgrades,
+coaches, the foreman, boss fights with CHECK!s and the final move, the three incidents, offline
+replay, the version 3 save with its own sanitizer (version 1/2 saves kept as a backup), the 25
+achievements and view selectors for every screen. Scripted players (active, lazy, idle-heavy) tune
+the numbers to the pacing targets; the measured times are in SPEC §13.3.
+
+**25. Factory art** (`src/components/factory/art`, `src/components/art/factory.ts`, `crests.ts`).
+New pixel art drawn as data: the workbench with the carving animation and wood chips, the five
+workshops with two working frames and a frozen look, the mini boards with the league crests,
+attackers walking in, the mating net, the topple and the stamp, ice and chain overlays, hit pips,
+the fuse, the CHECK! alarm, the coach and the foreman at the board, and the LEAGUE UP, milestone and
+ONE MILLION ceremonies; a dev-only gallery shows every state.
+
+**26. Factory screen** (`src/components/factory`). The 1280×720 main screen: top bar with gold, the
+checkmate counter against the million and the league; the workshop column (bench, five rows with
+×1 / ×10 / Max); the hall with the goal banner, the board grid (1 / 2 / 2×2 / 4×2), the buy-board
+card and the boss panel; the side tabs (Upgrades, Coaches, Records); the first-minutes coach; the
+title screen, pause menu, settings, credits, toasts and the offline report; keys and autosave.
+
+**27. Bosses and incidents** (`src/components/factory/drama`). The full-stage boss arena in three
+columns (the boss with his moods and lines, the hit pips and his king, STRIKE / BLOCK in one
+spot, the army and a fight log) with a versus card, the Champion's final move on a real board, the
+Golden Knight, the Brilliancy puzzle, Zugzwang, the ceremony queue and the victory card.
+
+**28. Polish and release material for 3.0.0.** A scripted play-through from a fresh start to Sir
+Knightley's gate and injected saves for every later state (coaches, foreman, each incident, a lost
+fight, the final move, the million, offline returns, a version 2 save, reloads mid-incident and
+mid-fight). Fixes: the game clock stops while paused (title, pause menu, dialogs), so production,
+attacks and the boss fuse hold still, and `Esc` pauses a boss fight; a quick boss fight still gives
+every CHECK!; a fight open when the game closed is called off with a toast and its pieces given
+back, and Blitz time left still counts offline; the offline report says in one line what ran on its
+own; the coach says how much gold the first Pawn Carver needs; every disabled button says why in
+its tooltip; prices are rounded up and amounts share one number scale; toasts let clicks through;
+"1 checkmate" in the banner and on the title screen; the boards' coins and `+N` no longer draw over
+a fight, a ceremony, the victory card or a Brilliancy; the coin sound plays at most four times a
+second. Performance with eight coached boards, the fastest clocks and Blitz (10 s of frames, static
+export in Chromium): 16.7 ms per frame on average, worst 33 ms (the dev server: 20.6 ms, worst
+100 ms). Docs and release kit: README, `docs/PARKED.md`, SPEC §13.3–§13.4 brought up to date, the
+Steam store text, the 25 achievements mirrored for Steam with a test, nine new store screenshots
+(`steam/scripts/screenshots.cjs` rewritten for version 3), the desktop smoke test for version 3,
+`site.ts`, and version 3.0.0. Still open: very large prices fall back to `e` notation past the Qi
+suffix (`9.51e24`), as in version 2.

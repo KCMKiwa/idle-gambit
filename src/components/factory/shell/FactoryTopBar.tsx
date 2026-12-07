@@ -5,13 +5,13 @@
 // league crest, name and "Boss in 655" · the Blitz chip · sound and settings. Adapted from the
 // version 2 `TopBar` (shell), which is typed against the version 2 state.
 import { memo, useRef } from "react";
-import { BLITZ_FACTOR, BLITZ_MS, formatNumber } from "@/lib/factory";
+import { BLITZ_FACTOR, BLITZ_MS } from "@/lib/factory";
 import { FACTORY_PALETTE, Icon, PieceSprite, Sprite, leagueCrest } from "@/components/art";
 import { BlitzChip } from "@/components/scene/BlitzChip";
 import { useRollingNumber } from "@/components/shell/useRollingNumber";
 import { Button } from "@/components/ui/Button";
 import { ProgressBar } from "@/components/ui/ProgressBar";
-import { formatPerSecond, formatWhole } from "../view";
+import { formatAmount, formatPerSecond, formatWhole } from "../view";
 
 export interface FactoryTopBarProps {
   gold: number;
@@ -74,12 +74,16 @@ export const FactoryTopBar = memo(function FactoryTopBar(props: FactoryTopBarPro
           <Rolling
             value={gold}
             perSecond={goldRate}
-            format={formatNumber}
+            format={formatAmount}
             gold
             testId="gold-value"
             className="ig-text-outline inline-block origin-left text-[24px] leading-none font-bold text-brass"
           />
-          <span className="text-[15px] leading-none whitespace-nowrap text-muted" data-testid="gold-rate">
+          <span
+            className="text-[15px] leading-none whitespace-nowrap text-muted"
+            data-testid="gold-rate"
+            title="Gold per second your workshops keep up on their own (carving and attacking by hand come on top)"
+          >
             {formatPerSecond(goldRate)}
           </span>
         </div>
@@ -104,7 +108,11 @@ export const FactoryTopBar = memo(function FactoryTopBar(props: FactoryTopBarPro
             <span className="text-[17px] leading-none text-muted" data-testid="mates-target">
               / {formatWhole(target)}
             </span>
-            <span className="ml-auto text-[15px] leading-none font-bold text-good" data-testid="mate-rate">
+            <span
+              className="ml-auto text-[15px] leading-none font-bold text-good"
+              data-testid="mate-rate"
+              title="Checkmates per second your workshops keep up on their own (carving and attacking by hand come on top)"
+            >
               {formatPerSecond(mateRate)}
             </span>
           </div>
