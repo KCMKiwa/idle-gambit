@@ -700,8 +700,8 @@ end). A checkmate in league L costs that league's recipe:
 | 6 | Candidates | 100,000 – 400,000 | 8 pawns, 2 knights, 2 bishops, 2 rooks, 1 queen (a full army) | Professor Zugzwang | Board 8 |
 | 7 | World Championship | 400,000 – 1,000,000 | two full armies | The Champion | The end |
 
-Prize money per checkmate starts at 1 gold in league 0 and is multiplied by about 4 per league
-(tuned, see pacing).
+Prize money per checkmate starts at 1 gold in league 0 and is multiplied by 4 per league (1, 4,
+16, 64, 256, 1,024, 4,096, 16,384; the Hall of Fame pays like league 7).
 
 **Boards.** The player owns 1 to 8 boards (bought with gold; the league caps how many). One
 attack on a board: the recipe × `tables` is taken from the stock at the start, the attack runs
@@ -718,8 +718,8 @@ and the boss can be challenged. The stock that piles up at the gate is what the 
 
 **Boss fight.** Started by the player at the gate. The boss has `hits` (5 for Pete up to 20 for
 the Champion) and a fuse (45–75 s). Each strike is launched by hand (button or Space), costs the
-boss recipe (the league recipe × a boss factor, fixed per boss, about 90–150 s of the expected
-production at that point), and lands after 1.2 s. Two to four times per fight the boss gives
+boss recipe (the league recipe × a boss factor, fixed per boss: all `hits` strikes together cost
+about 120–155 s of the production at the gate), and lands after 1.2 s. Two to four times per fight the boss gives
 **CHECK!**: the player has 2.5 s to block (button or key B); a missed check costs 5 s of the fuse
 and heals the boss by one hit. All hits landed in time: the boss is beaten, the league rises, the
 unlocks apply, the counter moves on. Fuse burnt down: the fight is lost, the spent pieces are
@@ -775,6 +775,63 @@ league 15–45 min; no stretch longer than 5 min in which nothing useful can be 
 after 3.5–5 h. The constants in this section's table (recipes, gates, unlock order) are fixed;
 rates, costs, prize money, boss factors and upgrade prices are tuned to hit the targets and the
 measured times are written back into this section.
+
+*Tuned numbers* (`src/lib/factory/constants.ts`; prices are set in "checkmates' worth" at a
+league's prize money, the gold figures below are the result):
+
+| Piece | Base rate /s | First workshop | Unlocked in |
+| --- | --- | --- | --- |
+| Pawn | 0.25 | 5 gold | L0 |
+| Knight | 0.15 | 120 gold | L1 |
+| Bishop | 0.15 | 4,800 gold | L2 |
+| Rook | 0.12 | 40,960 gold | L3 |
+| Queen | 0.10 | 102,400 gold | L4 |
+
+- `globalMultiplier` = league fame × Blitz. Fame per league 0–7: 1, 1, 1, 1, 1.3, 1.3, 2.2, 4.4
+  (the Hall of Fame keeps 4.4); Blitz ×5. Tools ×2 per level; a tool costs 3 × the price of the
+  workshop that triggers it (offered at 10/25/50/100/150/200 workshops).
+- Boards 2–8: 60; 3,200; 9,600; 153,600; 2.04 M; 20.4 M; 245 M gold. The league allows league + 1
+  boards.
+- Coaches: 44,800 gold for the first, ×2 for each next one.
+- Bosses (hits / fuse / factor / CHECK!s per fight): Pete 5 / 45 s / 42 / 2; Sir Knightley
+  7 / 50 s / 17 / 2–3; Bianca 9 / 55 s / 18 / 2–3; Rosa 11 / 60 s / 30 / 3; Queenie
+  13 / 60 s / 140 / 3–4; Castellan 15 / 65 s / 430 / 3–4; Zugzwang 17 / 70 s / 670 / 3–4;
+  the Champion 20 / 75 s / 1,500 / 4.
+- Attack time 4 s, 3.2, 2.5, 2, 1.6, 1.25, 1, 0.8, 0.65, 0.5 s (Faster Clocks, 9 levels from L3:
+  512 gold to 24.5 M). Tables 1, 2, 3, 5, 8, 12, 20, 30, 50, 80, 120, 200 (11 levels from L3:
+  3,840 gold to 131 M). Queue 2, 3, 4, 5, 6, 8 (5 levels from L1: 40 gold to 409,600).
+- Click power 1, 2, 3, 5, 8, 12, 20 (Sharper Chisel, 6 levels from L2: 640 gold to 16.3 M).
+  Prize Money ×1.5 per level (15 levels from L1: 100 gold to 81.9 M). Coach Training: coached
+  attacks take ×0.8, 0.64, 0.5, 0.4 of the time (4 levels from L3: 9,600 gold to 3.27 M). Night
+  Shift: offline 50 % up to 100 % in steps of 10 (5 levels from L2: 800 gold to 3.27 M).
+- Foreman: buys the limiting workshop while it costs at most 25 % of the gold on hand, up to 10
+  per second. Incidents every 90–180 s (and not before 30 s after a fight), weights Golden Knight
+  4, Brilliancy 4, Zugzwang 2.
+
+*Measured* (`npx vitest run src/lib/factory/simulate.test.ts`; the scripted players share their
+clicks between the bench and the boards, buy the best payback, save up for a coach when it costs
+at most 5 min of income, and fight once the stock pays for the fight with a margin):
+
+| Event | Active (3 clicks/s) | Lazy (1.5 clicks/s, no Brilliancies) | Idle-heavy (looks in every 5 min once coached) |
+| --- | --- | --- | --- |
+| First checkmate | 5 s | 6 s | 5 s |
+| Pete | 3 min 46 s | 6 min 53 s | 3 min 46 s |
+| Sir Knightley | 9 min 24 s | 14 min 39 s | 9 min 24 s |
+| Bianca (coaches unlock) | 26 min 09 s | 39 min 21 s | 33 min 25 s |
+| First coach hired | 31 min 51 s | 51 min 11 s | 40 min 22 s |
+| Rosa | 1 h 04 min | 1 h 38 min | 1 h 27 min |
+| All boards coached | 1 h 34 min | 2 h 17 min | 2 h 12 min |
+| Queenie (foreman) | 1 h 42 min | 2 h 25 min | 2 h 27 min |
+| The Castellan | 2 h 10 min | 2 h 58 min | 3 h 10 min |
+| Professor Zugzwang | 2 h 52 min | 3 h 38 min | 4 h 09 min |
+| The Champion: the million | 3 h 36 min | 4 h 15 min | 5 h 03 min |
+| Longest stretch with nothing to buy | 4 min 21 s | 8 min 07 s | 10 min (looks in every 5 min) |
+| Boss fights lost | 0 | 0 | 0 |
+
+League lengths for the active player, L1 to L7: 5 min 37 s, 16 min 44 s, 38 min 41 s,
+37 min 55 s, 27 min 22 s, 42 min 21 s, 44 min 13 s. The Chess Café is shorter than 15 min on
+purpose (a short second league after Pete); coaches count from the first hire (they unlock with
+Bianca at 26 min).
 
 ### 13.4 Screens (1280×720 stage, the pixel arcade look of §9)
 

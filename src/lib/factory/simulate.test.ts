@@ -5,7 +5,7 @@ const MIN = 60;
 const HOUR = 3600;
 
 // Pacing targets of SPEC §13.3, checked with the scripted players (coarse 1 s steps, 0.2 s in
-// boss fights). Print the timelines with `FACTORY_TIMELINE=1 npx vitest run src/lib/factory/simulate.test.ts`.
+// boss fights). Print the timelines with `FACTORY_TIMELINE=1 npx vitest run src/lib/factory/simulate.test.ts --silent=false`.
 function log(r: SimResult): void {
   if (process.env.FACTORY_TIMELINE) console.info(formatTimeline(r));
 }
@@ -28,9 +28,10 @@ describe("pacing simulation (long run)", () => {
     expect(active.bossWinAt[0]!).toBeLessThanOrEqual(4 * MIN);
   });
 
-  it("active player: coaches after 30–45 min", () => {
-    expect(active.coachesUnlockedAt!).toBeGreaterThanOrEqual(30 * MIN);
-    expect(active.coachesUnlockedAt!).toBeLessThanOrEqual(45 * MIN);
+  it("active player: first coach hired after 30–45 min (unlocked a little earlier, with the National League)", () => {
+    expect(active.coachesUnlockedAt!).toBeLessThanOrEqual(active.firstCoachAt!);
+    expect(active.firstCoachAt!).toBeGreaterThanOrEqual(30 * MIN);
+    expect(active.firstCoachAt!).toBeLessThanOrEqual(45 * MIN);
   });
 
   it("active player: every league from the Local Club on takes 15–45 min (the Chess Café at least 5)", () => {
@@ -65,7 +66,9 @@ describe("pacing simulation (long run)", () => {
     log(idle);
     expect(idle.allCoachedAt).not.toBeNull();
     // Every boss falls, just later than for the active player.
+    expect(idle.bossWinAt).toHaveLength(8);
     expect(idle.bossWinAt.every((t) => t !== null)).toBe(true);
     expect(idle.millionAt!).toBeGreaterThanOrEqual(active.millionAt!);
+    expect(idle.millionAt!).toBeLessThanOrEqual(8 * HOUR);
   });
 }, 60_000);

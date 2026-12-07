@@ -56,7 +56,7 @@ export const WORKSHOP_BASE_MATES: Readonly<Record<PieceId, number>> = {
   pawn: 5,
   knight: 30,
   bishop: 300,
-  rook: 150,
+  rook: 640,
   queen: 400,
 };
 
@@ -73,7 +73,7 @@ export const WORKSHOP_BASE_RATE: Readonly<Record<PieceId, number>> = {
  * The hall's fame per league 0..7 (the Hall of Fame keeps league 7's): every workshop produces
  * this much more. Together with Blitz it is the `globalMultiplier` of SPEC §13.3 (tuned).
  */
-export const LEAGUE_FAME: readonly number[] = [1, 1, 1, 1, 1, 1, 1, 1];
+export const LEAGUE_FAME: readonly number[] = [1, 1, 1, 1, 1.3, 1.3, 2.2, 4.4];
 
 /** Each workshop makes the next one of its kind this much dearer. */
 export const WORKSHOP_COST_GROWTH = 1.15;
@@ -193,10 +193,10 @@ export const BOSSES: readonly BossDef[] = [
   { hits: 5, fuseMs: 45_000, factor: 42, checks: [2, 2] },
   { hits: 7, fuseMs: 50_000, factor: 17, checks: [2, 3] },
   { hits: 9, fuseMs: 55_000, factor: 18, checks: [2, 3] },
-  { hits: 11, fuseMs: 60_000, factor: 21, checks: [3, 3] },
-  { hits: 13, fuseMs: 60_000, factor: 150, checks: [3, 4] },
-  { hits: 15, fuseMs: 65_000, factor: 400, checks: [3, 4] },
-  { hits: 17, fuseMs: 70_000, factor: 1_000, checks: [3, 4] },
+  { hits: 11, fuseMs: 60_000, factor: 30, checks: [3, 3] },
+  { hits: 13, fuseMs: 60_000, factor: 140, checks: [3, 4] },
+  { hits: 15, fuseMs: 65_000, factor: 430, checks: [3, 4] },
+  { hits: 17, fuseMs: 70_000, factor: 670, checks: [3, 4] },
   { hits: 20, fuseMs: 75_000, factor: 1_500, checks: [4, 4] },
 ];
 
