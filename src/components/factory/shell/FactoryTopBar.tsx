@@ -91,16 +91,19 @@ export const FactoryTopBar = memo(function FactoryTopBar(props: FactoryTopBarPro
         title="Checkmates: the goal is one million"
       >
         <PieceSprite type="k" color="b" scale={2} className="shrink-0" />
+        {/* The biggest number on screen (SPEC §13.4): the count at full bar height, the goal and the rate beside it. */}
+        <Rolling
+          value={mates}
+          perSecond={mateRate}
+          format={formatWhole}
+          testId="mates-value"
+          className="ig-text-outline ig-fx3-mates inline-block shrink-0 origin-left leading-none font-bold text-good"
+        />
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <div className="flex items-baseline gap-1.5 whitespace-nowrap">
-            <Rolling
-              value={mates}
-              perSecond={mateRate}
-              format={formatWhole}
-              testId="mates-value"
-              className="ig-text-outline inline-block origin-left text-[28px] leading-none font-bold text-good"
-            />
-            <span className="text-[17px] leading-none text-muted">/ {formatWhole(target)}</span>
+            <span className="text-[17px] leading-none text-muted" data-testid="mates-target">
+              / {formatWhole(target)}
+            </span>
             <span className="ml-auto text-[15px] leading-none font-bold text-good" data-testid="mate-rate">
               {formatPerSecond(mateRate)}
             </span>
@@ -109,7 +112,7 @@ export const FactoryTopBar = memo(function FactoryTopBar(props: FactoryTopBarPro
         </div>
       </div>
 
-      <div className="flex w-[214px] shrink-0 items-center gap-2" data-testid="league-block">
+      <div className="flex w-[240px] shrink-0 items-center gap-2" data-testid="league-block">
         <span className="ig-tile h-11 w-11">
           <Sprite sprite={leagueCrest(Math.min(league, 7))} palette={FACTORY_PALETTE} scale={2} />
         </span>

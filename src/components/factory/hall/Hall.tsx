@@ -1,28 +1,14 @@
 "use client";
 
-// The centre of the factory (SPEC §13.4): the goal banner, at the gate the CHALLENGE button with
-// the pre-fight facts, the boss taunting from 80 % of a league on, and the boards in a grid
-// (1 large, 2 side by side, 3–4 in 2×2, 5–8 in 4×2) with the "Buy board" card.
+// The centre of the factory (SPEC §13.4): the goal banner, the boards in a grid (1 large, 2 side
+// by side, 3–4 in 2×2, 5–8 in 4×2) with the "Buy board" card, and the boss panel pinned to the
+// bottom (full with 1–4 boards, a strip with 5–8; at the gate it is the challenge card).
 import { memo, useMemo } from "react";
-import {
-  boardPurchase,
-  boardViews,
-  bossCard,
-  bossTauntsActive,
-  formatNumber,
-  gateStatus,
-  LEAGUES,
-  leagueInfo,
-  nextGoal,
-  type BoardPurchase,
-  type BossCard,
-  type BossId,
-  type FactoryState,
-  type PieceId,
-} from "@/lib/factory";
-import { Character, Icon } from "@/components/art";
+import { boardPurchase, boardViews, LEAGUES, leagueInfo, nextGoal, type BoardPurchase, type FactoryState, type PieceId } from "@/lib/factory";
+import { Icon } from "@/components/art";
 import { BoardCard } from "./BoardCard";
-import { GRID_COLUMNS, cardVariant, formatPrice, formatSeconds, gridCells, tauntAt, type CardVariant } from "../view";
+import { BossPanel } from "./BossPanel";
+import { GRID_COLUMNS, cardVariant, formatPrice, gridCells, type CardVariant } from "../view";
 
 export interface HallProps {
   state: FactoryState;
@@ -37,60 +23,11 @@ export interface HallProps {
   quiet?: boolean;
 }
 
-const GoalBanner = memo(function GoalBanner({ text, boss, taunt }: { text: string; boss: BossId | null; taunt: string | null }) {
+const GoalBanner = memo(function GoalBanner({ text }: { text: string }) {
   return (
-    <div className="relative flex shrink-0 items-center gap-2">
-      <div className="ig-scroll flex min-h-10 min-w-0 flex-1 items-center gap-2 px-3 py-1" data-factory-tutorial="gate" data-testid="goal-banner">
-        <Icon name="star" scale={2} className="shrink-0" />
-        <p className="min-w-0 text-[15px] leading-tight font-bold">{text}</p>
-      </div>
-      {boss ? (
-        <div className="relative shrink-0" data-testid="boss-taunt">
-          <span className="ig-tile ig-fx3-taunt-face h-11 w-11" title="The boss is watching">
-            <Character character={boss} mood={taunt ? "angry" : "idle"} scale={1} />
-          </span>
-          {taunt ? (
-            <span key={taunt} className="ig-fx3-taunt ig-pop" role="status">
-              {taunt}
-            </span>
-          ) : null}
-        </div>
-      ) : null}
-    </div>
-  );
-});
-
-const GatePanel = memo(function GatePanel({
-  card,
-  shortName,
-  onChallenge,
-}: {
-  card: BossCard;
-  shortName: string;
-  onChallenge: () => void;
-}) {
-  const cooling = card.cooldownMs > 0;
-  const ready = card.strikesInStock >= card.strikesNeeded;
-  return (
-    <div className="ig-panel ig-panel-raised flex shrink-0 items-center gap-3 px-3 py-2" data-testid="gate-panel">
-      <button
-        type="button"
-        className={`ig-btn ig-btn-lg ig-btn-bad ig-fx3-challenge ${cooling ? "" : "ig-fx3-pulse"}`}
-        disabled={!card.canChallenge}
-        onClick={onChallenge}
-      >
-        <Icon name="swords" scale={2} />
-        {cooling ? `Rematch in ${Math.ceil(card.cooldownMs / 1000)} s` : `CHALLENGE ${shortName.toUpperCase()}`}
-      </button>
-      <div className="flex min-w-0 flex-col gap-0.5 text-[15px] leading-tight">
-        <span className={ready ? "font-bold text-good" : "font-bold text-brass"} data-testid="strikes-in-stock">
-          {formatNumber(card.strikesInStock)} / {card.strikesNeeded} strikes in stock
-        </span>
-        <span className="text-muted">
-          {card.hits} hits · {formatSeconds(card.fuseMs)} fuse
-          {cooling ? null : ready ? "" : " · stock up first?"}
-        </span>
-      </div>
+    <div className="ig-scroll flex min-h-10 shrink-0 items-center gap-2 px-3 py-1" data-testid="goal-banner">
+      <Icon name="star" scale={2} className="shrink-0" />
+      <p className="min-w-0 text-[15px] leading-tight font-bold">{text}</p>
     </div>
   );
 });
@@ -129,28 +66,27 @@ export function Hall({ state, boardMates, boardLastMates, onAttack, onBrilliancy
   const info = leagueInfo(state);
   const views = boardViews(state);
   const purchase = boardPurchase(state);
-  const card = bossCard(state);
-  const gate = gateStatus(state);
   const league = state.league;
   // One recipe object per league, so the memoised cards keep it.
   const recipe = useMemo(() => LEAGUES[Math.min(league, LEAGUES.length - 1)].recipe, [league]);
   const variant: CardVariant = cardVariant(views.length);
   const cells = gridCells(views.length);
-  const showBuy = purchase.reason !== "max";
-  // The buy card takes a free cell of the grid; with a full grid it is a strip under it.
-  const buyInGrid = showBuy && views.length < cells;
-  const taunting = bossTauntsActive(state) && info.bossId !== null;
-  const taunt = taunting && info.bossId ? tauntAt(info.bossId, state.lastSeen) : null;
+  const free = views.length < cells;
+  // The buy card takes a free cell of the grid (with one board: the space under it). With a full
+  // grid it is a strip under it, and only while a board can be bought: a locked board is already
+  // named by the boss panel ("Beat Pete to unlock: … Board 3").
+  const showBuy = purchase.reason !== "max" && (views.length === 1 || free || purchase.reason !== "league");
+  const buyInGrid = showBuy && (views.length === 1 || free);
 
   return (
     <section aria-label="The hall" className="flex min-h-0 min-w-0 flex-col gap-2">
-      <GoalBanner text={goal.text} boss={taunting ? info.bossId : null} taunt={taunt} />
-      {info.atGate && card && !state.boss.fight ? (
-        <GatePanel card={card} shortName={gate.bossShortName ?? card.name} onChallenge={onChallenge} />
-      ) : null}
+      <GoalBanner text={goal.text} />
       <div
         className={`ig-fx3-grid ig-fx3-grid-${variant}`}
-        style={{ gridTemplateColumns: `repeat(${GRID_COLUMNS[variant]}, minmax(0, 1fr))` }}
+        style={{
+          gridTemplateColumns: `repeat(${GRID_COLUMNS[variant]}, minmax(0, 1fr))`,
+          gridTemplateRows: variant === "large" ? "auto minmax(0, 1fr)" : undefined,
+        }}
         data-testid="board-grid"
         data-cells={cells}
       >
@@ -188,7 +124,7 @@ export function Hall({ state, boardMates, boardLastMates, onAttack, onBrilliancy
         {buyInGrid ? <BuyBoardCard purchase={purchase} strip={false} onBuy={onBuyBoard} /> : null}
       </div>
       {showBuy && !buyInGrid ? <BuyBoardCard purchase={purchase} strip onBuy={onBuyBoard} /> : null}
+      <BossPanel state={state} compact={variant === "small"} onChallenge={onChallenge} />
     </section>
   );
 }
-

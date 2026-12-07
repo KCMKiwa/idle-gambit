@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOSS_TAUNTS, TAUNT_EVERY_MS, TAUNT_SHOW_MS, cardVariant, formatPerSecond, formatPrice, formatSeconds, formatWhole, gridCells, tauntAt } from "./view";
+import { BOSS_TAUNTS, TAUNT_EVERY_MS, TAUNT_SHOW_MS, cardVariant, unlockList, formatPerSecond, formatPrice, formatSeconds, formatWhole, gridCells, tauntAt } from "./view";
 
 describe("view helpers", () => {
   it("formats the counters with separators up to the billions", () => {
@@ -36,5 +36,11 @@ describe("view helpers", () => {
     expect(tauntAt("pete", TAUNT_EVERY_MS + 10)).toBe(BOSS_TAUNTS.pete[1]);
     expect(tauntAt("pete", -1)).toBeNull();
     for (const lines of Object.values(BOSS_TAUNTS)) expect(lines.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("lists unlocks with capitals and dots", () => {
+    expect(unlockList("Knight, board 2")).toBe("Knight · Board 2");
+    expect(unlockList("Rook, board 4, coaches")).toBe("Rook · Board 4 · Coaches");
+    expect(unlockList("Board 7")).toBe("Board 7");
   });
 });

@@ -2,15 +2,19 @@
 
 // The boss arena (SPEC §13.3, §13.4): a full-stage overlay while `state.boss.fight` exists, and a
 // short aftermath when it ends (won: the king topples and the boss bows out, then the arena closes
-// and LEAGUE UP follows; lost: the boss laughs until "Back to the hall"). Everything it shows comes
-// from `bossView`; what happened between two renders (a hit landed, a CHECK! opened, a check was
-// missed or parried, the fight ended) is found while rendering (the "adjust state when a prop
-// changes" pattern) and kept as a numbered beat; sounds and particles run in an effect per beat.
-// Countdowns move with the root's ticks (about ten a second) and the fuse's CSS transition, so a
-// paused game (no ticks) freezes them.
+// and LEAGUE UP follows; lost: the boss laughs until "Back to the hall"). Three columns under the
+// fuse: the boss (left), his king's board with the hit pips and the one action button (middle),
+// the player's army and the fight log (right). A one-second versus card opens the fight.
+// Everything it shows comes from `bossView`; what happened between two renders (a hit landed, a
+// CHECK! opened, a check was missed or parried, the fight ended) is found while rendering (the
+// "adjust state when a prop changes" pattern) and kept as a numbered beat; sounds and particles run
+// in an effect per beat. Countdowns move with the root's ticks (about ten a second) and CSS
+// transitions, so a paused game (no ticks) freezes them.
 import { memo, useEffect, useEffectEvent, useRef, useState } from "react";
 import {
   CHECK_BLOCK_MS,
+  CHECK_MISS_FUSE_MS,
+  PIECE_PLURAL,
   bossView,
   formatNumber,
   leagueName,
@@ -21,15 +25,34 @@ import {
 import type { Move } from "@/lib/chess";
 import type { Exercise } from "@/lib/puzzles";
 import { playSfx, type SfxName } from "@/lib/sfx";
-import { Character, Icon, PieceSprite, RIVAL_CHARACTERS, FACTORY_PIECE_TYPE, type Mood } from "@/components/art";
+import {
+  Character,
+  FACTORY_PALETTE,
+  FACTORY_PIECE_TYPE,
+  Icon,
+  PieceSprite,
+  RIVAL_CHARACTERS,
+  Sprite,
+  leagueCrest,
+  type Mood,
+} from "@/components/art";
 import { useFx } from "@/components/fx";
 import { Board } from "@/components/training/Board";
 import { revealMove, type Reveal } from "@/components/training/exercise";
-import { CheckAlarm, Fuse, HitPips, MiniBoard, RecipeRow } from "../art";
+import { CheckAlarm, Fuse, HitPips, MiniBoard } from "../art";
 import type { DramaProps } from "./contracts";
 import { FINAL_MOVE_LINE, LOSS_LINE, bossLine, type BossMoment } from "./lines";
 import { MateInOne } from "./MateInOne";
-import { FUSE_URGENT_MS, POP_MS, WIN_AFTERMATH_MS, isTypingTarget, puzzleSeedOf, secondsLeft } from "./shared";
+import {
+  FIGHT_LOG_LINES,
+  FUSE_URGENT_MS,
+  POP_MS,
+  VERSUS_MS,
+  WIN_AFTERMATH_MS,
+  isTypingTarget,
+  puzzleSeedOf,
+  secondsLeft,
+} from "./shared";
 
 /** What changes between renders and makes the boss react (primitive fields only). */
 interface Snap {
@@ -48,6 +71,8 @@ interface Beat {
   moment: BossMoment;
   /** Game clock when it happened. */
   at: number;
+  /** The pip the beat touched (emptied by a hit, refilled by a miss), or -1. */
+  pip: number;
 }
 
 interface End {
@@ -58,6 +83,14 @@ interface End {
   /** The Champion's mating move, shown on the real board. */
   final: Reveal | null;
   dismissed: boolean;
+}
+
+type LogTone = "good" | "bad" | "plain";
+
+interface LogLine {
+  seq: number;
+  text: string;
+  tone: LogTone;
 }
 
 interface Memory {
@@ -73,12 +106,21 @@ interface Memory {
   quakeKey: number;
   blockAt: number | null;
   missAt: number | null;
+  /** Fuse fraction before the last missed check (where the rope jumps back from). */
+  missFrom: number;
+  /** Newest first, at most `FIGHT_LOG_LINES`. */
+  log: LogLine[];
   end: End | null;
 }
 
 const NEARLY_HITS = 2;
-/** Pips of 12×12 at scale 2 with a 2 px gap: more than ten wrap into two even rows. */
-const pipRowWidth = (hits: number) => Math.ceil(hits / (hits > 10 ? 2 : 1)) * 26;
+/** Pip sprites are 12×12; the arena draws them at 4× with a 2 px gap. */
+const PIP_SCALE = 4;
+const PIP_STEP = 12 * PIP_SCALE + 2;
+/** More than ten pips wrap into two even rows. */
+const pipRowWidth = (hits: number) => Math.ceil(hits / (hits > 10 ? 2 : 1)) * PIP_STEP;
+/** The boss at twice his old size: 24 × 28 sprite pixels at 14 = 336 × 392 px. */
+const BOSS_SCALE = 14;
 
 function snapOf(state: FactoryState, view: BossView | null): Snap | null {
   const fight = state.boss.fight;
@@ -107,20 +149,24 @@ function sameSnap(a: Snap | null, b: Snap | null): boolean {
   );
 }
 
-function initialMemory(snap: Snap | null, view: BossView | null, now: number): Memory {
+function initialMemory(snap: Snap | null, view: BossView | null, now: number, seq = 0): Memory {
   return {
     snap,
     view,
-    beat: { seq: 0, moment: "start", at: now },
+    beat: { seq, moment: "start", at: now, pip: -1 },
     hitKey: 0,
     healKey: 0,
     shakeKey: 0,
     quakeKey: 0,
     blockAt: null,
     missAt: null,
+    missFrom: 0,
+    log: snap ? [{ seq, text: "The fight begins", tone: "plain" }] : [],
     end: null,
   };
 }
+
+const withLog = (log: LogLine[], line: LogLine): LogLine[] => [line, ...log].slice(0, FIGHT_LOG_LINES);
 
 /** The next memory after the fight changed from `m.snap` to `snap`. */
 function advance(
@@ -131,7 +177,9 @@ function advance(
   now: number,
   final: { fightId: number; reveal: Reveal } | null,
 ): Memory {
-  const beat = (moment: BossMoment): Beat => ({ seq: m.beat.seq + 1, moment, at: now });
+  const seq = m.beat.seq + 1;
+  const beat = (moment: BossMoment, pip = -1): Beat => ({ seq, moment, at: now, pip });
+  const log = (text: string, tone: LogTone) => withLog(m.log, { seq, text, tone });
   const prev = m.snap;
   if (!snap || !view) {
     if (!prev || !m.view) return { ...m, snap: null };
@@ -140,8 +188,9 @@ function advance(
     return {
       ...m,
       snap: null,
-      beat: beat(won ? "defeat" : "victory"),
+      beat: beat(won ? "defeat" : "victory", won ? 0 : -1),
       hitKey: won ? m.hitKey + 1 : m.hitKey,
+      log: won ? log("Checkmate!", "good") : log("Fight lost", "bad"),
       end: {
         result: won ? "won" : "lost",
         at: now,
@@ -152,30 +201,37 @@ function advance(
       },
     };
   }
-  if (!prev || prev.id !== snap.id) return { ...initialMemory(snap, view, now), beat: beat("start"), hitKey: m.hitKey, healKey: m.healKey };
+  if (!prev || prev.id !== snap.id) return { ...initialMemory(snap, view, now, seq), hitKey: m.hitKey, healKey: m.healKey };
   const next: Memory = { ...m, snap, view };
   if (prev.phase === "fight" && snap.phase === "finalMove") {
     next.hitKey += 1;
-    next.beat = beat("finalMove");
+    next.beat = beat("finalMove", snap.hitsLeft);
+    next.log = log("The king is cornered", "good");
   } else if (prev.phase === "finalMove" && snap.phase === "fight") {
     next.healKey += 1;
     next.quakeKey += 1;
-    next.beat = beat("finalWrong");
+    next.beat = beat("finalWrong", snap.hitsLeft - 1);
+    const back = snap.hitsLeft - prev.hitsLeft;
+    next.log = log(`Wrong move: ${back} ${back === 1 ? "hit" : "hits"} back`, "bad");
   } else if (snap.missed > prev.missed) {
     next.healKey += 1;
     next.quakeKey += 1;
     next.missAt = now;
-    next.beat = beat("missed");
+    next.missFrom = m.view && m.view.fuseMs > 0 ? Math.min(1, (view.fuseLeftMs + CHECK_MISS_FUSE_MS) / m.view.fuseMs) : view.fuseFraction;
+    next.beat = beat("missed", snap.hitsLeft - 1);
+    next.log = log(`Check missed: −${CHECK_MISS_FUSE_MS / 1000} s`, "bad");
   } else if (snap.hitsLeft < prev.hitsLeft) {
     next.hitKey += 1;
     next.shakeKey += 1;
-    next.beat = beat(snap.hitsLeft <= NEARLY_HITS ? "nearly" : "hit");
+    next.beat = beat(snap.hitsLeft <= NEARLY_HITS ? "nearly" : "hit", snap.hitsLeft);
+    next.log = log("Strike landed", "good");
   } else if (snap.check && !prev.check) {
     next.shakeKey += 1;
     next.beat = beat("check");
   } else if (snap.blocked > prev.blocked) {
     next.blockAt = now;
     next.beat = beat("blocked");
+    next.log = log("Check parried", "good");
   }
   return next;
 }
@@ -194,6 +250,21 @@ const MOOD: Readonly<Record<BossMoment, Mood>> = {
   freed: "angry",
 };
 
+/** How the boss moves for a moment: grin, flinch (with a red flash), cocky sway, stomp, bow. */
+const MOTION: Readonly<Record<BossMoment, string>> = {
+  start: "ig-dr-grin",
+  check: "ig-dr-stomp",
+  hit: "ig-dr-flinch",
+  nearly: "ig-dr-flinch",
+  missed: "ig-dr-cocky",
+  blocked: "ig-dr-stomp",
+  finalMove: "ig-duel-mood-idle",
+  finalWrong: "ig-dr-cocky",
+  victory: "ig-dr-cocky",
+  defeat: "ig-dr-bow",
+  freed: "ig-dr-stomp",
+};
+
 const SOUND: Partial<Record<BossMoment, SfxName>> = {
   check: "check",
   hit: "capture",
@@ -206,23 +277,104 @@ const SOUND: Partial<Record<BossMoment, SfxName>> = {
   defeat: "mate",
 };
 
-/** The boss, large, with a speech bubble over him. */
-function BossSide({ bossId, name, league, moment, speech, seq }: { bossId: BossId; name: string; league: number; moment: BossMoment; speech: string; seq: number }) {
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** The boss, large on a pedestal, with a speech bubble over him and his league on the name plate. */
+function BossSide({
+  bossId,
+  name,
+  league,
+  moment,
+  speech,
+  seq,
+  sweating,
+}: {
+  bossId: BossId;
+  name: string;
+  league: number;
+  moment: BossMoment;
+  speech: string;
+  seq: number;
+  sweating: boolean;
+}) {
   const mood = MOOD[moment];
-  const motion = moment === "defeat" ? "ig-duel-bow" : `ig-duel-mood-${mood}`;
+  const motion = MOTION[moment];
   return (
     <div className="ig-dr-boss">
       <p key={`s${seq}`} className="ig-dr-bubble" data-testid="boss-speech" aria-live="polite">
         {speech}
       </p>
-      <span key={`c${seq}`} className={`ig-duel-char ${motion}`} data-testid="boss-character" data-mood={mood}>
-        <Character character={bossId} mood={mood} scale={7} flip={RIVAL_CHARACTERS[bossId].piece === "n"} label={name} />
-      </span>
+      <div className="ig-dr-figure">
+        <span
+          key={`c${seq}`}
+          className={`ig-duel-char ${motion}`}
+          data-testid="boss-character"
+          data-mood={mood}
+          data-motion={motion}
+          data-sweat={sweating || undefined}
+        >
+          <Character character={bossId} mood={mood} scale={BOSS_SCALE} flip={RIVAL_CHARACTERS[bossId].piece === "n"} label={name} />
+        </span>
+        {sweating ? (
+          <span className="ig-dr-sweat" aria-hidden="true" data-testid="boss-sweat">
+            <span />
+            <span />
+          </span>
+        ) : null}
+        <span className="ig-dr-pedestal" aria-hidden="true" />
+      </div>
       <div className="ig-dr-nameplate">
-        <span className="ig-heading text-[22px] leading-tight">{name}</span>
-        <span className="text-[15px] text-muted">Boss of the {leagueName(league)}</span>
+        <Sprite sprite={leagueCrest(league)} palette={FACTORY_PALETTE} scale={2} />
+        <span className="flex min-w-0 flex-col">
+          <span className="ig-heading text-[22px] leading-tight">{name}</span>
+          <span className="text-[15px] text-muted">Boss of the {leagueName(league)}</span>
+        </span>
       </div>
     </div>
+  );
+}
+
+/** Right column: the pieces a strike needs, the strikes they pay for, the last events. */
+function ArmyPanel({ view, log }: { view: BossView; log: LogLine[] }) {
+  const low = view.strikesInStock < view.hitsLeft;
+  return (
+    <>
+      <section className="ig-panel ig-dr-card" aria-label="Your army">
+        <span className="ig-dr-label">Your army</span>
+        <ul className="ig-dr-army">
+          {view.strikeStock.map((row) => (
+            <li
+              key={row.piece}
+              className={`ig-dr-armyrow ${row.short ? "text-bad" : "text-text"}`}
+              data-piece={row.piece}
+              data-short={row.short || undefined}
+            >
+              <PieceSprite type={FACTORY_PIECE_TYPE[row.piece]} color="w" scale={2} label={capital(PIECE_PLURAL[row.piece])} />
+              <span className="ig-dr-count tabular-nums">{formatNumber(row.stock)}</span>
+              <span className={`ig-dr-cost ${row.short ? "text-bad" : "text-muted"}`}>
+                {formatNumber(row.cost)} per strike{row.short ? <span className="sr-only">, not enough</span> : null}
+              </span>
+            </li>
+          ))}
+        </ul>
+        <div className="ig-dr-stockline">
+          <span className={`ig-dr-big ${low ? "ig-dr-big-low" : ""}`} data-testid="strikes-in-stock" data-low={low || undefined}>
+            {formatNumber(view.strikesInStock)}
+          </span>
+          <span className="text-[17px] leading-tight text-text">strikes in stock</span>
+        </div>
+      </section>
+      <section className="ig-panel ig-dr-card ig-dr-logcard" aria-label="Fight log">
+        <span className="ig-dr-label">Fight log</span>
+        <ol className="ig-dr-log" data-testid="fight-log">
+          {log.map((l, i) => (
+            <li key={l.seq} className={`ig-dr-log-${l.tone} ${i === 0 ? "ig-dr-log-new" : ""}`}>
+              {l.text}
+            </li>
+          ))}
+        </ol>
+      </section>
+    </>
   );
 }
 
@@ -234,6 +386,7 @@ export const BossArena = memo(function BossArena({ state, dispatch, now, clock, 
   const [final, setFinal] = useState<{ fightId: number; reveal: Reveal } | null>(null);
   const [memory, setMemory] = useState<Memory>(() => initialMemory(snap, liveView, now));
   const [confirmLeave, setConfirmLeave] = useState<number | null>(null);
+  const [introSkipped, setIntroSkipped] = useState<number | null>(null);
 
   let m = memory;
   if (!sameSnap(memory.snap, snap)) {
@@ -244,6 +397,14 @@ export const BossArena = memo(function BossArena({ state, dispatch, now, clock, 
   const end = m.end && !m.end.dismissed && (m.end.result === "lost" || now < m.end.at + WIN_AFTERMATH_MS) && !liveView ? m.end : null;
   const view = liveView ?? end?.view ?? null;
   const fightId = snap?.id ?? null;
+  const intro =
+    liveView !== null &&
+    fightId !== null &&
+    liveView.phase === "fight" &&
+    liveView.check === null &&
+    !paused &&
+    introSkipped !== fightId &&
+    now < fightId + VERSUS_MS;
 
   // Sounds and particles once per beat (not while paused; Strict Mode runs effects twice).
   const played = useRef(0);
@@ -261,9 +422,19 @@ export const BossArena = memo(function BossArena({ state, dispatch, now, clock, 
     if (pausedRef.current) return;
     const sound = SOUND[beat.moment];
     if (sound) playSfx(sound, settingsRef.current);
-    if (beat.moment === "missed" || beat.moment === "finalWrong") fx.shake(2);
+    const root = arenaRef.current;
+    const pip = beat.pip >= 0 ? root?.querySelectorAll('[data-testid="hit-pips"] > .ig-fa-pip')[beat.pip] : undefined;
+    const king = root?.querySelector('[data-testid="arena-king"]');
+    if (beat.moment === "hit" || beat.moment === "nearly" || beat.moment === "finalMove") {
+      if (king) fx.stamp(king, "HIT!", "brass");
+      if (pip) fx.burst(pip, "puffRed", { count: 14 });
+    }
+    if (beat.moment === "missed" || beat.moment === "finalWrong") {
+      fx.shake(2);
+      if (pip) fx.burst(pip, "sparkle", { count: 12 });
+    }
     if (beat.moment === "defeat") {
-      const board = arenaRef.current?.querySelector('[data-testid="arena-board"]');
+      const board = root?.querySelector('[data-testid="arena-board"]') ?? root?.querySelector('[data-testid="final-move-played"]');
       if (board) fx.burst(board, "sparkle", { count: 30 });
     }
   }, [beat, fx]);
@@ -282,6 +453,9 @@ export const BossArena = memo(function BossArena({ state, dispatch, now, clock, 
     setConfirmLeave(null);
     dispatch({ type: "bossLeave", now: clock() });
   };
+  const skipIntro = () => {
+    if (fightId !== null) setIntroSkipped(fightId);
+  };
   const onFinalAnswer = (correct: boolean, move: Move, ex: Exercise) => {
     if (paused || fightId === null) return;
     if (correct) {
@@ -293,9 +467,17 @@ export const BossArena = memo(function BossArena({ state, dispatch, now, clock, 
     }
   };
 
-  // Space strikes, B blocks (only while the fight runs and the game is not paused).
+  // The versus card: any key skips it. Then Space strikes, B blocks (only while the fight runs
+  // and the game is not paused).
   const onKey = useEffectEvent((e: KeyboardEvent) => {
     if (!liveView || liveView.phase !== "fight" || paused || isTypingTarget(e.target)) return;
+    if (intro) {
+      if (e.key === "Shift" || e.key === "Control" || e.key === "Alt" || e.key === "Meta") return;
+      e.preventDefault();
+      e.stopPropagation();
+      skipIntro();
+      return;
+    }
     const isSpace = e.code === "Space" || e.key === " ";
     const isBlock = e.key === "b" || e.key === "B";
     if (!isSpace && !isBlock) return;
@@ -321,12 +503,15 @@ export const BossArena = memo(function BossArena({ state, dispatch, now, clock, 
   const speech = moment === "victory" ? `Ha ha ha! ${line}` : line;
   const fightLeague = snap?.league ?? end?.league ?? state.league;
   const final1 = view.phase === "finalMove" && !end;
-  const urgent = !final1 && view.fuseLeftMs < FUSE_URGENT_MS;
+  const urgent = !final1 && !end && view.fuseLeftMs < FUSE_URGENT_MS;
+  const sweating = !end && view.hitsLeft > 0 && view.hitsLeft <= NEARLY_HITS;
   const showMiss = m.missAt !== null && now < m.missAt + POP_MS && !end;
   const showBlock = m.blockAt !== null && now < m.blockAt + POP_MS && !end;
   const quake = m.quakeKey > 0 ? (m.quakeKey % 2 === 1 ? "ig-dr-quake-a" : "ig-dr-quake-b") : "";
   const shake = m.shakeKey > 0 ? (m.shakeKey % 2 === 1 ? "ig-dr-shake-a" : "ig-dr-shake-b") : "";
   const leaving = confirmLeave !== null && confirmLeave === fightId;
+  const fuseFraction = end?.result === "lost" ? 0 : view.fuseFraction;
+  const checkFraction = view.check ? Math.min(1, Math.max(0, view.check.msLeft / CHECK_BLOCK_MS)) : 0;
 
   let reason: string | null = null;
   if (!end && !final1) {
@@ -335,10 +520,34 @@ export const BossArena = memo(function BossArena({ state, dispatch, now, clock, 
     else if (view.strikesInStock < 1) reason = "Not enough pieces for a strike.";
   }
 
+  const leaveControl = (
+    <div className="ig-dr-leave">
+      {leaving ? (
+        <div className="ig-dr-confirm" role="group" aria-label="Leave the fight?">
+          <span className="text-[15px] text-text">Leave? The fight counts as lost.</span>
+          <span className="flex gap-2">
+            <button type="button" className="ig-btn ig-btn-sm ig-btn-bad" onClick={leave} disabled={paused}>
+              Leave
+            </button>
+            <button type="button" className="ig-btn ig-btn-sm" onClick={() => setConfirmLeave(null)} disabled={paused}>
+              Stay
+            </button>
+          </span>
+        </div>
+      ) : (
+        <button type="button" className="ig-dr-textbtn" onClick={() => setConfirmLeave(fightId)} disabled={paused}>
+          Leave the fight
+        </button>
+      )}
+    </div>
+  );
+
+  const resultCard = end ? <ResultCard end={end} onBack={() => setMemory({ ...m, end: { ...end, dismissed: true } })} paused={paused} /> : null;
+
   return (
     <div
       ref={arenaRef}
-      className={`ig-dr-arena ${quake}`}
+      className={`ig-dr-arena ${quake} ${urgent ? "ig-dr-urgent" : ""}`}
       role="dialog"
       aria-modal="true"
       aria-label={`Boss fight: ${view.name}`}
@@ -350,26 +559,42 @@ export const BossArena = memo(function BossArena({ state, dispatch, now, clock, 
         <span className="ig-heading text-[26px] leading-none whitespace-nowrap">BOSS FIGHT</span>
         <div className="ig-dr-fuse">
           <Icon name="hourglass" scale={2} />
-          <Fuse fraction={end?.result === "lost" ? 0 : view.fuseFraction} urgent={urgent} label="Fuse" />
+          <div className="ig-dr-fusewrap">
+            <Fuse fraction={fuseFraction} urgent={urgent} label="Fuse" />
+            {showMiss ? (
+              <span
+                key={`lost${m.missAt}`}
+                className="ig-dr-fuse-lost"
+                style={{ left: `${fuseFraction * 100}%`, width: `${Math.max(0, m.missFrom - fuseFraction) * 100}%` }}
+                aria-hidden="true"
+                data-testid="fuse-lost"
+              />
+            ) : null}
+            {showMiss ? (
+              <span
+                key={`miss${m.missAt}`}
+                className="ig-dr-pop ig-dr-pop-bad ig-dr-minus"
+                style={{ left: `${fuseFraction * 100}%` }}
+                data-testid="fuse-loss"
+              >
+                −{CHECK_MISS_FUSE_MS / 1000} s
+              </span>
+            ) : null}
+          </div>
           <span className={`ig-dr-seconds ${urgent ? "text-bad" : "text-text"}`} data-testid="fuse-seconds">
             {end?.result === "lost" ? "0 s" : `${secondsLeft(view.fuseLeftMs)} s`}
           </span>
           {final1 ? <span className="text-[15px] text-muted whitespace-nowrap">fuse stopped</span> : null}
-          {showMiss ? (
-            <span key={`miss${m.missAt}`} className="ig-dr-pop ig-dr-pop-bad ig-dr-minus" data-testid="fuse-loss">
-              −5 s
-            </span>
-          ) : null}
         </div>
       </header>
 
       <div className="ig-dr-main">
-        <BossSide bossId={view.bossId} name={view.name} league={fightLeague} moment={moment} speech={speech} seq={beat.seq} />
+        <BossSide bossId={view.bossId} name={view.name} league={fightLeague} moment={moment} speech={speech} seq={beat.seq} sweating={sweating} />
 
         <div className="ig-dr-centre">
           {final1 && fightId !== null ? (
             <div className="ig-dr-final" data-testid="final-move">
-              <p className="ig-heading text-center text-[22px] leading-tight">{FINAL_MOVE_LINE}</p>
+              <p className="ig-heading ig-dr-finalline">{FINAL_MOVE_LINE}</p>
               <p className="text-center text-[17px] text-text">White to move: mate in one</p>
               <div className="ig-dr-final-board">
                 <MateInOne
@@ -383,113 +608,109 @@ export const BossArena = memo(function BossArena({ state, dispatch, now, clock, 
             </div>
           ) : end?.final ? (
             <div className="ig-dr-final" data-testid="final-move-played">
-              <p className="ig-heading text-center text-[26px] leading-tight">CHECKMATE!</p>
+              <p className="ig-heading ig-dr-finalline">CHECKMATE!</p>
               <div className="ig-dr-final-board">
                 <Board position={end.final.position} lastMove={end.final.lastMove} ring={end.final.ring} motion={end.final.motion} label="The final move" />
               </div>
+              {resultCard}
             </div>
           ) : (
             <>
-              <HitPips
-                total={view.maxHits}
-                left={view.hitsLeft}
-                hitKey={m.hitKey}
-                healKey={m.healKey}
-                className="ig-dr-pips"
-                style={{ maxWidth: pipRowWidth(view.maxHits) }}
-              />
-              <span className="text-[15px] text-muted" data-testid="hits-left">
-                {end ? "\u00a0" : view.hitsLeft === 1 ? "1 hit to go" : `${view.hitsLeft} hits to go`}
-              </span>
-              <div className={`ig-dr-boardwrap ${shake}`} data-testid="arena-board">
-                <MiniBoard
-                  size={240}
-                  league={fightLeague}
-                  recipe={view.strikeCost}
-                  progress={view.strikeInAir ? view.strikeProgress : 0}
-                  mateKey={end?.result === "won" ? end.at : undefined}
-                  idle={!view.strikeInAir && !end}
-                  label={`${view.name}'s king`}
+              <div className="ig-dr-pipsrow">
+                <HitPips
+                  total={view.maxHits}
+                  left={view.hitsLeft}
+                  hitKey={m.hitKey}
+                  healKey={m.healKey}
+                  scale={PIP_SCALE}
+                  className="ig-dr-pips"
+                  style={{ maxWidth: pipRowWidth(view.maxHits) }}
                 />
+                <span className="ig-dr-hitsleft" data-testid="hits-left">
+                  {end ? " " : view.hitsLeft === 1 ? "1 hit to go" : `${view.hitsLeft} hits to go`}
+                </span>
               </div>
-              <div className="ig-dr-under">
-                {view.check && !end ? (
-                  <button type="button" className="ig-btn ig-btn-bad ig-dr-block" onClick={block} disabled={paused} data-testid="block-button">
-                    BLOCK <span className="ig-dr-key">B</span>
-                  </button>
-                ) : showBlock ? (
-                  <span key={`block${m.blockAt}`} className="ig-dr-pop ig-dr-pop-good" role="status" data-testid="parried">
+              <div className={`ig-dr-boardwrap ${shake}`} data-testid="arena-board">
+                <div className="ig-dr-zoom">
+                  <MiniBoard
+                    size={240}
+                    league={fightLeague}
+                    recipe={view.strikeCost}
+                    progress={view.strikeInAir ? view.strikeProgress : 0}
+                    mateKey={end?.result === "won" ? end.at : undefined}
+                    idle={!view.strikeInAir && !end}
+                    label={`${view.name}'s king`}
+                  />
+                  <span key={`k${m.hitKey}`} className={`ig-dr-kingsq ${m.hitKey > 0 ? "ig-dr-kingsq-hit" : ""}`} data-testid="arena-king" aria-hidden="true" />
+                </div>
+                {showBlock ? (
+                  <span key={`block${m.blockAt}`} className="ig-dr-pop ig-dr-pop-good ig-dr-parried" role="status" data-testid="parried">
                     Parried!
                   </span>
-                ) : view.strikeInAir && !end ? (
-                  <span className="text-[17px] text-brass">Strike in the air…</span>
                 ) : null}
               </div>
+              <div className="ig-dr-action">
+                {end ? (
+                  resultCard
+                ) : view.check ? (
+                  <button
+                    key={`block${m.shakeKey}`}
+                    type="button"
+                    className="ig-btn ig-btn-bad ig-dr-bigbtn ig-dr-block"
+                    onClick={block}
+                    disabled={paused}
+                    aria-describedby="ig-dr-strike-reason"
+                    data-testid="block-button"
+                  >
+                    <span className="ig-dr-btnlabel">
+                      BLOCK <span className="ig-dr-key">B</span>
+                    </span>
+                    <span className="ig-dr-btnbar" aria-hidden="true">
+                      <span className="ig-dr-btnbar-fill" style={{ transform: `scaleX(${checkFraction})` }} />
+                    </span>
+                  </button>
+                ) : (
+                  <button
+                    key="strike"
+                    type="button"
+                    className="ig-btn ig-btn-brass ig-dr-bigbtn ig-dr-strike"
+                    onClick={strike}
+                    disabled={paused || !view.canStrike}
+                    aria-describedby="ig-dr-strike-reason"
+                    data-testid="strike-button"
+                  >
+                    <span className="ig-dr-btnlabel">
+                      STRIKE <span className="ig-dr-key">Space</span>
+                    </span>
+                  </button>
+                )}
+              </div>
+              {end ? null : (
+                <p id="ig-dr-strike-reason" className="ig-dr-reason" data-testid="strike-reason">
+                  {reason ?? ""}
+                </p>
+              )}
             </>
           )}
         </div>
 
         <div className="ig-dr-side">
-          {end ? (
-            <EndPanel end={end} onBack={() => setMemory({ ...m, end: { ...end, dismissed: true } })} paused={paused} />
+          {final1 ? (
+            <section className="ig-panel ig-dr-card ig-dr-calm" data-testid="final-calm">
+              <Icon name="hourglass" scale={3} />
+              <span className="ig-heading text-[24px] leading-tight">The fuse has stopped.</span>
+              <span className="text-[19px] text-text">Take your time.</span>
+            </section>
           ) : (
-            <>
-              <div className="ig-panel ig-dr-card">
-                <span className="text-[15px] text-muted">One strike costs</span>
-                <RecipeRow recipe={view.strikeCost} missing={view.strikeMissing} scale={2} />
-                <div className="ig-dr-stockline">
-                  <span className="ig-dr-big" data-testid="strikes-in-stock">
-                    {formatNumber(view.strikesInStock)}
-                  </span>
-                  <span className="text-[17px] text-text">strikes in stock</span>
-                </div>
-                <ul className="ig-dr-stock" aria-label="Stock">
-                  {view.strikeStock.map((row) => (
-                    <li key={row.piece} className={row.short ? "text-bad" : "text-text"} data-piece={row.piece} data-short={row.short || undefined}>
-                      <PieceSprite type={FACTORY_PIECE_TYPE[row.piece]} color="w" scale={1} />
-                      <span className="tabular-nums">{formatNumber(row.stock)}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-              <button
-                type="button"
-                className="ig-btn ig-btn-brass ig-dr-strike"
-                onClick={strike}
-                disabled={paused || !view.canStrike}
-                aria-describedby="ig-dr-strike-reason"
-                data-testid="strike-button"
-              >
-                STRIKE <span className="ig-dr-key">Space</span>
-              </button>
-              <p id="ig-dr-strike-reason" className="ig-dr-reason" data-testid="strike-reason">
-                {reason ?? (final1 ? "Play the last move on the board." : "")}
-              </p>
-              <div className="ig-dr-leave">
-                {leaving ? (
-                  <div className="ig-dr-confirm" role="group" aria-label="Leave the fight?">
-                    <span className="text-[15px] text-text">Leave? The fight counts as lost.</span>
-                    <span className="flex gap-2">
-                      <button type="button" className="ig-btn ig-btn-sm ig-btn-bad" onClick={leave} disabled={paused}>
-                        Leave
-                      </button>
-                      <button type="button" className="ig-btn ig-btn-sm" onClick={() => setConfirmLeave(null)} disabled={paused}>
-                        Stay
-                      </button>
-                    </span>
-                  </div>
-                ) : (
-                  <button type="button" className="ig-dr-textbtn" onClick={() => setConfirmLeave(fightId)} disabled={paused}>
-                    Leave the fight
-                  </button>
-                )}
-              </div>
-            </>
+            <ArmyPanel view={view} log={m.log} />
           )}
+          {end ? null : leaveControl}
         </div>
       </div>
 
       <CheckAlarm active={!!view.check && !end && !paused} msLeft={view.check?.msLeft ?? 0} totalMs={CHECK_BLOCK_MS} position="absolute" />
+
+      {intro ? <VersusCard view={view} league={fightLeague} onSkip={skipIntro} /> : null}
 
       {paused ? (
         <div className="ig-dr-veil" data-testid="arena-paused">
@@ -500,20 +721,50 @@ export const BossArena = memo(function BossArena({ state, dispatch, now, clock, 
   );
 });
 
-function EndPanel({ end, onBack, paused }: { end: End; onBack: () => void; paused: boolean }) {
+/** "YOU vs PETE THE PAWN-PUSHER": one second at the start of a fight; a click skips it. */
+function VersusCard({ view, league, onSkip }: { view: BossView; league: number; onSkip: () => void }) {
+  return (
+    <div className="ig-dr-versus" data-testid="versus-card">
+      <button type="button" className="ig-dr-versus-card" onClick={onSkip}>
+        <span className="ig-dr-versus-row">
+          <span className="ig-heading ig-dr-versus-you">YOU</span>
+          <span className="ig-dr-versus-vs">vs</span>
+          <span className="ig-dr-versus-boss">
+            <Sprite sprite={leagueCrest(league)} palette={FACTORY_PALETTE} scale={3} />
+            <span className="ig-heading ig-dr-versus-name">{view.name.toUpperCase()}</span>
+          </span>
+        </span>
+        <span className="ig-dr-versus-facts">
+          <span>
+            <Icon name="pipFull" scale={2} /> {view.maxHits} hits
+          </span>
+          <span>
+            <Icon name="hourglass" scale={2} /> {secondsLeft(view.fuseMs)} s fuse
+          </span>
+        </span>
+      </button>
+    </div>
+  );
+}
+
+/** Beaten! / Fight lost, under the board in the middle column. */
+function ResultCard({ end, onBack, paused }: { end: End; onBack: () => void; paused: boolean }) {
   if (end.result === "won") {
     return (
-      <div className="ig-panel ig-dr-card ig-dr-endcard" data-testid="arena-won">
-        <span className="ig-heading text-[30px] leading-tight text-good">Beaten!</span>
-        <span className="text-[17px] text-text">{end.view.name} is out of the way.</span>
+      <div className="ig-panel ig-dr-result" data-testid="arena-won">
+        <span className="flex flex-col">
+          <span className="ig-heading text-[32px] leading-tight text-good">Beaten!</span>
+          <span className="text-[18px] text-text">{end.view.name} is out of the way.</span>
+        </span>
       </div>
     );
   }
   return (
-    <div className="ig-panel ig-dr-card ig-dr-endcard" data-testid="arena-lost">
-      <span className="ig-heading text-[30px] leading-tight text-bad">Fight lost</span>
-      <span className="text-[20px] leading-snug text-text">{LOSS_LINE}</span>
-      <span className="text-[15px] text-muted">The pieces you spent are gone.</span>
+    <div className="ig-panel ig-dr-result" data-testid="arena-lost">
+      <span className="flex min-w-0 flex-col">
+        <span className="ig-heading text-[30px] leading-tight text-bad">Fight lost</span>
+        <span className="text-[18px] leading-snug text-text">{LOSS_LINE}</span>
+      </span>
       <button type="button" className="ig-btn ig-btn-brass ig-btn-lg" onClick={onBack} disabled={paused} autoFocus>
         Back to the hall
       </button>

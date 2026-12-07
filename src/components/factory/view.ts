@@ -33,6 +33,15 @@ export function formatSeconds(ms: number): string {
   return s % 60 === 0 ? `${m} min` : `${m} min ${s % 60} s`;
 }
 
+/** "Rook, board 4, coaches" → "Rook · Board 4 · Coaches" (the boss panel's unlock line). */
+export function unlockList(text: string): string {
+  return text
+    .split(/,\s*/)
+    .filter((part) => part.length > 0)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" · ");
+}
+
 /** How the hall lays out its board cards (SPEC §13.4). */
 export type CardVariant = "large" | "tall" | "wide" | "small";
 

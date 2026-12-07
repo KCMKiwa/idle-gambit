@@ -793,7 +793,7 @@ league's prize money, the gold figures below are the result):
 - Boards 2–8: 60; 3,200; 9,600; 153,600; 2.04 M; 20.4 M; 245 M gold. The league allows league + 1
   boards.
 - Coaches: 44,800 gold for the first, ×2 for each next one.
-- Bosses (hits / fuse / factor / CHECK!s per fight): Pete 5 / 45 s / 42 / 2; Sir Knightley
+- Bosses (hits / fuse / factor / CHECK!s per fight): Pete 5 / 45 s / 25 / 2; Sir Knightley
   7 / 50 s / 17 / 2–3; Bianca 9 / 55 s / 18 / 2–3; Rosa 11 / 60 s / 30 / 3; Queenie
   13 / 60 s / 140 / 3–4; Castellan 15 / 65 s / 430 / 3–4; Zugzwang 17 / 70 s / 670 / 3–4;
   the Champion 20 / 75 s / 1,500 / 4.
@@ -815,23 +815,23 @@ at most 5 min of income, and fight once the stock pays for the fight with a marg
 | Event | Active (3 clicks/s) | Lazy (1.5 clicks/s, no Brilliancies) | Idle-heavy (looks in every 5 min once coached) |
 | --- | --- | --- | --- |
 | First checkmate | 5 s | 6 s | 5 s |
-| Pete | 3 min 46 s | 6 min 53 s | 3 min 46 s |
-| Sir Knightley | 9 min 24 s | 14 min 39 s | 9 min 24 s |
-| Bianca (coaches unlock) | 26 min 09 s | 39 min 21 s | 33 min 25 s |
-| First coach hired | 31 min 51 s | 51 min 11 s | 40 min 22 s |
-| Rosa | 1 h 04 min | 1 h 38 min | 1 h 27 min |
-| All boards coached | 1 h 34 min | 2 h 17 min | 2 h 12 min |
-| Queenie (foreman) | 1 h 42 min | 2 h 25 min | 2 h 27 min |
-| The Castellan | 2 h 10 min | 2 h 58 min | 3 h 10 min |
-| Professor Zugzwang | 2 h 52 min | 3 h 38 min | 4 h 09 min |
-| The Champion: the million | 3 h 36 min | 4 h 15 min | 5 h 03 min |
-| Longest stretch with nothing to buy | 4 min 21 s | 8 min 07 s | 10 min (looks in every 5 min) |
+| Pete | 2 min 22 s | 4 min 17 s | 2 min 22 s |
+| Sir Knightley | 8 min 22 s | 12 min 27 s | 8 min 22 s |
+| Bianca (coaches unlock) | 25 min 05 s | 37 min 09 s | 32 min 23 s |
+| First coach hired | 30 min 49 s | 48 min 59 s | 39 min 20 s |
+| Rosa | 1 h 03 min | 1 h 35 min | 1 h 26 min |
+| All boards coached | 1 h 33 min | 2 h 14 min | 2 h 11 min |
+| Queenie (foreman) | 1 h 41 min | 2 h 23 min | 2 h 26 min |
+| The Castellan | 2 h 09 min | 2 h 55 min | 3 h 10 min |
+| Professor Zugzwang | 2 h 51 min | 3 h 36 min | 4 h 09 min |
+| The Champion: the million | 3 h 35 min | 4 h 13 min | 5 h 02 min |
+| Longest stretch with nothing to buy | 3 min 51 s | 6 min 38 s | 10 min (looks in every 5 min) |
 | Boss fights lost | 0 | 0 | 0 |
 
-League lengths for the active player, L1 to L7: 5 min 37 s, 16 min 44 s, 38 min 41 s,
+League lengths for the active player, L1 to L7: 5 min 59 s, 16 min 42 s, 38 min 43 s,
 37 min 55 s, 27 min 22 s, 42 min 21 s, 44 min 13 s. The Chess Café is shorter than 15 min on
 purpose (a short second league after Pete); coaches count from the first hire (they unlock with
-Bianca at 26 min).
+Bianca at 25 min).
 
 ### 13.4 Screens (1280×720 stage, the pixel arcade look of §9)
 

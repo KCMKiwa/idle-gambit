@@ -11,11 +11,13 @@ function setup(state: FactoryState) {
 }
 
 describe("Hall", () => {
-  it("shows the goal banner and one large board", () => {
+  it("shows the goal banner, one large board and the full boss panel", () => {
     setup(makeState({ mates: 3 }));
     expect(screen.getByTestId("goal-banner")).toHaveTextContent("7 checkmates until Pete the Pawn-Pusher");
     expect(screen.getByTestId("board-grid")).toHaveClass("ig-fx3-grid-large");
-    expect(screen.queryByTestId("gate-panel")).toBeNull();
+    expect(screen.getByTestId("boss-panel")).toHaveAttribute("data-variant", "full");
+    expect(screen.getByTestId("boss-panel")).toHaveAttribute("data-mode", "road");
+    expect(screen.queryByRole("button", { name: /CHALLENGE/ })).toBeNull();
   });
 
   it("lays the boards out 2 → side by side, 4 → 2×2, 8 → 4×2", () => {
@@ -23,14 +25,17 @@ describe("Hall", () => {
     expect(screen.getByTestId("board-grid")).toHaveClass("ig-fx3-grid-tall");
     rerender(atLeague(3));
     expect(screen.getByTestId("board-grid")).toHaveClass("ig-fx3-grid-wide");
+    expect(screen.getByTestId("boss-panel")).toHaveAttribute("data-variant", "full");
     rerender(atLeague(7));
     expect(screen.getByTestId("board-grid")).toHaveClass("ig-fx3-grid-small");
     expect(screen.getAllByRole("article")).toHaveLength(8);
+    expect(screen.getByTestId("boss-panel")).toHaveAttribute("data-variant", "strip");
   });
 
-  it("at the gate: CHALLENGE with the facts, dimmed boards", () => {
+  it("at the gate: the boss panel is the challenge card, the boards are dimmed", () => {
     const { onChallenge } = setup(makeState({ mates: 10, stock: stockOf({ pawn: 150 }) }));
-    const panel = screen.getByTestId("gate-panel");
+    const panel = screen.getByTestId("boss-panel");
+    expect(panel).toHaveAttribute("data-mode", "gate");
     expect(panel).toHaveTextContent("hits");
     expect(screen.getByTestId("strikes-in-stock")).toHaveTextContent("strikes in stock");
     fireEvent.click(screen.getByRole("button", { name: /CHALLENGE PETE/ }));
@@ -46,10 +51,16 @@ describe("Hall", () => {
 
   it("the buy board card buys or names the boss to beat", () => {
     const { onBuyBoard, rerender } = setup(makeState({ mates: 3 }));
+    // One board: the card fills the space under it, even while locked.
     expect(screen.getByTestId("buy-board")).toHaveTextContent("Beat Pete the Pawn-Pusher to unlock board 2");
     rerender(atLeague(1, { boards: [atLeague(1).boards[0]], gold: 1e9 }));
     fireEvent.click(screen.getByRole("button", { name: /Buy board/ }));
     expect(onBuyBoard).toHaveBeenCalled();
+    // A full grid with a locked next board: the boss panel already names it.
+    rerender(atLeague(1));
+    expect(screen.queryByTestId("buy-board")).toBeNull();
+    rerender(atLeague(2, { boards: atLeague(1).boards, gold: 1e9 }));
+    expect(screen.getByTestId("buy-board")).toHaveTextContent("Buy board");
   });
 
   it("an offered Brilliancy is clicked open", () => {
@@ -62,8 +73,8 @@ describe("Hall", () => {
     expect(onBrilliancy).toHaveBeenCalled();
   });
 
-  it("from 80 % of a league the boss watches from the banner", () => {
-    setup(makeState({ mates: 9 }));
-    expect(screen.getByTestId("boss-taunt")).toBeInTheDocument();
+  it("the coach's last step rings the boss panel", () => {
+    setup(makeState({ mates: 3 }));
+    expect(screen.getByTestId("boss-panel")).toHaveAttribute("data-factory-tutorial", "gate");
   });
 });

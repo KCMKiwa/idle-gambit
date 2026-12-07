@@ -4384,14 +4384,16 @@ html.reduced-motion .ig-fa-chips {
    ========================================================================================== */
 
 /* --- Boss arena: a full-stage overlay above the main screen, below the dialogs -------------- */
+/* Three columns under the fuse: the boss (340), his king's board and the action (520), the army
+   and the fight log (340). Everything fits the 1280×720 stage without scrolling. */
 .ig-dr-arena {
   position: fixed;
   inset: 0;
   z-index: 40;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 14px 24px 20px;
+  gap: 10px;
+  padding: 10px 24px 12px;
   overflow: hidden;
   background-color: var(--bg);
   background-image: conic-gradient(var(--bg-checker) 25%, transparent 0 50%, var(--bg-checker) 0 75%, transparent 0);
@@ -4403,12 +4405,12 @@ html.reduced-motion .ig-fa-chips {
   flex: none;
   align-items: center;
   gap: 24px;
-  min-height: 52px;
-  padding: 8px 16px 10px;
+  min-height: 48px;
+  padding: 4px 16px 6px;
   border: 3px solid var(--ink);
   border-radius: 6px;
   background-color: var(--panel);
-  box-shadow: 0 6px 0 var(--ink);
+  box-shadow: 0 4px 0 var(--ink);
 }
 .ig-dr-fuse {
   position: relative;
@@ -4422,6 +4424,12 @@ html.reduced-motion .ig-fa-chips {
   flex: none;
   width: 100%;
 }
+.ig-dr-fusewrap {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
 .ig-dr-seconds {
   min-width: 52px;
   font-size: 22px;
@@ -4429,23 +4437,90 @@ html.reduced-motion .ig-fa-chips {
   text-align: right;
   white-space: nowrap;
 }
+/* A missed check: the burnt-off stretch of rope blinks and fades where the fuse jumped back. */
+@keyframes ig-dr-fuse-lost {
+  0%,
+  30%,
+  60% {
+    background-color: var(--text);
+    opacity: 1;
+  }
+  15%,
+  45%,
+  75% {
+    background-color: var(--bad);
+    opacity: 1;
+  }
+  100% {
+    background-color: var(--bad);
+    opacity: 0;
+  }
+}
+.ig-dr-fuse-lost {
+  position: absolute;
+  top: 7px;
+  height: 16px;
+  border: 3px solid var(--ink);
+  border-radius: 3px;
+  background-color: var(--bad);
+  pointer-events: none;
+  animation: ig-dr-fuse-lost 1200ms steps(1, end) forwards;
+}
 .ig-dr-main {
   display: grid;
   flex: 1;
-  grid-template-columns: 340px minmax(0, 1fr) 340px;
-  gap: 20px;
+  grid-template-columns: 340px 520px 340px;
+  justify-content: space-between;
   min-height: 0;
 }
 
-/* The boss: bubble on top, the big character, the name plate. */
+/* The last 10 s: the arena's edge glows red and the fuse pulses. */
+@keyframes ig-dr-urgent {
+  0%,
+  49.9% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0.45;
+  }
+}
+.ig-dr-urgent::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+  box-shadow:
+    inset 0 0 0 10px rgb(255 93 93 / 0.5),
+    inset 0 0 72px rgb(255 93 93 / 0.35);
+  animation: ig-dr-urgent 1000ms linear infinite;
+}
+@keyframes ig-dr-fuse-pulse {
+  0%,
+  49.9% {
+    transform: scale(1, 1);
+    filter: none;
+  }
+  50%,
+  100% {
+    transform: scale(1, 1.3);
+    filter: brightness(1.35);
+  }
+}
+.ig-dr-urgent .ig-dr-fusewrap {
+  animation: ig-dr-fuse-pulse 500ms linear infinite;
+}
+
+/* The boss: bubble on top, the big character on his shadow, the name plate with the crest. */
 .ig-dr-boss {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: flex-end;
-  gap: 14px;
+  gap: 8px;
+  min-width: 0;
   min-height: 0;
-  padding-bottom: 8px;
 }
 .ig-dr-bubble {
   position: relative;
@@ -4498,30 +4573,225 @@ html.reduced-motion .ig-fa-chips {
     transform: scale(1);
   }
 }
-.ig-dr-nameplate {
+.ig-dr-figure {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
-  text-align: center;
+}
+.ig-dr-figure > .ig-duel-char {
+  position: relative;
+  z-index: 1;
+}
+/* A low stone plinth under the boss's feet. */
+.ig-dr-pedestal {
+  width: 272px;
+  height: 24px;
+  margin-top: -14px;
+  border: 3px solid var(--ink);
+  border-radius: 4px;
+  background-color: var(--line);
+  box-shadow:
+    inset 0 3px 0 rgb(255 255 255 / 0.18),
+    inset 0 -6px 0 var(--raised),
+    0 4px 0 var(--ink);
+}
+.ig-dr-nameplate {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 100%;
+  padding: 6px 14px 8px 10px;
+  border: 3px solid var(--ink);
+  border-radius: 6px;
+  background-color: var(--panel);
+  box-shadow: 0 4px 0 var(--ink);
+}
+/* Moods: a grin at the start, a flinch with a red flash when hit, a cocky sway after a missed
+   check, a stomp at a CHECK!; sweat drops while one or two hits are left. */
+.ig-dr-grin {
+  animation: ig-duel-happy 460ms steps(8, end) 2;
+}
+@keyframes ig-dr-flinch {
+  0% {
+    transform: translate(0, 0) rotate(0);
+    filter: sepia(1) saturate(8) hue-rotate(-50deg) brightness(1.05);
+  }
+  20% {
+    transform: translate(-16px, 2px) rotate(-7deg);
+    filter: sepia(1) saturate(8) hue-rotate(-50deg) brightness(1.05);
+  }
+  45% {
+    transform: translate(8px, 0) rotate(3deg);
+    filter: none;
+  }
+  70% {
+    transform: translate(-4px, 0) rotate(-1deg);
+    filter: sepia(1) saturate(6) hue-rotate(-50deg);
+  }
+  100% {
+    transform: translate(0, 0) rotate(0);
+    filter: none;
+  }
+}
+.ig-dr-flinch {
+  animation: ig-dr-flinch 560ms steps(8, end);
+}
+@keyframes ig-dr-cocky {
+  0%,
+  100% {
+    transform: rotate(0) translateY(0);
+  }
+  25%,
+  75% {
+    transform: rotate(5deg) translateY(-10px);
+  }
+  50% {
+    transform: rotate(-3deg) translateY(0);
+  }
+}
+.ig-dr-cocky {
+  animation: ig-dr-cocky 900ms steps(12, end);
+}
+@keyframes ig-dr-stomp {
+  0%,
+  100% {
+    transform: scale(1, 1);
+  }
+  30% {
+    transform: scale(1.06, 0.93);
+  }
+  60% {
+    transform: scale(0.97, 1.04);
+  }
+}
+.ig-dr-stomp {
+  animation: ig-dr-stomp 360ms steps(6, end);
+}
+/* The beaten boss bows out (a smaller arc than the duels' bow: he is much bigger here). */
+@keyframes ig-dr-bow {
+  0% {
+    transform: rotate(0);
+  }
+  35%,
+  70% {
+    transform: rotate(-14deg);
+  }
+  100% {
+    transform: rotate(-7deg);
+  }
+}
+.ig-dr-bow {
+  transform: rotate(-7deg);
+  transform-origin: 50% 100%;
+  animation: ig-dr-bow 900ms steps(12, end);
+}
+@keyframes ig-dr-sweat {
+  0% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  80% {
+    transform: translateY(22px);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(26px);
+    opacity: 0;
+  }
+}
+.ig-dr-sweat {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+.ig-dr-sweat > span {
+  position: absolute;
+  width: 16px;
+  height: 22px;
+  border: 3px solid var(--ink);
+  border-radius: 3px 3px 9px 9px;
+  background-color: var(--info);
+  animation: ig-dr-sweat 900ms steps(6, end) infinite;
+}
+.ig-dr-sweat > span:first-child {
+  top: 168px;
+  left: 56px;
+}
+.ig-dr-sweat > span:last-child {
+  top: 206px;
+  right: 56px;
+  animation-delay: -450ms;
 }
 
-/* The centre: pips, the boss's king, BLOCK / Parried! under it. */
+/* The middle: pips, the boss's king at 1.5×, the one action button, the reason. */
 .ig-dr-centre {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 12px;
+  gap: 10px;
   min-width: 0;
+}
+.ig-dr-pipsrow {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
 }
 .ig-dr-pips {
   justify-content: center;
   max-width: 100%;
 }
+.ig-dr-pips .ig-fa-pip-heal {
+  filter: drop-shadow(0 0 6px var(--brass)) drop-shadow(0 0 2px var(--text));
+}
+.ig-dr-hitsleft {
+  color: var(--muted);
+  font-size: 17px;
+  line-height: 1.2;
+}
 .ig-dr-boardwrap {
-  display: block;
+  position: relative;
+  flex: none;
+  width: 360px;
+  height: 360px;
   line-height: 0;
+}
+/* The 240 board drawn at 1.5× (layout zoom, so the pixel art is rasterised at the final size). */
+.ig-dr-zoom {
+  position: relative;
+  width: 240px;
+  height: 240px;
+  zoom: 1.5;
+}
+/* The king's square (e7) of the 240 board: 8 px frame + 4 × 28, 8 + 28. */
+@keyframes ig-dr-kingsq {
+  0% {
+    background-color: var(--text);
+    opacity: 0.95;
+  }
+  35% {
+    background-color: var(--bad);
+    opacity: 0.85;
+  }
+  100% {
+    background-color: var(--bad);
+    opacity: 0;
+  }
+}
+.ig-dr-kingsq {
+  position: absolute;
+  top: 36px;
+  left: 120px;
+  width: 28px;
+  height: 28px;
+  opacity: 0;
+  pointer-events: none;
+}
+.ig-dr-kingsq-hit {
+  animation: ig-dr-kingsq 480ms steps(6, end) forwards;
 }
 @keyframes ig-dr-shake-a {
   0%,
@@ -4529,16 +4799,16 @@ html.reduced-motion .ig-fa-chips {
     transform: translate(0, 0);
   }
   20% {
-    transform: translate(-6px, 2px);
+    transform: translate(-9px, 3px);
   }
   40% {
-    transform: translate(5px, -2px);
+    transform: translate(8px, -3px);
   }
   60% {
-    transform: translate(-3px, 1px);
+    transform: translate(-5px, 2px);
   }
   80% {
-    transform: translate(2px, 0);
+    transform: translate(3px, 0);
   }
 }
 @keyframes ig-dr-shake-b {
@@ -4547,43 +4817,91 @@ html.reduced-motion .ig-fa-chips {
     transform: translate(0, 0);
   }
   20% {
-    transform: translate(-6px, 2px);
+    transform: translate(-9px, 3px);
   }
   40% {
-    transform: translate(5px, -2px);
+    transform: translate(8px, -3px);
   }
   60% {
-    transform: translate(-3px, 1px);
+    transform: translate(-5px, 2px);
   }
   80% {
-    transform: translate(2px, 0);
+    transform: translate(3px, 0);
   }
 }
 .ig-dr-shake-a {
-  animation: ig-dr-shake-a 320ms steps(8, end);
+  animation: ig-dr-shake-a 340ms steps(8, end);
 }
 .ig-dr-shake-b {
-  animation: ig-dr-shake-b 320ms steps(8, end);
+  animation: ig-dr-shake-b 340ms steps(8, end);
 }
 /* A missed check shakes the whole arena (two names so the next miss restarts it). */
 .ig-dr-quake-a {
-  animation: ig-dr-shake-a 420ms steps(10, end);
+  animation: ig-dr-shake-a 460ms steps(10, end);
 }
 .ig-dr-quake-b {
-  animation: ig-dr-shake-b 420ms steps(10, end);
+  animation: ig-dr-shake-b 460ms steps(10, end);
 }
-.ig-dr-under {
+.ig-dr-parried {
+  position: absolute;
+  right: 0;
+  bottom: 28px;
+  left: 0;
+  z-index: 3;
+  width: max-content;
+  margin: 0 auto;
+}
+.ig-dr-action {
   display: flex;
+  flex: none;
   align-items: center;
   justify-content: center;
-  min-height: 84px;
+  width: 100%;
+  min-height: 76px;
 }
-.ig-dr-block {
-  min-width: 260px;
+/* STRIKE and BLOCK share one spot and one size; BLOCK pops in at full opacity. */
+@keyframes ig-dr-btn-pop {
+  0% {
+    transform: scale(1.18);
+  }
+  60% {
+    transform: scale(0.96);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.ig-dr-bigbtn {
+  width: 320px;
   min-height: 72px;
   font-size: 34px;
   letter-spacing: 0.06em;
-  animation: ig-dr-bubble-in 160ms steps(3, end) both;
+}
+.ig-dr-btnlabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+.ig-dr-block {
+  animation: ig-dr-btn-pop 180ms steps(3, end);
+}
+.ig-dr-btnbar {
+  position: absolute;
+  right: 14px;
+  bottom: 9px;
+  left: 14px;
+  height: 9px;
+  overflow: hidden;
+  border: 2px solid var(--ink);
+  border-radius: 3px;
+  background-color: rgb(15 10 20 / 0.45);
+}
+.ig-dr-btnbar-fill {
+  display: block;
+  height: 100%;
+  background-color: var(--text);
+  transform-origin: left center;
+  transition: transform 100ms linear;
 }
 .ig-dr-key {
   padding: 1px 6px 2px;
@@ -4592,6 +4910,32 @@ html.reduced-motion .ig-fa-chips {
   font-size: 15px;
   letter-spacing: 0;
   opacity: 0.85;
+}
+.ig-dr-reason {
+  min-height: 22px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 22px;
+  text-align: center;
+}
+/* Beaten! / Fight lost under the board. */
+@keyframes ig-dr-result-in {
+  0% {
+    transform: scale(1.12);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.ig-dr-result {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  padding: 10px 18px 12px;
+  animation: ig-dr-result-in 200ms steps(3, end);
 }
 
 /* Pops: "Parried!" and the fuse's "−5 s". They end visible; the arena removes them on time. */
@@ -4618,6 +4962,7 @@ html.reduced-motion .ig-fa-chips {
   color: var(--ink);
   font-size: 30px;
   font-weight: 700;
+  line-height: 1.2;
   white-space: nowrap;
   animation: ig-dr-pop 260ms ease-out both;
 }
@@ -4630,67 +4975,118 @@ html.reduced-motion .ig-fa-chips {
 }
 .ig-dr-minus {
   position: absolute;
-  top: 34px;
-  right: 0;
-  z-index: 2;
+  top: 28px;
+  z-index: 3;
   font-size: 22px;
 }
 
-/* The right column: what a strike costs, the stock, STRIKE, leaving. */
+/* The right column: the army, strikes in stock, the fight log, leaving. */
 .ig-dr-side {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 14px;
+  gap: 12px;
   min-width: 0;
 }
 .ig-dr-card {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 14px 16px 16px;
+  padding: 12px 16px 14px;
+}
+.ig-dr-label {
+  color: var(--muted);
+  font-size: 15px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.ig-dr-army {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ig-dr-armyrow {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+.ig-dr-count {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1;
+}
+.ig-dr-cost {
+  font-size: 15px;
+  white-space: nowrap;
 }
 .ig-dr-stockline {
   display: flex;
   align-items: baseline;
   gap: 10px;
+  padding-top: 8px;
+  border-top: 2px solid var(--line);
 }
 .ig-dr-big {
   color: var(--brass);
-  font-size: 40px;
+  font-size: 48px;
   font-weight: 700;
   line-height: 1;
 }
-.ig-dr-stock {
+.ig-dr-big-low {
+  color: var(--bad);
+}
+.ig-dr-logcard {
+  min-height: 128px;
+}
+@keyframes ig-dr-log-in {
+  0% {
+    transform: translateX(-12px);
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+.ig-dr-log {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px 14px;
+  flex-direction: column;
+  gap: 4px;
   margin: 0;
   padding: 0;
   list-style: none;
   font-size: 17px;
+  line-height: 1.25;
 }
-.ig-dr-stock li {
-  display: flex;
+.ig-dr-log > li {
+  opacity: 0.6;
+}
+.ig-dr-log > li.ig-dr-log-new {
+  opacity: 1;
+  font-weight: 700;
+  animation: ig-dr-log-in 200ms steps(4, end);
+}
+.ig-dr-log-good {
+  color: var(--good);
+}
+.ig-dr-log-bad {
+  color: var(--bad);
+}
+.ig-dr-log-plain {
+  color: var(--text);
+}
+.ig-dr-calm {
   align-items: center;
-  gap: 4px;
-}
-.ig-dr-strike {
-  min-height: 88px;
-  font-size: 40px;
-  letter-spacing: 0.08em;
-}
-.ig-dr-reason {
-  min-height: 24px;
-  margin: 0;
-  color: var(--muted);
-  font-size: 15px;
+  gap: 12px;
+  padding: 28px 20px;
   text-align: center;
 }
 .ig-dr-leave {
   display: flex;
   justify-content: center;
-  min-height: 72px;
+  min-height: 40px;
 }
 .ig-dr-confirm {
   display: flex;
@@ -4699,7 +5095,6 @@ html.reduced-motion .ig-fa-chips {
   gap: 8px;
 }
 .ig-dr-textbtn {
-  align-self: flex-start;
   padding: 2px 4px;
   border: 0;
   background: none;
@@ -4716,10 +5111,6 @@ html.reduced-motion .ig-fa-chips {
   cursor: default;
   opacity: 0.5;
 }
-.ig-dr-endcard {
-  align-items: flex-start;
-  gap: 12px;
-}
 
 /* The Champion's final move and the Brilliancy: the real board in a fixed box. */
 .ig-dr-final {
@@ -4729,12 +5120,94 @@ html.reduced-motion .ig-fa-chips {
   gap: 8px;
   width: 100%;
 }
+.ig-dr-finalline {
+  max-width: 520px;
+  margin: 0;
+  font-size: 30px;
+  line-height: 1.15;
+  text-align: center;
+}
 .ig-dr-final-board {
-  width: 430px;
+  width: 360px;
   max-width: 100%;
 }
 .ig-dr-puzzle {
   width: 100%;
+}
+
+/* The versus card: one second at the start of a fight; a click or a key skips it. */
+@keyframes ig-dr-versus-in {
+  0% {
+    transform: rotate(-2deg) scale(1.5);
+  }
+  60% {
+    transform: rotate(-2deg) scale(0.96);
+  }
+  100% {
+    transform: rotate(-2deg) scale(1);
+  }
+}
+.ig-dr-versus {
+  position: absolute;
+  inset: 0;
+  z-index: 55;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: rgb(15 10 20 / 0.72);
+}
+.ig-dr-versus-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  max-width: 1000px;
+  padding: 22px 40px 24px;
+  border: 3px solid var(--ink);
+  border-radius: 6px;
+  background-color: var(--panel);
+  box-shadow: 0 6px 0 var(--ink);
+  color: var(--text);
+  cursor: pointer;
+  transform: rotate(-2deg);
+  animation: ig-dr-versus-in 240ms steps(4, end);
+}
+.ig-dr-versus-row {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+.ig-dr-versus-you {
+  color: var(--text);
+  font-size: 56px;
+  line-height: 1;
+}
+.ig-dr-versus-vs {
+  color: var(--muted);
+  font-size: 30px;
+  font-weight: 700;
+}
+.ig-dr-versus-boss {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.ig-dr-versus-name {
+  color: var(--bad);
+  font-size: 40px;
+  line-height: 1.05;
+  text-align: center;
+}
+.ig-dr-versus-facts {
+  display: flex;
+  gap: 32px;
+  font-size: 20px;
+}
+.ig-dr-versus-facts > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 
 /* Paused: a dim veil over the arena. */
@@ -4746,6 +5219,32 @@ html.reduced-motion .ig-fa-chips {
   align-items: center;
   justify-content: center;
   background-color: rgb(15 10 20 / 0.7);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ig-dr-grin,
+  .ig-dr-flinch,
+  .ig-dr-cocky,
+  .ig-dr-stomp,
+  .ig-dr-bow,
+  .ig-dr-sweat > span,
+  .ig-dr-kingsq-hit,
+  .ig-dr-shake-a,
+  .ig-dr-shake-b,
+  .ig-dr-quake-a,
+  .ig-dr-quake-b,
+  .ig-dr-urgent::after,
+  .ig-dr-urgent .ig-dr-fusewrap,
+  .ig-dr-block,
+  .ig-dr-result,
+  .ig-dr-log > li.ig-dr-log-new,
+  .ig-dr-versus-card {
+    animation: none;
+  }
+  .ig-dr-fuse-lost {
+    animation: none;
+    background-color: var(--bad);
+  }
 }
 
 /* --- Incidents ------------------------------------------------------------------------------ */
@@ -4951,9 +5450,22 @@ html.reduced-motion .ig-fa-chips {
 /* The hall: a grid of board cards. */
 .ig-fx3-grid {
   display: grid;
+  flex: 1 1 0;
+  grid-auto-rows: minmax(0, 1fr);
   gap: 8px;
-  align-content: start;
+  align-content: stretch;
   min-height: 0;
+}
+/* Cards stretched by the grid keep their content together: the board centred. */
+.ig-fx3-card-wide {
+  align-items: center;
+}
+.ig-fx3-card-wide > div {
+  align-self: stretch;
+}
+.ig-fx3-card-tall,
+.ig-fx3-card-small {
+  justify-content: center;
 }
 .ig-fx3-card {
   display: flex;
@@ -5086,18 +5598,39 @@ html.reduced-motion .ig-fa-chips {
   animation: none;
 }
 
-/* The boss taunting next to the banner. */
-.ig-fx3-taunt-face {
-  overflow: hidden;
-  align-items: flex-end;
+/* The boss panel at the foot of the hall (full: about 150 px; strip with 5–8 boards: 56 px). */
+.ig-fx3-boss {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  height: 150px;
+  min-width: 0;
+  padding: 8px 12px;
 }
-.ig-fx3-taunt {
-  position: absolute;
-  top: calc(100% + 10px);
-  right: 0;
-  z-index: 6;
-  width: max-content;
-  max-width: 260px;
+.ig-fx3-boss-strip {
+  gap: 10px;
+  height: 56px;
+  padding: 4px 10px;
+}
+.ig-fx3-boss-face {
+  flex: none;
+  align-items: flex-end;
+  width: 108px;
+  height: 124px;
+  overflow: hidden;
+}
+.ig-fx3-boss-face-sm {
+  align-items: flex-start;
+  width: 56px;
+  height: 44px;
+  padding-top: 2px;
+}
+.ig-fx3-say {
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+  margin-left: 10px;
   padding: 4px 8px 6px;
   border: 3px solid var(--ink);
   border-radius: 6px;
@@ -5107,21 +5640,24 @@ html.reduced-motion .ig-fa-chips {
   font-size: 15px;
   font-weight: 700;
   line-height: 1.2;
-  pointer-events: none;
 }
-.ig-fx3-taunt::before {
+.ig-fx3-say::before {
   content: "";
   position: absolute;
-  top: -11px;
-  right: 14px;
+  top: 8px;
+  left: -11px;
   border: 8px solid transparent;
-  border-bottom-color: var(--ink);
-  border-top: 0;
+  border-right-color: var(--ink);
+  border-left: 0;
+}
+/* The checkmate counter, the biggest number on screen. */
+.ig-fx3-mates {
+  font-size: 46px;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .ig-fx3-pulse,
-  .ig-fx3-taunt {
+  .ig-fx3-say {
     animation: none !important;
   }
   .ig-fx3-attack-fill {
@@ -5129,7 +5665,7 @@ html.reduced-motion .ig-fa-chips {
   }
 }
 html.reduced-motion .ig-fx3-pulse,
-html.reduced-motion .ig-fx3-taunt {
+html.reduced-motion .ig-fx3-say {
   animation: none !important;
 }
 html.reduced-motion .ig-fx3-attack-fill {

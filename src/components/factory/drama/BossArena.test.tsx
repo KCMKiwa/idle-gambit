@@ -7,13 +7,16 @@ import { BOSS_LINES, FINAL_MOVE_LINE, LOSS_LINE } from "./lines";
 import { WIN_AFTERMATH_MS, puzzleSeedOf } from "./shared";
 import { finalMoveState, fightState, playMateInOne } from "./testing";
 
-function setup(state: FactoryState, opts: { paused?: boolean; clockAt?: number } = {}) {
+/** Renders the arena; the versus card of a fresh fight is clicked away unless `intro` is set. */
+function setup(state: FactoryState, opts: { paused?: boolean; clockAt?: number; intro?: boolean } = {}) {
   const dispatch = vi.fn<(a: FactoryAction) => void>();
   const clock = () => opts.clockAt ?? state.lastSeen;
   const ui = (s: FactoryState, paused = opts.paused ?? false) => (
     <BossArena state={s} dispatch={dispatch} now={s.lastSeen} clock={() => opts.clockAt ?? s.lastSeen} paused={paused} />
   );
   const r = render(ui(state));
+  const card = screen.queryByTestId("versus-card");
+  if (card && !opts.intro) fireEvent.click(within(card).getByRole("button"));
   return { dispatch, clock, rerender: (s: FactoryState, paused?: boolean) => r.rerender(ui(s, paused)) };
 }
 
@@ -35,8 +38,12 @@ describe("BossArena", () => {
     expect(screen.getByTestId("hit-pips")).toHaveAttribute("aria-valuenow", "5");
     expect(screen.getByTestId("fuse-seconds")).toHaveTextContent("45 s");
     expect(screen.getByTestId("strikes-in-stock")).toHaveTextContent("12");
+    expect(screen.getByTestId("strikes-in-stock")).not.toHaveAttribute("data-low");
     expect(screen.getByText("strikes in stock")).toBeInTheDocument();
-    expect(screen.getByTestId("recipe-row")).toBeInTheDocument();
+    const army = screen.getByRole("region", { name: "Your army" });
+    expect(within(army).getByRole("img", { name: "Pawns" })).toBeInTheDocument();
+    expect(army.querySelector('[data-piece="pawn"]')).toHaveTextContent(/per strike/);
+    expect(screen.getByTestId("fight-log")).toHaveTextContent("The fight begins");
     const strike = screen.getByTestId("strike-button");
     expect(strike).toBeEnabled();
     fireEvent.click(strike);
@@ -59,6 +66,9 @@ describe("BossArena", () => {
     expect(BOSS_LINES.pete.hit).toContain(speech());
     expect(screen.getByTestId("hit-pips")).toHaveAttribute("aria-valuenow", "4");
     expect(screen.getByTestId("arena-board").className).toMatch(/ig-dr-shake-/);
+    expect(screen.getByTestId("arena-king").className).toMatch(/ig-dr-kingsq-hit/);
+    expect(screen.getByTestId("boss-character")).toHaveAttribute("data-motion", "ig-dr-flinch");
+    expect(screen.getByTestId("fight-log").firstChild).toHaveTextContent("Strike landed");
   });
 
   it("short stock: STRIKE is disabled and the short piece is marked", () => {
@@ -66,8 +76,10 @@ describe("BossArena", () => {
     setup(s);
     expect(screen.getByTestId("strike-button")).toBeDisabled();
     expect(screen.getByTestId("strike-reason")).toHaveTextContent("Not enough pieces for a strike.");
-    expect(screen.getByTestId("recipe-row")).toHaveAccessibleName(/missing pawns/);
-    expect(document.querySelector('[data-piece="pawn"][data-short]')).not.toBeNull();
+    const pawns = document.querySelector('[data-piece="pawn"][data-short]');
+    expect(pawns).not.toBeNull();
+    expect(pawns).toHaveTextContent("not enough");
+    expect(screen.getByTestId("strikes-in-stock")).toHaveAttribute("data-low", "true");
   });
 
   it("CHECK!: the alarm, BLOCK by button and B, then Parried!", () => {
@@ -79,6 +91,10 @@ describe("BossArena", () => {
     expect(screen.getByTestId("check-alarm")).toBeInTheDocument();
     expect(BOSS_LINES.pete.check).toContain(speech());
     expect(screen.getByTestId("strike-reason")).toHaveTextContent("Block the check first!");
+    // BLOCK takes STRIKE's place, with its own countdown bar.
+    expect(screen.queryByTestId("strike-button")).toBeNull();
+    expect(screen.getByTestId("block-button").closest(".ig-dr-action")).not.toBeNull();
+    expect(screen.getByTestId("block-button").querySelector(".ig-dr-btnbar-fill")).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("block-button"));
     expect(dispatch).toHaveBeenLastCalledWith({ type: "bossBlock", now: 600 });
     fireEvent.keyDown(window, { key: "b" });
@@ -88,6 +104,8 @@ describe("BossArena", () => {
     expect(screen.queryByTestId("check-alarm")).toBeNull();
     expect(screen.getByTestId("parried")).toHaveTextContent("Parried!");
     expect(BOSS_LINES.pete.blocked).toContain(speech());
+    expect(screen.getByTestId("strike-button")).toBeInTheDocument();
+    expect(screen.getByTestId("fight-log").firstChild).toHaveTextContent("Check parried");
   });
 
   it("a missed check: the fuse loses 5 s, a pip comes back, the boss gloats", () => {
@@ -104,6 +122,49 @@ describe("BossArena", () => {
     expect(BOSS_LINES.pete.missed).toContain(speech());
     expect(screen.getByTestId("fuse-seconds")).toHaveTextContent(`${Math.ceil(bossView(s)!.fuseLeftMs / 1000)} s`);
     expect(screen.getByTestId("boss-arena").className).toMatch(/ig-dr-quake-/);
+    expect(screen.getByTestId("fuse-lost")).toBeInTheDocument();
+    expect(screen.getByTestId("boss-character")).toHaveAttribute("data-motion", "ig-dr-cocky");
+    expect(screen.getByTestId("fight-log").firstChild).toHaveTextContent("Check missed: −5 s");
+    expect(screen.getByTestId("fight-log").children).toHaveLength(2);
+  });
+
+  it("the versus card opens the fight for a second; a key or a click skips it", () => {
+    const s = fightState(0, 12);
+    const { dispatch, rerender } = setup(s, { intro: true });
+    const card = screen.getByTestId("versus-card");
+    expect(card).toHaveTextContent("YOU");
+    expect(card).toHaveTextContent("vs");
+    expect(card).toHaveTextContent("PETE THE PAWN-PUSHER");
+    expect(card).toHaveTextContent("5 hits");
+    expect(card).toHaveTextContent("45 s fuse");
+    // A key only skips the card.
+    fireEvent.keyDown(window, { key: " ", code: "Space" });
+    expect(screen.queryByTestId("versus-card")).toBeNull();
+    expect(dispatch).not.toHaveBeenCalled();
+    fireEvent.keyDown(window, { key: " ", code: "Space" });
+    expect(actions(dispatch)).toEqual(["bossStrike"]);
+
+    // A new fight shows it again; a click skips it, and it is gone after a second anyway.
+    const next = { ...fightState(1, 12) };
+    const later = { ...next, boss: { ...next.boss, fight: { ...next.boss.fight!, startedAt: 5000 } }, lastSeen: 5000 };
+    rerender(later);
+    fireEvent.click(within(screen.getByTestId("versus-card")).getByRole("button"));
+    expect(screen.queryByTestId("versus-card")).toBeNull();
+    const third = { ...later, boss: { ...later.boss, fight: { ...later.boss.fight!, startedAt: 9000 } }, lastSeen: 9000 };
+    rerender(third);
+    expect(screen.getByTestId("versus-card")).toBeInTheDocument();
+    rerender({ ...third, lastSeen: 10_000 });
+    expect(screen.queryByTestId("versus-card")).toBeNull();
+  });
+
+  it("the last 10 s tint the arena; one or two hits left make the boss sweat", () => {
+    let s = fightState(0, 12);
+    s = { ...s, boss: { ...s.boss, fight: { ...s.boss.fight!, hitsLeft: 2 } } };
+    const { rerender } = setup(s);
+    expect(screen.getByTestId("boss-sweat")).toBeInTheDocument();
+    expect(screen.getByTestId("boss-arena").className).not.toMatch(/ig-dr-urgent/);
+    rerender({ ...s, lastSeen: 36_000 });
+    expect(screen.getByTestId("boss-arena").className).toMatch(/ig-dr-urgent/);
   });
 
   it("leaving needs a confirm step", () => {
@@ -141,6 +202,9 @@ describe("BossArena", () => {
     rerender(s);
     expect(screen.getByTestId("boss-arena")).toHaveAttribute("data-phase", "won");
     expect(screen.getByTestId("arena-won")).toHaveTextContent("Beaten!");
+    expect(screen.getByTestId("arena-won").closest(".ig-dr-centre")).not.toBeNull();
+    expect(screen.queryByTestId("strike-button")).toBeNull();
+    expect(screen.getByTestId("fight-log").firstChild).toHaveTextContent("Checkmate!");
     expect(BOSS_LINES.pete.defeat).toContain(speech());
     expect(screen.getByTestId("mini-mate")).toBeInTheDocument();
     rerender({ ...s, lastSeen: 1300 + WIN_AFTERMATH_MS });
@@ -154,6 +218,8 @@ describe("BossArena", () => {
     expect(s.boss.fight).toBeNull();
     rerender(s);
     expect(screen.getByTestId("arena-lost")).toHaveTextContent(LOSS_LINE);
+    expect(screen.getByTestId("arena-lost").closest(".ig-dr-centre")).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "Leave the fight" })).toBeNull();
     expect(speech()).toMatch(/^Ha ha ha! /);
     expect(BOSS_LINES.pete.victory.some((l) => speech().endsWith(l))).toBe(true);
     rerender({ ...s, lastSeen: 200_000 });
@@ -169,6 +235,8 @@ describe("BossArena", () => {
     expect(screen.getByTestId("final-move")).toHaveTextContent(FINAL_MOVE_LINE);
     expect(screen.getByText("White to move: mate in one")).toBeInTheDocument();
     expect(screen.getByText("fuse stopped")).toBeInTheDocument();
+    expect(screen.getByTestId("final-calm")).toHaveTextContent("The fuse has stopped.Take your time.");
+    expect(screen.queryByTestId("strike-button")).toBeNull();
     const seed1 = puzzleSeedOf(f.puzzleSeed, f.strikes);
     expect(screen.getByTestId("mate-in-one")).toHaveAttribute("data-seed", String(seed1));
     // Space and B do nothing here.
@@ -199,6 +267,7 @@ describe("BossArena", () => {
     expect(s.ceremonies.map((c) => c.kind)).toContain("million");
     rerender(s);
     expect(screen.getByTestId("final-move-played")).toHaveTextContent("CHECKMATE!");
+    expect(screen.getByTestId("final-move-played")).toContainElement(screen.getByTestId("arena-won"));
     expect(BOSS_LINES.champion.defeat).toContain(speech());
   });
 
