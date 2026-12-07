@@ -6,7 +6,7 @@ describe("FactoryPauseMenu", () => {
   it("is a dialog whose buttons call back; Quit only on the desktop", () => {
     const p = { onResume: vi.fn(), onSettings: vi.fn(), onCredits: vi.fn(), onBackToTitle: vi.fn(), onQuit: null };
     const { rerender } = render(<FactoryPauseMenu {...p} />);
-    expect(screen.getByRole("dialog")).toHaveTextContent("The workshops keep working.");
+    expect(screen.getByRole("dialog")).toHaveTextContent("The factory waits for you.");
     expect(screen.queryByRole("button", { name: /Quit/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Resume" }));
     fireEvent.click(screen.getByRole("button", { name: "Settings" }));
