@@ -18,6 +18,7 @@ import {
   goldRate,
   incidentView,
   leagueInfo,
+  leagueUpView,
   mateRate,
   recipe,
   recipeList,
@@ -216,5 +217,42 @@ describe("records and the end", () => {
     expect(gateStatus(s).atGate).toBe(false);
     expect(bossCard(s)).toBeNull();
     expect(recipe(s)).toEqual(recipeOf(7));
+  });
+});
+
+describe("drama view models (boss arena, incidents, ceremonies)", () => {
+  it("bossView lists the stock one strike uses and what is short", () => {
+    const cost = bossRecipeOf(1);
+    let s = atLeague(1, { mates: 100, stock: stockOf({ pawn: cost.pawn * 3 + 0.5, knight: cost.knight - 1 }) });
+    s = reduce(s, { type: "bossStart", now: 0 });
+    const v = bossView(s)!;
+    expect(v.strikeStock).toEqual([
+      { piece: "pawn", stock: cost.pawn * 3, cost: cost.pawn, short: false },
+      { piece: "knight", stock: cost.knight - 1, cost: cost.knight, short: true },
+    ]);
+    expect(v.strikeMissing).toEqual(["knight"]);
+    expect(v.canStrike).toBe(false);
+  });
+
+  it("incidentView carries the start time", () => {
+    const base = atLeague(2, { lastSeen: 5000 });
+    const gk = { ...base, incidents: { nextAt: 0, blitzUntil: 0, active: { kind: "goldenKnight" as const, startedAt: 1200, endsAt: 13_200 } } };
+    expect(incidentView(gk)).toMatchObject({ startedAt: 1200 });
+    const z = { ...base, incidents: { nextAt: 0, blitzUntil: 0, active: { kind: "zugzwang" as const, piece: "rook" as const, boss: "zug" as const, startedAt: 4000, endsAt: 49_000, clicksLeft: 5 } } };
+    expect(incidentView(z)).toMatchObject({ startedAt: 4000, msLeft: 44_000 });
+  });
+
+  it("leagueUpView names the league, the beaten boss and the unlocks with the fame", () => {
+    expect(leagueUpView(1)).toEqual({ league: 1, name: "Chess Café", bossId: "pete", unlocks: ["Knight", "Board 2"] });
+    expect(leagueUpView(2).unlocks).toEqual(["Bishop", "Board 3", "Incidents"]);
+    expect(leagueUpView(4)).toMatchObject({ name: "National Open", bossId: "rosa", unlocks: ["Queen", "Board 5", "Fame: all production ×1.3"] });
+    expect(leagueUpView(7).unlocks).toEqual(["Board 8", "Fame: all production ×4.4"]);
+    expect(leagueUpView(8)).toMatchObject({ name: "Hall of Fame", bossId: "champion" });
+    expect(leagueUpView(0)).toMatchObject({ bossId: null, unlocks: [] });
+  });
+
+  it("ending counts the blocked checks", () => {
+    const s = atLeague(8, { wonAtMs: 1000, stats: { ...makeState().stats, checksBlocked: 31 } });
+    expect(ending(s).checksBlocked).toBe(31);
   });
 });

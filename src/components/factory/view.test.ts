@@ -1,0 +1,40 @@
+import { describe, expect, it } from "vitest";
+import { BOSS_TAUNTS, TAUNT_EVERY_MS, TAUNT_SHOW_MS, cardVariant, formatPerSecond, formatPrice, formatSeconds, formatWhole, gridCells, tauntAt } from "./view";
+
+describe("view helpers", () => {
+  it("formats the counters with separators up to the billions", () => {
+    expect(formatWhole(0)).toBe("0");
+    expect(formatWhole(12_345.9)).toBe("12,345");
+    expect(formatWhole(1_000_000)).toBe("1,000,000");
+    expect(formatWhole(-3)).toBe("0");
+    expect(formatWhole(2e12)).not.toContain(",");
+  });
+
+  it("shortens prices for the small buttons", () => {
+    expect(formatPrice(950)).toBe("950");
+    expect(formatPrice(45_678)).toBe("45.6K");
+    expect(formatPrice(123_456)).toBe("123K");
+    expect(formatPrice(Infinity)).toBe("–");
+  });
+
+  it("formats rates and durations", () => {
+    expect(formatPerSecond(-1)).toBe("+0 /s");
+    expect(formatPerSecond(12)).toBe("+12 /s");
+    expect(formatSeconds(45_000)).toBe("45 s");
+    expect(formatSeconds(90_000)).toBe("1 min 30 s");
+    expect(formatSeconds(120_000)).toBe("2 min");
+  });
+
+  it("lays the hall out: 1 large, 2 tall, 3–4 wide in 2×2, 5–8 small in 4×2", () => {
+    expect([1, 2, 3, 4, 5, 8].map(cardVariant)).toEqual(["large", "tall", "wide", "wide", "small", "small"]);
+    expect([1, 2, 3, 4, 5, 8].map(gridCells)).toEqual([1, 2, 4, 4, 8, 8]);
+  });
+
+  it("taunts for a few seconds of every cycle, in turn", () => {
+    expect(tauntAt("pete", 0)).toBe(BOSS_TAUNTS.pete[0]);
+    expect(tauntAt("pete", TAUNT_SHOW_MS)).toBeNull();
+    expect(tauntAt("pete", TAUNT_EVERY_MS + 10)).toBe(BOSS_TAUNTS.pete[1]);
+    expect(tauntAt("pete", -1)).toBeNull();
+    for (const lines of Object.values(BOSS_TAUNTS)) expect(lines.length).toBeGreaterThanOrEqual(2);
+  });
+});

@@ -1,0 +1,97 @@
+// Formatting and small presentation helpers of the factory screen (no game maths): numbers,
+// prices, rates, the hall's grid shape, the bosses' taunts in the hall and throttled sounds.
+import { formatNumber, type BossId, type Settings } from "@/lib/factory";
+import { playSfx, type SfxName } from "@/lib/sfx";
+
+/** Whole numbers with separators up to the billions (`1,000,000`), then `1.23T` (the counters). */
+export function formatWhole(value: number): string {
+  if (!Number.isFinite(value) || value <= 0) return "0";
+  const whole = Math.floor(value);
+  return whole < 1e10 ? whole.toLocaleString("en-US") : formatNumber(whole);
+}
+
+/** Short prices for small buttons: `950`, `9,999`, `45.6K`, `1.23M`. */
+export function formatPrice(value: number): string {
+  if (!Number.isFinite(value)) return "–";
+  if (value >= 1e4 && value < 1e6) {
+    const k = Math.floor(value / 100) / 10;
+    return `${k >= 100 ? Math.floor(k) : k}K`;
+  }
+  return formatNumber(value);
+}
+
+/** `+12.3 /s` (rates of the top bar and the workshop rows). */
+export function formatPerSecond(value: number): string {
+  return `+${formatNumber(Math.max(0, value))} /s`;
+}
+
+/** `45 s`, `1 min 30 s`. */
+export function formatSeconds(ms: number): string {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  if (s < 60) return `${s} s`;
+  const m = Math.floor(s / 60);
+  return s % 60 === 0 ? `${m} min` : `${m} min ${s % 60} s`;
+}
+
+/** How the hall lays out its board cards (SPEC §13.4). */
+export type CardVariant = "large" | "tall" | "wide" | "small";
+
+export function cardVariant(boards: number): CardVariant {
+  if (boards <= 1) return "large";
+  if (boards === 2) return "tall";
+  if (boards <= 4) return "wide";
+  return "small";
+}
+
+/** Grid columns per variant. */
+export const GRID_COLUMNS: Readonly<Record<CardVariant, number>> = { large: 1, tall: 2, wide: 2, small: 4 };
+
+/** Cells of the grid: 1 → 1, 2 → 2, 3–4 → 4, 5–8 → 8. */
+export function gridCells(boards: number): number {
+  const v = cardVariant(boards);
+  return v === "large" ? 1 : v === "tall" ? 2 : v === "wide" ? 4 : 8;
+}
+
+/** What the bosses say in the hall from 80 % of their league on (two or three each, short). */
+export const BOSS_TAUNTS: Readonly<Record<BossId, readonly string[]>> = {
+  pete: ["My pawns are warming up!", "Ten checkmates? Cute.", "Push, push, push!"],
+  knightley: ["I jump over your little army.", "Hast thou enough knights?", "En garde, carpenter!"],
+  bianca: ["I only move diagonally to you.", "Bless your tiny workshops.", "My bishops never sleep."],
+  rosa: ["Castles are built, not carved.", "Your queue looks thin.", "Bring rooks. Many rooks."],
+  queenie: ["A queen is worth nine of you.", "Gambit accepted, darling.", "Is that all your boards?"],
+  castellan: ["The walls do not fall.", "My fortress waits.", "Stone outlasts wood."],
+  zug: ["Every move makes it worse.", "Your knights will freeze.", "I calculated this already."],
+  champion: ["A million? Show me.", "I have seen better factories.", "The last move is mine."],
+};
+
+/** How often a taunt bubble shows and for how long (game clock). */
+export const TAUNT_EVERY_MS = 24_000;
+export const TAUNT_SHOW_MS = 6_000;
+
+/** The taunt showing at `now`, or null between taunts. Pure: derived from the clock. */
+export function tauntAt(boss: BossId, now: number): string | null {
+  if (!Number.isFinite(now) || now < 0) return null;
+  const cycle = Math.floor(now / TAUNT_EVERY_MS);
+  if (now - cycle * TAUNT_EVERY_MS >= TAUNT_SHOW_MS) return null;
+  const lines = BOSS_TAUNTS[boss];
+  return lines[cycle % lines.length];
+}
+
+const lastPlayed = new Map<SfxName, number>();
+
+/**
+ * Plays a sound unless the same one played less than `gapMs` ago (eight boards finishing at
+ * once would otherwise drown everything). For event handlers and effects only.
+ */
+export function playThrottled(name: SfxName, settings: Settings, gapMs = 120): void {
+  const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+  const last = lastPlayed.get(name);
+  if (last !== undefined && now - last < gapMs) return;
+  lastPlayed.set(name, now);
+  playSfx(name, settings);
+}
+
+/** Forget the throttle (tests). */
+export function resetSoundThrottle(): void {
+  lastPlayed.clear();
+}

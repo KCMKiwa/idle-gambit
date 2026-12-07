@@ -4377,3 +4377,762 @@ html.reduced-motion .ig-fa-chips {
   display: none;
 }
 /* END factory art */
+
+/* ==========================================================================================
+   Factory drama (SPEC §13.3–13.5): the boss arena, the incidents and the version 3 ceremonies.
+   Owned by `src/components/factory/drama`; class names start with ig-dr.
+   ========================================================================================== */
+
+/* --- Boss arena: a full-stage overlay above the main screen, below the dialogs -------------- */
+.ig-dr-arena {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 24px 20px;
+  overflow: hidden;
+  background-color: var(--bg);
+  background-image: conic-gradient(var(--bg-checker) 25%, transparent 0 50%, var(--bg-checker) 0 75%, transparent 0);
+  background-size: 64px 64px;
+  box-shadow: inset 0 0 0 6px var(--ink);
+}
+.ig-dr-top {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 24px;
+  min-height: 52px;
+  padding: 8px 16px 10px;
+  border: 3px solid var(--ink);
+  border-radius: 6px;
+  background-color: var(--panel);
+  box-shadow: 0 6px 0 var(--ink);
+}
+.ig-dr-fuse {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.ig-dr-fuse-small {
+  flex: none;
+  width: 100%;
+}
+.ig-dr-seconds {
+  min-width: 52px;
+  font-size: 22px;
+  font-weight: 700;
+  text-align: right;
+  white-space: nowrap;
+}
+.ig-dr-main {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 340px minmax(0, 1fr) 340px;
+  gap: 20px;
+  min-height: 0;
+}
+
+/* The boss: bubble on top, the big character, the name plate. */
+.ig-dr-boss {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+  min-height: 0;
+  padding-bottom: 8px;
+}
+.ig-dr-bubble {
+  position: relative;
+  align-self: stretch;
+  margin: 0 0 8px;
+  padding: 8px 14px 10px;
+  border: 3px solid var(--ink);
+  border-radius: 6px;
+  background-color: var(--text);
+  box-shadow: 0 4px 0 var(--ink);
+  color: var(--ink);
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: center;
+  animation: ig-dr-bubble-in 220ms steps(4, end) both;
+}
+/* The tail points down at the speaker. */
+.ig-dr-bubble::before {
+  content: "";
+  position: absolute;
+  bottom: -14px;
+  left: calc(50% - 7px);
+  width: 14px;
+  height: 11px;
+  background-color: var(--ink);
+  clip-path: polygon(0 0, 100% 0, 100% 28%, 72% 28%, 72% 64%, 43% 64%, 43% 100%, 0 100%);
+}
+/* A bubble to the right of a small portrait: the tail points left. */
+.ig-dr-bubble-left {
+  align-self: center;
+  margin: 0;
+  text-align: left;
+}
+.ig-dr-bubble-left::before {
+  top: 10px;
+  bottom: auto;
+  left: -14px;
+  width: 11px;
+  height: 14px;
+  clip-path: polygon(100% 0, 100% 100%, 0 100%, 0 72%, 36% 72%, 36% 43%, 72% 43%, 72% 0);
+}
+@keyframes ig-dr-bubble-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.ig-dr-nameplate {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  text-align: center;
+}
+
+/* The centre: pips, the boss's king, BLOCK / Parried! under it. */
+.ig-dr-centre {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-width: 0;
+}
+.ig-dr-pips {
+  justify-content: center;
+  max-width: 100%;
+}
+.ig-dr-boardwrap {
+  display: block;
+  line-height: 0;
+}
+@keyframes ig-dr-shake-a {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  20% {
+    transform: translate(-6px, 2px);
+  }
+  40% {
+    transform: translate(5px, -2px);
+  }
+  60% {
+    transform: translate(-3px, 1px);
+  }
+  80% {
+    transform: translate(2px, 0);
+  }
+}
+@keyframes ig-dr-shake-b {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  20% {
+    transform: translate(-6px, 2px);
+  }
+  40% {
+    transform: translate(5px, -2px);
+  }
+  60% {
+    transform: translate(-3px, 1px);
+  }
+  80% {
+    transform: translate(2px, 0);
+  }
+}
+.ig-dr-shake-a {
+  animation: ig-dr-shake-a 320ms steps(8, end);
+}
+.ig-dr-shake-b {
+  animation: ig-dr-shake-b 320ms steps(8, end);
+}
+/* A missed check shakes the whole arena (two names so the next miss restarts it). */
+.ig-dr-quake-a {
+  animation: ig-dr-shake-a 420ms steps(10, end);
+}
+.ig-dr-quake-b {
+  animation: ig-dr-shake-b 420ms steps(10, end);
+}
+.ig-dr-under {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 84px;
+}
+.ig-dr-block {
+  min-width: 260px;
+  min-height: 72px;
+  font-size: 34px;
+  letter-spacing: 0.06em;
+  animation: ig-dr-bubble-in 160ms steps(3, end) both;
+}
+.ig-dr-key {
+  padding: 1px 6px 2px;
+  border: 2px solid currentColor;
+  border-radius: 4px;
+  font-size: 15px;
+  letter-spacing: 0;
+  opacity: 0.85;
+}
+
+/* Pops: "Parried!" and the fuse's "−5 s". They end visible; the arena removes them on time. */
+@keyframes ig-dr-pop {
+  0% {
+    opacity: 0;
+    transform: rotate(-4deg) scale(2);
+  }
+  55% {
+    opacity: 1;
+    transform: rotate(-4deg) scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: rotate(-4deg) scale(1);
+  }
+}
+.ig-dr-pop {
+  display: inline-block;
+  padding: 4px 14px 6px;
+  border: 3px solid var(--ink);
+  border-radius: 6px;
+  box-shadow: 0 4px 0 var(--ink);
+  color: var(--ink);
+  font-size: 30px;
+  font-weight: 700;
+  white-space: nowrap;
+  animation: ig-dr-pop 260ms ease-out both;
+}
+.ig-dr-pop-good {
+  background-color: var(--good);
+}
+.ig-dr-pop-bad {
+  background-color: var(--bad);
+  color: var(--text);
+}
+.ig-dr-minus {
+  position: absolute;
+  top: 34px;
+  right: 0;
+  z-index: 2;
+  font-size: 22px;
+}
+
+/* The right column: what a strike costs, the stock, STRIKE, leaving. */
+.ig-dr-side {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 14px;
+  min-width: 0;
+}
+.ig-dr-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px 16px;
+}
+.ig-dr-stockline {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.ig-dr-big {
+  color: var(--brass);
+  font-size: 40px;
+  font-weight: 700;
+  line-height: 1;
+}
+.ig-dr-stock {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 17px;
+}
+.ig-dr-stock li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.ig-dr-strike {
+  min-height: 88px;
+  font-size: 40px;
+  letter-spacing: 0.08em;
+}
+.ig-dr-reason {
+  min-height: 24px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 15px;
+  text-align: center;
+}
+.ig-dr-leave {
+  display: flex;
+  justify-content: center;
+  min-height: 72px;
+}
+.ig-dr-confirm {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.ig-dr-textbtn {
+  align-self: flex-start;
+  padding: 2px 4px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 15px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.ig-dr-textbtn:hover:not(:disabled) {
+  color: var(--text);
+}
+.ig-dr-textbtn:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.ig-dr-endcard {
+  align-items: flex-start;
+  gap: 12px;
+}
+
+/* The Champion's final move and the Brilliancy: the real board in a fixed box. */
+.ig-dr-final {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+.ig-dr-final-board {
+  width: 430px;
+  max-width: 100%;
+}
+.ig-dr-puzzle {
+  width: 100%;
+}
+
+/* Paused: a dim veil over the arena. */
+.ig-dr-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: rgb(15 10 20 / 0.7);
+}
+
+/* --- Incidents ------------------------------------------------------------------------------ */
+/* The hall on the stage: the Golden Knight hops inside it (the knight takes the pointer). */
+.ig-dr-hall {
+  position: fixed;
+  z-index: 45;
+  overflow: hidden;
+  pointer-events: none;
+}
+.ig-dr-hall .ig-golden {
+  pointer-events: auto;
+}
+.ig-dr-brill {
+  display: flex;
+  gap: 20px;
+  align-items: flex-start;
+}
+.ig-dr-brill-side {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.ig-dr-brill-board {
+  flex: none;
+  width: 360px;
+}
+.ig-dr-brill-result {
+  display: flex;
+  align-items: center;
+  min-height: 60px;
+}
+.ig-dr-stamp {
+  display: inline-block;
+  padding: 4px 14px 6px;
+  border: 3px solid var(--ink);
+  border-radius: 6px;
+  background-color: var(--brass);
+  box-shadow: 0 4px 0 var(--ink);
+  color: var(--on-brass);
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  animation: ig-dr-pop 300ms ease-out both;
+}
+/* Zugzwang: the boss slides in at the left edge with his line. */
+.ig-dr-callout {
+  position: fixed;
+  top: 150px;
+  left: 0;
+  z-index: 46;
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+  max-width: 470px;
+  padding: 12px 16px 12px 12px;
+  border: 3px solid var(--ink);
+  border-left: 0;
+  border-radius: 0 6px 6px 0;
+  background-color: var(--panel);
+  box-shadow: 0 6px 0 var(--ink);
+  pointer-events: none;
+  animation: ig-dr-slide-in 300ms steps(6, end) both;
+}
+.ig-dr-callout .ig-dr-bubble {
+  font-size: 17px;
+}
+.ig-dr-callout-char {
+  flex: none;
+  line-height: 0;
+}
+@keyframes ig-dr-slide-in {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+/* END factory drama */
+
+/* ==========================================================================================
+   Factory screen (version 3 main screen, src/components/factory/): workbench, workshop rows,
+   board cards and the hall grid, the gate's CHALLENGE button, the boss taunt bubble. Prefix
+   `ig-fx3-`. Sizes are set so the whole screen fits the 1280×720 stage.
+   ========================================================================================== */
+.ig-fx3-bench,
+.ig-fx3-board-btn,
+.ig-fx3-mini-switch {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  line-height: 0;
+  cursor: pointer;
+  border-radius: 6px;
+  touch-action: manipulation;
+}
+.ig-fx3-bench:active {
+  transform: translateY(1px);
+}
+.ig-fx3-pick {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  border: 3px solid var(--ink);
+  border-radius: 6px;
+  background-color: var(--raised);
+  box-shadow:
+    inset 0 2px 0 rgb(255 255 255 / 0.2),
+    0 3px 0 var(--ink);
+  cursor: pointer;
+}
+.ig-fx3-pick:hover {
+  background-color: var(--line);
+}
+.ig-fx3-pick-on {
+  background-color: var(--brass-dark);
+  outline: 3px solid var(--brass);
+  outline-offset: -6px;
+}
+.ig-fx3-pick:disabled {
+  background-color: var(--panel);
+  box-shadow: none;
+  cursor: default;
+}
+.ig-fx3-pick-lock {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  line-height: 0;
+}
+
+/* Workshop rows: five share the height under the bench. */
+.ig-fx3-row,
+.ig-fx3-row-li {
+  display: flex;
+  flex: 1 1 0;
+  min-height: 0;
+}
+.ig-fx3-row {
+  position: relative;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px;
+  text-align: left;
+}
+.ig-fx3-row-locked {
+  background-color: var(--panel);
+}
+.ig-fx3-row-frozen {
+  background-color: #2b4b6f;
+  cursor: pointer;
+}
+.ig-fx3-frozen-text {
+  position: relative;
+  z-index: 2;
+  flex: 1 1 0;
+  color: var(--text);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+}
+.ig-fx3-buy {
+  flex-direction: column;
+  gap: 4px;
+  width: 62px;
+  min-height: 46px;
+  padding: 2px 2px 6px;
+}
+.ig-fx3-count {
+  position: absolute;
+  right: -7px;
+  bottom: -5px;
+  min-width: 22px;
+  padding: 1px 3px 2px;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  background-color: var(--bg);
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+  text-align: center;
+}
+.ig-fx3-needed {
+  align-self: flex-start;
+  padding: 0 4px 1px;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  background-color: var(--bad);
+  color: #2c0709;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.05;
+}
+
+/* The hall: a grid of board cards. */
+.ig-fx3-grid {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  min-height: 0;
+}
+.ig-fx3-card {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px;
+}
+.ig-fx3-card-tall,
+.ig-fx3-card-small {
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+.ig-fx3-card-small {
+  padding: 5px 4px 6px;
+}
+.ig-fx3-card-tall > *,
+.ig-fx3-card-small > * {
+  align-self: stretch;
+}
+.ig-fx3-card-tall > .ig-fx3-board-btn,
+.ig-fx3-card-small > .ig-fx3-board-btn {
+  align-self: center;
+}
+.ig-fx3-card[data-running] {
+  outline: 3px solid rgb(95 211 106 / 0.55);
+  outline-offset: -6px;
+}
+.ig-fx3-recipe-compact {
+  gap: 2px;
+}
+.ig-fx3-recipe-compact .ig-fa-recipe-item {
+  gap: 1px;
+  padding: 0 1px;
+  border-width: 2px;
+}
+.ig-fx3-attack-bar {
+  width: 100%;
+  height: 14px;
+  border-width: 2px;
+}
+.ig-fx3-attack-fill {
+  --bar-color: var(--good);
+  transition: transform 110ms linear;
+}
+.ig-fx3-queue {
+  display: inline-grid;
+  grid-template-columns: repeat(4, 8px);
+  gap: 2px;
+}
+.ig-fx3-dot {
+  width: 8px;
+  height: 8px;
+  border: 2px solid var(--ink);
+  border-radius: 2px;
+  background-color: var(--bg);
+}
+.ig-fx3-dot-on {
+  background-color: var(--brass);
+}
+.ig-fx3-tables {
+  --chip-face: var(--bg);
+  --chip-text: var(--brass);
+  height: 24px;
+  padding: 0 5px 2px;
+  gap: 2px;
+  text-transform: none;
+}
+.ig-fx3-key {
+  padding: 1px 4px 2px;
+  border: 2px solid currentColor;
+  border-radius: 4px;
+  font-size: 15px;
+  line-height: 1;
+  opacity: 0.75;
+}
+.ig-fx3-mini-switch .ig-switch-track {
+  width: 46px;
+  height: 26px;
+}
+.ig-fx3-mini-switch .ig-switch-knob {
+  width: 18px;
+  height: 18px;
+}
+.ig-fx3-mini-switch .ig-switch-track[data-on="true"] .ig-switch-knob {
+  transform: translateX(20px);
+}
+.ig-fx3-buyboard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px;
+  border: 3px dashed var(--line);
+  border-radius: 6px;
+  text-align: center;
+}
+.ig-fx3-buyboard-strip {
+  flex-direction: row;
+  flex: none;
+  justify-content: flex-start;
+  min-height: 50px;
+  padding: 4px 8px;
+  text-align: left;
+}
+.ig-fx3-buyboard-strip > button {
+  margin-left: auto;
+}
+
+/* The gate: CHALLENGE pulses until it is pressed. */
+@keyframes ig-fx3-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.05);
+  }
+}
+.ig-fx3-challenge {
+  flex: none;
+  letter-spacing: 0.04em;
+}
+.ig-fx3-pulse {
+  animation: ig-fx3-pulse 1s steps(5, end) infinite;
+}
+.ig-fx3-pulse:active {
+  animation: none;
+}
+
+/* The boss taunting next to the banner. */
+.ig-fx3-taunt-face {
+  overflow: hidden;
+  align-items: flex-end;
+}
+.ig-fx3-taunt {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 6;
+  width: max-content;
+  max-width: 260px;
+  padding: 4px 8px 6px;
+  border: 3px solid var(--ink);
+  border-radius: 6px;
+  background-color: var(--text);
+  color: var(--ink);
+  box-shadow: 0 4px 0 var(--ink);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.2;
+  pointer-events: none;
+}
+.ig-fx3-taunt::before {
+  content: "";
+  position: absolute;
+  top: -11px;
+  right: 14px;
+  border: 8px solid transparent;
+  border-bottom-color: var(--ink);
+  border-top: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ig-fx3-pulse,
+  .ig-fx3-taunt {
+    animation: none !important;
+  }
+  .ig-fx3-attack-fill {
+    transition: none;
+  }
+}
+html.reduced-motion .ig-fx3-pulse,
+html.reduced-motion .ig-fx3-taunt {
+  animation: none !important;
+}
+html.reduced-motion .ig-fx3-attack-fill {
+  transition: none;
+}
+/* END factory screen */
