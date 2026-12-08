@@ -216,7 +216,11 @@ export class BoardFxStore {
             const h = hits();
             h[piece.id] = (h[piece.id] ?? 0) + 1;
           }
-          p = this.addPop(f.square, `${formatAmount(f.damage)}${f.twice ? " ×2" : ""}`, f.brilliant ? "brilliant" : "normal", p);
+          // The splash of a wide hand only flashes its pieces: a number per neighbour is noise.
+          const amount = formatAmount(f.damage);
+          if (f.trick !== "reach" && amount !== "0") {
+            p = this.addPop(f.square, `${amount}${f.twice ? " ×2" : ""}`, f.brilliant ? "brilliant" : "normal", p);
+          }
           if (f.brilliant && f.by === "hand") {
             sounds.push({ name: "brilliant", gapMs: 200 });
             if (ctx.now - this.lastBrilliantAt >= BRILLIANT_STAMP_GAP_MS) {

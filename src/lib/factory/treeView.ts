@@ -78,7 +78,8 @@ export interface EffectText {
   next: string | null;
 }
 
-const pct = (v: number) => `${Math.round(v * 1000) / 10} %`;
+/** Percent for an effect line; below 10 % two decimals, so "2 % → 2.25 %" does not read "2 % → 2 %". */
+const pct = (v: number) => `${Math.abs(v) < 0.1 ? Math.round(v * 10000) / 100 : Math.round(v * 1000) / 10} %`;
 /** Seconds for an effect line; below one second two decimals, so "0.5 s → 0.45 s" does not read "0.5 s → 0.5 s". */
 const secs = (ms: number) =>
   ms > 0 && ms < 1000 ? `${Math.round(ms / 10) / 100} s` : `${formatNumber(ms / 1000)} s`;

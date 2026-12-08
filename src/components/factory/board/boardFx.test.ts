@@ -44,6 +44,14 @@ describe("BoardFxStore", () => {
     expect(out.sounds.map((s) => s.name)).toEqual(["hit"]);
   });
 
+  it("the splash of a wide hand and a hit too small to read flash the piece without a number", () => {
+    const store = new BoardFxStore();
+    store.ingest([hit(12, { trick: "reach", damage: 2 }), hit(12, { damage: 0.01 })], ctx());
+    const fx = store.getSnapshot();
+    expect(fx.pops).toHaveLength(0);
+    expect(fx.hits[7]).toBe(2);
+  });
+
   it("a hit on the guarded king shows the shield and the wrong sound", () => {
     const store = new BoardFxStore();
     const out = store.ingest([hit(60, { blocked: true, damage: 0 })], ctx());
