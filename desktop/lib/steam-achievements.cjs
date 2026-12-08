@@ -1,16 +1,19 @@
 "use strict";
 // Game achievement id → Steam achievement API name (SPEC §11): "first-pawn" → "FIRST_PAWN".
 // The main process cannot import the game's TypeScript, so the ids of
-// `src/lib/factory/achievements.ts` (version 3, the Checkmate Factory) are repeated here;
+// `src/lib/factory/achievements.ts` (version 4, the Board) are repeated here;
 // `steam-achievements.test.ts` fails when the two lists differ, and `steam/achievements.md` (the
 // table for Steamworks) is generated from both by `steam/scripts/achievements.cjs`. An API name,
 // once entered in Steamworks and released, must never change: rename a game id only together with
-// a mapping that keeps the old API name. (The parked version 2 list was never released on Steam.)
+// a mapping that keeps the old API name. (The parked version 2 list and the version 3 list were
+// never released on Steam: version 4 replaced "first-pawn", "foreman" and "perfect-cut"; before its
+// release the economy task replaced "first-capture", "first-checkmate", "first-node" and "sweep-5",
+// which were earned in the first seconds.)
 
 /** The 35 game achievement ids, in the order of `ACHIEVEMENTS` in src/lib/factory/achievements.ts. */
 const GAME_ACHIEVEMENT_IDS = Object.freeze([
-  "first-pawn",
-  "first-checkmate",
+  "captures-1000",
+  "mates-100",
   "first-knight",
   "first-bishop",
   "first-rook",
@@ -25,7 +28,7 @@ const GAME_ACHIEVEMENT_IDS = Object.freeze([
   "boards-4",
   "boards-8",
   "first-coach",
-  "foreman",
+  "full-army",
   "checks-blocked-25",
   "flawless-boss",
   "first-brilliancy",
@@ -34,10 +37,10 @@ const GAME_ACHIEVEMENT_IDS = Object.freeze([
   "mates-1000",
   "mates-100000",
   "one-million",
-  "first-node",
+  "nodes-10",
   "nodes-100",
   "tempo-full",
-  "perfect-cut",
+  "sweep-10",
   "first-brilliant",
   "brilliants-100",
   "first-immortal",

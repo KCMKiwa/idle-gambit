@@ -12,12 +12,12 @@ Each achievement also needs two icons (achieved and unachieved); see
 
 | # | API name | Display name | Description | Hidden | Game id |
 | --- | --- | --- | --- | --- | --- |
-| 1 | `FIRST_PAWN` | Woodworker | Carve your first pawn. | no | `first-pawn` |
-| 2 | `FIRST_CHECKMATE` | Checkmate! | Deliver your first checkmate. | no | `first-checkmate` |
-| 3 | `FIRST_KNIGHT` | Horsepower | Make your first knight. | no | `first-knight` |
-| 4 | `FIRST_BISHOP` | Diagonal Thinking | Make your first bishop. | no | `first-bishop` |
-| 5 | `FIRST_ROOK` | Castle Builder | Make your first rook. | no | `first-rook` |
-| 6 | `FIRST_QUEEN` | Long Live the Queen | Make your first queen. | no | `first-queen` |
+| 1 | `CAPTURES_1000` | Material Advantage | Take 1,000 black pieces. | no | `captures-1000` |
+| 2 | `MATES_100` | Century | Deliver 100 checkmates. | no | `mates-100` |
+| 3 | `FIRST_KNIGHT` | Horsepower | Recruit your first knight. | no | `first-knight` |
+| 4 | `FIRST_BISHOP` | Diagonal Thinking | Recruit your first bishop. | no | `first-bishop` |
+| 5 | `FIRST_ROOK` | Castle Builder | Recruit your first rook. | no | `first-rook` |
+| 6 | `FIRST_QUEEN` | Long Live the Queen | Recruit the queen. | no | `first-queen` |
 | 7 | `BEAT_PETE` | Off the Park Bench | Beat Pete the Pawn-Pusher. | no | `beat-pete` |
 | 8 | `BEAT_KNIGHTLEY` | Unhorsed | Beat Sir Knightley. | no | `beat-knightley` |
 | 9 | `BEAT_BIANCA` | Club Favourite | Beat Bianca Bishop. | no | `beat-bianca` |
@@ -25,11 +25,11 @@ Each achievement also needs two icons (achieved and unachieved); see
 | 11 | `BEAT_QUEENIE` | National Treasure | Beat Queenie Gambit. | no | `beat-queenie` |
 | 12 | `BEAT_CASTELLAN` | Castle Stormed | Beat The Castellan. | no | `beat-castellan` |
 | 13 | `BEAT_ZUG` | No More Zugzwang | Beat Professor Zugzwang. | no | `beat-zug` |
-| 14 | `BOARDS_4` | Simultaneous | Own 4 boards. | no | `boards-4` |
-| 15 | `BOARDS_8` | The Full Hall | Own 8 boards. | no | `boards-8` |
+| 14 | `BOARDS_4` | Simultaneous | Play a Simul on 4 boards. | no | `boards-4` |
+| 15 | `BOARDS_8` | The Full Hall | Play a Simul on 8 boards. | no | `boards-8` |
 | 16 | `FIRST_COACH` | Delegation | Hire your first coach. | no | `first-coach` |
-| 17 | `FOREMAN` | Middle Management | Put the foreman to work. | no | `foreman` |
-| 18 | `CHECKS_BLOCKED_25` | Iron Defence | Block 25 CHECK!s in boss fights. | no | `checks-blocked-25` |
+| 17 | `FULL_ARMY` | The Full Set | Recruit all fifteen pieces of your army. | no | `full-army` |
+| 18 | `CHECKS_BLOCKED_25` | Iron Defence | Parry 25 CHECK!s in boss fights. | no | `checks-blocked-25` |
 | 19 | `FLAWLESS_BOSS` | Untouchable | Beat a boss without missing a single CHECK!. | no | `flawless-boss` |
 | 20 | `FIRST_BRILLIANCY` | Brilliant!! | Solve a Brilliancy. | no | `first-brilliancy` |
 | 21 | `BRILLIANCIES_10` | Brilliancy Prize | Solve 10 Brilliancies. | no | `brilliancies-10` |
@@ -37,13 +37,13 @@ Each achievement also needs two icons (achieved and unachieved); see
 | 23 | `MATES_1000` | Mating Net | Deliver 1,000 checkmates. | no | `mates-1000` |
 | 24 | `MATES_100000` | Mass Production | Deliver 100,000 checkmates. | no | `mates-100000` |
 | 25 | `ONE_MILLION` | One Million | Play checkmate number 1,000,000 against The Champion. | no | `one-million` |
-| 26 | `FIRST_NODE` | Opening Theory | Buy your first node of the Opening Tree. | no | `first-node` |
+| 26 | `NODES_10` | Opening Theory | Own 10 levels of the Opening Tree. | no | `nodes-10` |
 | 27 | `NODES_100` | Deep Preparation | Own 100 levels of the Opening Tree. | no | `nodes-100` |
 | 28 | `TEMPO_FULL` | On Fire | Fill the Tempo bar. | no | `tempo-full` |
-| 29 | `PERFECT_CUT` | Clean Cut | Carve a Perfect Cut. | no | `perfect-cut` |
-| 30 | `FIRST_BRILLIANT` | Brilliant Move | Play a Brilliant attack. | no | `first-brilliant` |
-| 31 | `BRILLIANTS_100` | Brilliant Career | Play 100 Brilliant attacks. | no | `brilliants-100` |
-| 32 | `FIRST_IMMORTAL` | The Immortal Game | Play an Immortal attack. | no | `first-immortal` |
+| 29 | `SWEEP_10` | Clean Sweep | Take 10 pieces by hand within one second. | no | `sweep-10` |
+| 30 | `FIRST_BRILLIANT` | Brilliant Move | Play a Brilliant hit. | no | `first-brilliant` |
+| 31 | `BRILLIANTS_100` | Brilliant Career | Play 100 Brilliant hits. | no | `brilliants-100` |
+| 32 | `FIRST_IMMORTAL` | The Immortal Game | Play an Immortal checkmate. | no | `first-immortal` |
 | 33 | `FIRST_MASTERY` | Mastery | Buy your first Mastery node. | no | `first-mastery` |
 | 34 | `SEASON_2` | Back to the Bench | Start a second season. | no | `season-2` |
 | 35 | `TITLE_DEFENDED` | Title Defence | Reach the millionth checkmate in a second season. | no | `title-defended` |

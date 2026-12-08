@@ -62,7 +62,7 @@ describe("init", () => {
     });
     expect(steam.init(480)).toBe(false);
     expect(log).toHaveBeenCalledTimes(1);
-    expect(() => steam.unlock(["first-pawn"])).not.toThrow();
+    expect(() => steam.unlock(["captures-1000"])).not.toThrow();
   });
 
   it("does not load Steam without an app id", () => {
@@ -94,20 +94,20 @@ describe("unlock", () => {
     const fake = fakeSteamworks();
     const { steam } = session(fake);
     steam.init(480);
-    steam.unlock(["first-pawn", "beat-knightley", "first-pawn"]);
-    expect(fake.client.achievement.activate.mock.calls.map((c) => c[0])).toEqual(["FIRST_PAWN", "BEAT_KNIGHTLEY"]);
+    steam.unlock(["captures-1000", "beat-knightley", "captures-1000"]);
+    expect(fake.client.achievement.activate.mock.calls.map((c) => c[0])).toEqual(["CAPTURES_1000", "BEAT_KNIGHTLEY"]);
     expect(fake.client.stats.store).toHaveBeenCalledTimes(1);
     // The game resends every earned id when a new one is earned.
-    steam.unlock(["first-pawn", "beat-knightley", "first-checkmate"]);
-    expect(fake.client.achievement.activate.mock.calls.map((c) => c[0])).toEqual(["FIRST_PAWN", "BEAT_KNIGHTLEY", "FIRST_CHECKMATE"]);
+    steam.unlock(["captures-1000", "beat-knightley", "mates-100"]);
+    expect(fake.client.achievement.activate.mock.calls.map((c) => c[0])).toEqual(["CAPTURES_1000", "BEAT_KNIGHTLEY", "MATES_100"]);
     expect(fake.client.stats.store).toHaveBeenCalledTimes(2);
   });
 
   it("skips achievements Steam already has", () => {
-    const fake = fakeSteamworks({ activated: ["FIRST_PAWN"] });
+    const fake = fakeSteamworks({ activated: ["CAPTURES_1000"] });
     const { steam } = session(fake);
     steam.init(480);
-    steam.unlock(["first-pawn"]);
+    steam.unlock(["captures-1000"]);
     expect(fake.client.achievement.activate).not.toHaveBeenCalled();
     expect(fake.client.stats.store).not.toHaveBeenCalled();
   });
@@ -117,22 +117,22 @@ describe("unlock", () => {
     const { steam } = session(fake);
     steam.init(480);
     steam.unlock(["no-such-achievement", "__proto__"]);
-    steam.unlock("first-pawn" as unknown as string[]);
+    steam.unlock("captures-1000" as unknown as string[]);
     expect(fake.client.achievement.isActivated).not.toHaveBeenCalled();
   });
 
   it("survives a throwing client, logs once per achievement and keeps going", () => {
     const fake = fakeSteamworks();
     fake.client.achievement.activate.mockImplementation((name: string) => {
-      if (name === "FIRST_PAWN") throw new Error("boom");
+      if (name === "CAPTURES_1000") throw new Error("boom");
       return true;
     });
     const { steam, log } = session(fake);
     steam.init(480);
     log.mockClear();
-    expect(() => steam.unlock(["first-pawn", "first-checkmate"])).not.toThrow();
-    expect(() => steam.unlock(["first-pawn", "first-checkmate"])).not.toThrow();
-    expect(fake.client.achievement.activate.mock.calls.map((c) => c[0])).toEqual(["FIRST_PAWN", "FIRST_CHECKMATE", "FIRST_PAWN"]);
+    expect(() => steam.unlock(["captures-1000", "mates-100"])).not.toThrow();
+    expect(() => steam.unlock(["captures-1000", "mates-100"])).not.toThrow();
+    expect(fake.client.achievement.activate.mock.calls.map((c) => c[0])).toEqual(["CAPTURES_1000", "MATES_100", "CAPTURES_1000"]);
     expect(log).toHaveBeenCalledTimes(1);
     expect(steam.isAvailable()).toBe(true);
   });
@@ -151,19 +151,19 @@ describe("unlock", () => {
   it("queues ids received before init and flushes them after", () => {
     const fake = fakeSteamworks();
     const { steam } = session(fake);
-    steam.unlock(["first-pawn", "unknown-id"]);
+    steam.unlock(["captures-1000", "unknown-id"]);
     steam.unlock(["first-coach"]);
     expect(fake.module.init).not.toHaveBeenCalled();
     steam.init(480);
-    expect(fake.client.achievement.activate.mock.calls.map((c) => c[0])).toEqual(["FIRST_PAWN", "FIRST_COACH"]);
+    expect(fake.client.achievement.activate.mock.calls.map((c) => c[0])).toEqual(["CAPTURES_1000", "FIRST_COACH"]);
   });
 
   it("drops the queue when Steam is not available", () => {
     const fake = fakeSteamworks({ initError: new Error("no Steam") });
     const { steam } = session(fake);
-    steam.unlock(["first-pawn"]);
+    steam.unlock(["captures-1000"]);
     steam.init(480);
-    steam.unlock(["first-pawn"]);
+    steam.unlock(["captures-1000"]);
     expect(fake.client.achievement.activate).not.toHaveBeenCalled();
   });
 
@@ -173,7 +173,7 @@ describe("unlock", () => {
     steam.init(480);
     steam.shutdown();
     expect(steam.isAvailable()).toBe(false);
-    steam.unlock(["first-pawn"]);
+    steam.unlock(["captures-1000"]);
     expect(fake.client.achievement.activate).not.toHaveBeenCalled();
     expect(() => steam.shutdown()).not.toThrow();
   });

@@ -1,23 +1,10 @@
-// What the bosses say in the arena and in the hall (SPEC §13.4): two or three short lines per
-// moment and per boss, in character. Our own writing; no real persons, no quotes from games.
-import type { BossId } from "@/lib/factory";
+// What the bosses say on the boss card (SPEC §15.6): two or three short lines per moment of a
+// fight and per boss, in character, and the front pages of The Daily Gambit. Our own writing; no
+// real persons, no quotes from games.
+import type { BossId, BossMoment } from "@/lib/factory";
 
-/**
- * A moment of a boss fight (or of a Zugzwang), always from the boss's side: `victory` is the
- * boss winning (the player lost), `defeat` the boss losing.
- */
-export type BossMoment =
-  | "start"
-  | "check"
-  | "hit"
-  | "nearly"
-  | "missed"
-  | "blocked"
-  | "finalMove"
-  | "finalWrong"
-  | "victory"
-  | "defeat"
-  | "freed";
+/** A moment of a boss fight, always from the boss's side: `victory` is the boss winning (the player lost). */
+export type { BossMoment };
 
 type Lines = Readonly<Record<BossMoment, readonly string[]>>;
 
@@ -29,11 +16,8 @@ export const BOSS_LINES: Readonly<Record<BossId, Lines>> = {
     nearly: ["Wait, wait, can we start over?", "I'm just warming up, I swear!", "Is it hot in here?"],
     missed: ["Ha! Told you I was good!", "Yes! Pawn power!", "See? Beginner's luck is real!"],
     blocked: ["Hey, you blocked it! Rude.", "Okay, that was a good block."],
-    finalMove: ["Uh oh."],
-    finalWrong: ["Ha! Missed!"],
     victory: ["The pawns win again!", "Easy! Come back with more pawns!"],
     defeat: ["Aw, no fair! Good game though.", "Okay, you win. I'll go push pawns somewhere else."],
-    freed: ["Hey! Those were frozen fair and square!", "Fine. Keep your silly workshop."],
   },
   knightley: {
     start: [
@@ -46,11 +30,8 @@ export const BOSS_LINES: Readonly<Record<BossId, Lines>> = {
     nearly: ["My steed... grows... weary.", "This is most undignified!", "I demand a brief intermission!"],
     missed: ["Ha! Thy guard was as open as a stable door!", "Huzzah! The knight prevails!", "Too slow for a creature of the leap!"],
     blocked: ["Parried? Parried?! Most irregular!", "A lucky block, commoner."],
-    finalMove: ["Steady, steady."],
-    finalWrong: ["Ha! A misstep!"],
     victory: ["Victory! Fetch me a sugar cube.", "As foretold. Return when thou art worthy."],
     defeat: ["I yield! But my mane remains magnificent.", "Bested! I shall write a strongly worded ballad."],
-    freed: ["Thou hast melted my splendid frost!", "Most irregular! Most irregular indeed!"],
   },
   bianca: {
     start: ["I see every angle. Especially the diagonal ones.", "Straight lines are for amateurs.", "Let's keep this sharp. Corner to corner."],
@@ -59,11 +40,8 @@ export const BOSS_LINES: Readonly<Record<BossId, Lines>> = {
     nearly: ["I'm running out of angles.", "You're... boxing me in.", "Not the corner. Anything but the corner."],
     missed: ["Blind to the diagonals. As expected.", "Too slow. I was already on the other colour.", "You left the long diagonal open."],
     blocked: ["Blocked. You read the line.", "Fine. That angle was covered."],
-    finalMove: ["Find the line."],
-    finalWrong: ["Wrong angle."],
     victory: ["Every angle covered. Next.", "Come back when you think in diagonals."],
     defeat: ["Well played. You found the right line.", "Fine. I'll take the scenic route out."],
-    freed: ["You thawed it? Clever angle.", "Hm. I didn't see that line coming."],
   },
   rosa: {
     start: ["No tricks. Straight through. Let's go.", "Rows and files. That's all I need.", "You hit, I hit. Simple."],
@@ -72,11 +50,8 @@ export const BOSS_LINES: Readonly<Record<BossId, Lines>> = {
     nearly: ["Still standing. Barely.", "Walls are cracking. Keep going if you dare.", "Okay. You're good."],
     missed: ["Told you. Straight through.", "You blinked. I didn't.", "Wide open file. Your fault."],
     blocked: ["Blocked. Good.", "Huh. Solid guard."],
-    finalMove: ["Go on."],
-    finalWrong: ["Nope."],
     victory: ["Done. Bring a bigger army.", "Straight line to victory. Mine."],
     defeat: ["You won. Fair and square.", "Good fight. I'm going home."],
-    freed: ["Huh. You broke it. Fine.", "Five clicks. Respect."],
   },
   queenie: {
     start: ["You may approach the throne. Briefly.", "We are not amused by your little army.", "Curtsy first. Then lose."],
@@ -85,11 +60,8 @@ export const BOSS_LINES: Readonly<Record<BossId, Lines>> = {
     nearly: ["This is beneath us. Literally.", "Our crown is slipping.", "We shall pretend this is not happening."],
     missed: ["As we expected. Kneel.", "The crown does not wait.", "A royal check, royally ignored."],
     blocked: ["You dare refuse a royal check?", "Hm. Adequate."],
-    finalMove: ["We are watching."],
-    finalWrong: ["Pitiful."],
     victory: ["Dismissed. Return with a worthier court.", "Long live the queen. That's us."],
     defeat: ["We concede. Graciously, of course.", "Well. Even queens have off days."],
-    freed: ["You dare thaw a royal decree?", "Impertinent. And effective."],
   },
   castellan: {
     start: ["These walls have never fallen.", "The gate is closed. It stays closed.", "Siege me if you can."],
@@ -98,11 +70,8 @@ export const BOSS_LINES: Readonly<Record<BossId, Lines>> = {
     nearly: ["The outer wall is breached.", "Lower the portcullis! Lower it!", "The keep still stands. For now."],
     missed: ["The walls strike back.", "You left your flank open.", "Repairs complete. Again."],
     blocked: ["Shield up. Well held.", "The volley hit your shield. Hm."],
-    finalMove: ["Hold."],
-    finalWrong: ["The wall holds."],
     victory: ["The fortress holds. Go home.", "Not one stone moved. Come back stronger."],
     defeat: ["The gate is yours. Well besieged.", "The walls have fallen. First time in ages."],
-    freed: ["You broke the siege lines. Impressive.", "Hm. A breach in my blockade."],
   },
   zug: {
     start: ["Every move you make will worsen your position.", "I have calculated this fight. You lose.", "Let us test your theory against mine."],
@@ -111,11 +80,8 @@ export const BOSS_LINES: Readonly<Record<BossId, Lines>> = {
     nearly: ["My calculations contained an error.", "This position is... unclear.", "I must revise the theory."],
     missed: ["Precisely as the model predicted.", "You had no good move. Only slow ones.", "Zugzwang. Look it up."],
     blocked: ["Blocked. A deviation from the model.", "Hm. You were faster than the formula."],
-    finalMove: ["Calculate."],
-    finalWrong: ["Incorrect. As expected."],
     victory: ["The theory holds. You do not.", "The proof is complete. Come back better prepared."],
     defeat: ["Fascinating. I shall write a paper on this.", "Your practice defeated my theory. Annoying."],
-    freed: ["You moved anyway? Unscientific.", "Hm. The freeze was not forced after all."],
   },
   champion: {
     start: ["Show me what a million is made of.", "I have waited at the top. Come.", "Breathe. Then strike."],
@@ -124,11 +90,8 @@ export const BOSS_LINES: Readonly<Record<BossId, Lines>> = {
     nearly: ["Almost there. Stay calm.", "So this is how it ends.", "Closer. Do not rush."],
     missed: ["Patience. You were not ready.", "That is the difference between us.", "Every lapse is paid for."],
     blocked: ["Well blocked.", "Calm hands. Good."],
-    finalMove: ["One move. Make it the right one.", "The board is yours. Find it."],
-    finalWrong: ["Not that one. Again.", "Close is not checkmate.", "The board is patient. So am I."],
     victory: ["The summit is quiet. Come back stronger.", "Not today."],
     defeat: ["Well played. The title is yours.", "A million checkmates. You earned every one."],
-    freed: ["You thawed it quickly. Good.", "Resourceful."],
   },
 };
 
@@ -139,11 +102,6 @@ export function bossLine(bossId: BossId, moment: BossMoment, n: number): string 
   const i = Math.abs(Math.floor(Number.isFinite(n) ? n : 0)) % lines.length;
   return lines[i];
 }
-
-/** What the beaten-at-the-gate message says under a lost fight (SPEC §13.4). */
-export const LOSS_LINE = "Come back with a bigger army.";
-/** The line over the Champion's final mate in one (SPEC §13.3). */
-export const FINAL_MOVE_LINE = "Checkmate number 1,000,000 is yours to play.";
 
 /** A front page of The Daily Gambit: the headline and the beaten boss's one-line quote. */
 export interface FrontPage {
@@ -157,20 +115,20 @@ export interface FrontPage {
  * million gets the special edition (`SPECIAL_EDITION`).
  */
 export const DAILY_GAMBIT: Readonly<Record<BossId, FrontPage>> = {
-  pete: { headline: "PARK BENCH CARVER TOPPLES PETE", quote: "Those were just wooden toys. Were they not?" },
+  pete: { headline: "PARK BENCH NOBODY TOPPLES PETE", quote: "Those were just plastic toys. Were they not?" },
   knightley: { headline: "KNIGHT UNHORSED AT THE CHESS CAFÉ", quote: "I was merely dismounting. With dignity." },
   bianca: { headline: "BISHOP OUTFLANKED ON EVERY DIAGONAL", quote: "I saw the angle. I simply did not care for it." },
-  rosa: { headline: "ROOKMASTER ROSA FLATTENED BY WOODEN ARMY", quote: "They kept coming. In straight lines. I respect that." },
+  rosa: { headline: "ROOKMASTER ROSA FLATTENED BY PLASTIC ARMY", quote: "They kept coming. In straight lines. I respect that." },
   queenie: { headline: "QUEENIE DETHRONED BY A PARK BENCH", quote: "We shall issue a statement. Graciously." },
-  castellan: { headline: "FORTRESS FALLS TO A CARPENTER", quote: "First breach in four hundred years. I blame the mortar." },
+  castellan: { headline: "FORTRESS FALLS TO A PARK BENCH PLAYER", quote: "First breach in four hundred years. I blame the mortar." },
   zug: { headline: "PROFESSOR'S THEORY REFUTED IN PRACTICE", quote: "The model was correct. The board was wrong." },
-  champion: { headline: "CHAMPION FALLS! A CARPENTER IN THE HALL OF FAME", quote: "Enjoy the view. It is lonelier than it looks." },
+  champion: { headline: "CHAMPION FALLS! BENCH PLAYER IN THE HALL OF FAME", quote: "Enjoy the view. It is lonelier than it looks." },
 };
 
 /** The special edition for checkmate number one million. */
 export const SPECIAL_EDITION: FrontPage = {
   headline: "ONE MILLION CHECKMATES! THE CROWN CHANGES HANDS",
-  quote: "Keep the crown polished. It suits a carpenter.",
+  quote: "Keep the crown polished. It suits a plastic set.",
 };
 
 /** The front page after beating `boss`, or the special edition for the million. */

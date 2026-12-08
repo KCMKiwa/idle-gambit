@@ -47,7 +47,7 @@ describe("FactoryTitleScreen", () => {
 
   it("names the kept backup of an old save", () => {
     render(<FactoryTitleScreen {...props({ legacy: true })} />);
-    expect(screen.getByTestId("title-legacy")).toHaveTextContent("Version 3 is a new game. Your old save is kept as a backup.");
+    expect(screen.getByTestId("title-legacy")).toHaveTextContent("Version 4 is a new game. Your old save is kept as a backup.");
   });
 
   it("settings, credits and (on the desktop) quit call back", () => {

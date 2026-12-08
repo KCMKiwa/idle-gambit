@@ -1,6 +1,6 @@
 /**
- * The CRT filter (SPEC §9): fine scanlines and a soft vignette over the whole window. Pure CSS
- * (`ig-crt` in globals.css), static, above everything and transparent to the pointer.
+ * The CRT filter (SPEC §9, §15.9): fine scanlines and a soft vignette on the stage background, under
+ * every panel and line of text. Pure CSS (`ig-crt` in globals.css), static, transparent to the pointer.
  */
 export function CrtOverlay({ enabled = true }: { enabled?: boolean }) {
   if (!enabled) return null;

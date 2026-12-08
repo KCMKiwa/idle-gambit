@@ -1,180 +1,145 @@
-// The pure reducer of the Checkmate Factory. Never mutates its input: every valid action works on
-// a fresh copy; invalid actions return the same state object.
+// The pure reducer of version 4, the Board. Never mutates its input: every valid action works on a
+// fresh copy; invalid actions return the same state object.
 import { achievementById, pendingAchievements } from "./achievements";
 import {
-  BOSSES,
-  CHECK_WINDOW,
-  COACH_LEAGUE,
-  FINAL_MOVE_HEAL,
   HALL_OF_FAME,
+  INCIDENT_GAP_MS,
+  INCOME_TAU_MS,
   LEAGUES,
   MAX_TICK_MS,
   MAX_VALUE,
   MILESTONES,
-  OFFLINE_MAX_STEPS,
-  OFFLINE_MIN_STEP_MS,
   OFFLINE_REPORT_MIN_MS,
-  PERFECT_CUT_ROLLS,
-  PIECE_VALUE,
-  PIECES,
   SEASON_BONUS,
-  STRIKE_FLIGHT_MS,
-  TICK_STEP_MS,
   TUTORIAL_STEPS,
-  isPieceId,
 } from "./constants";
 import {
-  abandonFight,
-  addPieces,
-  blitzFactor,
-  bossEvents,
-  bossName,
-  feedTempo,
-  foremanUnlocked,
-  loseFight,
-  pushFlash,
+  advance,
+  callOffFight,
+  creditByRate,
+  handHit,
+  openBrilliancy,
+  parryHit,
   pushToast,
-  scoreMates,
-  startAttack,
-  step,
-  takeRecipe,
-  winFight,
+  scheduleGhost,
+  shiftTimers,
+  solveBrilliancy,
+  startFight,
+  startGame,
+  syncArmy,
 } from "./engine";
-import { drawInt, draw, seedFrom, type RngCursor } from "./rng";
-import {
-  atGate,
-  blitzMsOf,
-  blockMsOf,
-  boardCap,
-  brilliancyMates,
-  brilliancyPuzzleMsOf,
-  bulkCost,
-  castlesOf,
-  clickPower,
-  coachCost,
-  fuseMsOf,
-  gateOf,
-  isUnlocked,
-  maxAffordable,
-  missBurnMsOf,
-  nextBoardCost,
-  offlineCapMs,
-  offlineEfficiency,
-  perfectCutChance,
-  perfectCutPieces,
-  queueCap,
-  seasonMultiplier,
-  setsInStock,
-  strikeCostOf,
-  workshopPriceFactor,
-} from "./rules";
-import { cloneState, createInitialState, pieceRecord } from "./state";
-import { TREE, isNodeId, nodeById, type NodeId } from "./tree";
 import { isHintId, pendingTips, tipToast } from "./hints";
-import { buyNodeLevel, canBuyNode, effectTotal, levelOf } from "./treeRules";
-import type { BossFight, FactoryAction, FactoryState, OfflineReport, SetSettingAction } from "./types";
+import { drawInt, seedFrom, type RngCursor } from "./rng";
+import { armyDpsOf, atGate, coachCountOf, offlineCapMsOf, offlineEfficiencyOf, seasonMultiplier } from "./rules";
+import { cloneState, createInitialState } from "./state";
+import { TREE, isNodeId, nodeById, type NodeId } from "./tree";
+import { buyNodeLevel, canBuyNode, effectTotal, goldLevelsOwned, levelOf } from "./treeRules";
+import type { FactoryAction, FactoryState, OfflineReport, SetSettingAction } from "./types";
 
 // ----- time --------------------------------------------------------------------------------
+
+/**
+ * Advances a draft to `now` (live play): the board's events, the measured income, the time played.
+ * A gap over MAX_TICK_MS is not played: the board's timers move on with the clock.
+ */
+function liveTo(d: FactoryState, now: number): void {
+  if (!Number.isFinite(now) || now <= d.lastSeen) return;
+  const gap = now - d.lastSeen;
+  if (gap > MAX_TICK_MS) {
+    shiftTimers(d, gap - MAX_TICK_MS);
+    d.lastSeen = now - MAX_TICK_MS;
+  }
+  const dt = now - d.lastSeen;
+  advance(d, now);
+  d.stats.timePlayedMs += dt;
+  const earned = d.stats.goldEarned - d.income.mark;
+  const alpha = 1 - Math.exp(-dt / INCOME_TAU_MS);
+  d.income = { rate: Math.max(0, d.income.rate + ((earned * 1000) / dt - d.income.rate) * alpha), mark: d.stats.goldEarned };
+  d.lastSeen = now;
+}
 
 function tick(state: FactoryState, now: number): FactoryState {
   if (!Number.isFinite(now)) return state;
   if (now < state.lastSeen) {
     // The clock went backwards (system time changed): re-anchor without crediting anything.
-    return { ...cloneState(state), lastSeen: now };
+    const d = cloneState(state);
+    shiftTimers(d, now - state.lastSeen);
+    d.lastSeen = now;
+    return d;
   }
   if (now === state.lastSeen) return state;
   const d = cloneState(state);
-  const dt = Math.min(now - state.lastSeen, MAX_TICK_MS);
-  let t = now - dt;
-  while (t < now) {
-    const t1 = Math.min(now, t + TICK_STEP_MS);
-    step(d, t, t1, "live");
-    t = t1;
-  }
-  d.stats.timePlayedMs += dt;
-  d.lastSeen = now;
+  liveTo(d, now);
   return d;
 }
 
+/** The clock an action happens at: `now`, never before the last tick. */
+function clockOf(state: FactoryState, now: number): number {
+  return Number.isFinite(now) ? Math.max(now, state.lastSeen) : state.lastSeen;
+}
+
 /**
- * Ends what was running when the game closed. A boss fight is called off without a verdict: it
- * does not count as lost, no cooldown, and the pieces of its strikes go back into the stock (the
- * player is told by a toast). An incident on screen is gone. Returns the boss's name of a fight
- * that was called off. Blitz is ended by the caller after the replay (its time left still counts).
+ * Ends what was running when the game closed: a boss fight is called off without a verdict (no
+ * loss, no cooldown; a toast says so), an incident on screen is gone, Blitz ends. Returns the
+ * boss's name of a fight that was called off.
  */
-function endTransients(d: FactoryState): string | null {
-  const fight = d.boss.fight;
-  let calledOff: string | null = null;
-  if (fight) {
-    const cost = strikeCostOf(d, fight.league);
-    for (const p of PIECES) if (cost[p] > 0) d.stock[p] = Math.min(d.stock[p] + cost[p] * fight.strikes, MAX_VALUE);
-    calledOff = bossName(fight.league);
+function endTransients(d: FactoryState, at: number): string | null {
+  const name = callOffFight(d, at);
+  if (name) {
     pushToast(d, {
       kind: "boss",
-      refId: LEAGUES[fight.league].boss,
+      refId: LEAGUES[Math.min(d.league, LEAGUES.length - 1)].boss,
       text: "Boss fight called off",
-      detail: `The game closed during the fight against ${calledOff}. It does not count as lost, and the pieces are back in stock.`,
+      detail: `The game closed during the fight against ${name}. It does not count as lost.`,
     });
   }
-  abandonFight(d);
   d.incidents.active = null;
-  return calledOff;
+  d.incidents.blitzUntil = 0;
+  return name;
 }
 
 function offline(state: FactoryState, now: number): FactoryState {
   if (!Number.isFinite(now)) return state;
   if (now <= state.lastSeen) {
     // No time to replay, but a fight or an incident from before the load still ends here.
-    if (!state.boss.fight && !state.incidents.active) return state;
+    if (!state.boss.fight && !state.incidents.active && state.incidents.blitzUntil <= 0) return state;
     const d = cloneState(state);
-    endTransients(d);
+    endTransients(d, state.lastSeen);
     return d;
   }
   const d = cloneState(state);
   const elapsed = now - state.lastSeen;
-  const capMs = offlineCapMs(d);
-  const real = Math.min(elapsed, capMs);
-  const efficiency = offlineEfficiency(d);
-  const virtual = real * efficiency;
-  const coachedBoards = d.boards.filter((b) => b.coach && !b.benched).length;
-  const workshops = PIECES.reduce((n, p) => n + d.workshops[p], 0);
-  const calledOff = endTransients(d);
+  const capMs = offlineCapMsOf();
+  const efficiency = offlineEfficiencyOf(d);
+  const credited = Math.min(elapsed, capMs) * efficiency;
+  const calledOff = endTransients(d, state.lastSeen);
   // Tempo does not exist offline: the meter is empty when the player comes back.
   d.tempo = { value: 0, lastHandAt: d.tempo.lastHandAt };
-  const steps = Math.max(1, Math.min(OFFLINE_MAX_STEPS, Math.ceil(virtual / OFFLINE_MIN_STEP_MS)));
-  const stepMs = virtual / steps;
-  const start = state.lastSeen;
-  for (let i = 0; i < steps; i++) {
-    const t0 = start + i * stepMs;
-    const t1 = i === steps - 1 ? start + virtual : t0 + stepMs;
-    step(d, t0, t1, "offline");
-  }
-  // Blitz caught before closing counted for its time left (at the offline rate); it ends now.
-  d.incidents.blitzUntil = 0;
-  // Shift the virtual clock onto the real one: running attacks keep their remaining time.
-  const shift = now - (start + virtual);
-  for (const b of d.boards) if (b.attack) b.attack.endsAt += shift;
+  const armyDps = armyDpsOf(d);
+  const coaches = coachCountOf(d);
+  const credit = creditByRate(d, credited);
+  // The board's timers move with the clock: the position on screen goes on where it was.
+  shiftTimers(d, elapsed);
   d.boss.cooldownUntil = 0;
   if (d.incidents.nextAt > 0) {
     const rng: RngCursor = { seed: d.rng };
-    d.incidents.nextAt = now + drawInt(rng, 30_000, 90_000);
+    d.incidents.nextAt = now + drawInt(rng, INCIDENT_GAP_MS[0] / 2, INCIDENT_GAP_MS[1]);
     d.rng = rng.seed;
   }
+  d.income = { rate: d.income.rate, mark: d.stats.goldEarned };
   d.lastSeen = now;
   if (elapsed >= OFFLINE_REPORT_MIN_MS) {
-    const made = pieceRecord(0);
-    for (const p of PIECES) made[p] = d.stats.made[p] - state.stats.made[p];
     const report: OfflineReport = {
       elapsedMs: elapsed,
-      creditedMs: virtual,
+      creditedMs: credited,
       efficiency,
       capped: elapsed > capMs,
       mates: d.mates - state.mates,
       gold: d.stats.goldEarned - state.stats.goldEarned,
-      made,
+      games: credit.games,
       stoppedAtGate: atGate(d),
-      coachedBoards,
-      workshops,
+      armyDps,
+      coaches,
       fightCalledOff: calledOff,
     };
     d.offline = report;
@@ -182,240 +147,57 @@ function offline(state: FactoryState, now: number): FactoryState {
   return d;
 }
 
-// ----- bench and workshops -----------------------------------------------------------------
+// ----- the hand and the fight --------------------------------------------------------------
 
-function carve(state: FactoryState, now: number): FactoryState {
-  const piece = state.bench.piece;
-  if (!isUnlocked(state, piece)) return state;
+function hit(state: FactoryState, square: number, now: number): FactoryState {
+  if (!Number.isInteger(square) || square < 0 || square > 63) return state;
   const d = cloneState(state);
-  const at = Number.isFinite(now) ? now : d.lastSeen;
-  const value = PIECE_VALUE[piece];
-  const total = d.bench.strokes + clickPower(d) * blitzFactor(d, at);
-  const made = Math.floor(total / value + 1e-9);
-  d.bench.strokes = Math.max(0, total - made * value);
-  // Perfect Cut: each piece finished by hand may come out as several (big clicks: the rest as
-  // the expected value).
-  let extra = 0;
-  const chance = perfectCutChance(d);
-  if (made > 0 && chance > 0) {
-    const per = perfectCutPieces(d) - 1;
-    const rng: RngCursor = { seed: d.rng };
-    const rolled = Math.min(made, PERFECT_CUT_ROLLS);
-    let hits = 0;
-    for (let i = 0; i < rolled; i++) if (draw(rng) < chance) hits += 1;
-    d.rng = rng.seed;
-    extra = hits * per + (made - rolled) * chance * per;
-    if (hits > 0) {
-      d.stats.perfectCuts += 1;
-      pushFlash(d, { kind: "perfectCut", piece, pieces: Math.floor(made + extra + 1e-9), base: made });
-    }
-  }
-  addPieces(d, piece, made + extra);
-  d.stats.clicks += 1;
-  feedTempo(d, "carve", at);
+  const at = clockOf(state, now);
+  liveTo(d, at);
+  if (!handHit(d, square, at)) return d.lastSeen === state.lastSeen ? state : d;
   return d;
 }
 
-function buyWorkshop(state: FactoryState, action: Extract<FactoryAction, { type: "buyWorkshop" }>): FactoryState {
-  const { piece, amount } = action;
-  if (!isPieceId(piece) || !isUnlocked(state, piece)) return state;
-  const owned = state.workshops[piece];
-  const factor = workshopPriceFactor(state);
-  const n = amount === "max" ? maxAffordable(piece, owned, state.gold, factor) : amount === 1 || amount === 10 ? amount : 0;
-  if (!(n >= 1)) return state;
-  const cost = bulkCost(piece, owned, n, factor);
-  if (!(state.gold >= cost)) return state;
+function parry(state: FactoryState, now: number): FactoryState {
+  if (!state.boss.fight?.check) return state;
   const d = cloneState(state);
-  d.gold = Math.max(0, d.gold - cost);
-  d.workshops[piece] += n;
-  d.stats.workshopsBought += n;
+  const at = clockOf(state, now);
+  liveTo(d, at);
+  if (!parryHit(d, at)) return d.lastSeen === state.lastSeen ? state : d;
   return d;
 }
-
-// ----- boards ------------------------------------------------------------------------------
-
-function attack(state: FactoryState, index: number, now: number): FactoryState {
-  const board = state.boards[index];
-  if (!Number.isInteger(index) || !board || state.boss.fight) return state;
-  const d = cloneState(state);
-  const at = Number.isFinite(now) ? now : d.lastSeen;
-  if (!board.attack) {
-    if (!startAttack(d, index, at)) return state;
-    feedTempo(d, "attack", at);
-    return d;
-  }
-  if (board.queue >= queueCap(state)) return state;
-  d.boards[index].queue += 1;
-  feedTempo(d, "attack", at);
-  return d;
-}
-
-function buyBoard(state: FactoryState): FactoryState {
-  const cost = nextBoardCost(state);
-  if (cost === null || state.boards.length >= boardCap(state.league) || !(state.gold >= cost)) return state;
-  const d = cloneState(state);
-  d.gold -= cost;
-  d.boards.push({ attack: null, queue: 0, coach: false, benched: false });
-  return d;
-}
-
-function hireCoach(state: FactoryState, index: number): FactoryState {
-  const board = state.boards[index];
-  if (state.league < COACH_LEAGUE || !board || board.coach) return state;
-  const cost = coachCost(state);
-  if (!(state.gold >= cost)) return state;
-  const d = cloneState(state);
-  d.gold -= cost;
-  d.boards[index].coach = true;
-  d.boards[index].benched = false;
-  return d;
-}
-
-// ----- boss fight --------------------------------------------------------------------------
 
 /** Whether a boss fight may start now (at the gate, no fight, cooldown over). */
-export function canStartBoss(state: FactoryState, now: number): boolean {
+export function canStartBoss(state: FactoryState, now: number = state.lastSeen): boolean {
   return state.league < HALL_OF_FAME && atGate(state) && !state.boss.fight && now >= state.boss.cooldownUntil;
 }
 
-function bossStart(state: FactoryState, now: number): FactoryState {
-  if (!Number.isFinite(now) || !canStartBoss(state, now)) return state;
+function challengeBoss(state: FactoryState, now: number): FactoryState {
+  const at = clockOf(state, now);
+  if (!canStartBoss(state, at)) return state;
   const d = cloneState(state);
-  const def = BOSSES[d.league];
-  const fuseMs = fuseMsOf(d, d.league);
-  const blockMs = blockMsOf(d);
-  const rng: RngCursor = { seed: d.rng };
-  const count = drawInt(rng, def.checks[0], def.checks[1]);
-  const from = fuseMs * CHECK_WINDOW[0];
-  const span = (fuseMs * (CHECK_WINDOW[1] - CHECK_WINDOW[0])) / count;
-  const checks: number[] = [];
-  for (let i = 0; i < count; i++) {
-    // One CHECK! per slot, at least a block window apart.
-    const room = Math.max(0, span - blockMs - 500);
-    checks.push(Math.round(now + from + i * span + draw(rng) * room));
-  }
-  const fight: BossFight = {
-    league: d.league,
-    phase: "fight",
-    startedAt: now,
-    hitsLeft: def.hits,
-    maxHits: def.hits,
-    fuseMs,
-    fuseEndsAt: now + fuseMs,
-    fuseLeftMs: fuseMs,
-    strikeLandsAt: null,
-    checks,
-    check: null,
-    strikes: 0,
-    blocked: 0,
-    missed: 0,
-    puzzleSeed: Math.floor(draw(rng) * 4294967296) >>> 0,
-    castles: castlesOf(d),
-    blockMs,
-    missBurnMs: missBurnMsOf(d),
-  };
-  d.rng = rng.seed;
-  d.boss.fight = fight;
-  // No incidents during a fight.
-  d.incidents.active = null;
-  return d;
-}
-
-function bossStrike(state: FactoryState, now: number): FactoryState {
-  if (!state.boss.fight || !Number.isFinite(now)) return state;
-  const d = cloneState(state);
-  bossEvents(d, now);
-  const fight = d.boss.fight;
-  if (!fight || fight.phase !== "fight" || fight.strikeLandsAt !== null || fight.check) return state;
-  const cost = strikeCostOf(d, fight.league);
-  if (setsInStock(d.stock, cost) < 1) return state;
-  takeRecipe(d, cost, 1);
-  fight.strikeLandsAt = now + STRIKE_FLIGHT_MS;
-  fight.strikes += 1;
-  feedTempo(d, "strike", now);
-  return d;
-}
-
-function bossBlock(state: FactoryState, now: number): FactoryState {
-  if (!state.boss.fight?.check || !Number.isFinite(now)) return state;
-  const d = cloneState(state);
-  bossEvents(d, now);
-  const fight = d.boss.fight;
-  if (!fight || !fight.check || now > fight.check.deadline) return state;
-  fight.check = null;
-  fight.blocked += 1;
-  d.stats.checksBlocked += 1;
-  feedTempo(d, "block", now);
-  return d;
-}
-
-function bossLeave(state: FactoryState, now: number): FactoryState {
-  if (!state.boss.fight || !Number.isFinite(now)) return state;
-  const d = cloneState(state);
-  bossEvents(d, now);
-  if (!d.boss.fight) return d;
-  loseFight(d, now);
-  return d;
-}
-
-function finalMove(state: FactoryState, correct: boolean, now: number): FactoryState {
-  const fight = state.boss.fight;
-  if (!fight || fight.phase !== "finalMove" || !Number.isFinite(now)) return state;
-  const d = cloneState(state);
-  const f = d.boss.fight!;
-  if (correct) {
-    f.hitsLeft = 0;
-    winFight(d, now);
-    return d;
-  }
-  f.hitsLeft = Math.min(f.maxHits, f.hitsLeft + FINAL_MOVE_HEAL);
-  f.phase = "fight";
-  f.fuseEndsAt = now + f.fuseLeftMs;
-  return d;
-}
-
-// ----- incidents ---------------------------------------------------------------------------
-
-function goldenKnightCatch(state: FactoryState, now: number): FactoryState {
-  const a = state.incidents.active;
-  if (!a || a.kind !== "goldenKnight" || !(now <= a.endsAt)) return state;
-  const d = cloneState(state);
-  d.incidents.active = null;
-  d.incidents.blitzUntil = Math.max(d.incidents.blitzUntil, now) + blitzMsOf(d);
-  d.stats.goldenKnights += 1;
-  feedTempo(d, "goldenKnight", now);
+  liveTo(d, at);
+  if (!canStartBoss(d, at)) return d;
+  startFight(d, at);
   return d;
 }
 
 function brilliancyOpen(state: FactoryState, now: number): FactoryState {
   const a = state.incidents.active;
-  if (!a || a.kind !== "brilliancy" || a.phase !== "offered" || !(now <= a.endsAt)) return state;
+  if (!a || a.kind !== "brilliancy" || a.phase !== "offered") return state;
   const d = cloneState(state);
-  d.incidents.active = { ...a, phase: "open", startedAt: now, endsAt: now + brilliancyPuzzleMsOf(d) };
-  return d;
+  const at = clockOf(state, now);
+  liveTo(d, at);
+  return openBrilliancy(d, at) ? d : d.lastSeen === state.lastSeen ? state : d;
 }
 
 function brilliancyResult(state: FactoryState, solved: boolean, now: number): FactoryState {
   const a = state.incidents.active;
-  if (!a || a.kind !== "brilliancy" || a.phase !== "open" || !(now <= a.endsAt)) return state;
+  if (!a || a.kind !== "brilliancy" || a.phase !== "open") return state;
   const d = cloneState(state);
-  d.incidents.active = null;
-  if (solved) {
-    feedTempo(d, "brilliancy", now);
-    scoreMates(d, brilliancyMates(d), now);
-    d.stats.brilliancySolved += 1;
-  } else {
-    d.stats.brilliancyFailed += 1;
-  }
-  return d;
-}
-
-function breakFreeze(state: FactoryState, now: number): FactoryState {
-  const a = state.incidents.active;
-  if (!a || a.kind !== "zugzwang" || !(now < a.endsAt)) return state;
-  const d = cloneState(state);
-  const left = a.clicksLeft - 1;
-  d.incidents.active = left <= 0 ? null : { ...a, clicksLeft: left };
+  const at = clockOf(state, now);
+  // The puzzle's own clock decides; the board is not advanced past it here.
+  if (!solveBrilliancy(d, solved, at)) return state;
   return d;
 }
 
@@ -426,6 +208,9 @@ function buyNode(state: FactoryState, id: NodeId, amount: 1 | "max"): FactorySta
   const d = cloneState(state);
   const most = amount === "max" ? 100 : 1;
   for (let n = 0; n < most && canBuyNode(d, id); n++) buyNodeLevel(d, id);
+  // A recruit level puts a new piece on the board at once; the Ghost Hand starts at once too.
+  syncArmy(d, d.lastSeen);
+  if (d.game.phase === "play" && d.game.ghostAt <= 0) scheduleGhost(d, d.lastSeen);
   // The coach's "New: the Opening Tree" hint has done its job once a gold node is bought.
   if (!d.hints.includes("tree") && nodeById(id).levels[0]?.currency === "gold") d.hints = [...d.hints, "tree"];
   return d;
@@ -437,9 +222,9 @@ export function canStartSeason(state: FactoryState): boolean {
 }
 
 /**
- * A new season (SPEC §14.5): gold, stock, workshops, boards, coaches, the counter, the league and
- * every gold node start over; Trophies, Mastery nodes, achievements, statistics, settings and the
- * season records stay. Royal Treasury pays its gold at the start.
+ * A new season (SPEC §14.5): gold, the army, the coaches, the counter, the league and every gold
+ * node start over; Trophies, Mastery nodes, achievements, statistics, settings and the season
+ * records stay. Royal Treasury pays its gold at the start.
  */
 function startSeason(state: FactoryState, now: number): FactoryState {
   if (!Number.isFinite(now) || !canStartSeason(state)) return state;
@@ -451,7 +236,7 @@ function startSeason(state: FactoryState, now: number): FactoryState {
     upgrades,
     trophies: state.trophies,
     achievements: state.achievements.slice(),
-    stats: { ...state.stats, made: { ...state.stats.made } },
+    stats: { ...state.stats },
     tutorial: { ...state.tutorial },
     introDone: true,
     hints: state.hints.slice(),
@@ -460,14 +245,19 @@ function startSeason(state: FactoryState, now: number): FactoryState {
     nextToastId: state.nextToastId,
     nextCeremonyId: state.nextCeremonyId,
     nextFlashId: state.nextFlashId,
+    income: { rate: 0, mark: state.stats.goldEarned },
   };
   d.gold = Math.max(0, effectTotal(d, "startGold"));
+  // The Mastery nodes may change the first position (Gambit, golden pieces): deal it again.
+  startGame(d, now);
+  d.game.gameNo = 1;
+  syncArmy(d, now);
   const mult = seasonMultiplier(d);
   pushToast(d, {
     kind: "unlock",
     refId: "season",
     text: `Season ${d.season.number} begins`,
-    detail: `Back to the park bench. Workshops and prize money ×${Math.round(mult * 100) / 100} this season.`,
+    detail: `Back to the park bench. All gold ×${Math.round(mult * 100) / 100} this season.`,
   });
   return d;
 }
@@ -498,57 +288,18 @@ function apply(state: FactoryState, action: FactoryAction): FactoryState {
   switch (action.type) {
     case "tick":
       return tick(state, action.now);
-    case "selectBench": {
-      if (!isPieceId(action.piece) || !isUnlocked(state, action.piece) || state.bench.piece === action.piece) return state;
-      const d = cloneState(state);
-      d.bench = { piece: action.piece, strokes: 0 };
-      return d;
-    }
-    case "carve":
-      return carve(state, action.now);
-    case "buyWorkshop":
-      return buyWorkshop(state, action);
-    case "buyBoard":
-      return buyBoard(state);
-    case "attack":
-      return attack(state, action.board, action.now);
+    case "hit":
+      return hit(state, action.square, action.now);
+    case "parry":
+      return parry(state, action.now);
+    case "challengeBoss":
+      return challengeBoss(state, action.now);
     case "buyNode":
       return buyNode(state, action.id, action.amount === "max" ? "max" : 1);
-    case "buyUpgrade":
-      return buyNode(state, action.id, 1);
-    case "hireCoach":
-      return hireCoach(state, action.board);
-    case "setCoachBenched": {
-      const board = state.boards[action.board];
-      if (!board || !board.coach || typeof action.benched !== "boolean" || board.benched === action.benched) return state;
-      const d = cloneState(state);
-      d.boards[action.board].benched = action.benched;
-      return d;
-    }
-    case "setForeman": {
-      if (typeof action.on !== "boolean" || !foremanUnlocked(state) || state.foreman === action.on) return state;
-      const d = cloneState(state);
-      d.foreman = action.on;
-      return d;
-    }
-    case "bossStart":
-      return bossStart(state, action.now);
-    case "bossStrike":
-      return bossStrike(state, action.now);
-    case "bossBlock":
-      return bossBlock(state, action.now);
-    case "bossLeave":
-      return bossLeave(state, action.now);
-    case "finalMove":
-      return finalMove(state, action.correct === true, action.now);
-    case "goldenKnightCatch":
-      return goldenKnightCatch(state, action.now);
     case "brilliancyOpen":
       return brilliancyOpen(state, action.now);
     case "brilliancyResult":
       return brilliancyResult(state, action.solved === true, action.now);
-    case "breakFreeze":
-      return breakFreeze(state, action.now);
     case "offline":
       return offline(state, action.now);
     case "dismissOffline":
@@ -585,19 +336,14 @@ function apply(state: FactoryState, action: FactoryAction): FactoryState {
 const DONE_STEP = TUTORIAL_STEPS.indexOf("done");
 
 /** Whether the current tutorial step is complete after `action` turned `prev` into `next`. */
-function tutorialStepDone(prev: FactoryState, next: FactoryState, action: FactoryAction): boolean {
+function tutorialStepDone(prev: FactoryState, next: FactoryState): boolean {
   switch (TUTORIAL_STEPS[next.tutorial.step]) {
-    case "carve":
-    case "carveMore":
-      return action.type === "carve" && next.stats.made.pawn > prev.stats.made.pawn;
-    case "attack":
-      return next.stats.attacks > prev.stats.attacks;
-    case "checkmate":
-      return next.mates > prev.mates;
-    case "buyCarver":
-      return next.workshops.pawn > prev.workshops.pawn;
-    case "tenMates":
-      return next.league > 0 || next.mates >= gateOf(0);
+    case "hit":
+      return next.stats.handCaptures > prev.stats.handCaptures || next.mates > prev.mates;
+    case "mate":
+      return next.mates > prev.mates || next.stats.games > prev.stats.games;
+    case "buy":
+      return goldLevelsOwned(next) > goldLevelsOwned(prev);
     default:
       return false;
   }
@@ -610,7 +356,8 @@ function finalize(prev: FactoryState, next: FactoryState, action: FactoryAction)
     action.type === "ceremonyDone" ||
     action.type === "dismissOffline" ||
     action.type === "introDone" ||
-    action.type === "hintSeen"
+    action.type === "hintSeen" ||
+    action.type === "setSetting"
   )
     return next;
   // `next` is always a fresh object here; copy the parts this function writes to when shared.
@@ -618,9 +365,9 @@ function finalize(prev: FactoryState, next: FactoryState, action: FactoryAction)
   for (const m of MILESTONES) {
     if (prev.mates < m && d.mates >= m) d.ceremonies.push({ id: d.nextCeremonyId++, kind: "milestone", value: m });
   }
-  if (!d.tutorial.skipped && d.tutorial.step < DONE_STEP && tutorialStepDone(prev, d, action)) d.tutorial.step += 1;
-  // A replayed tutorial on an advanced game: "ten checkmates bring Pete" is already true.
-  if (!d.tutorial.skipped && TUTORIAL_STEPS[d.tutorial.step] === "tenMates" && tutorialStepDone(prev, d, action)) d.tutorial.step += 1;
+  if (!d.tutorial.skipped && d.tutorial.step < DONE_STEP && tutorialStepDone(prev, d)) d.tutorial.step += 1;
+  // A checkmate by the first hit (or a replayed tutorial) also completes the next step.
+  if (!d.tutorial.skipped && TUTORIAL_STEPS[d.tutorial.step] === "mate" && tutorialStepDone(prev, d)) d.tutorial.step += 1;
   for (const a of pendingAchievements(d)) {
     d.achievements.push(a.id);
     // One Trophy per achievement (SPEC §14.4).
@@ -628,7 +375,7 @@ function finalize(prev: FactoryState, next: FactoryState, action: FactoryAction)
     const def = achievementById(a.id)!;
     pushToast(d, { kind: "achievement", refId: a.id, text: `Achievement: ${def.name}`, detail: def.description });
   }
-  // One-time tips: the first Trophy, Tempo, a Brilliant checkmate, the Apprentice, hold-to-carve.
+  // One-time tips: the first Trophy, Tempo, a Brilliant hit, the Ghost Hand, hold-to-hit.
   for (const id of pendingTips(d)) {
     const toast = tipToast(d, id);
     if (toast) pushToast(d, toast);
@@ -643,4 +390,3 @@ export function reduce(state: FactoryState, action: FactoryAction): FactoryState
   if (next === state) return state;
   return finalize(state, next, action);
 }
-

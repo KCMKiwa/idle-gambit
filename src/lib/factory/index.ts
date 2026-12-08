@@ -1,9 +1,10 @@
-// Public API of the Checkmate Factory (version 3). The UI imports from "@/lib/factory" only.
+// Public API of the game (version 4, the Board). The UI imports from "@/lib/factory" only.
 export * from "./types";
 export * from "./constants";
 export { createInitialState, defaultSettings } from "./state";
 export { reduce, canStartBoss, canStartSeason, nextSeasonMultiplier } from "./reducer";
 export * from "./selectors";
+export * from "./boardView";
 export { HINT_IDS, hintDue, hintsFromProgress, isHintId, pendingTips, tipToast } from "./hints";
 export { nextGoal, tutorialView, bossTauntsActive, type Goal, type GoalKind, type TutorialView } from "./guide";
 export {
@@ -17,20 +18,16 @@ export {
 } from "./achievements";
 export {
   atGate,
-  bulkCost,
-  maxAffordable,
-  workshopCost,
-  boardCost,
-  coachCost,
-  prizeOf,
-  clickPower,
-  tablesOf,
-  queueCap,
-  strikesNeeded,
-  setsInStock,
-  offlineEfficiency,
   gateOf,
+  prizeOf,
+  handPowerOf,
+  armyDpsOf,
+  simulOf,
+  coachCountOf,
+  offlineEfficiencyOf,
+  armyCountOf,
 } from "./rules";
+export { fileOf, rankOf, knightSquares, neighbourSquares } from "./board";
 export {
   TREE,
   NODE_IDS,
@@ -83,7 +80,7 @@ export {
   type SeasonView,
   type IntroView,
 } from "./treeView";
-export { sanitizeState, isFactorySave, isLegacySave } from "./sanitize";
+export { sanitizeState, isFactorySave, isLegacySave, isV3Save } from "./sanitize";
 export {
   saveGame,
   loadGame,
@@ -92,6 +89,7 @@ export {
   saveGameOnExit,
   clearSave,
   legacyBackup,
+  keptOldSave,
   exportSave,
   importSave,
   serialize,

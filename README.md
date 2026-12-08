@@ -1,6 +1,6 @@
 <!-- Animated art in docs/readme/ is drawn from the game's own sprites and palette (src/components/art, src/app/globals.css). -->
 <p align="center">
-  <img src="docs/readme/hero.svg" width="100%" alt="Idle Gambit, the Checkmate Factory: a pixel-art chess incremental game">
+  <img src="docs/readme/hero.svg" width="100%" alt="Idle Gambit, version 4, the Board: a pixel-art chess incremental game">
 </p>
 
 <p align="center">
@@ -8,14 +8,14 @@
 </p>
 
 <p align="center">
-  <b>A chess incremental game:</b> carve chess pieces, spend them on checkmates, beat eight bosses<br>
+  <b>A chess incremental game on one board:</b> take the pieces, mate the kings, beat eight bosses<br>
   and reach <b>1,000,000 checkmates</b>. No chess knowledge needed.
 </p>
 
 <p align="center">
   <a href="#-download-and-run"><b>▶ Download</b></a> &nbsp;·&nbsp;
   <a href="#-how-to-play"><b>♞ How to play</b></a> &nbsp;·&nbsp;
-  <a href="#-whats-new-in-31"><b>★ What's new</b></a> &nbsp;·&nbsp;
+  <a href="#-whats-new-in-40"><b>★ What's new</b></a> &nbsp;·&nbsp;
   <a href="#-getting-started"><b>⚙ Build from source</b></a>
 </p>
 
@@ -23,16 +23,18 @@
 
 ## ♟ The opening
 
-You start alone at a workbench, carving pawns by hand and mating one king at a time in the park.
-Every checkmate pays prize money; prize money buys workshops that carve for you, more boards, and
-levels in the **Opening Tree**, a tree of about a hundred upgrades around the king. Each league needs a bigger army (a knight in the Chess
-Café, a bishop at the Local Club, all the way to two full armies at the World Championship), and
-at the end of each league a boss blocks the gate. You end with a hall of eight boards run by
-coaches, fed by five workshops and a foreman who buys more of them, and you play checkmate number
-1,000,000 yourself. Then a new season starts faster, with the Trophies you earned.
+You sit down at a chessboard in the park with a cheap plastic set. Click a black piece and your
+hand hits it; hold the button and sweep across the board to hit every piece on the way. Captures
+pay gold at once, and when the king falls the next position slides in. Gold buys levels in the
+**Opening Tree** (106 upgrades around the king, also offered as *Up next* beside the board) and
+white pieces that stand on the board and capture by themselves with real chess moves. At the end
+of each of the eight leagues a boss blocks the gate; beat him on a chess clock to move on. You end
+with the full white army, a Simul against more than a hundred opponents at once, seven coaches
+playing boards beside yours, and checkmate number 1,000,000 after about three hours. Then a new
+season starts faster, with the Trophies you earned.
 
 > [!TIP]
-> **The loop:** pieces → checkmates → gold → more pieces.
+> **The loop:** hit pieces → checkmates → gold → a stronger hand and army.
 
 <p align="center">
   <img src="docs/readme/ladder.svg" width="100%" alt="The league ladder: Park Bench (10 checkmates, Pete the Pawn-Pusher) to the World Championship (1,000,000, The Champion)">
@@ -40,101 +42,91 @@ coaches, fed by five workshops and a foreman who buys more of them, and you play
 
 ## ✨ Pixel arcade feel
 
-It looks and plays like a pixel arcade game: pixel-art pieces, workshops and bosses on a dark stage.
+It looks and plays like a pixel arcade game: big pixel-art pieces on one board, bosses and a
+backdrop for every league on a dark stage, text at 20 px and up.
 
 | | |
 | --- | --- |
-| 🪵 **The workbench** | Wood chips fly as you carve; a knight takes three strokes, a queen nine |
-| ♟️ **Mini boards** | Attackers walk onto the boards, **CHECKMATE!** stamps, coins fly to the gold counter |
-| 🔥 **Boss fights** | Strike before the fuse burns down, block his <b>CHECK!</b>s, rematch after a loss |
-| 🌳 **The Opening Tree** | 98 nodes in six branches, one per chess piece; new branches come into view as you buy |
-| ✨ **Luck and Tempo** | **BRILLIANT!!** and **IMMORTAL!!!** checkmates, Perfect Cuts, and a flame meter that pays up to ×3 gold for playing by hand |
-| 📰 **The Daily Gambit** | A front page after every boss, and a backdrop for every league |
-| 🏆 **LEAGUE UP** | A ceremony for every boss beaten, and ceremonies at 100, 1,000, 10,000, 100,000 and **ONE MILLION** |
-| 🐴 **Incidents** | The Golden Knight (Blitz ×5 for 30 s), the Brilliancy mate in one, Professor Zugzwang's frozen workshops |
-| 📺 **CRT filter** | Optional, for the full arcade glow |
+| ✋ **Your hand** | Click or hold and sweep: pieces shake, numbers pop, captures burst into chips and coins fly to your gold |
+| ♟️ **Your army** | Up to 15 white pieces capture by themselves, the way real pieces move |
+| ⏱️ **Boss fights** | A chess clock, the boss's own army and **CHECK!** rings to parry with a hit or `Space` |
+| 🌳 **The Opening Tree** | 106 upgrades in six branches around the king; *Up next* beside the board buys with `1`–`4` |
+| ✨ **Luck and Tempo** | Brilliant moves, **Immortal** checkmates, golden pieces, and a flame meter that pays more gold while you play by hand |
+| 🧑‍🏫 **Coaches** | Up to seven coaches play their own boards beside yours |
+| 📰 **The Daily Gambit** | A front page after every boss, and a ceremony for **ONE MILLION** |
+| 🐴 **Incidents** | The Golden Knight (Blitz), the Blunder jackpot and the optional Brilliancy mate in one |
+| 📺 **CRT filter** | Optional, for the full arcade glow (never over text) |
 | 🔊 **Synth sound** | A tiny WebAudio synth, no audio files and no network at runtime |
 
 <table>
-  <tr><td width="50%" align="center"><img src="steam/store/screenshots/01-title.png" width="100%" alt="Title screen"><br><sub><b>Title screen</b></sub></td><td width="50%" align="center"><img src="steam/store/screenshots/02-first-minutes.png" width="100%" alt="The first minutes"><br><sub><b>The first minutes</b></sub></td></tr>
-  <tr><td width="50%" align="center"><img src="steam/store/screenshots/03-tree-node-card.png" width="100%" alt="The Opening Tree"><br><sub><b>The Opening Tree</b></sub></td><td width="50%" align="center"><img src="steam/store/screenshots/04-hall-brilliant.png" width="100%" alt="BRILLIANT!!"><br><sub><b>BRILLIANT!!</b></sub></td></tr>
-  <tr><td width="50%" align="center"><img src="steam/store/screenshots/05-boss-fight-check.png" width="100%" alt="Boss fight: block the CHECK!"><br><sub><b>Boss fight: block the CHECK!</b></sub></td><td width="50%" align="center"><img src="steam/store/screenshots/06-daily-gambit.png" width="100%" alt="The Daily Gambit"><br><sub><b>The Daily Gambit</b></sub></td></tr>
-  <tr><td width="50%" align="center"><img src="steam/store/screenshots/07-eight-boards-on-fire.png" width="100%" alt="Eight boards on fire"><br><sub><b>Eight boards on fire</b></sub></td><td width="50%" align="center"><img src="steam/store/screenshots/08-late-tree.png" width="100%" alt="The tree, late in a run"><br><sub><b>The tree, late in a run</b></sub></td></tr>
+  <tr><td width="50%" align="center"><img src="steam/store/screenshots/01-first-game.png" width="100%" alt="The first game"><br><sub><b>The first game</b></sub></td><td width="50%" align="center"><img src="steam/store/screenshots/02-sweep.png" width="100%" alt="A sweep: captures and coins"><br><sub><b>A sweep: captures and coins</b></sub></td></tr>
+  <tr><td width="50%" align="center"><img src="steam/store/screenshots/03-boss-fight-check.png" width="100%" alt="Boss fight: parry the CHECK!"><br><sub><b>Boss fight: parry the CHECK!</b></sub></td><td width="50%" align="center"><img src="steam/store/screenshots/04-opening-tree.png" width="100%" alt="The Opening Tree"><br><sub><b>The Opening Tree</b></sub></td></tr>
+  <tr><td width="50%" align="center"><img src="steam/store/screenshots/05-simul-army.png" width="100%" alt="Simul with the full army"><br><sub><b>Simul with the full army</b></sub></td><td width="50%" align="center"><img src="steam/store/screenshots/06-coaches.png" width="100%" alt="Coaches"><br><sub><b>Coaches</b></sub></td></tr>
 </table>
 
-<p align="center"><img src="steam/store/screenshots/09-one-million.png" width="50%" alt="ONE MILLION"><br><sub><b>ONE MILLION</b></sub></p>
+<p align="center"><img src="steam/store/screenshots/07-one-million.png" width="50%" alt="ONE MILLION"><br><sub><b>ONE MILLION</b></sub></p>
 
 <p align="center"><img src="docs/readme/divider.svg" width="100%" alt=""></p>
 
 ## ♞ How to play
 
-1. **Carve.** Click the workbench (or hold `Space`) to carve pawns. A knight takes three strokes,
-   a queen nine.
-2. **Checkmate.** Click a board (or press `1`–`8`) to attack its king. The attack uses the
-   league's recipe (two pawns in the park) and scores checkmates that pay gold.
-3. **Build.** Buy workshops (Pawn Carver, Knight Stable, …) that make pieces by themselves, and
-   levels in the **Opening Tree** (`T`, or the *Up next* list in the Tree tab): a sharper chisel,
-   Brilliant checkmates, prize money, faster clocks, more checkmates per attack, cheaper strikes.
-4. **Beat the boss.** At the end of each league the boards stop at the gate. Let the pieces pile
-   up, then **CHALLENGE** the boss: `STRIKE` (`Space`) until his hits run out before the fuse burns
-   down, and `BLOCK` (`B`) his CHECK!s.
-5. **Automate.** Each boss unlocks the next piece and a new board; Bianca Bishop unlocks
-   **coaches** who play the boards for you, Queenie Gambit the **foreman** who buys workshops.
-6. **Reach the million.** The last checkmate is a real mate in one against the Champion. After it
-   the Hall of Fame opens: no more gates, the counter runs on, and **Start season 2** begins a new
-   run that keeps your Trophies, Mastery nodes and achievements and runs faster.
+1. **Hit.** Click a black piece to hit it; hold the button and sweep across the board to hit every
+   piece you pass. A captured piece pays gold at once.
+2. **Mate.** The king is guarded while his pieces stand (he wears a shield). Take them, then hit
+   the king when he pulses **MATE!**. Every checkmate counts towards the million and pays a prize.
+3. **Build.** Buy levels from *Up next* beside the board (`1`–`4`) or in the **Opening Tree**
+   (`T`): a stronger hand, forks and Brilliant moves, prize money, Simul, and white pieces that
+   capture by themselves.
+4. **Beat the boss.** At the end of each league the counter stops at the gate. **CHALLENGE** the
+   boss (`C`): your hand and your army play against his army on a chess clock. When a piece gives
+   **CHECK!**, hit it (or press `Space`) before the red ring closes. If the flag falls, nothing is
+   lost: buy a few levels and try again.
+5. **Automate.** Each boss brings new pieces for your army; after Bianca Bishop, coaches play their
+   own boards beside yours. Your army and coaches keep playing while the game is closed.
+6. **Reach the million.** After checkmate number 1,000,000 the Hall of Fame opens: no more gates,
+   the counter runs on, and **Season 2** starts a new run that keeps your Trophies, Mastery
+   upgrades and achievements and runs faster.
 
-The banner above the boards always says what to do next; a coach bubble walks you through the
-first minutes, and a short tip explains Tempo, Trophies, Brilliant checkmates, the Apprentice and
-hold-to-carve the first time each one comes up.
+A three-step tutorial shows the first moves (hit a piece, mate the king, buy the first level), and
+a short tip explains each new idea the first time it comes up.
 
 | Key | Action |
 | :-: | --- |
-| <kbd>Space</kbd> | Carve (and strike in a boss fight) |
-| <kbd>1</kbd>–<kbd>8</kbd> | Attack a board (or open a Brilliancy on it) |
-| <kbd>B</kbd> | Block a CHECK! |
+| Mouse | Click a piece to hit it; hold and sweep to hit many |
+| <kbd>1</kbd>–<kbd>4</kbd> | Buy a row of *Up next* |
+| <kbd>C</kbd> | Challenge the boss |
+| <kbd>Space</kbd> | Parry a CHECK! in a boss fight |
 | <kbd>T</kbd> | The Opening Tree |
 | <kbd>Esc</kbd> | Pause |
 | <kbd>F11</kbd> / <kbd>Alt</kbd>+<kbd>Enter</kbd> | Fullscreen (desktop) |
 
 <p align="center"><img src="docs/readme/divider.svg" width="100%" alt=""></p>
 
-## ★ What's new in 3.1
+## ★ What's new in 4.0
 
-Version 3.1 adds **the Opening Tree** and a reason to play on:
+Version 4 is a new game on one board, **the Board**:
 
-- **The Opening Tree**: 98 nodes (the king included) and 380 levels in six branches (the hand, tricks
-  and luck, gold, the boards, workshops and staff, the fight). New branches come into view as you
-  buy; levels that wait for a boss say which one. Open it with `T`, or buy the cheapest levels from
-  the *Up next* list without opening it.
-- **Luck**: Brilliant checkmates (×2 and more, with a BRILLIANT!! stamp), the rare Immortal (×25),
-  Perfect Cuts at the bench.
-- **The Apprentice** carves on his own; **hold the mouse** to carve; **Tempo**, a flame meter that
-  pays up to ×3 gold while you keep playing by hand; **Sponsors** pay a little gold at the gate.
-- **Trophies** (one per achievement, five per finished season) buy **Mastery** nodes that stay
-  forever. **Seasons**: after the million, start again faster; the Records tab compares them.
-- A three-panel intro, **The Daily Gambit** newspaper after every boss, and a backdrop for every
-  league above the boards.
-- 35 achievements (10 new). Saves of 3.0.0 load as they are, with the new fields at their defaults.
+- **One big board** instead of the workbench, the stock and the eight small boards: you hit the
+  black pieces by hand, captures pay gold at once, and the king falls when his guards are gone.
+- **A white army** of up to 15 pieces (8 pawns, 2 knights, 2 bishops, 2 rooks, the queen) that
+  captures with real chess moves.
+- **Boss fights on a chess clock** against the boss's own army, with CHECK! rings to parry; a lost
+  fight costs nothing and wears the boss down.
+- **The Opening Tree** rebuilt for the board: 106 upgrades in six branches (the hand, tricks and
+  luck, gold, the boards, the army, the fight) plus Mastery, with *Up next* beside the board.
+- **Simul and coaches**: one checkmate counts for many opponents; coaches play their own boards.
+- Larger type (Jersey, nothing under 18 px), one toast at a time, a three-step tutorial.
+- 35 achievements (Steam). Saves of version 3 cannot be converted: the old save is kept as a
+  backup and a new game starts (the title screen says so).
 
 <details>
-<summary><b>What was new in 3.0</b></summary>
+<summary><b>What was new in 3.1 and 3.0</b></summary>
 
-Version 3 is a new game, **the Checkmate Factory**:
-
-- A pure incremental: workbench, five workshops, up to eight boards, upgrades, coaches and a
-  foreman, from one pawn at a time to millions of pieces.
-- **Eight leagues and eight bosses**, from Pete the Pawn-Pusher on the park bench to the Champion,
-  each with his own fight: strikes, CHECK!s to block, a fuse, a rematch after a loss.
-- **Incidents** from the Local Club on: the Golden Knight (catch him for Blitz, ×5 for 30 s), the
-  Brilliancy (an optional mate in one for a burst of checkmates) and Professor Zugzwang's frozen
-  workshops.
-- **The goal: 1,000,000 checkmates**, with ceremonies at 100, 1,000, 10,000 and 100,000, the ONE
-  MILLION ceremony and a victory card with your run in numbers.
-- 25 achievements (Steam). Offline progress: workshops and coached boards keep working while
-  you are away (50 %, more with Night Shift, at most 8 hours).
-- Saves of versions 1 and 2 are not carried over: the old save is kept as a backup and a new game
-  starts (the title screen says so).
+Version 3, **the Checkmate Factory**, was a pure incremental with a workbench, five workshops, up
+to eight boards, coaches and a foreman. 3.1 added the Opening Tree, Brilliant and Immortal
+checkmates, Tempo, Trophies and Mastery, seasons, the intro and The Daily Gambit. Version 4 keeps
+the league ladder, the bosses, the Opening Tree, Tempo, Trophies, seasons, the intro and The Daily
+Gambit, and replaces the rest.
 
 </details>
 
@@ -145,7 +137,7 @@ The learning game of versions 1 and 2 (lessons, Master Class, games against bots
 1000, students and Promotion) is **parked**: its code is still in the repository and its tests
 still run, but the game no longer shows it. [`docs/PARKED.md`](docs/PARKED.md) lists what is
 parked, where it lives and how to mount it again. A later version may bring it back as an optional
-Chess Club inside the factory.
+Chess Club inside the game.
 
 </details>
 
@@ -154,7 +146,7 @@ Chess Club inside the factory.
 ## ▶ Download and run
 
 Every GitHub release lists ready-made files under *Assets*. Download the one for your system
-(`<version>` is the release number, for example `3.1.0`):
+(`<version>` is the release number, for example `4.0.0`):
 
 | System | File | How to start it |
 | --- | --- | --- |
@@ -231,7 +223,7 @@ instead of staying small; the browser version is not zoomed.
 | `npm run desktop:release:win` | `desktop:build`, then `release/Idle-Gambit-<version>-windows-x64.zip` (and `release/win-unpacked/`); works on Linux too |
 | `npm run desktop:release:mac` | macOS only: `desktop:build`, then `release/Idle-Gambit-<version>-macos-apple-silicon.dmg` and `-macos-intel.dmg` (and `release/mac-arm64/`, `release/mac/`), ad-hoc signed |
 | `node desktop/scripts/release-files.cjs <linux\|win\|mac>` | Prints the paths of that system's download files; fails if one is missing or under 30 MB |
-| `npm run desktop:smoke`      | End-to-end test: title screen, a new game reaches the factory and plays, a version 3 save on disk, quit, relaunch and continue, a version 2 save on disk is kept as a backup and a new game starts (run `desktop:build` first; `-- <executable>` tests a packaged build) |
+| `npm run desktop:smoke`      | End-to-end test: title screen, a new game reaches the board and plays (hits, a checkmate, a purchase with `1`, the Opening Tree with `T`), a version 4 save on disk, quit, relaunch and continue, a version 2 save on disk is kept as a backup and a new game starts (run `desktop:build` first; `-- <executable>` tests a packaged build) |
 
 On Linux without a display, run Electron through `xvfb-run -a` (for example
 `xvfb-run -a npm run desktop:smoke`); when Chromium's sandbox cannot start (as root, or with user
@@ -275,13 +267,15 @@ build/              App icon (icon.svg source, icon.png render)
 src/
   app/              Next.js App Router shell (layout, page, theme in globals.css)
   components/
-    factory/        Version 3 UI: FactoryGame.tsx (client root), shell/, workshop/, hall/,
-                    panels/, coach/, drama/ (boss arena, incidents, ceremonies), art/
+    factory/        Version 4 UI (the folder name is historical): FactoryGame.tsx (client root),
+                    board/ (the board screen), tree/, shell/, hall/, panels/, coach/,
+                    drama/ (incidents, ceremonies), art/
     art/ fx/ ui/    Pixel sprites, the effects layer, UI primitives (shared)
     ...             The parked version 2 UI (Game.tsx, training/, school/, play/, road/, …)
-  lib/factory/      Version 3 economy, pure: state, reducer, selectors, saves, achievements, pacing simulation
+  lib/factory/      Version 4 game, pure: board engine, state, reducer, selectors, view models, tree, saves,
+                    achievements, pacing simulation
   lib/chess/        Pure chess rules engine (moves, check, mate, perft-tested)
-  lib/puzzles/      Seeded exercise generators (the mate in one of the Brilliancy and the last checkmate)
+  lib/puzzles/      Seeded exercise generators (the mate in one of the Brilliancy)
   lib/game/, lib/school/, lib/bot/   The parked version 2 economy, Master Class and bots
   lib/sfx.ts        Tiny WebAudio synth, no audio files
   lib/desktop.ts    Contract with the desktop shell (window.idleGambit), getDesktop()
@@ -320,7 +314,7 @@ What is in this repo:
 - An Electron desktop shell with saves on disk, fullscreen and unpacked Windows/Linux builds (see Desktop build),
   plus download files for Windows, macOS and Linux for GitHub releases (see Download and run).
 - Steamworks through `steamworks.js` in the main process (`desktop/steam.cjs`): started in try/catch, Steam
-  overlay, the 35 achievements mapped to Steam API names (`first-pawn` → `FIRST_PAWN`) and unlocked with
+  overlay, the 35 achievements mapped to Steam API names (`mates-100` → `MATES_100`) and unlocked with
   catch-up for unlocks earned offline, and an opt-in "relaunch through Steam" guard. Without Steam (not
   running, no app id, unsupported system) the game runs normally and logs one line.
 - The app id goes into `desktop/steam-config.cjs` (release builds without it run without Steam);
@@ -332,11 +326,11 @@ What is in this repo:
   Steam Auto-Cloud settings for the save folder, store page text and system requirements.
 - A complete save system (autosave, offline progress, base64 export/import, hard reset).
 - Settings (volume, mute, reduced motion, replay the first-minutes coach, CRT filter) and a fullscreen
-  toggle; keyboard support for the main actions (`Space`, `1`–`8`, `B`, `Esc`).
+  toggle; keyboard support for the main actions (`1`–`4`, `C`, `Space`, `T`, `Esc`).
 - No network access at runtime and no external assets: sounds are synthesised.
 - A layout designed for a 1280×720 stage, the Steam minimum resolution; in the desktop window it is
   zoomed to fill bigger windows (virtual resolution, SPEC §11).
-- 1920×1080 store screenshots of version 3.1 in `steam/store/screenshots/`, generated from prepared saves
+- 1920×1080 store screenshots of version 4 in `steam/store/screenshots/`, generated from prepared saves
   (`steam/scripts/screenshots.cjs`).
 
 What the publisher still has to do (not doable from this repo, see `steam/README.md`):

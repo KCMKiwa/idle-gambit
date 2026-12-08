@@ -27,42 +27,43 @@ const withLevels = (s: FactoryState, levels: Partial<Record<NodeId, number>>): F
 describe("effect texts", () => {
   it("say what a node does now → next, in plain words", () => {
     const s = makeState();
-    expect(effectText(s, "chisel")).toEqual({ label: "Strokes per click", now: "1", next: "2" });
-    expect(effectLine(effectText(s, "chisel"))).toBe("Strokes per click: 1\u00a0→\u00a02");
-    expect(effectText(s, "fork")).toMatchObject({ label: "Brilliant chance", now: "0 %" });
-    expect(effectText(s, "tempo")).toEqual({ label: "Tempo meter", now: "off", next: "on" });
-    expect(effectText(s, "fortress")).toMatchObject({ label: "Longer boss fuse", now: "+0 s", next: "+3 s" });
-    expect(effectText(s, "offlineCap")).toMatchObject({ label: "Time away that counts", now: "8 h", next: "10 h" });
+    expect(effectText(s, "chisel")).toEqual({ label: "Hand power", now: "1", next: "1.5" });
+    expect(effectLine(effectText(s, "chisel"))).toBe("Hand power: 1\u00a0→\u00a01.5");
+    expect(effectText(s, "fork")).toEqual({ label: "Fork: extra pieces hit", now: "0", next: "1" });
+    expect(effectText(s, "promotion")).toEqual({ label: "Pawns promote to queens", now: "off", next: "on" });
+    expect(effectText(s, "fortress")).toMatchObject({ label: "Extra clock time", now: "+0 s", next: "+3 s" });
     expect(effectText(s, "royalTreasury")).toMatchObject({ label: "Gold at a season's start", now: "0 gold", next: "500 gold" });
-    const maxed = withLevels(s, { tempo: 1 });
-    expect(effectText(maxed, "tempo").next).toBeNull();
-    expect(effectLine(effectText(maxed, "tempo"))).toBe("Tempo meter: on");
+    expect(effectText(s, "recruit-pawn")).toEqual({ label: "Pawns in your army", now: "0", next: "1" });
+    expect(effectText(s, "touchMove")).toMatchObject({ label: "Hits per second while held", now: "off", next: "1 /s" });
+    expect(effectText(s, "queue")).toMatchObject({ label: "Boards at once", now: "1" });
+    const maxed = withLevels(s, { promotion: 1 });
+    expect(effectText(maxed, "promotion").next).toBeNull();
+    expect(effectLine(effectText(maxed, "promotion"))).toBe("Pawns promote to queens: on");
     expect(effectText(s, ROOT_ID)).toEqual({ label: "", now: "", next: null });
   });
 
   it("effect lines keep units with their numbers and now → next on one line", () => {
     const s = makeState();
-    expect(effectLine(effectText(s, "fork"))).toBe("Brilliant chance: 0\u00a0%\u00a0→\u00a02\u00a0%");
-    expect(effectLine(effectText(s, "fortress"))).toBe("Longer boss fuse: +0\u00a0s\u00a0→\u00a0+3\u00a0s");
-    expect(effectLine(effectText(s, "offlineCap"))).toBe("Time away that counts: 8\u00a0h\u00a0→\u00a010\u00a0h");
+    expect(effectLine(effectText(s, "doubledPawns"))).toBe("Neighbours take: 0\u00a0%\u00a0→\u00a00.8\u00a0%");
+    expect(effectLine(effectText(s, "fortress"))).toBe("Extra clock time: +0\u00a0s\u00a0→\u00a0+3\u00a0s");
     expect(effectLine(effectText(s, "royalTreasury"))).toBe("Gold at a season's start: 0\u00a0gold\u00a0→\u00a0500\u00a0gold");
   });
 
   it("show two decimals below one second, so a small step does not read as no change", () => {
-    const s = withLevels(makeState(), { clocks: 8 });
-    expect(effectText(s, "clocks")).toMatchObject({ label: "Attack time", now: "0.65 s", next: "0.5 s" });
-    expect(effectText(withLevels(makeState(), { clocks: 1 }), "clocks")).toMatchObject({ now: "3.2 s", next: "2.5 s" });
+    expect(effectText(withLevels(makeState(), { clocks: 5 }), "clocks")).toMatchObject({ label: "Rematch wait", now: "0.38 s", next: "0.34 s" });
+    expect(effectText(withLevels(makeState(), { clocks: 1 }), "clocks")).toMatchObject({ now: "0.59 s", next: "0.5 s" });
   });
 });
 
 describe("treeView", () => {
   it("a new game: the king maxed, his children shown, the rest hidden; edges only between shown nodes", () => {
-    const s = makeState({ gold: 5 });
+    const s = makeState({ gold: 6 });
     const v = treeView(s);
     expect(v.nodes).toHaveLength(TREE.length);
     const byId = new Map(v.nodes.map((n) => [n.id, n]));
     expect(byId.get(ROOT_ID)!.state).toBe("maxed");
-    expect(byId.get("overtime-pawn")!.state).toBe("available"); // 6 gold, 5 on hand
+    expect(byId.get("sharpAttack")!.state).toBe("available"); // 8 gold, 6 on hand
+    expect(byId.get("recruit-pawn")!.state).toBe("affordable");
     expect(byId.get("fork")!.state).toBe("affordable");
     expect(byId.get("touchMove")!.state).toBe("hidden");
     expect(byId.get("divineRight")!).toMatchObject({ state: "available", currency: "trophies", mastery: true });
@@ -76,23 +77,20 @@ describe("treeView", () => {
     expect(v.bounds.minX).toBeLessThan(0);
     expect(v.bounds.maxX).toBeGreaterThan(0);
     expect(v.badge).toBe(treeBadge(s));
-    expect(v.gold).toBe(5);
+    expect(v.gold).toBe(6);
   });
 
   it("owned, locked (with the reason) and maxed nodes; lit edges", () => {
-    const s = withLevels(makeState({ gold: 1e9 }), { clocks: 1, chisel: 1, tempo: 1, "overtime-pawn": 1 });
+    const s = withLevels(makeState({ gold: 1e9 }), { clocks: 1, chisel: 2, "recruit-pawn": 1, promotion: 1 });
     const v = treeView(s);
     const byId = new Map(v.nodes.map((n) => [n.id, n]));
-    expect(byId.get("clocks")).toMatchObject({ state: "owned", level: 1, lockReason: "Beat Pete the Pawn-Pusher", canBuy: false });
+    expect(byId.get("chisel")).toMatchObject({ state: "owned", level: 2, lockReason: "Beat Pete the Pawn-Pusher", canBuy: false });
     expect(byId.get("tables")).toMatchObject({ state: "locked", lockReason: "Beat Pete the Pawn-Pusher" });
-    expect(byId.get("tools-pawn")).toMatchObject({ state: "locked", lockReason: "Needs 10 Pawn Carvers", lockLeague: null, lockBoss: null });
     // A league lock names the league and the boss as data too (the crest of a locked medallion).
     expect(byId.get("tables")).toMatchObject({ lockLeague: 1, lockBoss: "pete" });
+    expect(byId.get("recruit-knight")).toMatchObject({ state: "locked", lockLeague: 1, lockBoss: "pete" });
     expect(byId.get("fork")).toMatchObject({ state: "affordable", lockLeague: null, lockBoss: null });
-    // A piece's tools wait for that piece's league even when the level itself asks for less.
-    const knightTools = treeNodeView(withLevels(makeState(), { "tools-pawn": 1, "overtime-pawn": 1 }), "overtime-knight");
-    if (knightTools.state !== "hidden") expect(knightTools).toMatchObject({ lockLeague: 1, lockBoss: "pete", lockReason: "Beat Pete the Pawn-Pusher" });
-    expect(byId.get("tempo")).toMatchObject({ state: "maxed", cost: null });
+    expect(byId.get("promotion")).toMatchObject({ state: "maxed", cost: null });
     expect(v.edges.find((e) => e.from === ROOT_ID && e.to === "clocks")!.lit).toBe(true);
     const node = treeNodeView(s, "chisel");
     expect(node).toMatchObject({ branch: "pawn", branchName: "Pawn", name: nodeById("chisel").name, icon: "chisel" });
@@ -103,7 +101,7 @@ describe("treeView", () => {
 
 describe("upNext and the badge", () => {
   it("at most seven levels: buyable now first, then cheapest; no locked or hidden ones", () => {
-    const s = makeState({ gold: 5 });
+    const s = makeState({ gold: 8 });
     const rows = upNext(s);
     expect(rows.length).toBeLessThanOrEqual(UP_NEXT_MAX);
     expect(rows[0].canBuy).toBe(true);
@@ -114,13 +112,13 @@ describe("upNext and the badge", () => {
     expect(rows.some((r) => r.mastery)).toBe(false);
     expect(upNext(makeState({ gold: 0, trophies: 5 })).some((r) => r.mastery && r.canBuy)).toBe(true);
     expect(upNext(atLeague(7, { gold: 1e15 }))).toHaveLength(6); // only the king's children are shown
-    const rich = upNext(withLevels(atLeague(7, { gold: 1e15 }), { chisel: 1, prize: 1, clocks: 1 }));
+    const rich = upNext(withLevels(atLeague(7, { gold: 1e15 }), { chisel: 1, bounty: 1, clocks: 1 }));
     expect(rich).toHaveLength(UP_NEXT_MAX);
     for (let i = 1; i < rich.length; i++) expect(rich[i].cost!).toBeGreaterThanOrEqual(rich[i - 1].cost!);
   });
 
-  it("lockedNext: what waits for a boss or workshops, nearest first, at most four", () => {
-    const s = withLevels(makeState({ gold: 1e9 }), { clocks: 1, chisel: 1, prize: 1, fork: 1, gambit: 1, "overtime-pawn": 1 });
+  it("lockedNext: what waits for a boss, nearest first, at most four", () => {
+    const s = withLevels(makeState({ gold: 1e9 }), { clocks: 1, chisel: 1, bounty: 1, fork: 1, "recruit-pawn": 1 });
     const rows = lockedNext(s);
     expect(rows.length).toBeGreaterThan(0);
     expect(rows.length).toBeLessThanOrEqual(LOCKED_NEXT_MAX);
@@ -138,16 +136,15 @@ describe("upNext and the badge", () => {
 
   it("the badge counts nodes whose next level can be bought now", () => {
     expect(treeBadge(makeState({ gold: 0 }))).toBe(0);
-    expect(treeBadge(makeState({ gold: 3 }))).toBe(treeView(makeState({ gold: 3 })).nodes.filter((n) => n.canBuy).length);
+    expect(treeBadge(makeState({ gold: 8 }))).toBe(treeView(makeState({ gold: 8 })).nodes.filter((n) => n.canBuy).length);
     expect(treeBadge(makeState({ gold: 1e9 }))).toBeGreaterThanOrEqual(6);
   });
 });
 
 describe("Tempo, Trophies, seasons, intro, flashes", () => {
-  it("tempoView: locked until the Tempo node, then the meter cools after 3 s", () => {
-    expect(tempoView(makeState())).toMatchObject({ unlocked: false, value: 0, goldMult: 1 });
-    const s = withLevels(makeState(), { tempo: 1 });
-    const hot = { ...s, tempo: { value: 1, lastHandAt: 10_000 } };
+  it("tempoView: on from the first game; the meter cools after 3 s", () => {
+    expect(tempoView(makeState())).toMatchObject({ unlocked: true, value: 0, goldMult: 1 });
+    const hot = { ...makeState(), tempo: { value: 1, lastHandAt: 10_000 } };
     expect(tempoView(hot, 12_000)).toMatchObject({ unlocked: true, value: 1, onFire: true, cooling: false, goldMult: 1.5, maxMult: 1.5 });
     const cool = tempoView(hot, 18_000);
     expect(cool.cooling).toBe(true);
@@ -156,7 +153,7 @@ describe("Tempo, Trophies, seasons, intro, flashes", () => {
   });
 
   it("trophyView splits the sources", () => {
-    const s = makeState({ trophies: 12, achievements: ["first-pawn", "first-checkmate"] });
+    const s = makeState({ trophies: 12, achievements: ["captures-1000", "mates-100"] });
     const t = trophyView({ ...withLevels(s, { divineRight: 2 }), season: { number: 2, startedAtMs: 0, records: [{ season: 1, timeMs: 1 }] } });
     expect(t).toMatchObject({ trophies: 12, fromAchievements: 2, fromSeasons: 5, masteryLevels: 2, earned: 7 });
     // Spent: the price of the Mastery levels owned (Divine Right 1 and 2).
@@ -167,7 +164,7 @@ describe("Tempo, Trophies, seasons, intro, flashes", () => {
   it("seasonView: the next season's multiplier, what stays and goes, the records with the best marked", () => {
     const s = atLeague(8, { stats: { ...makeState().stats, timePlayedMs: 5_000 } });
     const v = seasonView({ ...s, season: { number: 2, startedAtMs: 1_000, records: [{ season: 1, timeMs: 9_000 }, { season: 2, timeMs: 4_000 }] } });
-    expect(v).toMatchObject({ season: 2, seasonsFinished: 2, multiplier: 1.5, canStart: true, nextSeason: 3, nextMultiplier: 2, currentTimeMs: 4_000 });
+    expect(v).toMatchObject({ season: 2, seasonsFinished: 2, multiplier: 2, canStart: true, nextSeason: 3, nextMultiplier: 3, currentTimeMs: 4_000 });
     expect(v.records).toEqual([
       { season: 1, timeMs: 9_000, best: false },
       { season: 2, timeMs: 4_000, best: true },
@@ -187,8 +184,8 @@ describe("Tempo, Trophies, seasons, intro, flashes", () => {
   it("flashesSince returns the newer flashes", () => {
     const s = makeState({
       flashes: [
-        { id: 3, kind: "perfectCut", piece: "pawn", pieces: 2, base: 1 },
-        { id: 4, kind: "brilliant", board: 0, mates: 2, gold: 2 },
+        { id: 3, kind: "flag" },
+        { id: 4, kind: "wave" },
       ],
     });
     expect(flashesSince(s, 3).map((f) => f.id)).toEqual([4]);

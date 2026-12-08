@@ -20,6 +20,9 @@ describe("RecordsTab", () => {
   it("shows the statistics and the achievements", () => {
     render(<RecordsTab state={atLeague(2)} />);
     expect(screen.getByRole("heading", { name: "Statistics" })).toBeInTheDocument();
+    const stats = screen.getByLabelText("Statistics");
+    expect(stats).toHaveTextContent("Hits");
+    expect(stats).toHaveTextContent("Checks parried");
     expect(screen.getByRole("heading", { name: /^Achievements 0 \/ \d+/ })).toBeInTheDocument();
     expect(screen.getByRole("list", { name: "Achievements" }).children.length).toBeGreaterThan(10);
   });

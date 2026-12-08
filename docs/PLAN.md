@@ -196,3 +196,33 @@ Steam texts, nine new store screenshots from simulation states, the desktop smok
 (intro, a Tree tab purchase found in the tree, `T` open and close). Still open: the simulated
 players never buy Tempo (SPEC §14.7), and the ceremony's "Click or press any key" line sits over
 the boss panel's last line.
+
+## Version 4: the Board (SPEC §15)
+
+Tasks 33 and 34 run in parallel; 35 and 36 run in parallel after them; 37 comes last.
+
+- [x] **33 Board engine** (heavy). Rework `src/lib/factory` to SPEC §15.3–§15.7 and §15.10: state
+  (black position, white army, game phase, boss fight on the board, coach boards), the tick
+  (army moves, coach boards, incidents, clock), the actions (`hit`, challenge, buy), seeded
+  positions, flashes for the screen, save version 4, offline progress. Carving, workshops, stock,
+  recipes, queues and the foreman go. The tree keeps its screen contract and node positions; its
+  effects are mapped to the new game so that it plays from the first game to the million, roughly
+  balanced. The UI contract for the board screen is written at the top of a new `boardView.ts`.
+  Verified by unit tests for every rule and `npm run check` (components may be stubbed only where
+  the brief allows).
+- [x] **34 Readable type and board art** (careful). Jersey 20 / Jersey 25 replace Tiny5 and VT323
+  everywhere (SPEC §15.9 type rules); new presentational art for the board screen (big board,
+  pieces with guard bars, hit, capture, shield, MATE! pulse, check ring, chess clock, coach board,
+  hand pointer) with a gallery page. Verified by screenshots of the gallery and of the existing
+  screens, and `npm run check`.
+- [x] **35 Tree and economy** (heavy, after 33). Author the full version 4 tree (SPEC §15.8) and
+  tune every number against the targets of §15.11 with `simulate.ts`; write the measured numbers
+  back into §15.11. Verified by guard tests on the simulation.
+- [x] **36 Board screen** (careful, after 33 and 34). The one-screen layout of §15.9 on the new
+  view models: board with hand hits and sweep, army motion, boss fight, Up next, coach boards,
+  Records, the three-step tutorial, the intro text; the old hall, bench, workshop and tab
+  components go. Verified by component tests, a scripted play of the first league in a browser
+  with screenshots, and `npm run check`.
+- [x] **37 Version 4 polish and release material** (careful, after 35 and 36). Scripted play
+  through the first three leagues and prepared late-game states, fixes, store screenshots, README,
+  desktop smoke test, achievements table, filemap, version 4.0.0.

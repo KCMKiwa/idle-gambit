@@ -263,15 +263,17 @@ colour on a dark stage, optional CRT filter) and copies no existing game's art o
 - **Palette** (CSS variables in `globals.css`; the token names stay, the values change):
   stage background `--bg #1a1423` with a faint checker of `#211a2d`; `--panel #2b2238`;
   `--raised #3a2f4b`; `--line #51426a`; `--ink #0f0a14` (every outline and hard shadow);
-  `--text #fff4dc`; `--muted #b9a9c9`; gold `--brass #ffc94a`, `--brass-strong #ffdb7a`,
-  `--brass-dark #c98a1b`, `--on-brass #2a1a05`; `--good #5fd36a`; `--bad #ff5d5d`;
-  `--info #5db7ff`; `--crown #b06cff` (prestige); wood `--wood #a0683c`, `--wood-dark #5c3a20`
+  `--text #f4ecd8`; `--muted #cfc2de` (8.9:1 on `--panel`, 7.4:1 on `--raised`); gold `--brass #ffc94a`, `--brass-strong #ffdb7a`,
+  `--brass-dark #c98a1b`, `--on-brass #2a1a05`; `--good #5fd36a`; `--bad #ff7272`;
+  `--info #5db7ff`; `--crown #bf85ff` (prestige; gold, green, red and violet accents are all at least 4.5:1 on `--panel` and `--raised`); wood `--wood #a0683c`, `--wood-dark #5c3a20`
   (board frame, desks). Board squares `--board-light #f6e7c1`, `--board-dark #5aa469`,
   selection `#ffd84a`.
-- **Type**: the bundled pixel font Tiny5 (OFL) for all text, with digits from VT323 (OFL) so
-  numbers are tabular and unmistakable (5 vs S, 0 vs O); bold is synthesized for headings.
-  Never below 15 px, lesson texts 17 px with 1.5 line height. The
-  old serif stack is gone (`font-serif` maps to the pixel font so nothing breaks).
+- **Type**: the bundled pixel fonts Jersey 20 (OFL) for all text and Jersey 25 (OFL,
+  `font-display`) for display text. On the 1280×720 stage nothing is below 18 px; body text is
+  20 px, titles 24 px, display text 32 px and up in Jersey 25 and keeps its outline or hard
+  shadow. Weight 400 only with `font-synthesis: none`: emphasis comes from size, colour or the
+  display face, never bold. Letter spacing 0.02em; numbers use `tabular-nums`. Primary text
+  `--text`, muted text at least 7:1 on its panel. `font-serif` maps to the text face.
 - **Shape**: 3 px `--ink` outlines, 6 px radius, hard offset shadows without blur
   (`0 4px 0 var(--ink)` buttons, `0 6px 0` panels). Buttons are physical: they sit 4 px high
   and press down on click. No gradients, no soft shadows, no hairlines.
@@ -283,8 +285,8 @@ colour on a dark stage, optional CRT filter) and copies no existing game's art o
   blinking eyes and one accessory each; the eight rivals and the students are built this way.
 - **Board**: wooden frame with coordinates on the frame, pieces as sprites that sit on a small
   ground shadow.
-- **CRT filter**: scanlines and a soft vignette over the whole window, on by default, with a
-  setting to switch it off.
+- **CRT filter**: scanlines and a soft vignette on the stage background only, under every panel
+  and never over text; on by default, with a setting to switch it off.
 - **Numbers**: `1,234` below 1e6, then `1.23M`, `B`, `T`, `Qa`, `Qi`, then scientific.
 
 ### 9a. Motion and game feel
@@ -1224,3 +1226,313 @@ and boss fights; a stretch that runs into a new league counts in that league wit
 length. Mastery levels bought in the first season count for it too (Trophies arrive with the first
 achievements). The early leagues are fast because the Park Bench ring costs 4–6 gold and a pawn
 workshop 6, at 4 gold a checkmate; Pete's 500 pawns hold the first league at 2–3 minutes.
+
+## 15. Version 4: the Board
+
+Version 4 replaces the core of version 3 (carving, stock, recipes, queued attacks). The league
+ladder, the bosses, the Opening Tree, Tempo, Trophies, seasons, the intro, the Daily Gambit and
+the pixel arcade look stay. Where this section and §13/§14 disagree, this section wins.
+
+### 15.1 Why (what the hits do, and what we did that they do not)
+
+Second look at the genre (Scritchy Scratchy, Nodebuster and its followers, Moon Sweepers, Digseum,
+Ball x Pit, CloverPit, developer write-ups). What keeps players excited:
+
+1. **One big tactile action in the middle of the screen**, with an instant and varying reward.
+2. **Short rounds**: seconds to a minute, then spend, then the same round is visibly easier.
+3. **Power you can see**: the screen fills up; later the same action clears it in one sweep.
+4. **Automation you can watch**, not a number per second.
+5. **Luck**: crits, jackpots, golden targets.
+6. **One or two currencies** and one place to spend them.
+7. **A test of the build** (boss, timer) with a fail state that costs nothing but a retry.
+8. **Short and finite** (3–5 hours), large readable text, little reading.
+
+What version 3.1 had that none of them has, and that made it worse:
+
+| We had | Why it hurt | Version 4 |
+|---|---|---|
+| Carve → stock → recipe → queue → attack → checkmate | three steps between the click and the reward | click a piece, it is captured, gold pops |
+| Five stock counters, gold, checkmates, Trophies, strokes | bookkeeping | gold, checkmates (the goal), Trophies (meta) |
+| A dashboard of six panels, the action in a corner | nothing to look at | one big board; everything else is small |
+| Wooden pieces "used up" to make abstract checkmates | no sense, not chess | real captures, real piece moves, the king is mated |
+| Four locked rows and locked boards from the first second | clutter | one line: what the next boss unlocks |
+| Bosses paid with saved-up stock | waiting | challenge at once; the build decides |
+| Three places to buy (workshops, tabs, tree) | confusion | the tree, with "Up next" beside the board |
+| Tiny5 at 15 px, scanlines over text | hard to read | Jersey at 20 px and up, no scanlines on text |
+| Many toasts and hints at once | noise | one at a time |
+
+### 15.2 The game in one sentence
+
+You sit down at a chessboard: take their pieces with your hand, mate the king, win prize money,
+buy better moves and pieces that play for you, beat the boss of each of the eight leagues, and
+reach one million checkmates.
+
+Every rule is chess: pieces are worth 1 / 3 / 3 / 5 / 9, your pieces move the way real pieces move,
+a fork hits two pieces, a simul is many boards at once, the boss fight runs on a chess clock.
+
+### 15.3 A game on the board (the core loop)
+
+- **The board**: 8×8, squares 0..63 (a1 = 0), White (you) at the bottom. One game = one black
+  position. A game lasts seconds; when the king is mated the next position comes.
+- **Black pieces** have a kind (pawn, knight, bishop, rook, queen, king), a square and guard points
+  (`hp`, `maxHp`). `maxHp = PIECE_VALUE × hpScale(league)`; the king counts as value 2. Black does
+  not move in a normal game.
+- **Positions** come from `positionFor(league, gameNo, rng)`: a table per league gives the army
+  (the Park Bench starts with a king and three pawns and fields eight pawns by its last games;
+  from the Chess Café nine or more pieces stand, from the City League all sixteen; later leagues
+  are harder through guard points, not more pieces), placed in formation from rank 8 downwards,
+  never below rank 4. Seeded, deterministic.
+- **The king is guarded** while more than `exposeAt` other black pieces stand (0 at the start; the
+  "Back-Rank Weakness" node raises it). A guarded king takes no damage and shows a shield. An
+  exposed king pulses "MATE!".
+- **Your hand**: action `hit { square, now }` deals `handPower` to the black piece on that square
+  (nothing happens on an empty square or a guarded king). The screen sends a hit on every click,
+  and, while the button is held, whenever the pointer enters a square with a black piece, so a
+  held sweep across a rank takes a hit on each piece from the first second. While the pointer
+  rests on a piece with the button held, the hit repeats `holdRate` times a second (0 until the
+  "Touch-Move" node).
+- **Capture**: `hp ≤ 0` removes the piece and pays
+  `PIECE_VALUE × captureGold(league) × multipliers` at once.
+- **Brilliant move** (luck, from league 2): a hand hit rolls `brilliantChance`; a Brilliant deals
+  `brilliantPower` times the damage and its capture pays that much more.
+- **Tricks** (Knight branch): Fork (a hit also strikes up to *n* pieces a knight's move away),
+  Skewer (and the piece behind it on the file), Discovered Attack (a capture damages a random
+  other piece), Zwischenzug (chance that a hit lands twice), Golden pieces (chance that a black
+  piece is golden: ten times the gold).
+- **Checkmate**: the hit that takes the exposed king's last guard point. It adds
+  `matesPerWin` (Simul, see 15.5) checkmates and pays the prize `PRIZE[league] × matesPerWin ×
+  multipliers`. A checkmate rolls **Immortal** (`immortalChance`, from league 3): ×15 checkmates
+  and prize for that game. Then the board rests for `rematchMs` (900 ms at the start, never under
+  250 ms) and the next game begins.
+- **The gate** is unchanged: the counter stops at the league's gate until the boss is beaten;
+  games go on and pay gold.
+- **Tempo** stays (§14.4): hand hits and captures feed the meter, it cools after 3 s without a
+  hand hit, a full meter multiplies gold and is "on fire". It is unlocked from the first game.
+- Nothing in a normal game can be lost. The tension comes from Tempo, luck, the incidents and the
+  boss clock.
+
+### 15.4 Your army (the automation you can watch)
+
+- White pieces stand on the board and capture by themselves with **real chess moves**: a pawn
+  takes one square diagonally forward, a knight jumps in an L, bishop, rook and queen slide until
+  something is in the way.
+- The army is the real set: at most 8 pawns, 2 knights, 2 bishops, 2 rooks, 1 queen. Pawns can be
+  recruited from the start; knights after Pete, bishops after Sir Knightley, rooks after Bianca,
+  the queen after Rosa. Recruiting is a tree node per kind (its level is the count).
+- Every white piece acts once per `moveMs(kind)` (start: pawn 2.0 s, knight 1.6 s, bishop 1.6 s,
+  rook 1.8 s, queen 1.4 s; nodes shorten it; never under 250 ms):
+  1. If it attacks black pieces from its square, it strikes one for `armyPower(kind)`
+     (`PIECE_VALUE × powerScale × nodes`; ×4 against a boss, `ARMY_BOSS_POWER`): first choice a
+     piece it captures with this strike, then the exposed king, then the most valuable. A capture
+     moves it onto that square. A strike takes the whole `moveMs`.
+  2. Otherwise it makes a legal quiet move to a square from which it attacks a black piece
+     (seeded choice); a pawn steps forward, two squares from its home rank.
+  3. Otherwise any legal move. A quiet move (2 or 3, the approach) takes 0.3 × `moveMs`, never
+     under 150 ms, so the first pawn strike of a game lands within about 2.5 s.
+  4. A stuck pawn (on the last rank, or with a black piece straight in front) goes back to a free
+     square of rank 2 on a file next to a black piece it can still march up to (else to its home
+     square). With the "Promotion" node a pawn on the last rank plays as a queen for the rest of
+     the game.
+- An exposed king can be mated by the army: the game plays itself, slowly, while you are away.
+- Between games the white pieces return to their home squares on ranks 1 and 2.
+- `armyDps` (shown under the board) is the sum of `armyPower / moveMs`; offline progress and the
+  coach boards use it and add the approach (two quiet moves of the slowest recruited kind) to
+  every game, so their numbers stay honest.
+
+### 15.5 Simul and coaches
+
+- **Simul ×N** (Rook branch, from the Chess Café, league 1): you play N opponents at once; every checkmate counts
+  N times (`matesPerWin`) and pays N prizes. The board frame shows the stack of boards behind it.
+- **Coaches** (from league 3, after Bianca; at most 7; tree nodes): each coach plays his own small
+  board beside yours with `coachShare` of your army's damage per second. A coach board wins a game
+  every `approach + positionHp(league) / (armyDps × coachShare)` seconds (never under 1 s) and scores like
+  your own checkmate, without Tempo and Brilliant. The "Head Coach" node (league 5, the old
+  foreman) raises the share.
+- **Offline**: army and coaches keep playing at the offline efficiency of §13.3; the report stays.
+
+### 15.6 Boss fights (the test of the build)
+
+- When the counter stands at the gate, the boss card shows CHALLENGE. A fight costs nothing.
+- The fight is a game on the big board against the boss's own army (Pete: a wall of pawns; Sir
+  Knightley: knights; Bianca: bishops; Rosa: rooks; Queenie: queens; the Castellan: a king behind a
+  pawn wall and rooks; Professor Zugzwang: pieces that win guard points back; the Champion: the
+  full army in two waves) with `hp × bossFactor(league)`, on a **chess clock** (45–75 s; Pete
+  45 s). Your hand and your army both play; the army strikes four times as hard as in a game.
+- **CHECK!**: several times per fight a black piece gives check: a red ring closes on it over
+  `checkMs` (2.5 s). Hit that piece before the ring closes (click, sweep, or Space) to parry: it
+  takes a Brilliant hit. If the ring closes, the clock loses `missBurnMs` (5 s) and the screen
+  shakes. The Castling node parries the first checks by itself.
+- Mate the boss king before the flag falls: league up, the Daily Gambit, new pieces. If the flag
+  falls: "Flag fell." The boss laughs, nothing is lost, and CHALLENGE is back after 5 s. Every
+  lost try wears him down: the next fight starts with 30 % fewer guard points (70 %, 40 %, then a
+  quarter, never less; `BOSS_WEAR_PER_LOSS`, `BOSS_WEAR_MIN`; a win resets it), so a player who
+  mostly watches gets through in three or four tries. The first try is never touched.
+- Tuning target: a player who bought what he could afford wins on the first try with 20–50 % of
+  the clock left; a player who skipped upgrades loses and wins after two or three more nodes.
+
+### 15.7 Incidents on the board (from league 2, as before never during a fight)
+
+- **Golden Knight**: a golden knight hops over the board in L-moves every 0.7 s for 8 s. Hit it:
+  Blitz (gold ×5 and the army twice as fast for 30 s).
+- **Blunder!**: a black queen "hangs" for 4 s with one guard point. Take it: a jackpot of 30 s of
+  income.
+- **Brilliancy** (the bonus puzzle the publisher asked to keep): a "!!" marker on the board opens
+  the mate-in-one puzzle of §13; it is optional and never blocks the game.
+
+### 15.8 The Opening Tree in version 4
+
+Same screen, same rules (reveal, league locks, Mastery for Trophies, §14.3), same six branches and
+node positions; names and effects follow the new game. Everything is bought here; "Up next" beside
+the board offers the same levels. At least 90 nodes and 350 levels.
+
+| Branch | Is | Must contain |
+|---|---|---|
+| Pawn (green) | the hand | Sharper Moves (hand power), Touch-Move (hold rate), Long Reach (a hit also strikes the neighbouring squares), Master's Hand (hand power gets a share of `armyDps`), Ghost Hand (hits by itself, the old Apprentice) |
+| Knight (gold) | tricks and luck | Fork, Skewer, Discovered Attack, Zwischenzug, Brilliant chance and power, Immortal, Golden pieces, luckier incidents |
+| Bishop (purple) | gold | capture gold, prize money, Sponsors, Tempo cap and cooling, golden value, offline efficiency |
+| Rook (blue) | the boards | Simul, rematch speed, Back-Rank Weakness (`exposeAt`), Gambit (black starts each game with fewer guard points), coaches, coach share, Head Coach |
+| Queen (red) | the army | Recruit per kind, power per kind, speed per kind, Promotion, Teamwork (power per piece on the board) |
+| King (white) | the fight | clock, check window, smaller clock loss, Castling, damage against bosses |
+| Crown | Mastery | permanent gold, power, a head start for new seasons |
+
+As built by the economy task: 106 nodes, 662 gold levels and 65 Mastery levels (727). A version 4
+node has 1–20 levels (the hand, capture gold, prize money, Simul and army-power lines run through
+all eight leagues). Brilliant chance is Double Check; the other Brilliant nodes raise its power.
+Prices follow planned minutes (`PLAN_END_MIN`) between `PRICE_START` and `PRICE_END` of each
+league, with a reserve that makes a league's last levels dearer (`tree.ts`). The first ring costs
+4–8 gold; every league reveals new levels in at least three branches. Gold levels per league:
+10, 28, 30, 63, 104, 115, 151, 161.
+
+### 15.9 Screens (1280×720 stage)
+
+One screen. No side tabs.
+
+- **Top bar** (64 px): logo; gold (30 px digits); Trophies chip (opens Records: achievements,
+  seasons, statistics); the goal in the middle (checkmates in 36 px, "/ 1,000,000", bar); league
+  crest, name and "Boss in N"; sound; settings.
+- **Left: the board**, 576×576 (72 px squares) at x 24, y 100, in a wooden frame, the league
+  backdrop behind it. Above it one line: game number and Simul on the left, the Tempo meter on the
+  right. Below it one line: "Hand 12 · Army 48/s".
+  - Black pieces are big sprites with a guard bar under them once damaged. Hit: the piece shakes
+    and flashes, a number pops. Capture: it bursts into chips, a coin flies to the gold counter,
+    the capture sound rises in pitch with the Tempo. A Brilliant shows "!!".
+  - The guarded king wears a shield; exposed, it pulses with "MATE!". Checkmate: the king tips
+    over, the CHECKMATE! stamp with "+N", the board flashes, the next position slides in.
+  - White pieces glide to the square they move to (about 180 ms) and bump the piece they strike.
+  - The pointer over the board is a hand; held down it leaves a short trail.
+- **Right column** (x 624–1264):
+  1. **Boss card** (132 px): portrait, name, "8 / 10 checkmates" bar, one line "Beat Pete: knights
+     join your army", CHALLENGE when ready. In a fight it is the clock (48 px digits), the boss's
+     lines and the CHECK! count.
+  2. **Opening Tree button** with the badge, and **Up next**: four rows of 72 px (icon, name,
+     effect "now → next" in 18 px, price button). Buying never needs the tree to be open.
+  3. **Coach boards** (110 px): up to seven small boards with the coach's face and a progress
+     ring. Before league 3 this is one quiet line.
+- **Type**: Jersey 20 for text, Jersey 25 for display text (both SIL OFL, bundled). Nothing under
+  18 px; text 20 px, titles 24 px, display 32 px and more. Weight 400 only, `font-synthesis:
+  none`. Primary text `#f4ecd8`; secondary text at least 7:1 on its panel. Display text keeps the
+  hard 2–3 px drop shadow. No scanlines or CRT overlay over text.
+- **Words**: at most one toast at a time (queued). The tutorial is three steps: hit a piece, mate
+  the king, buy the first level.
+- The intro tells the new story: a cheap plastic set on a park bench, Pete laughs, eight leagues
+  up to the crown.
+
+### 15.10 Saves and achievements
+
+- Save version 4. A version 3 save cannot be converted (stock and workshops no longer exist): it
+  is kept as a backup the way version 2 saves were, a new game starts and the title screen says so
+  once.
+- The achievements keep their count (35) and, where the meaning carries over, their ids; the Steam
+  table and `steam/achievements.md` follow. None is earned in the first 10 s of play: the economy
+  task replaced "first-capture", "first-checkmate", "first-node" and "sweep-5" with
+  "captures-1000" (1,000 pieces), "mates-100", "nodes-10" (10 levels) and "sweep-10" (10 pieces by
+  hand within a second).
+
+### 15.11 Targets (measured with `simulate.ts`, written back here by the economy task)
+
+Profiles: *active* (5 hand hits a second, sweeps, buys the cheapest affordable level at once,
+challenges every boss at once), *lazy* (1 hit a second), *idle* (stops hitting after league 1).
+
+- First capture with the first click; first checkmate within 10 s; first purchase within 40 s;
+  first white pawn within 90 s; Pete challenged within 2.5 min.
+- Leagues end (active) at about 0:55, 5:15, 13, 28, 53, 84, 122 and 162 min (±12 %); the million
+  between 2 h 30 and 3 h 05. Lazy within 5 h 30 and idle within 9 h, with at most 3 (lazy) and 4
+  (idle) tries per boss. Season 2 takes at most 55 % of season 1.
+- Every boss falls to the active player at the first try with 20–60 % of the clock left (Pete up
+  to 65 %); the lazy player beats Pete at the first try with at least 15 % left.
+- A game lasts 2–8 s in every league of the active run, and at least 0.6 s in the Hall of Fame
+  with the whole tree bought; at least 3.4 purchases a minute in every league; never more than
+  2 min without an affordable level.
+- Hand hits stay worth it: from league 1 on the active hand deals 25–50 % of the damage. At a
+  league's start a pawn / knight / rook / queen takes about 2/5/8/14 hand hits (at most
+  3/7/11/19), fewer by its end. An Immortal comes at most every 2 min on average.
+
+*Measured* (task 35, return round; `FACTORY_TIMELINE=1 npx vitest run
+src/lib/factory/simulate.test.ts --silent=false`, report with `measure()` in `simulate.ts`). Active,
+seeds 1, 2 and 3: ends per seed, the other columns as the range over the three seeds; "Hits" are
+seed 1's hand hits to take a pawn / knight / rook / queen (no tricks, no luck) in a league's first
+game → its last game before the boss.
+
+| League | Ends (seed 1, 2, 3) | Boss clock left | Buys/min | Game | Hand share | Hits P/N/R/Q |
+|---|---|---|---|---|---|---|
+| 0 Park Bench | 0:54, 0:57, 0:55 | 47 % | 10.5–11.0 | 2.4–2.6 s | 57 % | 1/3/5/9 → 3/9/15/26 |
+| 1 Chess Café | 5:37, 5:32, 5:26 | 41–44 % | 5.1–5.3 | 2.5–2.6 s | 32–33 % | 2/4/6/10 → 2/4/7/12 |
+| 2 Local Club | 14:34, 13:26, 12:47 | 24–37 % | 4.2–5.2 | 2.0–2.1 s | 28–31 % | 3/7/11/19 → 2/4/6/11 |
+| 3 City League | 27:38, 29:01, 25:46 | 20–33 % | 4.0–4.9 | 2.9–3.3 s | 31 % | 2/6/10/18 → 3/7/11/19 |
+| 4 National Open | 46:14, 51:55, 47:34 | 15–59 % | 4.3–5.2 | 2.5–2.6 s | 26–32 % | 3/7/11/20 → 3/7/12/21 |
+| 5 Grand Prix | 77:09, 82:16, 76:52 | 28–60 % | 3.7–4.1 | 2.4–2.6 s | 33–37 % | 3/8/13/22 → 2/6/10/18 |
+| 6 Candidates | 119:02, 126:55, 114:03 | 39–48 % | 3.2–3.5 | 2.3–2.5 s | 44–45 % | 3/7/12/21 → 2/5/8/15 |
+| 7 World Championship | 157:02, 167:49, 155:02 | 44–69 % | 2.8–3.7 | 2.3–2.6 s | 33–42 % | 3/7/12/21 → 2/5/9/15 |
+
+- First capture 0:00, first checkmate 0:01, first purchase 0:01, first pawn 0:06, Pete
+  challenged 0:30–0:33 and beaten at the first try with 47 % of his 45 s left; the last game
+  before Pete takes 3 hand hits for a pawn. The million at 2 h 37, 2 h 48 and 2 h 35. Every boss
+  falls at the first try on all three seeds (15–69 % left). Longest wait for an affordable level:
+  138 s (seed 1, the end of league 3; seeds 2 and 3: 77 s, 92 s). 605–621 purchases.
+- Luck from league 2 on: a Brilliant every 4–9 s; an Immortal on average every 8.6 min in league
+  3, 6.3 min in league 4, 7.1 min in league 5, 3.1 min in league 6 and 4.5 min in league 7
+  (seeds 1–3; the shortest single gap 121 s, seed 3 in league 6); a golden piece every 16–31 s;
+  an incident every 62–166 s. The first minutes after Pete offer a level about every 11–12 s
+  (5.1–5.3 purchases a minute).
+- Season 2: the million at 66:30, 42 % of season 1; it waits up to 285 s for an affordable level
+  in its late leagues (the doubled gold buys the tree out). With the whole tree bought a game in
+  the Hall of Fame lasts 0.72 s.
+- Underbuilt (no purchases in the 2 minutes before each gate): every boss still falls at the first
+  try, with 11–69 % left.
+- Lazy (1 hit/s): the million at 4 h 43, 4 h 16 and 4 h 59 (seeds 1, 2, 3); leagues end on seed 2
+  at 2:25, 13:39, 31:13, 49:54, 73:45, 118:01, 186:10 and 256:12. At most 2 tries per boss (a
+  second try at Bianca, the Castellan or the Champion on some seeds); Pete falls at the first
+  try with 8–19 % left; hand share 8–28 %; longest wait 107–199 s.
+- Idle (no hand after league 1): the million at 7 h 34, 7 h 34 and 7 h 35 (seeds 1, 2, 3); leagues
+  end on seed 3 at 0:55, 5:26, 30:34, 60:51, 115:34, 201:16, 336:51 and 454:53. Tries per boss 1,
+  1, 2, 1–2, 3, 2, 3, 3: the army alone needs the worn-down boss (100 %, 70 %, 40 %). Its games
+  take 5–9 s on the army, coaches and Ghost Hand (hand share 1–8 %).
+- Not reached yet: the Local Club ends at 14:34 on seed 1 (12.1 % late) and the National Open at
+  46:14 (12.7 % early); Queenie keeps 15 % of the clock on seed 2 and the Champion 69 % on seed 1
+  (a Blitz from a Golden Knight doubles the army's speed in a fight); 3.2 purchases a minute in
+  the Candidates (seed 2) and 2.8–3.2 in the World Championship (seeds 2 and 3); 138 s without an
+  affordable level at the end of the City League on seed 1; at a league's start a queen takes
+  20–22 hand hits, a rook 12–13 and a knight 8 on some seeds of leagues 4–7 (one to three over
+  the limit), and in leagues 1, 3, 4 and 5 they rise by a hit or two within the league on some
+  seeds instead of coming down; the lazy player
+  keeps only 8–9 % of Pete's clock on seeds 1 and 3 (19 % on its own seed 2). The simulation is
+  chaotic: a 2 s change in Pete's fight moves later league ends by up to 7 %, so the guards in
+  `simulate.test.ts` keep 10 % from these numbers and are wider than the targets (league ends
+  ±25 %, the million 2 h 18 – 3 h 06, games ≥ 1.8 s, hand share 20–55 %, ≥ 2.5 purchases a
+  minute, ≤ 155 s without an affordable level).
+- Tuned constants (`constants.ts`, `tree.ts`): `HP_SCALE`, `HP_GROWTH`, `ARMY_POWER_SCALE`,
+  `CAPTURE_GOLD`, `PRIZE`, `LEAGUE_ARMY`, the boss factors (5.9, 109, 194, 117, 108, 135, 113, 76)
+  and clocks (Pete 45 s, then 50–75 s), `ARMY_BOSS_POWER` 4, `BOSS_WEAR_PER_LOSS` 0.3 and
+  `BOSS_WEAR_MIN` 0.25, `QUIET_MOVE_SHARE` 0.3 and `QUIET_MOVE_MIN_MS` 150, `APPROACH_MOVES` 2,
+  `IMMORTAL_POWER` 15, `SEASON_BONUS` 1, `TEMPO_GAIN` (hit 0.006, capture 0.012),
+  `TEMPO_FIRE_BRILLIANT` 0.002, `INCIDENT_GAP_MS` 70–130 s; in the tree `PLAN_END_MIN`,
+  `PRICE_START`, `PRICE_END`, `PRICE_RESERVE` 2, the base Immortal chance (1.1 %) and every node's
+  levels and values. The return round of task 35 moved: Pete's clock and factor, the Park Bench
+  growth (11), Sharper Moves (½ hand power first, a second level at 30 gold), Simul's first board
+  into the Chess Café, the army of every league (`ARMY_POWER_SCALE`), the guard points of every
+  league (league 1 growth 1.8, leagues 3–5 steeper), Back-Rank Weakness and Zeitnot down to one
+  level each (Zeitnot in league 7), softer tricks, Touch-Move and boss-damage nodes, a stronger
+  Ghost Hand, coach share and Quick Rematch, the Tempo cap (Fianchetto +4 % a level, ×1.78 at
+  most), prices 5–21 % lower from league 2 (the City League's last levels dearer, the World
+  Championship's cheaper), the Immortal chance, a stronger boss wear, and the top Mastery levels
+  of Underpromotion, Divine Right, Grandmaster's Touch and Child Prodigy (the whole-tree game).

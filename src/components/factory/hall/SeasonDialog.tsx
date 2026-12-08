@@ -33,22 +33,22 @@ export function SeasonDialog({ state, onConfirm, onClose }: SeasonDialogProps) {
         </>
       }
     >
-      <p className="text-[17px] text-muted">
-        The factory starts again from the park bench, faster: workshops and prize money{" "}
-        <span className="font-bold text-crown">{formatMultiplier(view.nextMultiplier)}</span> all season.
+      <p className="text-[20px] text-muted">
+        The game starts again on the park bench, faster: all gold{" "}
+        <span className="text-crown">{formatMultiplier(view.nextMultiplier)}</span> all season.
       </p>
       <div className="mt-3 grid grid-cols-2 gap-3">
         <section className="ig-inset px-3 py-2" aria-label="You keep">
-          <h3 className="text-[17px] font-bold text-good">You keep</h3>
-          <ul className="mt-1 flex flex-col gap-1 text-[15px] leading-snug" data-testid="season-keeps">
+          <h3 className="text-[24px] text-good">You keep</h3>
+          <ul className="mt-1 flex flex-col gap-1 text-[20px] leading-snug" data-testid="season-keeps">
             {view.keeps.map((line) => (
               <li key={line}>{line}</li>
             ))}
           </ul>
         </section>
         <section className="ig-inset px-3 py-2" aria-label="Starts over">
-          <h3 className="text-[17px] font-bold text-bad">Starts over</h3>
-          <ul className="mt-1 flex flex-col gap-1 text-[15px] leading-snug" data-testid="season-resets">
+          <h3 className="text-[24px] text-bad">Starts over</h3>
+          <ul className="mt-1 flex flex-col gap-1 text-[20px] leading-snug" data-testid="season-resets">
             {view.resets.map((line) => (
               <li key={line}>{line}</li>
             ))}

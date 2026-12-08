@@ -1,10 +1,11 @@
 "use client";
 
-// The title screen of version 3: New game / Continue, Settings, Credits, Quit; the stars and the
+// The title screen of version 4: New game / Continue, Settings, Credits, Quit; the stars and the
 // parade of pieces of the version 2 `TitleScreen` (copied: its summary line, tagline and "How to
-// play" belong to version 2). When `loadGame` found a version 1/2 save it says that the old save
-// is kept as a backup.
+// play" belong to version 2). When `loadGame` found an older save (version 1, 2 or 3) it says
+// once that the old save is kept as a backup (`OLD_SAVE_NOTICE`, SPEC §15.10).
 import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { OLD_SAVE_NOTICE } from "@/lib/factory";
 import { site } from "@/lib/site";
 import type { PieceType } from "@/lib/chess";
 import { Icon, PieceSprite } from "@/components/art";
@@ -22,7 +23,7 @@ export interface FactoryTitleProgress {
 export interface FactoryTitleScreenProps {
   /** Null for a game without progress ("New game" starts it, no summary). */
   progress: FactoryTitleProgress | null;
-  /** A version 1 or 2 save was found and kept as a backup. */
+  /** An older save (version 1, 2 or 3) was found and kept as a backup (`keptOldSave`). */
   legacy: boolean;
   version: string | null;
   /** A modal (settings, credits) is open over the title screen. */
@@ -154,15 +155,15 @@ export function FactoryTitleScreen({
               <PieceSprite type="k" color="b" scale={5} halo="#d9c2ff" />
             </span>
           </div>
-          <p className="ig-text-outline mt-3 text-[20px] font-semibold text-text">{site.tagline}</p>
+          <p className="ig-text-outline mt-3 text-[20px] text-text">{site.tagline}</p>
           {progress ? (
-            <p className="ig-inset mt-3 px-3 py-1 text-[17px] text-brass" data-testid="title-summary">
+            <p className="ig-inset mt-3 px-3 py-1 text-[20px] text-brass" data-testid="title-summary">
               {progress.mates} {progress.mates === "1" ? "checkmate" : "checkmates"} · {progress.leagueName} · {progress.played} played
             </p>
           ) : null}
           {legacy ? (
-            <p className="ig-inset mt-3 max-w-[560px] px-3 py-1.5 text-[17px] leading-snug text-info" data-testid="title-legacy">
-              Version 3 is a new game. Your old save is kept as a backup.
+            <p className="ig-inset mt-3 max-w-[560px] px-3 py-1.5 text-[20px] leading-snug text-info" data-testid="title-legacy">
+              {OLD_SAVE_NOTICE}
             </p>
           ) : null}
 
@@ -210,7 +211,7 @@ export function FactoryTitleScreen({
         </div>
       </div>
 
-      {version ? <p className="ig-text-outline absolute top-4 left-5 text-[15px] text-muted">v{version}</p> : null}
+      {version ? <p className="ig-text-outline absolute top-4 left-5 text-[18px] text-muted">v{version}</p> : null}
 
       {confirmOpen ? (
         <Modal
@@ -235,8 +236,8 @@ export function FactoryTitleScreen({
             </>
           }
         >
-          <p className="text-[17px] text-muted">
-            This erases your factory: pieces, gold, checkmates, achievements and records. Your settings stay. This cannot
+          <p className="text-[20px] text-muted">
+            This erases your game: gold, checkmates, the tree, achievements and records. Your settings stay. This cannot
             be undone.
           </p>
         </Modal>

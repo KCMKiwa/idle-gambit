@@ -9,7 +9,6 @@ function props(patch: Partial<FactoryTopBarProps> = {}): FactoryTopBarProps {
     mates: 12_345,
     target: 1_000_000,
     fraction: 0.012345,
-    mateRate: 3.5,
     league: 4,
     leagueName: "City League",
     leagueLine: "Boss in 655",
@@ -17,8 +16,8 @@ function props(patch: Partial<FactoryTopBarProps> = {}): FactoryTopBarProps {
     blitzMs: 0,
     blitzTotalMs: 30_000,
     blitzFactor: 5,
-    trophies: null,
-    tempo: null,
+    trophies: 3,
+    onOpenRecords: vi.fn(),
     muted: false,
     onToggleMute: vi.fn(),
     onOpenSettings: vi.fn(),
@@ -36,7 +35,17 @@ describe("FactoryTopBar", () => {
     expect(screen.getByLabelText("Checkmates 12,345 of 1,000,000")).toBeInTheDocument();
     expect(screen.getByTestId("league-block")).toHaveTextContent("City League");
     expect(screen.getByTestId("league-line")).toHaveTextContent("Boss in 655");
-    expect(screen.getByTestId("mate-rate")).toHaveTextContent("/s");
+    expect(screen.getByTestId("mates-target")).toHaveTextContent("/ 1,000,000");
+    expect(screen.getByTestId("gold-rate")).toHaveTextContent("/s");
+  });
+
+  it("the checkmate counter shows the exact number at once, even on a jump (no roll behind the boss card)", () => {
+    const { rerender } = render(<FactoryTopBar {...props({ mates: 0 })} />);
+    expect(screen.getByTestId("mates-value")).toHaveTextContent(/^0$/);
+    rerender(<FactoryTopBar {...props({ mates: 1 })} />);
+    expect(screen.getByTestId("mates-value")).toHaveTextContent(/^1$/);
+    rerender(<FactoryTopBar {...props({ mates: 250_000 })} />);
+    expect(screen.getByTestId("mates-value")).toHaveTextContent(/^250,000$/);
   });
 
   it("marks the gate line as a warning", () => {
@@ -61,21 +70,13 @@ describe("FactoryTopBar", () => {
     expect(screen.getByTestId("blitz-chip")).toHaveAccessibleName(/Blitz: production ×\d+, 20 seconds left/);
   });
 
-  it("shows the Trophy chip only once the player has had a Trophy", () => {
-    const { rerender } = render(<FactoryTopBar {...props()} />);
-    expect(screen.queryByTestId("trophy-chip")).toBeNull();
-    rerender(<FactoryTopBar {...props({ trophies: 0 })} />);
-    expect(screen.getByTestId("trophy-chip")).toHaveAccessibleName("Trophies: 0");
-  });
-
-  it("reserves the Tempo row and fills it once Tempo is unlocked", () => {
-    const { rerender } = render(<FactoryTopBar {...props()} />);
-    expect(screen.getByTestId("tempo-slot")).toBeEmptyDOMElement();
-    rerender(<FactoryTopBar {...props({ tempo: { value: 0.5, multiplier: 1.25, onFire: false } })} />);
-    const meter = screen.getByRole("meter", { name: "Tempo" });
-    expect(meter).toHaveAttribute("aria-valuenow", "50");
-    expect(screen.getByTestId("tempo-label")).toHaveTextContent("×1.3 gold");
-    rerender(<FactoryTopBar {...props({ tempo: { value: 1, multiplier: 1.5, onFire: true } })} />);
-    expect(screen.getByTestId("tempo-flames")).toBeInTheDocument();
+  it("the Trophies chip shows the count and opens Records", () => {
+    const p = props();
+    render(<FactoryTopBar {...p} />);
+    const chip = screen.getByTestId("trophy-chip");
+    expect(chip).toHaveTextContent("3");
+    expect(chip).toHaveAccessibleName("Trophies 3: open Records");
+    fireEvent.click(chip);
+    expect(p.onOpenRecords).toHaveBeenCalledTimes(1);
   });
 });
