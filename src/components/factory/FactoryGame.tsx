@@ -153,7 +153,6 @@ export function FactoryGame() {
   const [treeCamera, setTreeCamera] = useState<TreeCamera | null>(null);
   // The intro replayed from the settings (a new game shows it from `introView`).
   const [introReplay, setIntroReplay] = useState(false);
-  const [treeHintDismissed, setTreeHintDismissed] = useState(false);
 
   const stateRef = useRef<FactoryState>(state);
   const loadedRef = useRef(false);
@@ -243,7 +242,12 @@ export function FactoryGame() {
   const buyUpgrade = useCallback((id: UpgradeId) => act({ type: "buyUpgrade", id }), [act]);
   const buyNode = useCallback((id: NodeId, amount: 1 | "max") => act({ type: "buyNode", id, amount }), [act]);
   const closeTree = useCallback(() => setTreeOpen(false), []);
-  const dismissTreeHint = useCallback(() => setTreeHintDismissed(true), []);
+  // Opening the tree (button or T) also retires the coach's one-time "New: the Opening Tree" hint.
+  const openTree = useCallback(() => {
+    setTreeOpen(true);
+    if (!stateRef.current.hints.includes("tree")) dispatchRoot({ type: "hintSeen", id: "tree" });
+  }, []);
+  const dismissTreeHint = useCallback(() => dispatchRoot({ type: "hintSeen", id: "tree" }), []);
   const hireCoach = useCallback((board: number) => act({ type: "hireCoach", board }), [act]);
   const setForeman = useCallback((on: boolean) => act({ type: "setForeman", on }), [act]);
   const skipTutorial = useCallback(() => act({ type: "tutorialSkip" }), [act]);
@@ -287,7 +291,6 @@ export function FactoryGame() {
     setTreeOpen(false);
     setTreeCamera(null);
     setIntroReplay(false);
-    setTreeHintDismissed(false);
   }, [clock]);
   const hardReset = useCallback(() => {
     newGame();
@@ -331,6 +334,9 @@ export function FactoryGame() {
   // The boards' "+N" and coins are drawn on the FX canvas above every layer: keep them back while
   // something covers the hall (a fight, a ceremony or the victory card, an open Brilliancy, the tree).
   const hallCovered = anyOverlay || treeBlocked !== null || treeShown;
+  // The coach's bubble (first minutes, the tree hint) waits while anything covers the stage: a
+  // dialog, the intro, a fight, a ceremony, an open Brilliancy puzzle or the tree.
+  const coachCovered = hallCovered || fight;
 
   // Pausing stops the game clock (and with it every timer of the game); resuming starts it again.
   useEffect(() => {
@@ -386,7 +392,7 @@ export function FactoryGame() {
         return;
       }
       if ((e.key === "t" || e.key === "T") && !e.repeat) {
-        if (treeBlockRef.current === null) setTreeOpen(true);
+        if (treeBlockRef.current === null) openTree();
         return;
       }
       if (e.key === "Escape") {
@@ -413,7 +419,7 @@ export function FactoryGame() {
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("keyup", onKeyUp);
     };
-  }, [loaded, carve, attack, openBrilliancy]);
+  }, [loaded, carve, attack, openBrilliancy, openTree]);
 
   // ---------------------------------------------------------------- derived view data
   const now = state.lastSeen;
@@ -430,7 +436,7 @@ export function FactoryGame() {
   const treeHint = treeHintView(state, coach.active);
   const tempo = tempoView(state, now);
   const trophies = trophyView(state);
-  const everHadTrophy = trophies.trophies > 0 || trophies.fromAchievements + trophies.fromSeasons > 0;
+  const everHadTrophy = trophies.trophies > 0 || trophies.earned > 0;
   const paused = anyOverlay;
 
   if (!loaded) return <LoadingShell />;
@@ -506,7 +512,7 @@ export function FactoryGame() {
             />
             <FactorySidePanel active={tab} alerts={tabAlerts} onChange={setTab}>
               {tab === "tree" ? (
-                <TreeTab state={state} onBuy={buyNode} onOpenTree={() => setTreeOpen(true)} treeBlocked={treeBlocked} />
+                <TreeTab state={state} onBuy={buyNode} onOpenTree={openTree} treeBlocked={treeBlocked} />
               ) : tab === "coaches" ? (
                 <CoachesTab
                   state={state}
@@ -535,14 +541,9 @@ export function FactoryGame() {
         <FactoryCeremonies state={state} dispatch={dispatch} now={now} clock={clock} paused={paused} />
 
         {coach.active ? (
-          <FactoryCoach view={coach} hidden={anyOverlay || fight} onSkip={skipTutorial} />
+          <FactoryCoach view={coach} hidden={coachCovered} onSkip={skipTutorial} />
         ) : (
-          <FactoryCoach
-            view={treeHint}
-            hidden={treeHintDismissed || anyOverlay || fight || treeShown}
-            onSkip={dismissTreeHint}
-            skipLabel="Got it"
-          />
+          <FactoryCoach view={treeHint} hidden={coachCovered} onSkip={dismissTreeHint} skipLabel="Got it" />
         )}
 
         {titleOpen ? (

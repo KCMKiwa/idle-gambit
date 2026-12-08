@@ -4,6 +4,7 @@ export * from "./constants";
 export { createInitialState, defaultSettings } from "./state";
 export { reduce, canStartBoss, canStartSeason, nextSeasonMultiplier } from "./reducer";
 export * from "./selectors";
+export { HINT_IDS, hintDue, hintsFromProgress, isHintId, pendingTips, tipToast } from "./hints";
 export { nextGoal, tutorialView, bossTauntsActive, type Goal, type GoalKind, type TutorialView } from "./guide";
 export {
   ACHIEVEMENTS,
@@ -60,6 +61,9 @@ export {
   treeNodeView,
   upNext,
   UP_NEXT_MAX,
+  lockedNext,
+  LOCKED_NEXT_MAX,
+  trophiesSpent,
   treeBadge,
   tempoView,
   trophyView,

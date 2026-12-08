@@ -181,7 +181,13 @@ export interface Stats {
   tempoFull: number;
 }
 
-export type ToastKind = "achievement" | "unlock" | "incident" | "boss";
+export type ToastKind = "achievement" | "unlock" | "incident" | "boss" | "tip";
+
+/**
+ * One-time explanations (`hints.ts`): the coach's Opening Tree hint and the tips shown as toasts
+ * when Trophies, Tempo, a Brilliant checkmate, the Apprentice and hold-to-carve first happen.
+ */
+export type HintId = "tree" | "trophies" | "tempo" | "brilliant" | "apprentice" | "hold";
 
 /** Notification for the UI; `dismissToast` removes it. Not persisted. */
 export interface Toast {
@@ -290,6 +296,8 @@ export interface FactoryState {
   season: SeasonState;
   /** The three-panel intro has been shown (or skipped) for this game. */
   introDone: boolean;
+  /** One-time hints already shown in this game (kept by a new season). */
+  hints: HintId[];
   /** One-shot screen events (Brilliant, Immortal, Perfect Cut, Castling); not persisted. */
   flashes: Flash[];
   nextFlashId: number;
@@ -358,6 +366,8 @@ export type FactoryAction =
   | { type: "tutorialRestart" }
   /** The three-panel intro was shown or skipped. */
   | { type: "introDone" }
+  /** A one-time hint was shown (the coach's tree hint: dismissed, or the tree was opened). */
+  | { type: "hintSeen"; id: HintId }
   /** Hall of Fame only: a new season (SPEC §14.5). */
   | { type: "startSeason"; now: number }
   | SetSettingAction

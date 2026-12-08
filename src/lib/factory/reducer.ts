@@ -69,7 +69,8 @@ import {
   workshopPriceFactor,
 } from "./rules";
 import { cloneState, createInitialState, pieceRecord } from "./state";
-import { TREE, isNodeId, type NodeId } from "./tree";
+import { TREE, isNodeId, nodeById, type NodeId } from "./tree";
+import { isHintId, pendingTips, tipToast } from "./hints";
 import { buyNodeLevel, canBuyNode, effectTotal, levelOf } from "./treeRules";
 import type { BossFight, FactoryAction, FactoryState, OfflineReport, SetSettingAction } from "./types";
 
@@ -425,6 +426,8 @@ function buyNode(state: FactoryState, id: NodeId, amount: 1 | "max"): FactorySta
   const d = cloneState(state);
   const most = amount === "max" ? 100 : 1;
   for (let n = 0; n < most && canBuyNode(d, id); n++) buyNodeLevel(d, id);
+  // The coach's "New: the Opening Tree" hint has done its job once a gold node is bought.
+  if (!d.hints.includes("tree") && nodeById(id).levels[0]?.currency === "gold") d.hints = [...d.hints, "tree"];
   return d;
 }
 
@@ -451,6 +454,7 @@ function startSeason(state: FactoryState, now: number): FactoryState {
     stats: { ...state.stats, made: { ...state.stats.made } },
     tutorial: { ...state.tutorial },
     introDone: true,
+    hints: state.hints.slice(),
     season: { number: state.season.number + 1, startedAtMs: state.stats.timePlayedMs, records: state.season.records.slice() },
     toasts: state.toasts.slice(),
     nextToastId: state.nextToastId,
@@ -563,6 +567,8 @@ function apply(state: FactoryState, action: FactoryAction): FactoryState {
       return setSetting(state, action);
     case "introDone":
       return state.introDone ? state : { ...state, introDone: true };
+    case "hintSeen":
+      return !isHintId(action.id) || state.hints.includes(action.id) ? state : { ...state, hints: [...state.hints, action.id] };
     case "startSeason":
       return startSeason(state, action.now);
     case "reset": {
@@ -603,7 +609,8 @@ function finalize(prev: FactoryState, next: FactoryState, action: FactoryAction)
     action.type === "dismissToast" ||
     action.type === "ceremonyDone" ||
     action.type === "dismissOffline" ||
-    action.type === "introDone"
+    action.type === "introDone" ||
+    action.type === "hintSeen"
   )
     return next;
   // `next` is always a fresh object here; copy the parts this function writes to when shared.
@@ -620,6 +627,12 @@ function finalize(prev: FactoryState, next: FactoryState, action: FactoryAction)
     d.trophies = Math.min(MAX_VALUE, d.trophies + 1);
     const def = achievementById(a.id)!;
     pushToast(d, { kind: "achievement", refId: a.id, text: `Achievement: ${def.name}`, detail: def.description });
+  }
+  // One-time tips: the first Trophy, Tempo, a Brilliant checkmate, the Apprentice, hold-to-carve.
+  for (const id of pendingTips(d)) {
+    const toast = tipToast(d, id);
+    if (toast) pushToast(d, toast);
+    d.hints = [...d.hints, id];
   }
   return d;
 }

@@ -4,9 +4,11 @@
 // of nodes that can be bought now, the Trophies with a line about Mastery once the player has
 // earned one, and "Up next": at most seven levels (`upNext`) to buy without opening the tree,
 // each with its icon in a small medallion in the branch colour, name, level, effect line and a
-// price button (coin or trophy). A buy from the list flashes the row.
+// price button (coin or trophy). A buy from the list flashes the row. When nothing can be bought,
+// the next locked levels (`lockedNext`: at most four, greyed, with their lock reason and price) show
+// what the next boss opens.
 import { memo, useState } from "react";
-import { HALL_OF_FAME, trophyView, treeBadge, upNext, type FactoryState, type NodeId, type TreeNodeView } from "@/lib/factory";
+import { HALL_OF_FAME, lockedNext, trophyView, treeBadge, upNext, type FactoryState, type NodeId, type TreeNodeView } from "@/lib/factory";
 import { Icon, type NodeIconKey } from "@/components/art";
 import { NodeIcon, TrophyChip } from "@/components/factory/art";
 import { nodeBuyBlock, nodeCostText, nodePriceWords } from "../tree/treeLayout";
@@ -68,12 +70,42 @@ const UpNextRow = memo(function UpNextRow({ node, flash, onBuy }: RowProps) {
   );
 });
 
+/** A level that waits (a boss to beat, workshops to own): greyed, its reason and its price, no button. */
+const LockedRow = memo(function LockedRow({ node }: { node: TreeNodeView }) {
+  const price = nodeCostText(node) ?? "–";
+  return (
+    <li className="ig-card ig-fx3-upnext ig-fx3-upnext-locked" data-node={node.id} title={node.lockReason ?? undefined}>
+      <span className="ig-fx3-upnext-medal bg-panel" aria-hidden="true">
+        <NodeIcon icon={node.icon as NodeIconKey} scale={1} className="ig-grey" />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="flex items-baseline justify-between gap-1">
+          <span className="truncate text-[15px] leading-tight font-bold text-muted">{node.name}</span>
+          <span className="shrink-0 text-[15px] leading-tight text-muted">
+            {node.level}/{node.maxLevel}
+          </span>
+        </span>
+        <span className="flex items-center gap-1 text-[15px] leading-tight text-muted" data-testid="locked-reason">
+          <Icon name="lock" scale={1} className="shrink-0" />
+          <span className="min-w-0">{node.lockReason}</span>
+        </span>
+      </span>
+      <span className="flex shrink-0 items-center gap-0.5 text-[15px] leading-none text-muted" aria-label={`Price ${nodePriceWords(node) ?? ""}`}>
+        <Icon name="coin" scale={1} className="ig-grey" />
+        {price}
+      </span>
+    </li>
+  );
+});
+
 export function TreeTab({ state, onBuy, onOpenTree, treeBlocked = null }: TreeTabProps) {
   const badge = treeBadge(state);
   const trophies = trophyView(state);
   const rows = upNext(state);
+  // Nothing to buy with gold: what the next boss (or more workshops) opens, greyed.
+  const locked = rows.some((r) => r.currency === "gold") ? [] : lockedNext(state);
   const [flash, setFlash] = useState<{ id: NodeId | null; n: number }>({ id: null, n: 0 });
-  const everHadTrophy = trophies.trophies > 0 || trophies.fromAchievements + trophies.fromSeasons > 0;
+  const everHadTrophy = trophies.trophies > 0 || trophies.earned > 0;
 
   const buyRow = (id: NodeId) => {
     setFlash((f) => ({ id, n: f.n + 1 }));
@@ -116,13 +148,25 @@ export function TreeTab({ state, onBuy, onOpenTree, treeBlocked = null }: TreeTa
             <UpNextRow key={node.id} node={node} flash={flash.id === node.id ? flash.n : 0} onBuy={buyRow} />
           ))}
         </ul>
-      ) : (
+      ) : null}
+      {rows.length === 0 || locked.length > 0 ? (
         <p className="text-[15px] leading-tight text-muted" data-testid="upnext-empty">
-          {state.league >= HALL_OF_FAME
-            ? "Nothing to buy right now."
-            : "Nothing to buy right now. Beat the next boss to open more of the tree."}
+          {locked.length > 0
+            ? rows.length > 0
+              ? "Nothing to buy with gold right now. Coming up next:"
+              : "Nothing to buy right now. Coming up next:"
+            : state.league >= HALL_OF_FAME
+              ? "Nothing to buy right now."
+              : "Nothing to buy right now. Beat the next boss to open more of the tree."}
         </p>
-      )}
+      ) : null}
+      {locked.length > 0 ? (
+        <ul className="flex flex-col gap-1.5" aria-label="Coming up next" data-testid="locked-next">
+          {locked.map((node) => (
+            <LockedRow key={node.id} node={node} />
+          ))}
+        </ul>
+      ) : null}
     </div>
   );
 }

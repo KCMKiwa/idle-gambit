@@ -177,7 +177,7 @@ describe("sanitizeState", () => {
     // A save as version 3.0.0 wrote it: the twelve upgrades only, no Trophies, Tempo, seasons,
     // intro, flashes; stats and boss fights without the 3.1 fields.
     const v30: Record<string, unknown> = JSON.parse(JSON.stringify(atLeague(3, { gold: 5_000, workshops: { pawn: 30, knight: 12, bishop: 10, rook: 0, queen: 0 } })));
-    for (const key of ["trophies", "tempo", "season", "introDone", "flashes", "nextFlashId"]) delete v30[key];
+    for (const key of ["trophies", "tempo", "season", "introDone", "hints", "flashes", "nextFlashId"]) delete v30[key];
     v30.upgrades = { chisel: 3, "tools-pawn": 2, "tools-knight": 9, tables: 3, clocks: 4, queue: 1, prize: 6, coachTraining: 1, nightShift: 0, "tools-bishop": 0, "tools-rook": 0, "tools-queen": 0 };
     const stats = v30.stats as Record<string, unknown>;
     for (const key of ["brilliants", "immortals", "perfectCuts", "tempoFull"]) delete stats[key];
@@ -194,13 +194,15 @@ describe("sanitizeState", () => {
     expect(s.tempo.value).toBe(0);
     expect(s.flashes).toEqual([]);
     expect(s.stats).toMatchObject({ brilliants: 0, immortals: 0, perfectCuts: 0, tempoFull: 0 });
+    // No hints field: the ones its progress passed count as shown (the tree hint, the Trophy tip).
+    expect(s.hints).toEqual(["tree", "trophies"]);
     // A level the league does not allow yet is dropped (More Tables 5 needs the National Open).
     const early = sanitizeState({ ...v30, upgrades: { tables: 5 } }, NOW)!;
     expect(early.upgrades.tables).toBeLessThan(5);
   });
 
   it("keeps the 3.1 fields of a 3.1 save", () => {
-    let s = atLeague(8, { trophies: 17, introDone: true, nextFlashId: 40, wonAtMs: 9_000, lastSeen: 500 });
+    let s = atLeague(8, { trophies: 17, introDone: true, nextFlashId: 40, wonAtMs: 9_000, lastSeen: 500, hints: ["tempo"] });
     s = { ...s, stats: { ...s.stats, timePlayedMs: 10_000 } };
     s = {
       ...s,
@@ -209,7 +211,9 @@ describe("sanitizeState", () => {
       season: { number: 3, startedAtMs: 100, records: [{ season: 1, timeMs: 9_000 }, { season: 2, timeMs: 7_000 }] },
     };
     const back = sanitizeState(JSON.parse(serialize(s)), NOW)!;
-    expect(back).toMatchObject({ trophies: 17, introDone: true, nextFlashId: 40, season: s.season, tempo: s.tempo });
+    expect(back).toMatchObject({ trophies: 17, introDone: true, nextFlashId: 40, season: s.season, tempo: s.tempo, hints: ["tempo"] });
+    // Unknown and repeated hint ids are dropped.
+    expect(sanitizeState({ ...JSON.parse(serialize(s)), hints: ["hold", "nope", "hold", 3] }, NOW)!.hints).toEqual(["hold"]);
     expect(back.upgrades).toMatchObject({ divineRight: 2, fork: 3 });
   });
 

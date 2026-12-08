@@ -101,12 +101,20 @@ function panelView(state: FactoryState): PanelView {
 
 function ChallengeButton({ card, shortName, compact, onChallenge }: { card: BossCard; shortName: string; compact: boolean; onChallenge: () => void }) {
   const cooling = card.cooldownMs > 0;
+  // It pulses once the strikes are in stock: short of them, the fight is all but lost.
+  const ready = !cooling && card.strikesInStock >= card.strikesNeeded;
   return (
     <button
       type="button"
-      className={`ig-btn ${compact ? "" : "ig-btn-lg"} ig-btn-bad ig-fx3-challenge ${cooling ? "" : "ig-fx3-pulse"}`}
+      className={`ig-btn ${compact ? "" : "ig-btn-lg"} ig-btn-bad ig-fx3-challenge ${ready ? "ig-fx3-pulse" : ""}`}
       disabled={!card.canChallenge}
-      title={cooling ? `${shortName} is catching breath: rematch in ${Math.ceil(card.cooldownMs / 1000)} s` : `Start the fight against ${shortName}`}
+      title={
+        cooling
+          ? `${shortName} is catching breath: rematch in ${Math.ceil(card.cooldownMs / 1000)} s`
+          : ready
+            ? `Start the fight against ${shortName}`
+            : `Start the fight against ${shortName} (only ${card.strikesInStock} of ${card.strikesNeeded} strikes in stock)`
+      }
       onClick={onChallenge}
     >
       <Icon name="swords" scale={2} />

@@ -8,7 +8,7 @@
 // pointer events; the ring lets every click through. Version 3.1 reuses the bubble for one hint
 // after the tutorial: the first affordable node of the Opening Tree (`treeHintView`).
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { treeBadge, treeView, type FactoryState, type TutorialView } from "@/lib/factory";
+import { treeBadge, type FactoryState, type TutorialView } from "@/lib/factory";
 import { Character } from "@/components/art";
 import { RING_PAD_PX, placeBubble, type BubbleSize } from "@/components/intro/placement";
 import { Button } from "@/components/ui/Button";
@@ -26,12 +26,12 @@ export interface FactoryCoachProps {
 export const TREE_HINT_TEXT = "New: the Opening Tree. Press T.";
 
 /**
- * The one-time hint of the Opening Tree: shown once the tutorial is over, a node is affordable and
- * no gold node has been bought yet in this game (buying one ends it for good). Not active otherwise.
+ * The one-time hint of the Opening Tree: shown once the tutorial is over and a node is affordable,
+ * until it has been seen (`state.hints` has "tree": dismissed, the tree opened or a gold node
+ * bought; saved with the game, so it never comes back). Not active otherwise.
  */
 export function treeHintView(state: FactoryState, tutorialActive: boolean): TutorialView {
-  const bought = treeView(state).nodes.some((n) => n.parents.length > 0 && n.currency === "gold" && n.level > 0);
-  const active = !tutorialActive && !bought && treeBadge(state) > 0;
+  const active = !tutorialActive && !state.hints.includes("tree") && treeBadge(state) > 0;
   return { step: "done", active, index: 1, total: 1, text: TREE_HINT_TEXT, anchor: "tree-button" };
 }
 

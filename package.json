@@ -1,6 +1,6 @@
 {
   "name": "idle-gambit",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "private": true,
   "description": "Carve chess pieces, spend them on checkmates and build a factory that delivers one million of them. A pixel-art incremental game with eight bosses to beat; no chess knowledge needed.",
   "author": "KCMKiwa",

@@ -2,7 +2,7 @@
 // camera (pan and zoom) with its clamp and zoom-around-a-point, the arrow-key walk to the nearest
 // node in a direction, and the texts of a node (price, aria-label). No game maths: every number
 // comes from the lib's `treeView`.
-import { BOSS_NAME, type BossId, type TreeBounds, type TreeNodeView } from "@/lib/factory";
+import type { TreeBounds, TreeNodeView } from "@/lib/factory";
 import { TREE_CELL, cellToPx } from "@/components/factory/art";
 import { formatPrice, formatWhole } from "../view";
 
@@ -173,15 +173,4 @@ export function nodeBuyBlock(node: TreeNodeView): string | null {
   if (node.lockReason) return node.lockReason;
   const price = nodePriceWords(node);
   return node.currency === "trophies" ? `Not enough Trophies: costs ${price}` : `Not enough gold: costs ${price}`;
-}
-
-/**
- * The boss named by a league lock ("Beat Bianca Bishop" → bianca) for the crest on a locked
- * medallion; null for other locks. (The tree view gives the reason as text only.)
- */
-export function lockBoss(reason: string | null): BossId | null {
-  if (!reason || !reason.startsWith("Beat ")) return null;
-  const name = reason.slice("Beat ".length);
-  for (const [id, n] of Object.entries(BOSS_NAME) as [BossId, string][]) if (n === name) return id;
-  return null;
 }

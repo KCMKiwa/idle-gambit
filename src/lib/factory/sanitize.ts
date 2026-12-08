@@ -5,6 +5,7 @@
 // Blitz keeps its time left: the replay that always follows a load (`offline`) ends both.
 import { looksLikeSave as looksLikeLegacySave } from "../game/sanitize";
 import { isAchievementId } from "./achievements";
+import { HINT_IDS, hintsFromProgress } from "./hints";
 import {
   BASE_ATTACK_MS,
   BOSS_COOLDOWN_MS,
@@ -263,6 +264,8 @@ export function sanitizeState(raw: unknown, now: number): FactoryState | null {
   draft.trophies =
     typeof raw.trophies === "number" ? num(raw.trophies, 0) : achievements.length + SEASON_TROPHIES * draft.season.records.length;
   draft.introDone = bool(raw.introDone, true);
+  // A save without hints (3.0.0, or 3.1 before task 32) has seen every hint its progress passed.
+  draft.hints = Array.isArray(raw.hints) ? HINT_IDS.filter((id) => (raw.hints as unknown[]).includes(id)) : hintsFromProgress(draft);
   draft.nextFlashId = Math.max(1, int(raw.nextFlashId, 1));
   const rawTempo = isObj(raw.tempo) ? raw.tempo : {};
   draft.tempo = { value: Math.min(1, num(rawTempo.value, 0)), lastHandAt: Math.min(num(rawTempo.lastHandAt, 0), draft.lastSeen) };

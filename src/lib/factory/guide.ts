@@ -32,6 +32,8 @@ export function nextGoal(state: FactoryState): Goal {
     }
     const have = setsInStock(state.stock, strikeCostOf(state, state.league));
     const need = strikesNeeded(state.league);
+    // Short of strikes, the fight is all but lost: say what to do first.
+    if (have < need) return { kind: "challenge", text: `Stock up for ${BOSS_NAME[boss]}: ${fmt(have)} / ${need} strikes ready` };
     return { kind: "challenge", text: `Challenge ${BOSS_NAME[boss]}! ${fmt(have)} / ${need} strikes in stock` };
   }
   const recipe = recipeOf(state.league);

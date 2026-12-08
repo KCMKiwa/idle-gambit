@@ -22,7 +22,6 @@ import {
   axialCell,
   centredCamera,
   clampCamera,
-  lockBoss,
   nearestInDirection,
   nodeAriaLabel,
   nodeBuyBlock,
@@ -140,6 +139,15 @@ interface Drag {
   cy: number;
   active: boolean;
   moved: boolean;
+}
+
+/**
+ * Whether a node's price is written under it. At the smallest zoom the labels of neighbours on a
+ * diagonal run into each other: only the affordable and the focused node keep theirs there.
+ */
+export function showCostLabel(node: Pick<TreeNodeView, "id" | "state">, zoom: number, selected: NodeId | null): boolean {
+  if (zoom > TREE_ZOOMS[0]) return true;
+  return node.state === "affordable" || node.id === selected;
 }
 
 export function TreeScreen({ state, goldRate, camera, onCamera, onBuy, onClose }: TreeScreenProps) {
@@ -442,8 +450,8 @@ export function TreeScreen({ state, goldRate, camera, onCamera, onBuy, onClose }
                     level={n.level}
                     maxLevel={n.maxLevel}
                     mastery={n.mastery}
-                    costText={nodeCostText(n) ?? undefined}
-                    crest={st === "locked" ? (lockBoss(n.lockReason) ?? undefined) : undefined}
+                    costText={showCostLabel(n, cam.zoom, selected) ? (nodeCostText(n) ?? undefined) : undefined}
+                    crest={st === "locked" ? (n.lockBoss ?? undefined) : undefined}
                     label={nodeAriaLabel(n)}
                     left={box.left}
                     top={box.top}
@@ -494,7 +502,7 @@ function SelectedCard({ node, onBuy }: { node: TreeNodeView; onBuy: (id: NodeId,
       costText={maxed ? undefined : (nodeCostText(node) ?? undefined)}
       currency={node.currency === "trophies" ? "trophy" : "gold"}
       lockReason={node.lockReason ?? undefined}
-      lockCrest={lockBoss(node.lockReason) ?? undefined}
+      lockCrest={node.lockBoss ?? undefined}
       onBuy={maxed ? undefined : () => onBuy(node.id, 1)}
       onBuyMax={maxed || node.maxLevel - node.level < 2 ? undefined : () => onBuy(node.id, "max")}
       buyDisabledReason={block ?? undefined}

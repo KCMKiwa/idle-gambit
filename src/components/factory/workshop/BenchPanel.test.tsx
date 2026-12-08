@@ -93,7 +93,7 @@ describe("BenchPanel", () => {
     expect(screen.queryByTestId("apprentice")).toBeNull();
     document.body.innerHTML = "";
     setup({ ...benchView(makeState()), apprenticeRate: 1.5 });
-    expect(screen.getByTestId("apprentice")).toHaveTextContent("+1.5 strokes/s");
+    expect(screen.getByTestId("apprentice")).toHaveTextContent("Apprentice +1.5/s");
   });
 
   it("sparks on a Perfect Cut and burns on fire", () => {

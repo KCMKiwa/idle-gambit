@@ -70,7 +70,7 @@ export function VictoryCard({ state, onKeepPlaying }: { state: DramaProps["state
 }
 
 /** How long the newspaper stays before the card (a click or a key turns the page sooner). */
-export const PAPER_MS = 1600;
+export const PAPER_MS = 3000;
 
 /** The front page that opens a ceremony: after a boss (LEAGUE UP) or the special edition (the million). */
 function Paper({ ceremony, still }: { ceremony: Ceremony; still: boolean }) {

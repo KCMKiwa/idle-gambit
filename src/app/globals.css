@@ -7028,6 +7028,23 @@ html.reduced-motion .ig-dr-castle {
 .ig-fx3-hall .ig-fx3-buyboard {
   background-color: rgb(20 14 28 / 0.78);
 }
+/* The place at a glance: a window onto the league's scene under the goal banner, brighter than
+   the backdrop behind the boards. */
+.ig-fx3-strip {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+  border: 3px solid var(--ink);
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06);
+}
+.ig-fx3-strip > .ig-tr-backdrop {
+  filter: brightness(1.9) saturate(1.25);
+}
+/* The board cards let the scene show through their bodies; the boards, chips and buttons stay solid. */
+.ig-fx3-hall .ig-fx3-card {
+  background-color: rgb(58 47 75 / 0.74);
+}
 /* A board card in its shake wrapper (the stamp and the flames sit on the wrapper). */
 .ig-fx3-cardwrap {
   position: relative;
@@ -7094,18 +7111,13 @@ html.reduced-motion .ig-dr-castle {
   line-height: 0;
 }
 .ig-fx3-apprentice {
-  /* Bottom left: the "+N" of a finished piece and the Perfect Cut spark rise at the top. */
+  /* Bottom left, above the flames: the "+N" of a finished piece and the Perfect Cut spark rise at
+     the top; his strokes per second are a line of the bench's text column. */
   position: absolute;
-  left: 4px;
-  bottom: 4px;
-  z-index: 4;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 1px 6px 2px 2px;
-  border: 2px solid var(--ink);
-  border-radius: 6px;
-  background-color: rgb(20 14 28 / 0.82);
+  left: 6px;
+  bottom: 6px;
+  z-index: 6;
+  line-height: 0;
   pointer-events: auto;
 }
 @keyframes ig-fx3-bob {
@@ -7150,6 +7162,10 @@ html.reduced-motion .ig-dr-castle {
   align-items: center;
   gap: 8px;
   padding: 5px 6px;
+}
+.ig-fx3-upnext-locked {
+  background-color: var(--panel);
+  box-shadow: none;
 }
 .ig-fx3-upnext-medal {
   display: flex;

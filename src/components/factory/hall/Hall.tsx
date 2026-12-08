@@ -19,7 +19,7 @@ import {
 } from "@/lib/factory";
 import { playSfx } from "@/lib/sfx";
 import { Icon } from "@/components/art";
-import { ImmortalStamp, LeagueBackdrop, immortalFx, usePlayed, useReducedMotion } from "@/components/factory/art";
+import { ImmortalStamp, LeagueBackdrop, LeagueStrip, immortalFx, usePlayed, useReducedMotion } from "@/components/factory/art";
 import { useFx } from "@/components/fx";
 import { BoardCard } from "./BoardCard";
 import { BossPanel } from "./BossPanel";
@@ -158,6 +158,7 @@ export function Hall({
     <section ref={hallRef} aria-label="The hall" className="ig-fx3-hall relative flex min-h-0 min-w-0 flex-col gap-2" data-league={league}>
       <LeagueBackdrop league={league} className="ig-fx3-hall-backdrop" />
       <GoalBanner text={goal.text} />
+      <LeagueStrip league={league} />
       <div
         className={`ig-fx3-grid ig-fx3-grid-${variant}`}
         style={{

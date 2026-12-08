@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOSS_NAME, NODE_ICONS, ROOT_ID, TREE, treeView, type TreeNodeView } from "@/lib/factory";
+import { NODE_ICONS, ROOT_ID, TREE, treeView, type TreeNodeView } from "@/lib/factory";
 import { makeState } from "@/lib/factory/testing";
 import { NODE_ICON_KEYS, TREE_CELL, cellToPx } from "@/components/factory/art";
 import {
@@ -8,7 +8,6 @@ import {
   axialCell,
   centredCamera,
   clampCamera,
-  lockBoss,
   nearestInDirection,
   nodeAriaLabel,
   nodeBuyBlock,
@@ -102,11 +101,5 @@ describe("tree layout", () => {
     expect(nodeBuyBlock(king)).toBe("Every level is bought");
     const rich = treeView(makeState({ gold: 1e15 })).nodes.find((n) => n.id === v.id)!;
     expect(nodeBuyBlock(rich)).toBeNull();
-  });
-
-  it("finds the boss of a league lock for the crest", () => {
-    expect(lockBoss(`Beat ${BOSS_NAME.bianca}`)).toBe("bianca");
-    expect(lockBoss("Needs 10 Pawn Carvers")).toBeNull();
-    expect(lockBoss(null)).toBeNull();
   });
 });

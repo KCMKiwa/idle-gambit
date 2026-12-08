@@ -104,7 +104,7 @@ export {
   type PerfectCutSparkProps,
 } from "./Flair";
 export { DAILY_GAMBIT_WIDTH, DailyGambit, type DailyGambitProps } from "./DailyGambit";
-export { LeagueBackdrop, SceneLayers, type LeagueBackdropProps } from "./LeagueBackdrop";
+export { LEAGUE_STRIP_FOCUS, LEAGUE_STRIP_HEIGHT, LeagueBackdrop, LeagueStrip, SceneLayers, type LeagueBackdropProps } from "./LeagueBackdrop";
 export {
   INTRO_PANEL_COUNT,
   INTRO_PANEL_HEIGHT,

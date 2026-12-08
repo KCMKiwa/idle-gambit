@@ -19,15 +19,17 @@
 // window really has. Every failure says what was expected and what was found.
 //
 // What it does, with a fresh user-data folder (IDLE_GAMBIT_USER_DATA): check the version 3 title
-// screen (tagline, "New game"), start a new game and reach the factory screen, carve pawns on the
-// workbench and attack board 1 until the first checkmate, check the bridge (platform, version,
+// screen (tagline, "New game"), start a new game, walk through the three-panel intro (version 3.1)
+// and reach the factory screen, carve pawns on the workbench and attack board 1 until the first
+// checkmate, buy one level of the Opening Tree from the Tree tab's "Up next" (its level goes up),
+// open the tree with T and close it with T, check the bridge (platform, version,
 // steamAvailable() false, no Node in the page), check the virtual resolution (zoom factor follows
 // the window size, no page scroll), toggle fullscreen through the bridge and with F11, close the
 // window, check saves/save.json (version 3, written on close, the checkmates shown), relaunch, find
 // the progress on the title screen and the same checkmates after Continue, then quit through the
 // bridge. Then a version 2 save file is put on disk in a second fresh folder: the title screen must
 // say that version 3 is a new game, the old save must be kept as saves/save.unreadable.json, and
-// New game must start the factory and write a version 3 save. Any console error or page error
+// New game must start the factory (the intro skipped this time) and write a version 3 save. Any console error or page error
 // fails the run. Exit code 0 = passed.
 const fs = require("node:fs");
 const os = require("node:os");
@@ -119,7 +121,7 @@ async function poll(fn, what, timeout = 10_000, describe = null) {
  * clicked ("New game" for a game without progress, "Continue" otherwise) and the factory screen
  * is awaited.
  */
-async function launch(electron, userData, { enter, onTitle = null }) {
+async function launch(electron, userData, { enter, onTitle = null, intro = null }) {
   const app = await electron.launch({
     executablePath,
     args: electronArgs([], { packaged }),
@@ -140,6 +142,7 @@ async function launch(electron, userData, { enter, onTitle = null }) {
     if (onTitle) await onTitle(title);
     await button.click();
     await title.waitFor({ state: "detached" });
+    if (intro) await passIntro(page, intro);
     await workbench(page).waitFor();
   } catch (err) {
     // A failed check must not leave the app running (main's cleanup only knows a returned session).
@@ -147,6 +150,66 @@ async function launch(electron, userData, { enter, onTitle = null }) {
     throw err;
   }
   return { app, page, exited };
+}
+
+/**
+ * The three-panel intro of a new game (version 3.1): "walk" clicks Next through every panel,
+ * "skip" presses Skip on the first. Either way it must close and stay closed.
+ */
+async function passIntro(page, how) {
+  const intro = page.getByTestId("factory-intro");
+  await intro.waitFor();
+  if (how === "skip") {
+    await page.getByRole("button", { name: "Skip", exact: true }).click();
+  } else {
+    let panels = 0;
+    while ((await intro.count()) > 0) {
+      panels += 1;
+      if (panels > 3) throw new Error(`Check failed: the intro has at most 3 panels, found a ${panels}th`);
+      await page.getByRole("button", { name: "Next", exact: true }).click();
+      await page.waitForTimeout(150);
+    }
+    checkEqual(panels, 3, "intro panels walked through with Next");
+  }
+  await intro.waitFor({ state: "detached" });
+  check(true, `the intro ${how === "skip" ? "was skipped" : "is done"} and closed`);
+}
+
+/**
+ * Buys one level of the first affordable node in the Tree tab's "Up next" (the first checkmate
+ * pays for one). Returns its name and the level it had; the row may leave the list afterwards (its
+ * next level can wait for a boss), so the new level is read in the tree (`openAndCloseTree`).
+ */
+async function buyFromTreeTab(page) {
+  const tab = page.getByRole("tab", { name: /^Tree\b/ });
+  await tab.click();
+  const row = page.locator('[aria-label="Up next"] li[data-can-buy="true"]').first();
+  await poll(async () => (await row.count()) > 0, "an affordable row in Up next (the first checkmate pays for one)", 15_000);
+  const id = await row.getAttribute("data-node");
+  const name = (await row.locator("span.truncate").first().innerText()).trim();
+  const before = Number((await row.getByTestId("upnext-level").innerText()).trim().split("/")[0]);
+  const gold = await readCount(page, "gold-value").catch(() => null);
+  await row.getByRole("button").click();
+  await poll(
+    async () => (await page.locator(`[aria-label="Up next"] li[data-node="${id}"][data-can-buy="true"]`).count()) === 0 || (await readCount(page, "gold-value").catch(() => gold)) !== gold,
+    `the purchase of ${name} to go through`,
+  );
+  check(true, `bought ${name} (${id}) from Up next at level ${before}`);
+  return { id, name, level: before + 1 };
+}
+
+/** T opens the Opening Tree (the bought node shows its new level) and T closes it again. */
+async function openAndCloseTree(page, bought) {
+  const tree = page.getByTestId("tree-screen");
+  await page.mouse.move(2, 2);
+  await page.keyboard.press("t");
+  await tree.waitFor();
+  check(await tree.isVisible(), "T opens the Opening Tree");
+  const node = tree.getByRole("button", { name: new RegExp(`^${bought.name}, level ${bought.level} of \\d+`) });
+  checkEqual(await node.count(), 1, `${bought.name} in the tree at level ${bought.level} (it went up by one)`);
+  await page.keyboard.press("t");
+  await tree.waitFor({ state: "detached" });
+  check(await workbench(page).isVisible(), "T closes the Opening Tree again");
 }
 
 /** The workbench, the click target of the factory screen. */
@@ -220,6 +283,7 @@ async function main() {
     // ---------------------------------------------------------------- first run
     session = await launch(electron, userData, {
       enter: "New game",
+      intro: "walk",
       onTitle: async (title) => {
         check(await title.getByText(TAGLINE, { exact: true }).isVisible(), `title screen shows "${TAGLINE}"`);
         checkEqual(await title.getByRole("button", { name: "Continue", exact: true }).count(), 0, "Continue buttons for a fresh save");
@@ -232,6 +296,8 @@ async function main() {
     check(await page.getByTestId("goal-banner").isVisible(), `New game reaches the factory screen: "${(await page.getByTestId("goal-banner").innerText()).trim()}"`);
 
     await makeCheckmates(page, MATES_TO_MAKE);
+    const bought = await buyFromTreeTab(page);
+    await openAndCloseTree(page, bought);
 
     const bridge = await page.evaluate(async () => {
       const b = window.idleGambit;
@@ -407,6 +473,7 @@ async function main() {
     fs.writeFileSync(path.join(v2Saves, "save.json"), v2Raw);
     session = await launch(electron, v2UserData, {
       enter: "New game",
+      intro: "skip",
       onTitle: async (title) => {
         const line = (await title.getByTestId("title-legacy").innerText()).trim();
         checkEqual(line, LEGACY_LINE, "title screen line for a version 2 save");

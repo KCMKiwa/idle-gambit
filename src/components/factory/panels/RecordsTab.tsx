@@ -23,8 +23,7 @@ export interface RecordsTabProps {
 /** Trophies earned (achievements and finished seasons) and spent on Mastery nodes. */
 export function trophyLedger(state: FactoryState): { earned: number; spent: number } {
   const t = trophyView(state);
-  const earned = t.fromAchievements + t.fromSeasons;
-  return { earned, spent: Math.max(0, earned - t.trophies) };
+  return { earned: t.earned, spent: t.spent };
 }
 
 function Seasons({ state }: { state: FactoryState }) {

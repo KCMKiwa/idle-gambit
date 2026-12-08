@@ -4,7 +4,7 @@
 // piece buttons chooses what to carve, the stroke count and the click power. Holding carves only
 // once Steady Hands is bought (`bench.holdRate` carves per second after `HOLD_DELAY_MS`); it stops
 // on release, when the pointer leaves, when the window loses focus and while the game is paused.
-// The Apprentice sits at the bench once he works (strokes per second); a Perfect Cut sparks with
+// The Apprentice sits at the bench once he works (his strokes per second under the click power); a Perfect Cut sparks with
 // its piece count; at 100 % Tempo the bench is on fire. The parent dispatches `carve` /
 // `selectBench`.
 import { memo, useEffect, useRef } from "react";
@@ -151,19 +151,14 @@ export const BenchPanel = memo(function BenchPanel({
         <OnFireOverlay active={onFire} variant="bench" />
         {paused ? null : <PerfectCutSpark playKey={perfectCutKey} x={CUT_POINT.x} y={CUT_POINT.y} text={perfectCutText} />}
         {bench.apprenticeRate > 0 ? (
-          <span
-            className="ig-fx3-apprentice"
-            data-testid="apprentice"
-            title={`The Apprentice carves the selected piece: +${formatNumber(bench.apprenticeRate)} strokes per second`}
-          >
+          <span className="ig-fx3-apprentice" aria-hidden="true" title="The Apprentice carves the selected piece">
             <span className={reduced ? "" : "ig-fx3-apprentice-bob"}>
-              <NodeIcon icon="apprentice" scale={2} label="Apprentice" />
+              <NodeIcon icon="apprentice" scale={2} />
             </span>
-            <span className="text-[15px] leading-none font-bold text-text">+{formatNumber(bench.apprenticeRate)} strokes/s</span>
           </span>
         ) : null}
       </span>
-      <div className="flex min-w-0 flex-1 flex-col gap-2 pt-0.5">
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5 pt-0.5">
         <h2 className="ig-heading text-[17px] leading-none">Workbench</h2>
         <div role="group" aria-label="What to carve" className="grid grid-cols-3 gap-1.5">
           {bench.options.map((o) => (
@@ -192,6 +187,15 @@ export const BenchPanel = memo(function BenchPanel({
         <p className="text-[15px] leading-tight text-muted" data-testid="click-power">
           Click power <span className="font-bold text-brass">×{formatNumber(bench.strokesPerClick)}</span>
         </p>
+        {bench.apprenticeRate > 0 ? (
+          <p
+            className="text-[15px] leading-tight whitespace-nowrap text-muted"
+            data-testid="apprentice"
+            title={`The Apprentice carves the selected piece: +${formatNumber(bench.apprenticeRate)} strokes per second`}
+          >
+            Apprentice <span className="font-bold text-text">+{formatNumber(bench.apprenticeRate)}/s</span>
+          </p>
+        ) : null}
       </div>
     </section>
   );

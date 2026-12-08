@@ -47,7 +47,7 @@
 //   `apprenticeRate` (strokes per second) and `perfectCutChance`; `blitzView` gives `factor` and
 //   `totalMs`; `bossView` gives `blockMs` and `missBurnMs`; `incidentView` gives `totalMs`.
 import { formatMultiplier, formatNumber } from "../game/format";
-import { BOSS_NAME, FINAL_LEAGUE, HALL_OF_FAME, LEAGUES, PRIZE, SEASON_BONUS, WORKSHOP_NAME } from "./constants";
+import { BOSS_NAME, FINAL_LEAGUE, HALL_OF_FAME, LEAGUES, PIECE_UNLOCK_LEAGUE, PRIZE, SEASON_BONUS, SEASON_TROPHIES, WORKSHOP_NAME } from "./constants";
 import {
   apprenticeStrokes,
   attackMsOf,
@@ -61,8 +61,8 @@ import {
   tempoValueAt,
 } from "./rules";
 import { BRANCH_NAME, EFFECTS, TREE, nodeById, nodeCentre, type Branch, type Currency, type NodeIcon, type NodeId } from "./tree";
-import { canBuyNode, effectTotal, effectTotalAt, isRevealed, levelOf, masteryLevelsOwned, nodeNext, wallet } from "./treeRules";
-import type { FactoryState, Flash } from "./types";
+import { canBuyNode, effectTotal, effectTotalAt, isRevealed, levelOf, masteryLevelsOwned, nodeNext, wallet, workshopPiece } from "./treeRules";
+import type { BossId, FactoryState, Flash } from "./types";
 
 // ----- effect text -------------------------------------------------------------------------
 
@@ -224,6 +224,9 @@ export interface TreeNodeView {
   effectLine: string;
   /** Why the next level waits ("Beat Bianca Bishop", "Needs 25 Pawn Carvers"), null when it does not. */
   lockReason: string | null;
+  /** A league lock: the league the next level needs (1–8) and the boss to beat for it; null otherwise. */
+  lockLeague: number | null;
+  lockBoss: BossId | null;
 }
 
 export interface TreeEdgeView {
@@ -256,8 +259,13 @@ export interface TreeView {
   badge: number;
 }
 
+/** The boss whose defeat opens `league` (1–8). */
+function bossFor(league: number): BossId {
+  return LEAGUES[Math.max(0, Math.min(FINAL_LEAGUE, league - 1))].boss;
+}
+
 function beat(league: number): string {
-  return `Beat ${BOSS_NAME[LEAGUES[Math.max(0, Math.min(FINAL_LEAGUE, league - 1))].boss]}`;
+  return `Beat ${BOSS_NAME[bossFor(league)]}`;
 }
 
 /** One node for the tree screen and the "Up next" list. */
@@ -268,7 +276,13 @@ export function treeNodeView(state: FactoryState, id: NodeId): TreeNodeView {
   const next = nodeNext(state, id);
   const canBuy = canBuyNode(state, id);
   let lockReason: string | null = null;
-  if (next?.block === "league") lockReason = beat(next.league);
+  let lockLeague: number | null = null;
+  if (next?.block === "league") {
+    // A tool or overtime level also waits for its piece's workshops to unlock.
+    const piece = workshopPiece(node);
+    lockLeague = Math.max(next.league, piece !== null ? PIECE_UNLOCK_LEAGUE[piece] : 0);
+    lockReason = beat(lockLeague);
+  }
   else if (next?.block === "workshops" && node.effect?.piece) lockReason = `Needs ${next.workshops} ${WORKSHOP_NAME[node.effect.piece]}s`;
   let st: TreeNodeState;
   if (level >= maxLevel) st = "maxed";
@@ -300,6 +314,8 @@ export function treeNodeView(state: FactoryState, id: NodeId): TreeNodeView {
     effect,
     effectLine: effectLine(effect),
     lockReason: st === "hidden" ? null : lockReason,
+    lockLeague: st === "hidden" ? null : lockLeague,
+    lockBoss: st === "hidden" || lockLeague === null ? null : bossFor(lockLeague),
   };
 }
 
@@ -341,6 +357,25 @@ export function upNext(state: FactoryState): TreeNodeView[] {
   const rank = (r: TreeNodeView) => (r.canBuy ? 0 : 1) * 2 + (r.currency === "gold" ? 0 : 1);
   rows.sort((a, b) => rank(a) - rank(b) || (a.cost ?? Infinity) - (b.cost ?? Infinity));
   return rows.slice(0, UP_NEXT_MAX);
+}
+
+export const LOCKED_NEXT_MAX = 4;
+
+/**
+ * The next levels that wait for something (for the Tree tab when "Up next" is empty): shown nodes
+ * whose next gold level needs a workshop count or a boss beaten, the nearest first (workshop
+ * counts, then by the league they need), cheapest first within; at most `max`.
+ */
+export function lockedNext(state: FactoryState, max = LOCKED_NEXT_MAX): TreeNodeView[] {
+  const rows: TreeNodeView[] = [];
+  for (const n of TREE) {
+    const next = nodeNext(state, n.id);
+    if (!next || next.currency !== "gold" || (next.block !== "league" && next.block !== "workshops")) continue;
+    rows.push(treeNodeView(state, n.id));
+  }
+  const rank = (r: TreeNodeView) => r.lockLeague ?? state.league;
+  rows.sort((a, b) => rank(a) - rank(b) || (a.cost ?? Infinity) - (b.cost ?? Infinity));
+  return rows.slice(0, Math.max(0, max));
 }
 
 /** Number on the Opening Tree button: nodes whose next level can be bought now. */
@@ -390,15 +425,31 @@ export interface TrophyView {
   fromSeasons: number;
   /** Mastery levels owned. */
   masteryLevels: number;
+  /** Earned in all (achievements and seasons) and spent on the Mastery levels owned. */
+  earned: number;
+  spent: number;
 }
 
 export function trophyView(state: FactoryState): TrophyView {
   return {
     trophies: state.trophies,
     fromAchievements: state.achievements.length,
-    fromSeasons: 5 * state.season.records.length,
+    fromSeasons: SEASON_TROPHIES * state.season.records.length,
     masteryLevels: masteryLevelsOwned(state),
+    earned: state.achievements.length + SEASON_TROPHIES * state.season.records.length,
+    spent: trophiesSpent(state),
   };
+}
+
+/** Trophies paid for the Mastery levels owned (the price of each level, as `tree.ts` lists them). */
+export function trophiesSpent(state: FactoryState): number {
+  let spent = 0;
+  for (const node of TREE) {
+    if (!node.mastery) continue;
+    const level = levelOf(state, node.id);
+    for (let i = 0; i < level && i < node.levels.length; i++) if (node.levels[i].currency === "trophies") spent += node.levels[i].cost;
+  }
+  return spent;
 }
 
 export interface SeasonRecordRow {

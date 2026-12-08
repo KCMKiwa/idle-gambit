@@ -3,16 +3,19 @@ import { reduce } from "./reducer";
 import { ROOT_ID, TREE, nodeById, type NodeId } from "./tree";
 import {
   INTRO_PANELS,
+  LOCKED_NEXT_MAX,
   UP_NEXT_MAX,
   effectLine,
   effectText,
   flashesSince,
   introView,
+  lockedNext,
   seasonView,
   tempoView,
   treeBadge,
   treeNodeView,
   treeView,
+  trophiesSpent,
   trophyView,
   upNext,
 } from "./treeView";
@@ -68,7 +71,13 @@ describe("treeView", () => {
     const byId = new Map(v.nodes.map((n) => [n.id, n]));
     expect(byId.get("clocks")).toMatchObject({ state: "owned", level: 1, lockReason: "Beat Pete the Pawn-Pusher", canBuy: false });
     expect(byId.get("tables")).toMatchObject({ state: "locked", lockReason: "Beat Pete the Pawn-Pusher" });
-    expect(byId.get("tools-pawn")).toMatchObject({ state: "locked", lockReason: "Needs 10 Pawn Carvers" });
+    expect(byId.get("tools-pawn")).toMatchObject({ state: "locked", lockReason: "Needs 10 Pawn Carvers", lockLeague: null, lockBoss: null });
+    // A league lock names the league and the boss as data too (the crest of a locked medallion).
+    expect(byId.get("tables")).toMatchObject({ lockLeague: 1, lockBoss: "pete" });
+    expect(byId.get("fork")).toMatchObject({ state: "affordable", lockLeague: null, lockBoss: null });
+    // A piece's tools wait for that piece's league even when the level itself asks for less.
+    const knightTools = treeNodeView(withLevels(makeState(), { "tools-pawn": 1, "overtime-pawn": 1 }), "overtime-knight");
+    if (knightTools.state !== "hidden") expect(knightTools).toMatchObject({ lockLeague: 1, lockBoss: "pete", lockReason: "Beat Pete the Pawn-Pusher" });
     expect(byId.get("tempo")).toMatchObject({ state: "maxed", cost: null });
     expect(v.edges.find((e) => e.from === ROOT_ID && e.to === "clocks")!.lit).toBe(true);
     const node = treeNodeView(s, "chisel");
@@ -96,6 +105,23 @@ describe("upNext and the badge", () => {
     for (let i = 1; i < rich.length; i++) expect(rich[i].cost!).toBeGreaterThanOrEqual(rich[i - 1].cost!);
   });
 
+  it("lockedNext: what waits for a boss or workshops, nearest first, at most four", () => {
+    const s = withLevels(makeState({ gold: 1e9 }), { clocks: 1, chisel: 1, prize: 1, fork: 1, gambit: 1, "overtime-pawn": 1 });
+    const rows = lockedNext(s);
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.length).toBeLessThanOrEqual(LOCKED_NEXT_MAX);
+    for (const r of rows) {
+      expect(r.lockReason).not.toBeNull();
+      expect(r.currency).toBe("gold");
+      expect(r.canBuy).toBe(false);
+    }
+    const rank = (r: (typeof rows)[number]) => r.lockLeague ?? s.league;
+    for (let i = 1; i < rows.length; i++) expect(rank(rows[i])).toBeGreaterThanOrEqual(rank(rows[i - 1]));
+    expect(lockedNext(s, 2)).toHaveLength(Math.min(2, rows.length));
+    // The Hall of Fame has no league locks left.
+    expect(lockedNext(atLeague(8, { gold: 0 })).every((r) => r.lockLeague === null)).toBe(true);
+  });
+
   it("the badge counts nodes whose next level can be bought now", () => {
     expect(treeBadge(makeState({ gold: 0 }))).toBe(0);
     expect(treeBadge(makeState({ gold: 3 }))).toBe(treeView(makeState({ gold: 3 })).nodes.filter((n) => n.canBuy).length);
@@ -118,7 +144,10 @@ describe("Tempo, Trophies, seasons, intro, flashes", () => {
   it("trophyView splits the sources", () => {
     const s = makeState({ trophies: 12, achievements: ["first-pawn", "first-checkmate"] });
     const t = trophyView({ ...withLevels(s, { divineRight: 2 }), season: { number: 2, startedAtMs: 0, records: [{ season: 1, timeMs: 1 }] } });
-    expect(t).toEqual({ trophies: 12, fromAchievements: 2, fromSeasons: 5, masteryLevels: 2 });
+    expect(t).toMatchObject({ trophies: 12, fromAchievements: 2, fromSeasons: 5, masteryLevels: 2, earned: 7 });
+    // Spent: the price of the Mastery levels owned (Divine Right 1 and 2).
+    expect(t.spent).toBe(nodeById("divineRight").levels[0].cost + nodeById("divineRight").levels[1].cost);
+    expect(trophiesSpent(s)).toBe(0);
   });
 
   it("seasonView: the next season's multiplier, what stays and goes, the records with the best marked", () => {
