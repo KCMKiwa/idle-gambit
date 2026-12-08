@@ -17,7 +17,7 @@ import { BoardCoach } from "@/components/factory/art";
 import { Switch } from "@/components/ui/Switch";
 import type { ForemanBuy } from "../root";
 import { formatPrice } from "../view";
-import { UpgradeCard } from "./UpgradesTab";
+import { UpgradeCard } from "./UpgradeCard";
 
 export interface CoachesTabProps {
   state: FactoryState;

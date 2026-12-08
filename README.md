@@ -15,7 +15,7 @@
 <p align="center">
   <a href="#-download-and-run"><b>▶ Download</b></a> &nbsp;·&nbsp;
   <a href="#-how-to-play"><b>♞ How to play</b></a> &nbsp;·&nbsp;
-  <a href="#-whats-new-in-30"><b>★ What's new</b></a> &nbsp;·&nbsp;
+  <a href="#-whats-new-in-31"><b>★ What's new</b></a> &nbsp;·&nbsp;
   <a href="#-getting-started"><b>⚙ Build from source</b></a>
 </p>
 
@@ -24,12 +24,12 @@
 ## ♟ The opening
 
 You start alone at a workbench, carving pawns by hand and mating one king at a time in the park.
-Every checkmate pays prize money; prize money buys workshops that carve for you, more boards, more
-checkmates per attack and faster clocks. Each league needs a bigger army (a knight in the Chess
+Every checkmate pays prize money; prize money buys workshops that carve for you, more boards, and
+levels in the **Opening Tree**, a tree of about a hundred upgrades around the king. Each league needs a bigger army (a knight in the Chess
 Café, a bishop at the Local Club, all the way to two full armies at the World Championship), and
 at the end of each league a boss blocks the gate. You end with a hall of eight boards run by
 coaches, fed by five workshops and a foreman who buys more of them, and you play checkmate number
-1,000,000 yourself.
+1,000,000 yourself. Then a new season starts faster, with the Trophies you earned.
 
 > [!TIP]
 > **The loop:** pieces → checkmates → gold → more pieces.
@@ -47,17 +47,22 @@ It looks and plays like a pixel arcade game: pixel-art pieces, workshops and bos
 | 🪵 **The workbench** | Wood chips fly as you carve; a knight takes three strokes, a queen nine |
 | ♟️ **Mini boards** | Attackers walk onto the boards, **CHECKMATE!** stamps, coins fly to the gold counter |
 | 🔥 **Boss fights** | Strike before the fuse burns down, block his <b>CHECK!</b>s, rematch after a loss |
+| 🌳 **The Opening Tree** | 98 nodes in six branches, one per chess piece; new branches come into view as you buy |
+| ✨ **Luck and Tempo** | **BRILLIANT!!** and **IMMORTAL!!!** checkmates, Perfect Cuts, and a flame meter that pays up to ×3 gold for playing by hand |
+| 📰 **The Daily Gambit** | A front page after every boss, and a backdrop for every league |
 | 🏆 **LEAGUE UP** | A ceremony for every boss beaten, and ceremonies at 100, 1,000, 10,000, 100,000 and **ONE MILLION** |
 | 🐴 **Incidents** | The Golden Knight (Blitz ×5 for 30 s), the Brilliancy mate in one, Professor Zugzwang's frozen workshops |
 | 📺 **CRT filter** | Optional, for the full arcade glow |
 | 🔊 **Synth sound** | A tiny WebAudio synth, no audio files and no network at runtime |
 
 <table>
-  <tr><td width="50%" align="center"><img src="steam/store/screenshots/01-title.png" width="100%" alt="Title screen"><br><sub><b>Title screen</b></sub></td><td width="50%" align="center"><img src="steam/store/screenshots/02-first-checkmate.png" width="100%" alt="The first checkmate"><br><sub><b>The first checkmate</b></sub></td></tr>
-  <tr><td width="50%" align="center"><img src="steam/store/screenshots/04-eight-coached-boards.png" width="100%" alt="Eight coached boards"><br><sub><b>Eight coached boards</b></sub></td><td width="50%" align="center"><img src="steam/store/screenshots/05-boss-at-the-gate.png" width="100%" alt="A boss at the gate"><br><sub><b>A boss at the gate</b></sub></td></tr>
-  <tr><td width="50%" align="center"><img src="steam/store/screenshots/06-boss-fight-check.png" width="100%" alt="Boss fight: block the CHECK!"><br><sub><b>Boss fight: block the CHECK!</b></sub></td><td width="50%" align="center"><img src="steam/store/screenshots/07-league-up.png" width="100%" alt="LEAGUE UP"><br><sub><b>LEAGUE UP</b></sub></td></tr>
-  <tr><td width="50%" align="center"><img src="steam/store/screenshots/08-brilliancy.png" width="100%" alt="The Brilliancy"><br><sub><b>The Brilliancy</b></sub></td><td width="50%" align="center"><img src="steam/store/screenshots/09-one-million.png" width="100%" alt="ONE MILLION"><br><sub><b>ONE MILLION</b></sub></td></tr>
+  <tr><td width="50%" align="center"><img src="steam/store/screenshots/01-title.png" width="100%" alt="Title screen"><br><sub><b>Title screen</b></sub></td><td width="50%" align="center"><img src="steam/store/screenshots/02-first-minutes.png" width="100%" alt="The first minutes"><br><sub><b>The first minutes</b></sub></td></tr>
+  <tr><td width="50%" align="center"><img src="steam/store/screenshots/03-tree-node-card.png" width="100%" alt="The Opening Tree"><br><sub><b>The Opening Tree</b></sub></td><td width="50%" align="center"><img src="steam/store/screenshots/04-hall-brilliant.png" width="100%" alt="BRILLIANT!!"><br><sub><b>BRILLIANT!!</b></sub></td></tr>
+  <tr><td width="50%" align="center"><img src="steam/store/screenshots/05-boss-fight-check.png" width="100%" alt="Boss fight: block the CHECK!"><br><sub><b>Boss fight: block the CHECK!</b></sub></td><td width="50%" align="center"><img src="steam/store/screenshots/06-daily-gambit.png" width="100%" alt="The Daily Gambit"><br><sub><b>The Daily Gambit</b></sub></td></tr>
+  <tr><td width="50%" align="center"><img src="steam/store/screenshots/07-eight-boards-on-fire.png" width="100%" alt="Eight boards on fire"><br><sub><b>Eight boards on fire</b></sub></td><td width="50%" align="center"><img src="steam/store/screenshots/08-late-tree.png" width="100%" alt="The tree, late in a run"><br><sub><b>The tree, late in a run</b></sub></td></tr>
 </table>
+
+<p align="center"><img src="steam/store/screenshots/09-one-million.png" width="50%" alt="ONE MILLION"><br><sub><b>ONE MILLION</b></sub></p>
 
 <p align="center"><img src="docs/readme/divider.svg" width="100%" alt=""></p>
 
@@ -68,29 +73,52 @@ It looks and plays like a pixel arcade game: pixel-art pieces, workshops and bos
 2. **Checkmate.** Click a board (or press `1`–`8`) to attack its king. The attack uses the
    league's recipe (two pawns in the park) and scores checkmates that pay gold.
 3. **Build.** Buy workshops (Pawn Carver, Knight Stable, …) that make pieces by themselves, and
-   upgrades in the side panel: more checkmates per attack, faster clocks, a longer queue, prize money.
+   levels in the **Opening Tree** (`T`, or the *Up next* list in the Tree tab): a sharper chisel,
+   Brilliant checkmates, prize money, faster clocks, more checkmates per attack, cheaper strikes.
 4. **Beat the boss.** At the end of each league the boards stop at the gate. Let the pieces pile
    up, then **CHALLENGE** the boss: `STRIKE` (`Space`) until his hits run out before the fuse burns
    down, and `BLOCK` (`B`) his CHECK!s.
 5. **Automate.** Each boss unlocks the next piece and a new board; Bianca Bishop unlocks
    **coaches** who play the boards for you, Queenie Gambit the **foreman** who buys workshops.
 6. **Reach the million.** The last checkmate is a real mate in one against the Champion. After it
-   the Hall of Fame opens: no more gates, the counter runs on.
+   the Hall of Fame opens: no more gates, the counter runs on, and **Start season 2** begins a new
+   run that keeps your Trophies, Mastery nodes and achievements and runs faster.
 
 The banner above the boards always says what to do next; a coach bubble walks you through the
-first minutes.
+first minutes, and a short tip explains Tempo, Trophies, Brilliant checkmates, the Apprentice and
+hold-to-carve the first time each one comes up.
 
 | Key | Action |
 | :-: | --- |
 | <kbd>Space</kbd> | Carve (and strike in a boss fight) |
 | <kbd>1</kbd>–<kbd>8</kbd> | Attack a board (or open a Brilliancy on it) |
 | <kbd>B</kbd> | Block a CHECK! |
+| <kbd>T</kbd> | The Opening Tree |
 | <kbd>Esc</kbd> | Pause |
 | <kbd>F11</kbd> / <kbd>Alt</kbd>+<kbd>Enter</kbd> | Fullscreen (desktop) |
 
 <p align="center"><img src="docs/readme/divider.svg" width="100%" alt=""></p>
 
-## ★ What's new in 3.0
+## ★ What's new in 3.1
+
+Version 3.1 adds **the Opening Tree** and a reason to play on:
+
+- **The Opening Tree**: 98 nodes (the king included) and 380 levels in six branches (the hand, tricks
+  and luck, gold, the boards, workshops and staff, the fight). New branches come into view as you
+  buy; levels that wait for a boss say which one. Open it with `T`, or buy the cheapest levels from
+  the *Up next* list without opening it.
+- **Luck**: Brilliant checkmates (×2 and more, with a BRILLIANT!! stamp), the rare Immortal (×25),
+  Perfect Cuts at the bench.
+- **The Apprentice** carves on his own; **hold the mouse** to carve; **Tempo**, a flame meter that
+  pays up to ×3 gold while you keep playing by hand; **Sponsors** pay a little gold at the gate.
+- **Trophies** (one per achievement, five per finished season) buy **Mastery** nodes that stay
+  forever. **Seasons**: after the million, start again faster; the Records tab compares them.
+- A three-panel intro, **The Daily Gambit** newspaper after every boss, and a backdrop for every
+  league above the boards.
+- 35 achievements (10 new). Saves of 3.0.0 load as they are, with the new fields at their defaults.
+
+<details>
+<summary><b>What was new in 3.0</b></summary>
 
 Version 3 is a new game, **the Checkmate Factory**:
 
@@ -103,10 +131,12 @@ Version 3 is a new game, **the Checkmate Factory**:
   workshops.
 - **The goal: 1,000,000 checkmates**, with ceremonies at 100, 1,000, 10,000 and 100,000, the ONE
   MILLION ceremony and a victory card with your run in numbers.
-- 25 new achievements (Steam). Offline progress: workshops and coached boards keep working while
+- 25 achievements (Steam). Offline progress: workshops and coached boards keep working while
   you are away (50 %, more with Night Shift, at most 8 hours).
 - Saves of versions 1 and 2 are not carried over: the old save is kept as a backup and a new game
   starts (the title screen says so).
+
+</details>
 
 <details>
 <summary><b>What happened to the chess school</b></summary>
@@ -124,7 +154,7 @@ Chess Club inside the factory.
 ## ▶ Download and run
 
 Every GitHub release lists ready-made files under *Assets*. Download the one for your system
-(`<version>` is the release number, for example `3.0.0`):
+(`<version>` is the release number, for example `3.1.0`):
 
 | System | File | How to start it |
 | --- | --- | --- |
@@ -150,8 +180,7 @@ None of the files is signed by a certificate, so the first start needs one extra
   23.10 and newer restrict the user namespaces Electron's sandbox uses), start it with
   `--no-sandbox`.
 
-Status: 2.0.0 is the last published release; 3.0.0 is prepared in this repository but has no
-release files yet. For 1.0.1 both Linux files were started and played through by the smoke test (in
+Status: every release from 2.0.0 on comes with all five files. For 1.0.1 both Linux files were started and played through by the smoke test (in
 a Linux container). The Windows and macOS files are built by the release workflow on GitHub's runners,
 which runs the smoke test against the unpacked Windows app and the Apple Silicon app before the
 upload; the Intel app is built there but not started. Nobody has started the downloads on a
@@ -291,7 +320,7 @@ What is in this repo:
 - An Electron desktop shell with saves on disk, fullscreen and unpacked Windows/Linux builds (see Desktop build),
   plus download files for Windows, macOS and Linux for GitHub releases (see Download and run).
 - Steamworks through `steamworks.js` in the main process (`desktop/steam.cjs`): started in try/catch, Steam
-  overlay, the 25 achievements mapped to Steam API names (`first-pawn` → `FIRST_PAWN`) and unlocked with
+  overlay, the 35 achievements mapped to Steam API names (`first-pawn` → `FIRST_PAWN`) and unlocked with
   catch-up for unlocks earned offline, and an opt-in "relaunch through Steam" guard. Without Steam (not
   running, no app id, unsupported system) the game runs normally and logs one line.
 - The app id goes into `desktop/steam-config.cjs` (release builds without it run without Steam);
@@ -307,7 +336,7 @@ What is in this repo:
 - No network access at runtime and no external assets: sounds are synthesised.
 - A layout designed for a 1280×720 stage, the Steam minimum resolution; in the desktop window it is
   zoomed to fill bigger windows (virtual resolution, SPEC §11).
-- 1920×1080 store screenshots of version 3 in `steam/store/screenshots/`, generated from prepared saves
+- 1920×1080 store screenshots of version 3.1 in `steam/store/screenshots/`, generated from prepared saves
   (`steam/scripts/screenshots.cjs`).
 
 What the publisher still has to do (not doable from this repo, see `steam/README.md`):

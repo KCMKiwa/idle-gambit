@@ -20,7 +20,9 @@ describe("nextGoal", () => {
 
   it("at the gate: challenge, cooldown, fight, final move", () => {
     const gate = makeState({ mates: 10, stock: stockOf({ pawn: bossRecipeOf(0).pawn * 2 }) });
-    expect(nextGoal(gate)).toEqual({ kind: "challenge", text: "Challenge Pete the Pawn-Pusher! 2 / 5 strikes in stock" });
+    expect(nextGoal(gate)).toEqual({ kind: "challenge", text: "Stock up for Pete the Pawn-Pusher: 2 / 5 strikes ready" });
+    const ready = { ...gate, stock: stockOf({ pawn: bossRecipeOf(0).pawn * 5 }) };
+    expect(nextGoal(ready)).toEqual({ kind: "challenge", text: "Challenge Pete the Pawn-Pusher! 5 / 5 strikes in stock" });
     expect(nextGoal({ ...gate, boss: { fight: null, cooldownUntil: 4500 } }).text).toBe("Pete is catching breath: rematch in 5s");
     const fight = reduce(gate, { type: "bossStart", now: 0 });
     expect(nextGoal(fight)).toEqual({ kind: "fight", text: "Strike Pete the Pawn-Pusher: 5 hits to go" });

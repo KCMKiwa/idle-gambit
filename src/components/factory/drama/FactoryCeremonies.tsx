@@ -5,9 +5,12 @@
 // a timer, a click or any key skips, sounds and confetti once per ceremony. Each one ends with
 // `ceremonyDone`. ONE MILLION is followed by the victory card, which ends it with "Keep playing".
 // Nothing plays over a running boss fight, the aftermath of a won one (the arena closes first),
-// an open Brilliancy puzzle or a paused game; the ceremony then waits.
+// an open Brilliancy puzzle or a paused game; the ceremony then waits. Version 3.1: LEAGUE UP and
+// ONE MILLION open with the front page of The Daily Gambit (`PAPER_MS` or a click / key), then
+// the card as before.
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import {
+  BOSS_NAME,
   ending,
   formatDuration,
   incidentView,
@@ -19,8 +22,9 @@ import { Icon } from "@/components/art";
 import { prefersReducedMotion, useFx } from "@/components/fx";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
-import { CeremonyLeagueUp, CeremonyMilestone, CeremonyMillion, FACTORY_CEREMONY_MS, celebrateFactory, formatCount } from "../art";
+import { CeremonyLeagueUp, CeremonyMilestone, CeremonyMillion, DailyGambit, FACTORY_CEREMONY_MS, celebrateFactory, formatCount } from "../art";
 import type { DramaProps } from "./contracts";
+import { frontPage } from "./lines";
 import { WIN_AFTERMATH_MS } from "./shared";
 import { formatAmount } from "../view";
 
@@ -65,6 +69,33 @@ export function VictoryCard({ state, onKeepPlaying }: { state: DramaProps["state
   );
 }
 
+/** How long the newspaper stays before the card (a click or a key turns the page sooner). */
+export const PAPER_MS = 3000;
+
+/** The front page that opens a ceremony: after a boss (LEAGUE UP) or the special edition (the million). */
+function Paper({ ceremony, still }: { ceremony: Ceremony; still: boolean }) {
+  if (ceremony.kind === "milestone") return null;
+  const boss = ceremony.kind === "million" ? "champion" : leagueUpView(ceremony.league).bossId;
+  if (!boss) return null;
+  const page = frontPage(ceremony.kind === "million" ? "million" : boss);
+  return (
+    <DailyGambit
+      league={ceremony.kind === "leagueUp" ? ceremony.league : 8}
+      headline={page.headline}
+      quote={page.quote}
+      boss={boss}
+      bossName={BOSS_NAME[boss]}
+      edition={ceremony.kind === "million" ? "special" : undefined}
+      still={still}
+    />
+  );
+}
+
+/** Whether a ceremony opens with the newspaper (LEAGUE UP after a boss, and the million). */
+function hasPaper(c: Ceremony): boolean {
+  return c.kind === "million" || (c.kind === "leagueUp" && leagueUpView(c.league).bossId !== null);
+}
+
 function CeremonyContent({ ceremony, still }: { ceremony: Ceremony; still: boolean }) {
   if (ceremony.kind === "leagueUp") {
     const v = leagueUpView(ceremony.league);
@@ -91,6 +122,9 @@ export const FactoryCeremonies = memo(function FactoryCeremonies({ state, dispat
   const current = state.ceremonies[0] ?? null;
   const showingCard = current !== null && current.kind === "million" && victoryOf === current;
   const playing = current && !hold && !showingCard ? current : null;
+  // The ceremony whose newspaper page has been turned.
+  const [paperDone, setPaperDone] = useState<Ceremony | null>(null);
+  const paper = playing !== null && hasPaper(playing) && paperDone !== playing;
 
   const done = useRef<Ceremony | null>(null);
   const finish = useCallback(
@@ -111,47 +145,52 @@ export const FactoryCeremonies = memo(function FactoryCeremonies({ state, dispat
     dispatch({ type: "ceremonyDone" });
   };
 
-  const live = useRef({ settings: state.settings, finish });
+  const turnPage = useCallback((c: Ceremony) => setPaperDone(c), []);
+  const live = useRef({ settings: state.settings, finish, turnPage });
   useEffect(() => {
-    live.current = { settings: state.settings, finish };
+    live.current = { settings: state.settings, finish, turnPage };
   });
 
-  // The sound once per ceremony; the particles each time it is on screen (Strict Mode runs the
-  // effect twice in development: the cleanup cancels the first run's timers, the second run
-  // schedules them again).
+  // The sound once per ceremony (with the newspaper, if any); the particles each time its card is
+  // on screen (Strict Mode runs the effect twice in development: the cleanup cancels the first
+  // run's timers, the second run schedules them again).
   const sounded = useRef<Ceremony | null>(null);
   useEffect(() => {
     const c = playing;
-    if (!c) return;
-    const timers: ReturnType<typeof setTimeout>[] = [];
-    const first = sounded.current !== c;
+    if (!c || sounded.current === c) return;
     sounded.current = c;
-    if (first) playSfx(c.kind === "milestone" ? "title" : "ceremony", live.current.settings);
+    playSfx(c.kind === "milestone" ? "title" : "ceremony", live.current.settings);
+  }, [playing]);
+  useEffect(() => {
+    const c = playing;
+    if (!c || paper) return;
+    const timers: ReturnType<typeof setTimeout>[] = [];
     if (c.kind === "million") timers.push(setTimeout(() => playSfx("title", live.current.settings), 1300));
     const stop = celebrateFactory(c.kind, fx);
     return () => {
       stop();
       timers.forEach(clearTimeout);
     };
-  }, [playing, fx]);
+  }, [playing, paper, fx]);
 
-  // The timer that ends it, and the skipping key.
+  // The timer that turns the page or ends it, and the skipping key.
   useEffect(() => {
     const c = playing;
     if (!c) return;
-    const timer = setTimeout(() => live.current.finish(c), FACTORY_CEREMONY_MS[c.kind]);
+    const next = () => (paper ? live.current.turnPage(c) : live.current.finish(c));
+    const timer = setTimeout(next, paper ? PAPER_MS : FACTORY_CEREMONY_MS[c.kind]);
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat) return;
       e.preventDefault();
       e.stopPropagation();
-      live.current.finish(c);
+      next();
     };
     window.addEventListener("keydown", onKey, true);
     return () => {
       clearTimeout(timer);
       window.removeEventListener("keydown", onKey, true);
     };
-  }, [playing]);
+  }, [playing, paper]);
 
   if (showingCard && !paused) return <VictoryCard state={state} onKeepPlaying={keepPlaying} />;
   if (!playing) return null;
@@ -164,9 +203,10 @@ export const FactoryCeremonies = memo(function FactoryCeremonies({ state, dispat
       aria-label="Celebration: click or press any key to continue"
       data-testid="factory-ceremony"
       data-kind={playing.kind}
-      onClick={() => finish(playing)}
+      data-paper={paper || undefined}
+      onClick={() => (paper ? turnPage(playing) : finish(playing))}
     >
-      <CeremonyContent key={playing.id} ceremony={playing} still={still} />
+      {paper ? <Paper key={`p${playing.id}`} ceremony={playing} still={still} /> : <CeremonyContent key={playing.id} ceremony={playing} still={still} />}
       <span className="ig-cer-hint">Click or press any key</span>
     </div>
   );

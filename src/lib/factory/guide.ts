@@ -1,7 +1,7 @@
 // What the player should do next: the one-line goal of the banner and the first-minutes coach
 // (SPEC §13.4). Both are derived from the state.
 import { BOSS_NAME, BOSS_SHORT_NAME, PIECE_PLURAL, PIECES, TUTORIAL_STEPS, WORKSHOP_NAME } from "./constants";
-import { atGate, bossRecipeOf, gateOf, isEnded, leagueDef, recipeOf, setsInStock, strikesNeeded, workshopCost } from "./rules";
+import { atGate, gateOf, isEnded, leagueDef, recipeOf, setsInStock, strikeCostOf, strikesNeeded, workshopCost, workshopPriceFactor } from "./rules";
 import { leagueName } from "./selectors";
 import type { FactoryState, TutorialStep } from "./types";
 
@@ -30,8 +30,10 @@ export function nextGoal(state: FactoryState): Goal {
     if (cooldown > 0) {
       return { kind: "cooldown", text: `${BOSS_SHORT_NAME[boss]} is catching breath: rematch in ${Math.ceil(cooldown / 1000)}s` };
     }
-    const have = setsInStock(state.stock, bossRecipeOf(state.league));
+    const have = setsInStock(state.stock, strikeCostOf(state, state.league));
     const need = strikesNeeded(state.league);
+    // Short of strikes, the fight is all but lost: say what to do first.
+    if (have < need) return { kind: "challenge", text: `Stock up for ${BOSS_NAME[boss]}: ${fmt(have)} / ${need} strikes ready` };
     return { kind: "challenge", text: `Challenge ${BOSS_NAME[boss]}! ${fmt(have)} / ${need} strikes in stock` };
   }
   const recipe = recipeOf(state.league);
@@ -74,7 +76,7 @@ export function tutorialView(state: FactoryState): TutorialView {
   let text = TUTORIAL_TEXT[step].text;
   if (step === "buyCarver") {
     // Right after the first checkmate the gold does not pay for a Carver yet: say how to get there.
-    const cost = workshopCost("pawn", state.workshops.pawn);
+    const cost = workshopCost("pawn", state.workshops.pawn, workshopPriceFactor(state));
     if (state.gold < cost) text = `Save up ${fmt(cost)} gold for a Pawn Carver (${fmt(state.gold)} / ${fmt(cost)}): keep carving and attacking.`;
   }
   return {

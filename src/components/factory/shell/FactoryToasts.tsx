@@ -1,6 +1,6 @@
 "use client";
 
-// The toasts of version 3 (`state.toasts`: achievement, unlock, incident, boss), bottom right,
+// The toasts of version 3 (`state.toasts`: achievement, unlock, incident, boss, and the one-time tips), bottom right,
 // three at a time, 4 s each, then `dismissToast`. Clicks go through them (they sit over the side
 // panel's buy buttons). Adapted from the version 2 `Toasts` (other
 // kinds, a batch dismiss action and the victory / mission hooks).
@@ -17,6 +17,7 @@ const STYLE: Record<ToastKind, { label: string; icon: IconName; tile: string; te
   unlock: { label: "Unlocked", icon: "star", tile: "bg-good", text: "text-good", sound: null },
   incident: { label: "Incident", icon: "alarm", tile: "bg-info", text: "text-text", sound: null },
   boss: { label: "Boss", icon: "swords", tile: "bg-bad", text: "text-text", sound: null },
+  tip: { label: "Tip", icon: "star", tile: "bg-info", text: "text-text", sound: null },
 };
 
 export interface FactoryToastsProps {

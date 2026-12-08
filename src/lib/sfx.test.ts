@@ -14,6 +14,10 @@ const NEW_SOUNDS = [
   "golden",
   "heartBreak",
   "ceremony",
+  "brilliantMate",
+  "immortal",
+  "perfectCut",
+  "castled",
 ] as const;
 
 function fakeAudio() {

@@ -144,3 +144,36 @@ export function bossLine(bossId: BossId, moment: BossMoment, n: number): string 
 export const LOSS_LINE = "Come back with a bigger army.";
 /** The line over the Champion's final mate in one (SPEC §13.3). */
 export const FINAL_MOVE_LINE = "Checkmate number 1,000,000 is yours to play.";
+
+/** A front page of The Daily Gambit: the headline and the beaten boss's one-line quote. */
+export interface FrontPage {
+  headline: string;
+  quote: string;
+}
+
+/**
+ * The Daily Gambit after each boss (SPEC §14.6), shown at the start of the LEAGUE UP ceremony:
+ * one headline per league and one dry line of the boss who just lost it. Checkmate number one
+ * million gets the special edition (`SPECIAL_EDITION`).
+ */
+export const DAILY_GAMBIT: Readonly<Record<BossId, FrontPage>> = {
+  pete: { headline: "PARK BENCH CARVER TOPPLES PETE", quote: "Those were just wooden toys. Were they not?" },
+  knightley: { headline: "KNIGHT UNHORSED AT THE CHESS CAFÉ", quote: "I was merely dismounting. With dignity." },
+  bianca: { headline: "BISHOP OUTFLANKED ON EVERY DIAGONAL", quote: "I saw the angle. I simply did not care for it." },
+  rosa: { headline: "ROOKMASTER ROSA FLATTENED BY WOODEN ARMY", quote: "They kept coming. In straight lines. I respect that." },
+  queenie: { headline: "QUEENIE DETHRONED BY A PARK BENCH", quote: "We shall issue a statement. Graciously." },
+  castellan: { headline: "FORTRESS FALLS TO A CARPENTER", quote: "First breach in four hundred years. I blame the mortar." },
+  zug: { headline: "PROFESSOR'S THEORY REFUTED IN PRACTICE", quote: "The model was correct. The board was wrong." },
+  champion: { headline: "CHAMPION FALLS! A CARPENTER IN THE HALL OF FAME", quote: "Enjoy the view. It is lonelier than it looks." },
+};
+
+/** The special edition for checkmate number one million. */
+export const SPECIAL_EDITION: FrontPage = {
+  headline: "ONE MILLION CHECKMATES! THE CROWN CHANGES HANDS",
+  quote: "Keep the crown polished. It suits a carpenter.",
+};
+
+/** The front page after beating `boss`, or the special edition for the million. */
+export function frontPage(boss: BossId | "million"): FrontPage {
+  return boss === "million" ? SPECIAL_EDITION : DAILY_GAMBIT[boss];
+}

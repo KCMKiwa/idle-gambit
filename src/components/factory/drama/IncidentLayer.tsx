@@ -8,8 +8,7 @@
 // paused.
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import {
-  BLITZ_FACTOR,
-  BRILLIANCY_PUZZLE_MS,
+  blitzView,
   incidentView,
   type BossId,
   type IncidentView,
@@ -46,7 +45,18 @@ const GOLD_SPARKS = ["#ffc94a", "#ffdb7a", "#fff4dc", "#ffffff"];
 
 // ----- Golden Knight -----------------------------------------------------------------------
 
-function GoldenKnightIncident({ view, now, onCatch }: { view: Extract<IncidentView, { kind: "goldenKnight" }>; now: number; onCatch: (el: HTMLElement) => void }) {
+function GoldenKnightIncident({
+  view,
+  now,
+  factor,
+  onCatch,
+}: {
+  view: Extract<IncidentView, { kind: "goldenKnight" }>;
+  now: number;
+  /** Blitz's production factor (Knight nodes raise it). */
+  factor: number;
+  onCatch: (el: HTMLElement) => void;
+}) {
   const still = useReducedMotion();
   const route = useMemo(
     () => knightRoute(mulberry32(view.startedAt >>> 0), HALL_FIELD.width, HALL_FIELD.height, KNIGHT_SIZE, KNIGHT_HOPS),
@@ -61,7 +71,7 @@ function GoldenKnightIncident({ view, now, onCatch }: { view: Extract<IncidentVi
     <div className="ig-dr-hall" style={HALL_FIELD} data-testid="golden-field">
       <button
         type="button"
-        aria-label={`Golden Knight: click for Blitz ×${BLITZ_FACTOR}`}
+        aria-label={`Golden Knight: click for Blitz ×${factor}`}
         data-testid="golden-knight"
         data-hop={hop}
         className={`ig-golden ${still ? "ig-golden-still" : ""}`}
@@ -93,6 +103,7 @@ interface BrilliancyEnd {
 function BrilliancyModal({
   seed,
   msLeft,
+  totalMs,
   rewardMates,
   rewardGold,
   end,
@@ -103,6 +114,8 @@ function BrilliancyModal({
 }: {
   seed: number;
   msLeft: number;
+  /** The puzzle's full time (Knight nodes lengthen it). */
+  totalMs: number;
   rewardMates: number;
   rewardGold: number;
   end: BrilliancyEnd | null;
@@ -140,7 +153,7 @@ function BrilliancyModal({
           {end ? null : (
             <div className="ig-dr-fuse ig-dr-fuse-small">
               <Icon name="hourglass" scale={2} />
-              <Fuse fraction={msLeft / BRILLIANCY_PUZZLE_MS} urgent={urgent} label="Puzzle time" />
+              <Fuse fraction={msLeft / Math.max(1, totalMs)} urgent={urgent} label="Puzzle time" />
               <span className={`ig-dr-seconds ${urgent ? "text-bad" : "text-text"}`} data-testid="brilliancy-seconds">
                 {secondsLeft(msLeft)} s
               </span>
@@ -258,7 +271,7 @@ export const IncidentLayer = memo(function IncidentLayer({ state, dispatch, now,
     const at = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
     fx.burst(at, "sparkle", { colors: GOLD_SPARKS, count: 36 });
     fx.flash("#ffdb7a");
-    fx.stamp(at, `BLITZ ×${BLITZ_FACTOR}`, "brass");
+    fx.stamp(at, `BLITZ ×${blitzView(state).factor}`, "brass");
   };
 
   const answer = (correct: boolean, _move: Move, root: HTMLElement | null) => {
@@ -295,12 +308,13 @@ export const IncidentLayer = memo(function IncidentLayer({ state, dispatch, now,
 
   return (
     <>
-      {view?.kind === "goldenKnight" ? <GoldenKnightIncident view={view} now={now} onCatch={catchKnight} /> : null}
+      {view?.kind === "goldenKnight" ? <GoldenKnightIncident view={view} now={now} factor={blitzView(state).factor} onCatch={catchKnight} /> : null}
       {open ? (
         <BrilliancyModal
           key={open.startedAt}
           seed={open.puzzleSeed}
           msLeft={open.msLeft}
+          totalMs={open.totalMs}
           rewardMates={open.rewardMates}
           rewardGold={open.rewardGold}
           end={null}
@@ -314,6 +328,7 @@ export const IncidentLayer = memo(function IncidentLayer({ state, dispatch, now,
           key={brillEnd.startedAt}
           seed={brillEnd.seed}
           msLeft={0}
+          totalMs={1}
           rewardMates={brillEnd.rewardMates}
           rewardGold={brillEnd.rewardGold}
           end={brillEnd}

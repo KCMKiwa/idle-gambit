@@ -1,8 +1,18 @@
 "use client";
 
 // The Records tab (SPEC §13.4): the league ladder (crest, boss, checkmate range, what beating
-// the boss unlocks; done / current / locked), the statistics and the achievements.
-import { HALL_OF_FAME_NAME, formatDuration, recordsView, type FactoryState } from "@/lib/factory";
+// the boss unlocks; done / current / locked), the seasons (version 3.1: once in the Hall of Fame or
+// after a finished season), the statistics, the achievements and the Trophies earned and spent.
+import {
+  HALL_OF_FAME,
+  HALL_OF_FAME_NAME,
+  formatDuration,
+  formatMultiplier,
+  recordsView,
+  seasonView,
+  trophyView,
+  type FactoryState,
+} from "@/lib/factory";
 import { FACTORY_PALETTE, Icon, Sprite, leagueCrest } from "@/components/art";
 import { formatAmount, formatWhole } from "../view";
 
@@ -10,8 +20,48 @@ export interface RecordsTabProps {
   state: FactoryState;
 }
 
+/** Trophies earned (achievements and finished seasons) and spent on Mastery nodes. */
+export function trophyLedger(state: FactoryState): { earned: number; spent: number } {
+  const t = trophyView(state);
+  return { earned: t.earned, spent: t.spent };
+}
+
+function Seasons({ state }: { state: FactoryState }) {
+  const s = seasonView(state);
+  return (
+    <>
+      <h2 className="ig-heading mt-1 text-[20px] leading-none">Seasons</h2>
+      <div className="ig-inset flex flex-col gap-0.5 px-2 py-1.5 text-[15px] leading-tight" data-testid="records-seasons">
+        <p className="flex justify-between gap-2" data-testid="season-current">
+          <span className="font-bold text-crown">
+            Season {s.season} · {formatMultiplier(s.multiplier)}
+          </span>
+          <span className="text-muted">{formatDuration(s.currentTimeMs)} so far</span>
+        </p>
+        {s.records.length > 0 ? (
+          <ol className="flex flex-col gap-0.5" aria-label="Finished seasons">
+            {s.records.map((rec) => (
+              <li key={rec.season} className="flex justify-between gap-2" data-best={rec.best || undefined}>
+                <span className="text-muted">Season {rec.season}</span>
+                <span className={`font-bold ${rec.best ? "text-brass" : "text-text"}`}>
+                  {formatDuration(rec.timeMs)}
+                  {rec.best ? " · best" : ""}
+                </span>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <p className="text-muted">No season finished yet.</p>
+        )}
+      </div>
+    </>
+  );
+}
+
 export function RecordsTab({ state }: RecordsTabProps) {
   const r = recordsView(state);
+  const ledger = trophyLedger(state);
+  const showSeasons = state.league >= HALL_OF_FAME || seasonView(state).seasonsFinished > 0;
   const stats: [string, string][] = [
     ["Time played", formatDuration(r.timePlayedMs)],
     ["Checkmates", formatWhole(r.mates)],
@@ -64,6 +114,8 @@ export function RecordsTab({ state }: RecordsTabProps) {
         ) : null}
       </ol>
 
+      {showSeasons ? <Seasons state={state} /> : null}
+
       <h2 className="ig-heading mt-1 text-[20px] leading-none">Statistics</h2>
       <dl className="ig-inset grid grid-cols-[1fr_auto] gap-x-2 gap-y-0.5 px-2 py-1.5 text-[15px] leading-tight" aria-label="Statistics">
         {stats.map(([k, v]) => (
@@ -77,6 +129,12 @@ export function RecordsTab({ state }: RecordsTabProps) {
       <h2 className="ig-heading mt-1 text-[20px] leading-none">
         Achievements {r.achievementsEarned} / {r.achievements.length}
       </h2>
+      {ledger.earned > 0 ? (
+        <p className="flex items-center gap-1.5 text-[15px] leading-tight text-muted" data-testid="records-trophies">
+          <Icon name="trophy" scale={1} />
+          Trophies: {formatWhole(ledger.earned)} earned · {formatWhole(ledger.spent)} spent
+        </p>
+      ) : null}
       <ul className="flex flex-col gap-1" aria-label="Achievements">
         {r.achievements.map((a) => (
           <li key={a.id} className={`flex items-start gap-2 px-1 py-0.5 ${a.earned ? "" : "opacity-60"}`} data-earned={a.earned || undefined}>

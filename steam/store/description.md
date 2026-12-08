@@ -11,8 +11,9 @@ you (not for the store) are in *italics*.
 *One or two sentences, shown next to the capsule. Check the character limit in the editor
 (verify in Steamworks).*
 
-Carve chess pieces, spend them on checkmates and build a factory that delivers one million of
-them. A pixel-art incremental game with eight bosses to beat; no chess knowledge needed.
+Carve chess pieces, spend them on checkmates and grow an upgrade tree until your factory delivers
+one million of them. A pixel-art incremental game with eight bosses to beat; no chess knowledge
+needed.
 
 ---
 
@@ -22,9 +23,17 @@ them. A pixel-art incremental game with eight bosses to beat; no chess knowledge
 
 Idle Gambit is an incremental game about a checkmate factory. You start alone at a workbench,
 carving pawns by hand and sending them onto a board to mate a single enemy king. Every checkmate
-pays prize money. Prize money buys workshops that carve for you, more boards, more checkmates per
-attack, faster clocks and better tools, until thousands of pieces a second pour into a hall of
-eight boards. The loop is simple: pieces, checkmates, gold, more pieces.
+pays prize money. Prize money buys workshops that carve for you, more boards and levels in the
+Opening Tree, until thousands of pieces a second pour into a hall of eight boards. The loop is
+simple: pieces, checkmates, gold, more pieces.
+
+**The Opening Tree.** Around the king grow six branches, one per chess piece, with about a hundred
+upgrades and nearly 400 levels: a sharper chisel and an Apprentice who carves for you, luck that
+turns a checkmate Brilliant (and, rarely, Immortal), prize money and sponsors, faster clocks and
+more checkmates per attack, workshop tools and night shifts, cheaper strikes and a longer fuse for
+the boss fights. New branches come into view as you buy, and there is always something within
+reach. Keep playing by hand to fill the Tempo flame: while it burns, every checkmate pays up to
+three times the gold.
 
 **Eight leagues, eight bosses.** You climb from the Park Bench to the World Championship, and every
 league asks for a bigger army: two pawns in the park, a knight in the Chess Café, then bishops,
@@ -43,15 +52,21 @@ times as fast for 30 seconds. A board lights up with a Brilliancy: solve a real 
 burst of checkmates, or ignore it. The next boss plays Zugzwang and freezes one kind of workshop:
 click the ice to break it free.
 
+**One million, then again, faster.** After checkmate number one million the Hall of Fame opens
+and you can start a new season. Your Trophies (one for every achievement) buy Mastery nodes that
+stay forever, and every season runs faster than the last. The Records tab keeps your times.
+
 **No chess knowledge needed.** The only real chess in the game is optional: the Brilliancy puzzles
 and the very last checkmate, a mate in one against the Champion, played with the fuse stopped, so
-you can take your time. A coach walks you through the first minutes.
+you can take your time. A coach walks you through the first minutes, and a short tip explains
+each new idea the first time it comes up.
 
 **How it feels.** Pixel art on a dark arcade stage: wood chips fly at the bench, attackers walk
-onto the boards, kings topple under a CHECKMATE! stamp and coins fly to your gold. Boss fights fill
-the screen with a burning fuse, hit pips and a CHECK! alarm. Every boss beaten gets a LEAGUE UP
-ceremony, every milestone its own celebration, and checkmate number one million a big one.
-An optional CRT filter adds scanlines.
+onto the boards, kings topple under a CHECKMATE! stamp and coins fly to your gold; a Brilliant
+checkmate gets a BRILLIANT!! stamp and a coin fountain. Boss fights fill the screen with a burning
+fuse, hit pips and a CHECK! alarm. Every boss beaten makes the front page of The Daily Gambit,
+every league has its own place, from the park to the world stage, and checkmate number one
+million gets a special edition. An optional CRT filter adds scanlines.
 
 ---
 
@@ -59,21 +74,27 @@ An optional CRT filter adds scanlines.
 
 - Carve pieces by hand, then buy five kinds of workshops: Pawn Carver, Knight Stable, Bishop
   Chapel, Rook Masonry and Queen's Court
-- Up to eight boards, each mating its own king; checkmates per attack, faster clocks and a longer
-  queue as upgrades
+- Up to eight boards, each mating its own king
+- The Opening Tree: nearly a hundred upgrade nodes and 380 levels in six branches around the
+  king, opened with one key or bought from an "Up next" list
+- Luck and flair: Brilliant and Immortal checkmates, Perfect Cuts at the bench, the Tempo flame
+  that pays up to ×3 gold while you play by hand
 - Eight leagues with growing recipes and eight boss fights with strikes, CHECK!s to block and a
   burning fuse
 - Coaches who play boards for you and a foreman who buys workshops
 - Incidents: the Golden Knight (Blitz), Brilliancy puzzles, Zugzwang freezing a workshop
 - One goal: 1,000,000 checkmates, with milestone ceremonies and a victory card; after it the
   Hall of Fame lets the counter run on
+- Seasons: start again after the million, faster each time; Trophies buy Mastery nodes that stay
+  forever
 - The only real chess is optional: mate-in-one puzzles and the final checkmate
 - Pixel art throughout, synthesized sound effects, an optional CRT filter and a reduced-motion
   setting
 - Offline progress: workshops and coaches keep working while you are away
-- 25 Steam achievements
+- 35 Steam achievements
 - Steam Cloud saves *(only if you configure Auto-Cloud as in `steam/cloud.md`; remove otherwise)*
-- Mouse and keyboard: Space carves and strikes, 1–8 attack the boards, B blocks, Esc pauses
+- Mouse and keyboard: Space carves and strikes, 1–8 attack the boards, B blocks, T opens the
+  Opening Tree, Esc pauses
 - Fullscreen or windowed at any size: the 1280×720 layout scales up with the window (×1.5 at
   1920×1080, ×2 at 2560×1440) and remembers its size; save export and import
 - No account, no ads, no internet connection needed to play

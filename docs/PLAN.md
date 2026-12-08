@@ -163,3 +163,36 @@ Steam store text, the 25 achievements mirrored for Steam with a test, nine new s
 (`steam/scripts/screenshots.cjs` rewritten for version 3), the desktop smoke test for version 3,
 `site.ts`, and version 3.0.0. Still open: very large prices fall back to `e` notation past the Qi
 suffix (`9.51e24`), as in version 2.
+
+## Version 3.1: the Opening Tree (SPEC §14)
+
+| # | Task | Tier | After | State |
+| --- | --- | --- | --- | --- |
+| 29 | Tree economy and luck | heavy | – | done |
+| 30 | Tree and flair art | careful | – | done |
+| 31 | Tree screen and flair | careful | 29, 30 | done |
+| 32 | Version 3.1 polish and release material | careful | 31 | done |
+
+- **29 Tree economy and luck.** `src/lib/factory`: the tree data and rules (§14.3), Brilliant and Immortal checkmates, Perfect Cut, the Apprentice, Tempo, Sponsors, Trophies, seasons (§14.4–§14.5), selectors and actions for the UI, 3.0.0 save compatibility, new achievements mirrored into the Steam files, and the retuned economy measured with `simulate.ts` against §14.7. Verified by unit tests and the simulation numbers written into SPEC §14.7.
+- **30 Tree and flair art.** `src/components/factory/art` and the art kit: node medallions in all states, the node icons of §14.6, tree edges and ground, the node card frame, Tempo flame meter, Trophy icon, BRILLIANT / IMMORTAL / Perfect Cut effects, The Daily Gambit front page, eight league backdrops plus the Hall of Fame, the three intro panels. Verified in the dev gallery with screenshots.
+- **31 Tree screen and flair.** `src/components/factory`: the tree overlay, the Tree tab, Tempo meter, Trophy chip, feedback effects, backdrops, newspaper, intro, hold-to-carve, the season flow and records. Verified by component tests and a scripted play-through with screenshots.
+- **32 Version 3.1 polish and release material.** Play-through from a fresh start and late stages, fixes, version 3.1.0, README, Steam text, achievements, store screenshots, desktop smoke test.
+
+Task 32 played a new game through the intro, the Park Bench, the Pete fight and The Daily Gambit
+into the Chess Café, and loaded states of the pacing simulation for every league, Tempo, coaches,
+the late tree, the million, the Hall of Fame and season 2. Fixed: the league backdrop vanished
+behind four or eight boards (now also a 44 px `LeagueStrip` under the goal banner and slightly
+translucent cards, checked at 1, 2, 4 and 8 boards in all nine leagues); the Apprentice line
+collided with the on-fire flames (his rate moved to the bench's text column); the coach bubble and
+the tree hint showed over ceremonies, fights, puzzles, the intro and the open tree (hidden now; the
+tree hint is once per game through the new `hints` field, sanitised for 3.0.0 saves); the tree
+crests parsed the lock text (now `lockLeague` / `lockBoss` from `treeView`, plus `trophiesSpent`
+for the Records tab); an empty "Up next" said nothing (now the next four locked levels with their
+reason and price); one-time `tip` toasts explain Trophies, Tempo, Brilliant, the Apprentice and
+hold-to-carve; CHALLENGE no longer pulses with too few strikes and the banner says "Stock up for
+…"; the newspaper stays 3 s; at zoom 0.6 only affordable or selected nodes show a price; effect
+lines no longer wrap a unit or read "0.5 s → 0.5 s". Release: version 3.1.0, README, SPEC §14,
+Steam texts, nine new store screenshots from simulation states, the desktop smoke test for 3.1
+(intro, a Tree tab purchase found in the tree, `T` open and close). Still open: the simulated
+players never buy Tempo (SPEC §14.7), and the ceremony's "Click or press any key" line sits over
+the boss panel's last line.

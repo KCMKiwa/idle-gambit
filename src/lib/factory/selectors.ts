@@ -8,7 +8,6 @@ import {
   BOSSES,
   COACH_LEAGUE,
   FOREMAN_LEAGUE,
-  FOREMAN_SHARE,
   HALL_OF_FAME,
   HALL_OF_FAME_NAME,
   LEAGUE_FAME,
@@ -19,19 +18,31 @@ import {
   PIECE_UNLOCK_LEAGUE,
   PIECE_VALUE,
   PIECES,
-  UPGRADES,
+  UPGRADE_IDS,
   WORKSHOP_NAME,
 } from "./constants";
 import { formatMultiplier } from "../game/format";
 import { zugzwangLine } from "./engine";
 import {
+  apprenticeStrokes,
   atGate,
   attackMsOf,
-  blitzActive,
+  blitzFactorAt,
+  blitzFactorOf,
+  blitzMsOf,
   boardCap,
   boardCapacity,
-  bossRecipeOf,
   bottleneckPiece,
+  brilliancyPuzzleMsOf,
+  foremanShare,
+  fuseMsOf,
+  holdRate,
+  perfectCutChance,
+  sponsorRate,
+  strikeCostOf,
+  tempoGoldMult,
+  tempoValueAt,
+  workshopPriceFactor,
   brilliancyMates,
   bulkCost,
   clickPower,
@@ -59,9 +70,10 @@ import {
   workshopCost,
 } from "./rules";
 import type { AchievementId, BossId, BossPhase, FactoryState, PieceId, Recipe, UpgradeId } from "./types";
-import { formatNumber } from "../game/format";
-import { ATTACK_MS, CLICK_POWER, COACH_TRAINING, FINAL_LEAGUE, NIGHT_SHIFT, PRIZE, PRIZE_UPGRADE_FACTOR, QUEUE, TABLES } from "./constants";
 import { toolPiece } from "./rules";
+import { EFFECTS, nodeById } from "./tree";
+import { effectText } from "./treeView";
+import { levelOf } from "./treeRules";
 
 const floor = (v: number) => Math.floor(v + 1e-9);
 
@@ -159,7 +171,7 @@ export function recipe(state: FactoryState): Recipe {
 
 /** Pieces per strike against the current boss (null in the Hall of Fame). */
 export function bossRecipe(state: FactoryState): Recipe | null {
-  return isEnded(state) ? null : bossRecipeOf(state.league);
+  return isEnded(state) ? null : strikeCostOf(state, state.league);
 }
 
 /** Recipe as a list of (piece, count) for icons, pieces with 0 left out. */
@@ -174,9 +186,13 @@ export function mateRate(state: FactoryState): number {
   return sustainedMateRate(state);
 }
 
-/** Gold per second at the sustained checkmate rate (0 at the gate: nothing is scored there). */
+/**
+ * Gold per second: the sustained checkmate rate × prize money × Tempo now (nothing is scored at
+ * the gate), plus the sponsors (paid at the gate too).
+ */
 export function goldRate(state: FactoryState): number {
-  return atGate(state) ? 0 : sustainedMateRate(state) * prizeOf(state);
+  const mates = atGate(state) ? 0 : sustainedMateRate(state) * prizeOf(state) * tempoGoldMult(state, tempoValueAt(state, state.lastSeen));
+  return mates + sponsorRate(state);
 }
 
 export type Bottleneck = { kind: "piece"; piece: PieceId } | { kind: "boards" };
@@ -221,12 +237,13 @@ export function workshopRows(state: FactoryState): WorkshopRow[] {
   const r = recipeOf(state.league);
   const bn = bottleneck(state);
   const active = state.incidents.active;
+  const factor = workshopPriceFactor(state);
   return PIECES.map((p) => {
     const unlocked = isUnlocked(state, p);
     const count = state.workshops[p];
-    const cost1 = workshopCost(p, count);
-    const cost10 = bulkCost(p, count, 10);
-    const maxCount = unlocked ? maxAffordable(p, count, state.gold) : 0;
+    const cost1 = workshopCost(p, count, factor);
+    const cost10 = bulkCost(p, count, 10, factor);
+    const maxCount = unlocked ? maxAffordable(p, count, state.gold, factor) : 0;
     const frozen = active?.kind === "zugzwang" && active.piece === p;
     return {
       piece: p,
@@ -241,7 +258,7 @@ export function workshopRows(state: FactoryState): WorkshopRow[] {
       cost1,
       cost10,
       maxCount,
-      costMax: maxCount > 0 ? bulkCost(p, count, maxCount) : 0,
+      costMax: maxCount > 0 ? bulkCost(p, count, maxCount, factor) : 0,
       affordable1: unlocked && state.gold >= cost1,
       affordable10: unlocked && state.gold >= cost10,
       frozen,
@@ -257,8 +274,14 @@ export interface BenchView {
   value: number;
   strokes: number;
   clickPower: number;
-  /** Strokes one click adds right now (Blitz ×5). */
+  /** Strokes one click adds right now (Blitz included). */
   strokesPerClick: number;
+  /** Carves per second while the bench is held (Touch-Move); 0: holding does not repeat. */
+  holdRate: number;
+  /** Strokes per second the Apprentice adds to the selected piece (0 without him). */
+  apprenticeRate: number;
+  /** Chance that a piece finished by hand comes out as a Perfect Cut. */
+  perfectCutChance: number;
   options: { piece: PieceId; unlocked: boolean; selected: boolean }[];
 }
 
@@ -270,7 +293,10 @@ export function benchView(state: FactoryState): BenchView {
     value: PIECE_VALUE[state.bench.piece],
     strokes: state.bench.strokes,
     clickPower: power,
-    strokesPerClick: power * (blitzActive(state) ? 5 : 1),
+    strokesPerClick: power * blitzFactorAt(state),
+    holdRate: holdRate(state),
+    apprenticeRate: apprenticeStrokes(state) * blitzFactorAt(state),
+    perfectCutChance: perfectCutChance(state),
     options: PIECES.map((p) => ({ piece: p, unlocked: isUnlocked(state, p), selected: state.bench.piece === p })),
   };
 }
@@ -395,22 +421,41 @@ export interface UpgradeRow {
   requirement: string | null;
 }
 
+export interface UpgradeDef {
+  id: UpgradeId;
+  name: string;
+  /** What one level does, for the list. */
+  effect: string;
+  /** Tools: the piece whose workshops it improves. */
+  piece?: PieceId;
+}
+
+/** The twelve upgrades of version 3.0, now nodes of the Opening Tree (for the Upgrades tab). */
+export const UPGRADES: readonly UpgradeDef[] = UPGRADE_IDS.map((id) => {
+  const node = nodeById(id);
+  const piece = toolPiece(id) ?? undefined;
+  const effect = piece ? `${WORKSHOP_NAME[piece]}s ×2` : EFFECTS[node.effect!.kind].label;
+  return piece ? { id, name: node.name, effect, piece } : { id, name: node.name, effect };
+});
+
 function upgradeRow(state: FactoryState, id: UpgradeId): UpgradeRow {
   const def = UPGRADES.find((u) => u.id === id)!;
   const next = nextUpgrade(state, id);
   const maxLevel = upgradeLevels(id).length;
+  const level = levelOf(state, id);
   if (!next) {
-    return { id, name: def.name, effect: def.effect, level: state.upgrades[id], maxLevel, cost: null, available: false, affordable: false, maxed: true, requirement: null };
+    return { id, name: def.name, effect: def.effect, level, maxLevel, cost: null, available: false, affordable: false, maxed: true, requirement: null };
   }
   let requirement: string | null = null;
   if (next.block === "league") requirement = `Needs ${leagueName(next.league)}`;
   else if (next.block === "workshops" && def.piece) requirement = `Needs ${next.workshops} ${WORKSHOP_NAME[def.piece]}s`;
+  else if (next.block === "parent") requirement = `Needs ${nodeById(nodeById(id).parents[0]).name}`;
   const available = next.block === null;
   return {
     id,
     name: def.name,
     effect: def.effect,
-    level: state.upgrades[id],
+    level,
     maxLevel,
     cost: next.cost,
     available,
@@ -470,8 +515,8 @@ export function foremanView(state: FactoryState): ForemanView {
     on: state.foreman,
     lockText: unlocked ? null : beatText(FOREMAN_LEAGUE),
     target,
-    targetCost: workshopCost(target, state.workshops[target]),
-    share: FOREMAN_SHARE,
+    targetCost: workshopCost(target, state.workshops[target], workshopPriceFactor(state)),
+    share: foremanShare(state),
   };
 }
 
@@ -530,14 +575,14 @@ export interface BossCard {
 export function bossCard(state: FactoryState): BossCard | null {
   if (isEnded(state)) return null;
   const def = BOSSES[state.league];
-  const cost = bossRecipeOf(state.league);
+  const cost = strikeCostOf(state, state.league);
   const gate = gateStatus(state);
   const bossId = leagueDef(state.league).boss;
   return {
     bossId,
     name: BOSS_NAME[bossId],
     hits: def.hits,
-    fuseMs: def.fuseMs,
+    fuseMs: fuseMsOf(state, state.league),
     strikeCost: cost,
     strikesInStock: setsInStock(state.stock, cost),
     strikesNeeded: strikesNeeded(state.league),
@@ -576,6 +621,11 @@ export interface BossView {
   missed: number;
   /** Seed of the final move's mate in one. */
   puzzleSeed: number;
+  /** Length of this fight's block window and the fuse a missed CHECK! burns (King branch). */
+  blockMs: number;
+  missBurnMs: number;
+  /** CHECK!s Castling will still block for the player. */
+  castles: number;
 }
 
 /** The boss arena during a fight, null otherwise. */
@@ -584,7 +634,7 @@ export function bossView(state: FactoryState): BossView | null {
   if (!f) return null;
   const now = state.lastSeen;
   const bossId = LEAGUES[f.league].boss;
-  const cost = bossRecipeOf(f.league);
+  const cost = strikeCostOf(state, f.league);
   const fuseLeftMs = f.phase === "finalMove" ? f.fuseLeftMs : Math.max(0, f.fuseEndsAt - now);
   const strikeInAir = f.strikeLandsAt !== null;
   const strikeProgress = f.strikeLandsAt !== null ? Math.max(0, Math.min(1, 1 - (f.strikeLandsAt - now) / 1200)) : 0;
@@ -617,17 +667,21 @@ export function bossView(state: FactoryState): BossView | null {
     blocked: f.blocked,
     missed: f.missed,
     puzzleSeed: f.puzzleSeed,
+    blockMs: f.blockMs,
+    missBurnMs: f.missBurnMs,
+    castles: f.castles,
   };
 }
 
 // ----- incidents ---------------------------------------------------------------------------
 
 export type IncidentView =
-  /** `startedAt`: when the incident (for an open Brilliancy: the puzzle) started, game clock. */
-  | { kind: "goldenKnight"; startedAt: number; msLeft: number; progress: number }
+  /** `startedAt`: when the incident (for an open Brilliancy: the puzzle) started, game clock; `totalMs`: its full length. */
+  | { kind: "goldenKnight"; startedAt: number; totalMs: number; msLeft: number; progress: number }
   | {
       kind: "brilliancy";
       startedAt: number;
+      totalMs: number;
       board: number;
       phase: "offered" | "open";
       msLeft: number;
@@ -639,6 +693,7 @@ export type IncidentView =
   | {
       kind: "zugzwang";
       startedAt: number;
+      totalMs: number;
       piece: PieceId;
       bossId: BossId;
       bossName: string;
@@ -653,26 +708,50 @@ export function incidentView(state: FactoryState): IncidentView | null {
   if (!a) return null;
   const now = state.lastSeen;
   const msLeft = Math.max(0, a.endsAt - now);
+  const totalMs = Math.max(1, a.endsAt - a.startedAt);
   if (a.kind === "goldenKnight") {
-    const span = Math.max(1, a.endsAt - a.startedAt);
-    return { kind: a.kind, startedAt: a.startedAt, msLeft, progress: Math.max(0, Math.min(1, (now - a.startedAt) / span)) };
+    return { kind: a.kind, startedAt: a.startedAt, totalMs, msLeft, progress: Math.max(0, Math.min(1, (now - a.startedAt) / totalMs)) };
   }
   if (a.kind === "brilliancy") {
     const mates = brilliancyMates(state);
-    return { kind: a.kind, startedAt: a.startedAt, board: a.board, phase: a.phase, msLeft, rewardMates: mates, rewardGold: mates * prizeOf(state), puzzleSeed: a.puzzleSeed };
+    return {
+      kind: a.kind,
+      startedAt: a.startedAt,
+      totalMs: a.phase === "open" ? brilliancyPuzzleMsOf(state) : totalMs,
+      board: a.board,
+      phase: a.phase,
+      msLeft,
+      rewardMates: mates,
+      rewardGold: mates * prizeOf(state),
+      puzzleSeed: a.puzzleSeed,
+    };
   }
-  return { kind: a.kind, startedAt: a.startedAt, piece: a.piece, bossId: a.boss, bossName: BOSS_NAME[a.boss], line: zugzwangLine(a.piece), clicksLeft: a.clicksLeft, msLeft };
+  return {
+    kind: a.kind,
+    startedAt: a.startedAt,
+    totalMs,
+    piece: a.piece,
+    bossId: a.boss,
+    bossName: BOSS_NAME[a.boss],
+    line: zugzwangLine(a.piece),
+    clicksLeft: a.clicksLeft,
+    msLeft,
+  };
 }
 
 export interface BlitzView {
   active: boolean;
   msLeft: number;
+  /** Production and board speed × this during Blitz (5, Knight nodes raise it). */
+  factor: number;
+  /** Length of one Blitz. */
+  totalMs: number;
 }
 
-/** Blitz (production and board speed ×5) for the top-bar chip. */
+/** Blitz (production and board speed ×5 or more) for the top-bar chip. */
 export function blitzView(state: FactoryState): BlitzView {
   const msLeft = Math.max(0, state.incidents.blitzUntil - state.lastSeen);
-  return { active: msLeft > 0, msLeft };
+  return { active: msLeft > 0, msLeft, factor: blitzFactorOf(state), totalMs: blitzMsOf(state) };
 }
 
 // ----- records and the end -----------------------------------------------------------------
@@ -826,47 +905,9 @@ export interface UpgradeEffect {
   next: string | null;
 }
 
-const seconds = (ms: number) => `${formatNumber(ms / 1000)} s`;
-const pct = (f: number) => `${Math.round(f * 100)} %`;
-
-function levelValue<T>(table: readonly T[], level: number): T {
-  return table[Math.max(0, Math.min(level, table.length - 1))];
-}
-
 /** The effect of an upgrade now → after its next level, for the Upgrades tab ("Checkmates per attack: 1 → 2"). */
 export function upgradeEffect(state: FactoryState, id: UpgradeId): UpgradeEffect {
-  const level = state.upgrades[id];
-  const maxed = level >= upgradeLevels(id).length;
-  const pair = <T>(label: string, table: readonly T[], show: (v: T) => string): UpgradeEffect => ({
-    label,
-    now: show(levelValue(table, level)),
-    next: maxed ? null : show(levelValue(table, level + 1)),
-  });
-  const piece = toolPiece(id);
-  if (piece) {
-    return { label: `${WORKSHOP_NAME[piece]} output`, now: `×${2 ** level}`, next: maxed ? null : `×${2 ** (level + 1)}` };
-  }
-  switch (id) {
-    case "chisel":
-      return pair("Strokes per click", CLICK_POWER, String);
-    case "clocks":
-      return pair("Attack time", ATTACK_MS, seconds);
-    case "tables":
-      return pair("Checkmates per attack", TABLES, String);
-    case "queue":
-      return pair("Queued attacks per board", QUEUE, String);
-    case "coachTraining":
-      return pair("Coached attack time", COACH_TRAINING, pct);
-    case "nightShift":
-      return pair("Production while away", NIGHT_SHIFT, pct);
-    case "prize": {
-      const base = PRIZE[Math.min(state.league, FINAL_LEAGUE)];
-      const gold = (lvl: number) => `${formatNumber(base * PRIZE_UPGRADE_FACTOR ** lvl)} gold`;
-      return { label: "Prize per checkmate", now: gold(level), next: maxed ? null : gold(level + 1) };
-    }
-    default:
-      return { label: "", now: "", next: null };
-  }
+  return effectText(state, id);
 }
 
 export interface SideTabAlerts {

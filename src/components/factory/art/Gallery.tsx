@@ -31,6 +31,7 @@ import { IceOverlay } from "./IceOverlay";
 import { MiniBoard, MINI_BOARD_SIZES, type RecipeCounts } from "./MiniBoard";
 import { RecipeRow } from "./RecipeRow";
 import { Workbench } from "./Workbench";
+import { TreeGallery } from "./TreeGallery";
 import { WorkshopSprite } from "./WorkshopSprite";
 import { celebrateFactory, flyGold, GOLD_COUNTER, FACTORY_CEREMONY_MS, type FactoryCeremonyKind } from "./fx";
 
@@ -478,6 +479,7 @@ function GalleryBody() {
 
       <FxDemo />
       <CeremonyDemo />
+      <TreeGallery />
       <Section title="Palettes" id="palettes">
         <div className="flex flex-wrap gap-1">
           {[...new Set([...Object.values(FACTORY_PALETTE), ...Object.values(ICON_PALETTE)])].map((c) => (

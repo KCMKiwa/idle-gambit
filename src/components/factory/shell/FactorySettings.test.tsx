@@ -9,8 +9,11 @@ function setup() {
   const onClose = vi.fn();
   const onReset = vi.fn();
   const onImport = vi.fn();
-  render(<FactorySettings state={makeState()} dispatch={dispatch} onClose={onClose} onImport={onImport} onReset={onReset} />);
-  return { dispatch, onClose, onReset, onImport };
+  const onReplayIntro = vi.fn();
+  render(
+    <FactorySettings state={makeState()} dispatch={dispatch} onClose={onClose} onImport={onImport} onReset={onReset} onReplayIntro={onReplayIntro} />,
+  );
+  return { dispatch, onClose, onReset, onImport, onReplayIntro };
 }
 
 describe("FactorySettings", () => {
@@ -29,6 +32,13 @@ describe("FactorySettings", () => {
     fireEvent.click(screen.getByRole("button", { name: "Replay tutorial" }));
     expect(dispatch).toHaveBeenCalledWith({ type: "tutorialRestart" });
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("Replay the intro asks the root to show it", () => {
+    const { dispatch, onReplayIntro } = setup();
+    fireEvent.click(screen.getByRole("button", { name: "Replay the intro" }));
+    expect(onReplayIntro).toHaveBeenCalledTimes(1);
+    expect(dispatch).not.toHaveBeenCalled();
   });
 
   it("reset needs a second click", () => {

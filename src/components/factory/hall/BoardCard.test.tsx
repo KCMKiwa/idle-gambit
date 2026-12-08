@@ -85,4 +85,24 @@ describe("BoardCard", () => {
     render(<BoardCard {...props({ gate: true, canAttack: false })} />);
     expect(screen.getByRole("button", { name: "Board 1: stopped at the gate" })).toBeInTheDocument();
   });
+
+  it("a Brilliant checkmate stamps the card and shakes it; an Immortal only shakes it", () => {
+    const p = props();
+    const { rerender, container } = render(<BoardCard {...p} />);
+    expect(screen.queryByTestId("brilliant-stamp")).toBeNull();
+    rerender(<BoardCard {...p} mateKey={1} lastMates={2} brilliantKey={1} />);
+    expect(screen.getByTestId("brilliant-stamp")).toHaveTextContent("BRILLIANT!!");
+    expect(container.querySelector("[data-shakes]")).toHaveAttribute("data-shakes", "1");
+    rerender(<BoardCard {...p} mateKey={2} lastMates={2} brilliantKey={1} immortalKey={1} />);
+    expect(container.querySelector("[data-shakes]")).toHaveAttribute("data-shakes", "2");
+  });
+
+  it("no stamp while something covers the hall; flames while Tempo is on fire", () => {
+    const p = props({ quiet: true });
+    const { rerender } = render(<BoardCard {...p} />);
+    rerender(<BoardCard {...p} brilliantKey={1} onFire />);
+    expect(screen.queryByTestId("brilliant-stamp")).toBeNull();
+    expect(screen.getByTestId("on-fire")).toHaveAttribute("data-variant", "card");
+  });
 });
+

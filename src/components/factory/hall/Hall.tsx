@@ -1,11 +1,26 @@
 "use client";
 
-// The centre of the factory (SPEC §13.4): the goal banner, the boards in a grid (1 large, 2 side
-// by side, 3–4 in 2×2, 5–8 in 4×2) with the "Buy board" card, and the boss panel pinned to the
-// bottom (full with 1–4 boards, a strip with 5–8; at the gate it is the challenge card).
-import { memo, useMemo } from "react";
-import { boardPurchase, boardViews, LEAGUES, leagueInfo, nextGoal, type BoardPurchase, type FactoryState, type PieceId } from "@/lib/factory";
+// The centre of the factory (SPEC §13.4, §14.6): the goal banner, the boards in a grid (1 large,
+// 2 side by side, 3–4 in 2×2, 5–8 in 4×2) with the "Buy board" card, and the boss panel pinned to
+// the bottom (full with 1–4 boards, a strip with 5–8; at the gate it is the challenge card; in the
+// Hall of Fame it offers the next season). Behind it all the league's place (`LeagueBackdrop`);
+// over it the IMMORTAL!!! stamp and the "Season N" banner.
+import { memo, useEffect, useMemo, useRef } from "react";
+import {
+  boardPurchase,
+  boardViews,
+  LEAGUES,
+  leagueInfo,
+  nextGoal,
+  tempoView,
+  type BoardPurchase,
+  type FactoryState,
+  type PieceId,
+} from "@/lib/factory";
+import { playSfx } from "@/lib/sfx";
 import { Icon } from "@/components/art";
+import { ImmortalStamp, LeagueBackdrop, LeagueStrip, immortalFx, usePlayed, useReducedMotion } from "@/components/factory/art";
+import { useFx } from "@/components/fx";
 import { BoardCard } from "./BoardCard";
 import { BossPanel } from "./BossPanel";
 import { GRID_COLUMNS, cardVariant, formatPrice, gridCells, type CardVariant } from "../view";
@@ -19,8 +34,27 @@ export interface HallProps {
   onBench: (index: number, benched: boolean) => void;
   onChallenge: () => void;
   onBuyBoard: () => void;
+  /** Hall of Fame: opens the "Start season N" confirm dialog. */
+  onStartSeason?: () => void;
+  /** Per board: Brilliant and Immortal checkmates (screen event counters). */
+  boardBrilliant?: readonly number[];
+  boardImmortal?: readonly number[];
+  /** +1 per Immortal: the stamp over the hall, the stage shake and the fanfare. */
+  immortalKey?: number;
   /** A dialog covers the screen: no coin flights from the boards. */
   quiet?: boolean;
+}
+
+/** "Season 2" for a moment after a new season starts (CSS fades it out; nothing on mount). */
+function SeasonBanner({ season }: { season: number }) {
+  const played = usePlayed(season);
+  const reduced = useReducedMotion();
+  if (!played || season < 2) return null;
+  return (
+    <div key={season} className={`ig-fx3-season ${reduced ? "ig-fx3-season-still" : ""}`} role="status" data-testid="season-banner">
+      <span className="ig-heading">Season {season}</span>
+    </div>
+  );
 }
 
 const GoalBanner = memo(function GoalBanner({ text }: { text: string }) {
@@ -67,7 +101,42 @@ const BuyBoardCard = memo(function BuyBoardCard({
   );
 });
 
-export function Hall({ state, boardMates, boardLastMates, onAttack, onBrilliancy, onBench, onChallenge, onBuyBoard, quiet = false }: HallProps) {
+const NONE: readonly number[] = [];
+
+export function Hall({
+  state,
+  boardMates,
+  boardLastMates,
+  onAttack,
+  onBrilliancy,
+  onBench,
+  onChallenge,
+  onBuyBoard,
+  onStartSeason,
+  boardBrilliant = NONE,
+  boardImmortal = NONE,
+  immortalKey = 0,
+  quiet = false,
+}: HallProps) {
+  const fx = useFx();
+  const hallRef = useRef<HTMLElement>(null);
+  const live = useRef({ quiet, settings: state.settings });
+  useEffect(() => {
+    live.current = { quiet, settings: state.settings };
+  });
+  // An Immortal: the stage shakes, rainbow confetti over the hall, the fanfare (not while a dialog,
+  // a fight or a ceremony covers the hall: then the stamp is not drawn either).
+  const immortalSeen = useRef(immortalKey);
+  useEffect(() => {
+    if (immortalSeen.current === immortalKey) return;
+    immortalSeen.current = immortalKey;
+    const el = hallRef.current;
+    if (!el || live.current.quiet) return;
+    const r = el.getBoundingClientRect();
+    immortalFx(fx, { x: r.left + r.width / 2, y: r.top + r.height * 0.4 });
+    playSfx("immortal", live.current.settings);
+  }, [immortalKey, fx]);
+
   const goal = nextGoal(state);
   const info = leagueInfo(state);
   const views = boardViews(state);
@@ -83,10 +152,13 @@ export function Hall({ state, boardMates, boardLastMates, onAttack, onBrilliancy
   // named by the boss panel ("Beat Pete to unlock: … Board 3").
   const showBuy = purchase.reason !== "max" && (views.length === 1 || free || purchase.reason !== "league");
   const buyInGrid = showBuy && (views.length === 1 || free);
+  const onFire = tempoView(state, state.lastSeen).onFire;
 
   return (
-    <section aria-label="The hall" className="flex min-h-0 min-w-0 flex-col gap-2">
+    <section ref={hallRef} aria-label="The hall" className="ig-fx3-hall relative flex min-h-0 min-w-0 flex-col gap-2" data-league={league}>
+      <LeagueBackdrop league={league} className="ig-fx3-hall-backdrop" />
       <GoalBanner text={goal.text} />
+      <LeagueStrip league={league} />
       <div
         className={`ig-fx3-grid ig-fx3-grid-${variant}`}
         style={{
@@ -119,6 +191,9 @@ export function Hall({ state, boardMates, boardLastMates, onAttack, onBrilliancy
               gate={info.atGate}
               mateKey={boardMates[v.index] ?? 0}
               lastMates={boardLastMates[v.index] ?? 0}
+              brilliantKey={boardBrilliant[v.index] ?? 0}
+              immortalKey={boardImmortal[v.index] ?? 0}
+              onFire={onFire}
               quiet={quiet}
               settings={state.settings}
               onAttack={onAttack}
@@ -130,7 +205,9 @@ export function Hall({ state, boardMates, boardLastMates, onAttack, onBrilliancy
         {buyInGrid ? <BuyBoardCard purchase={purchase} strip={false} onBuy={onBuyBoard} /> : null}
       </div>
       {showBuy && !buyInGrid ? <BuyBoardCard purchase={purchase} strip onBuy={onBuyBoard} /> : null}
-      <BossPanel state={state} compact={variant === "small"} onChallenge={onChallenge} />
+      <BossPanel state={state} compact={variant === "small"} onChallenge={onChallenge} onStartSeason={onStartSeason} />
+      {quiet ? null : <ImmortalStamp playKey={immortalKey} />}
+      <SeasonBanner season={state.season.number} />
     </section>
   );
 }

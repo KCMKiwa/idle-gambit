@@ -5,9 +5,9 @@
 // Blitz keeps its time left: the replay that always follows a load (`offline`) ends both.
 import { looksLikeSave as looksLikeLegacySave } from "../game/sanitize";
 import { isAchievementId } from "./achievements";
+import { HINT_IDS, hintsFromProgress } from "./hints";
 import {
-  ATTACK_MS,
-  BLITZ_MS,
+  BASE_ATTACK_MS,
   BOSS_COOLDOWN_MS,
   BOSSES,
   COACH_LEAGUE,
@@ -20,16 +20,16 @@ import {
   PIECE_VALUE,
   PIECES,
   SAVE_VERSION,
-  TABLES,
-  TOOL_THRESHOLDS,
+  SEASON_TROPHIES,
   TUTORIAL_STEPS,
-  UPGRADE_IDS,
   isPieceId,
 } from "./constants";
 import { seedFrom } from "./rng";
-import { boardCap, gateOf, queueCap, toolPiece, upgradeLevels } from "./rules";
+import { blitzMsOf, blockMsOf, boardCap, gateOf, missBurnMsOf, queueCap, tablesOf } from "./rules";
 import { createInitialState, defaultBoard, defaultSettings, defaultStats } from "./state";
-import type { AchievementId, Attack, BoardState, BossFight, FactoryState, PieceId, Settings, Stats, UpgradeId } from "./types";
+import { ROOT_ID, TREE } from "./tree";
+import { workshopPiece } from "./treeRules";
+import type { AchievementId, Attack, BoardState, BossFight, FactoryState, PieceId, SeasonRecord, SeasonState, Settings, Stats } from "./types";
 
 type Obj = Record<string, unknown>;
 
@@ -93,14 +93,19 @@ function sanitizeStats(raw: unknown): Stats {
     brilliancyFailed: int(raw.brilliancyFailed, 0, 1e9),
     goldenKnights: int(raw.goldenKnights, 0, 1e9),
     workshopsBought: int(raw.workshopsBought, 0),
+    brilliants: int(raw.brilliants, 0),
+    immortals: int(raw.immortals, 0),
+    perfectCuts: int(raw.perfectCuts, 0),
+    tempoFull: int(raw.tempoFull, 0),
   };
 }
 
-function sanitizeAttack(raw: unknown, now: number): Attack | null {
+function sanitizeAttack(raw: unknown, now: number, maxMates: number): Attack | null {
   if (!isObj(raw)) return null;
-  const durationMs = num(raw.durationMs, NaN, ATTACK_MS[0]);
-  const mates = int(raw.mates, 0, TABLES[TABLES.length - 1]);
-  if (!(durationMs > 0) || mates < 1 || typeof raw.endsAt !== "number" || !Number.isFinite(raw.endsAt)) return null;
+  const durationMs = num(raw.durationMs, NaN, BASE_ATTACK_MS);
+  const mates = int(raw.mates, 0);
+  // More checkmates than the tables allow: not an attack this save could have started.
+  if (!(durationMs > 0) || mates < 1 || mates > maxMates || typeof raw.endsAt !== "number" || !Number.isFinite(raw.endsAt)) return null;
   // A clock that went backwards must not leave an attack running for longer than its length.
   const endsAt = Math.min(raw.endsAt, now + durationMs);
   return { endsAt, durationMs, mates };
@@ -111,7 +116,8 @@ function sanitizeAttack(raw: unknown, now: number): Attack | null {
  * strikes matter: the replay on load (`offline`) calls it off and gives the strikes' pieces back.
  * The rest is a fresh, harmless fight of that boss.
  */
-function sanitizeFight(raw: unknown, league: number, at: number): BossFight | null {
+function sanitizeFight(raw: unknown, state: FactoryState, at: number): BossFight | null {
+  const league = state.league;
   if (!isObj(raw) || league >= HALL_OF_FAME || raw.league !== league) return null;
   const def = BOSSES[league];
   return {
@@ -130,7 +136,23 @@ function sanitizeFight(raw: unknown, league: number, at: number): BossFight | nu
     blocked: 0,
     missed: 0,
     puzzleSeed: 0,
+    castles: 0,
+    blockMs: blockMsOf(state),
+    missBurnMs: missBurnMsOf(state),
   };
+}
+
+function sanitizeSeason(raw: unknown, timePlayedMs: number): SeasonState {
+  if (!isObj(raw)) return { number: 1, startedAtMs: 0, records: [] };
+  const records: SeasonRecord[] = [];
+  if (Array.isArray(raw.records)) {
+    for (const r of raw.records.slice(0, 1_000)) {
+      if (!isObj(r)) continue;
+      records.push({ season: int(r.season, records.length + 1, 1e6), timeMs: num(r.timeMs, 0) });
+    }
+  }
+  const number = Math.max(1, int(raw.number, 1, 1e6), records.length);
+  return { number, startedAtMs: Math.min(num(raw.startedAtMs, 0), timePlayedMs), records };
 }
 
 /**
@@ -158,18 +180,20 @@ export function sanitizeState(raw: unknown, now: number): FactoryState | null {
     workshops[p] = unlocked(p) ? int(rawWorkshops[p], 0, 100_000) : 0;
   }
 
-  // Upgrades: never past the last level, a level's league or a tool tier's workshop count.
+  // Tree nodes (the twelve upgrades of 3.0.0 among them): never past the last level, a level's
+  // league or a tool tier's workshop count. Mastery levels have no league.
   const upgrades = { ...base.upgrades };
   const rawUpgrades = isObj(raw.upgrades) ? raw.upgrades : {};
-  for (const id of UPGRADE_IDS) {
-    const levels = upgradeLevels(id);
-    let level = int(rawUpgrades[id], 0, levels.length);
+  for (const node of TREE) {
+    if (node.id === ROOT_ID) continue;
+    const levels = node.levels;
+    let level = int(rawUpgrades[node.id], 0, levels.length);
     while (level > 0 && levels[level - 1].league > league) level -= 1;
-    const piece = toolPiece(id);
+    const piece = workshopPiece(node);
     if (piece) {
-      while (level > 0 && (TOOL_THRESHOLDS[level - 1] > workshops[piece] || !unlocked(piece))) level -= 1;
+      while (level > 0 && ((levels[level - 1].workshops ?? 0) > workshops[piece] || !unlocked(piece))) level -= 1;
     }
-    upgrades[id as UpgradeId] = level;
+    upgrades[node.id] = level;
   }
   const settings = sanitizeSettings(raw.settings);
   const stats = sanitizeStats(raw.stats);
@@ -197,11 +221,12 @@ export function sanitizeState(raw: unknown, now: number): FactoryState | null {
   // Boards: one to the league's cap; coaches only from league 3 on; attacks never past the gate.
   const rawBoards = Array.isArray(raw.boards) ? raw.boards.slice(0, boardCap(league)) : [];
   const qCap = queueCap(draft);
+  const maxMates = tablesOf(draft);
   const boards: BoardState[] = rawBoards.map((b) => {
     if (!isObj(b)) return defaultBoard();
     const coach = league >= COACH_LEAGUE && bool(b.coach, false);
     return {
-      attack: sanitizeAttack(b.attack, clock),
+      attack: sanitizeAttack(b.attack, clock, maxMates),
       queue: int(b.queue, 0, qCap),
       coach,
       benched: coach && bool(b.benched, false),
@@ -220,18 +245,30 @@ export function sanitizeState(raw: unknown, now: number): FactoryState | null {
   // load (see `sanitizeFight`); the incident clock keeps its time.
   const rawBoss = isObj(raw.boss) ? raw.boss : {};
   const cooldown = num(rawBoss.cooldownUntil, 0);
-  draft.boss = { fight: sanitizeFight(rawBoss.fight, league, draft.lastSeen), cooldownUntil: Math.min(cooldown, draft.lastSeen + BOSS_COOLDOWN_MS) };
+  draft.boss = { fight: sanitizeFight(rawBoss.fight, draft, draft.lastSeen), cooldownUntil: Math.min(cooldown, draft.lastSeen + BOSS_COOLDOWN_MS) };
   const rawIncidents = isObj(raw.incidents) ? raw.incidents : {};
   draft.incidents = {
     nextAt: num(rawIncidents.nextAt, 0),
     active: null,
-    blitzUntil: Math.min(num(rawIncidents.blitzUntil, 0), draft.lastSeen + BLITZ_MS),
+    blitzUntil: Math.min(num(rawIncidents.blitzUntil, 0), draft.lastSeen + blitzMsOf(draft)),
   };
 
   const rawAchievements = Array.isArray(raw.achievements) ? raw.achievements : [];
   const achievements: AchievementId[] = [];
   for (const a of rawAchievements) if (isAchievementId(a) && !achievements.includes(a)) achievements.push(a);
   draft.achievements = achievements;
+
+  // Version 3.1 fields. A 3.0.0 save has none: its Trophies are paid for the achievements it
+  // already has, its intro counts as seen, its season is the first.
+  draft.season = sanitizeSeason(raw.season, stats.timePlayedMs);
+  draft.trophies =
+    typeof raw.trophies === "number" ? num(raw.trophies, 0) : achievements.length + SEASON_TROPHIES * draft.season.records.length;
+  draft.introDone = bool(raw.introDone, true);
+  // A save without hints (3.0.0, or 3.1 before task 32) has seen every hint its progress passed.
+  draft.hints = Array.isArray(raw.hints) ? HINT_IDS.filter((id) => (raw.hints as unknown[]).includes(id)) : hintsFromProgress(draft);
+  draft.nextFlashId = Math.max(1, int(raw.nextFlashId, 1));
+  const rawTempo = isObj(raw.tempo) ? raw.tempo : {};
+  draft.tempo = { value: Math.min(1, num(rawTempo.value, 0)), lastHandAt: Math.min(num(rawTempo.lastHandAt, 0), draft.lastSeen) };
 
   const rawTutorial = isObj(raw.tutorial) ? raw.tutorial : {};
   draft.tutorial = { step: int(rawTutorial.step, 0, TUTORIAL_STEPS.length - 1), skipped: bool(rawTutorial.skipped, false) };

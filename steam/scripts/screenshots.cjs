@@ -8,18 +8,19 @@
 //
 // Needs Playwright with its Electron support (`require("playwright")`, global install; not a
 // project dependency) and the dev dependency `typescript` (the saves are built with the game's own
-// rules from src/lib/factory, and the Champion's final mate in one is found with src/lib/chess).
+// simulation in src/lib/factory, and the Champion's final mate in one is found with src/lib/chess).
 // --no-sandbox is added automatically when running as root on Linux.
 //
-// How: each scene builds a version 3 save with the factory rules (league, workshops, stock, boards,
-// coaches; the tutorial finished and the achievements its progress implies already earned, so no
-// toast pops; `lastSeen` = now, so no "while you were away" card), writes it to
-// `<temp user data>/saves/save.json` (a `fresh` scene writes none), launches the app on it with the
-// window content at exactly 1920×1080 (the shell zooms the 1280×720 stage ×1.5, SPEC §11), plays its
-// way to the scene and saves `steam/store/screenshots/<scene>.png`. Still scenes wait until no toast
-// is on screen and no finite animation runs; action scenes (a checkmate, a CHECK!, LEAGUE UP, ONE
-// MILLION) are captured at a fixed moment. The Brilliancy scene waits for the incident to come by
-// itself (the save's random seed is picked so that it is a Brilliancy, about 30 s after loading).
+// How: the game's own simulation (src/lib/factory/simulate.ts, the active player) is run once and
+// sampled at the moments the scenes need (the first minutes, mid-game, the gates, late in the first
+// season), so every save is a state a real player reaches. Each sample is made ready to load (intro
+// and tutorial done, no fight or incident open, clocks moved so `lastSeen` = now, so no "while you
+// were away" card; strikes in stock where a scene fights, Tempo bought where it shows Tempo),
+// written to `<temp user data>/saves/save.json`, and the app is launched on it with the window
+// content at exactly 1920×1080 (the shell zooms the 1280×720 stage ×1.5, SPEC §11). The scene plays
+// its way to the moment and saves `steam/store/screenshots/<scene>.png`. Still scenes wait until
+// no toast is on screen and no finite animation runs; action scenes (BRILLIANT!!, a CHECK!, The
+// Daily Gambit, Tempo on fire, ONE MILLION) are captured at a fixed moment.
 // Captures come from the window itself (`webContents.capturePage()`): the real device pixels, CRT
 // filter included.
 const fs = require("node:fs");
@@ -36,7 +37,6 @@ const SCENE_TIMEOUT_MS = 90_000;
 const STEP_TIMEOUT_MS = 20_000;
 /** Toasts stay 4 s each, at most three at a time; a prepared save should raise none. */
 const TOAST_WAIT_MS = 30_000;
-const HOUR = 3_600_000;
 
 function log(message) {
   console.log(`[screenshots] ${message}`);
@@ -87,7 +87,7 @@ function loadGame() {
   try {
     return {
       factory: require(path.join(ROOT, "src", "lib", "factory", "index.ts")),
-      testing: require(path.join(ROOT, "src", "lib", "factory", "testing.ts")),
+      sim: require(path.join(ROOT, "src", "lib", "factory", "simulate.ts")),
       chess: require(path.join(ROOT, "src", "lib", "chess", "index.ts")),
     };
   } finally {
@@ -286,50 +286,96 @@ async function readBoard(root, chess) {
 // ---------------------------------------------------------------------------------- saves
 
 /**
- * A save at `league` built with the game's rules: its boards, the given workshops, stock and gold,
- * the tutorial finished, an hour played, every piece kind of the league made before and the
- * achievements that progress implies already earned (so no toast pops). `lastSeen` is now.
+ * Plausible states from the game's own simulation (`src/lib/factory/simulate.ts`, the active
+ * player, default seed), sampled every 5 s of play: the first minutes, each scene's league, the
+ * gates. Run once per invocation (a few seconds) and shared by the scenes.
  */
-function saveAt(lib, now, league, patch = {}) {
-  const { factory: F, testing: T } = lib;
-  const { workshops = {}, stock = {}, coaches = 0, ...rest } = patch;
-  const s = T.atLeague(league, { lastSeen: now, gold: 0, ...rest });
-  s.workshops = T.stockOf(workshops);
-  s.stock = T.stockOf(stock);
-  s.boards.forEach((b, i) => (b.coach = i < coaches));
-  s.stats.timePlayedMs = HOUR;
-  s.stats.clicks = 1_500;
-  for (const p of F.PIECES) if (league >= F.PIECE_UNLOCK_LEAGUE[p]) s.stats.made[p] = Math.max(s.stats.made[p], 500);
-  s.stats.attacks = Math.max(s.stats.attacks, s.mates);
-  s.stats.workshopsBought = Object.values(s.workshops).reduce((a, b) => a + b, 0);
-  s.stats.bossesWon = Math.min(league, 7);
-  s.foreman = false;
-  s.tutorial = { step: F.TUTORIAL_STEPS.length - 1, skipped: false };
-  s.achievements = F.ACHIEVEMENTS.filter((a) => a.check(s)).map((a) => a.id);
-  return s;
-}
-
-/** Stock for `strikes` strikes against the boss of `league`. */
-function strikeStock(lib, league, strikes) {
-  const recipe = lib.factory.LEAGUES[league].recipe;
-  const factor = lib.factory.BOSSES[league].factor * strikes;
-  return Object.fromEntries(Object.entries(recipe).map(([p, n]) => [p, n * factor]));
+let simCache = null;
+function simStates(lib) {
+  if (simCache) return simCache;
+  const { factory: F, sim: S } = lib;
+  const at = {};
+  const keep = (key, s) => {
+    if (!(key in at)) at[key] = JSON.parse(F.serialize(s));
+  };
+  const mid = (league) => (F.LEAGUES[league].start + F.LEAGUES[league].gate) / 2;
+  const started = Date.now();
+  S.simulate(S.ACTIVE_PLAYER, {
+    sampleS: 5,
+    onSample: (t, s) => {
+      if (s.boss.fight) return;
+      if (s.league === 0 && s.mates >= 6) keep("first", s);
+      if (s.league === 0 && s.mates >= F.LEAGUES[0].gate) keep("gate0", s);
+      if (s.league === 2 && s.mates >= F.LEAGUES[2].gate) keep("gate2", s);
+      if (s.league === 3 && s.mates >= mid(3)) keep("mid3", s);
+      if (s.league === 4 && s.mates >= mid(4)) keep("mid4", s);
+      if (s.league === 7 && s.mates >= mid(7)) keep("mid7", s);
+      // The simulated player challenges the Champion as soon as the counter stops: take the
+      // last stretch before the gate (the scene moves the counter onto it).
+      if (s.league === 7 && s.mates >= 0.9 * F.LEAGUES[7].gate) keep("late7", s);
+    },
+  });
+  const missing = ["first", "gate0", "gate2", "mid3", "mid4", "mid7", "late7"].filter((k) => !(k in at));
+  if (missing.length > 0) throw new Error(`the simulation never reached: ${missing.join(", ")}`);
+  log(`simulation sampled in ${((Date.now() - started) / 1000).toFixed(1)} s`);
+  simCache = at;
+  return at;
 }
 
 /**
- * A random seed whose first incident after loading is `kind` and comes soon: loading replays the
- * time away, which draws the next incident 30–90 s ahead.
+ * A simulated state made ready to load: read back through the save rules, the intro and tutorial
+ * done, no fight or incident open, no toasts, and every clock moved so that `lastSeen` is `now`
+ * (no "while you were away" card). `patch` may change it further; then the cheap levels are bought,
+ * and the achievements its progress implies are earned already, so no toast pops.
  */
-function seedForIncident(lib, state, kind) {
+function simSave(lib, now, key, patch = () => {}) {
   const { factory: F } = lib;
-  const s = { ...state, incidents: { ...state.incidents, nextAt: state.lastSeen + 6_000 } };
-  for (let seed = 1; seed < 50_000; seed++) {
-    let r = F.reduce({ ...s, rng: seed }, { type: "offline", now: s.lastSeen + 500 });
-    if (r.incidents.nextAt - s.lastSeen > 34_000) continue;
-    r = F.reduce(r, { type: "tick", now: r.incidents.nextAt + 50 });
-    if (r.incidents.active?.kind === kind) return { ...s, rng: seed };
+  let s = F.sanitizeState(structuredClone(simStates(lib)[key]), now);
+  if (!s) throw new Error(`the simulated state ${key} does not load`);
+  const d = now - s.lastSeen;
+  const shift = (v) => (typeof v === "number" && v > 0 ? v + d : v);
+  s.lastSeen = now;
+  for (const b of s.boards) if (b.attack) b.attack.endsAt += d;
+  s.boss = { ...s.boss, fight: null, cooldownUntil: shift(s.boss.cooldownUntil) };
+  s.incidents = { ...s.incidents, active: null, nextAt: shift(s.incidents.nextAt), blitzUntil: shift(s.incidents.blitzUntil) };
+  s.tempo = { ...s.tempo, lastHandAt: shift(s.tempo.lastHandAt) };
+  s.introDone = true;
+  s.tutorial = { step: F.TUTORIAL_STEPS.length - 1, skipped: false };
+  s.toasts = [];
+  patch(s);
+  // A person buys the odd cheap level the payback-driven simulated player leaves for later.
+  for (let pass = 0; pass < 50; pass++) {
+    const cheap = F.treeView(s).nodes.filter((n) => n.canBuy && n.currency === "gold" && n.cost <= s.gold * 0.02);
+    if (cheap.length === 0) break;
+    for (const n of cheap) s = F.reduce(s, { type: "buyNode", id: n.id, amount: 1 });
   }
-  throw new Error(`no seed gives a ${kind} soon`);
+  s.toasts = [];
+  // A player who owns Tempo has filled it before ("On Fire" would pop over an action scene).
+  if ((s.upgrades.tempo ?? 0) > 0) s.stats = { ...s.stats, tempoFull: Math.max(s.stats.tempoFull, 1) };
+  // Every tip already seen (they are one-time explanations, not part of a still).
+  s.hints = [...F.HINT_IDS];
+  // Earn (with their Trophy each, as the reducer pays them) the achievements this progress
+  // implies, so no toast pops later.
+  for (const a of F.ACHIEVEMENTS) {
+    if (s.achievements.includes(a.id) || !a.check(s)) continue;
+    s.achievements = [...s.achievements, a.id];
+    s.trophies += 1;
+  }
+  return s;
+}
+
+/** Stock for `strikes` strikes against the boss of `league`, added to what the state has. */
+function addStrikes(lib, s, strikes) {
+  const recipe = lib.factory.LEAGUES[s.league].recipe;
+  const factor = lib.factory.BOSSES[s.league].factor * strikes;
+  for (const [p, n] of Object.entries(recipe)) s.stock[p] = Math.max(s.stock[p], n * factor);
+}
+
+/** Tempo bought (Tempo, Initiative, Fianchetto), as a player of the late leagues has it. */
+function withTempo(s) {
+  s.upgrades.tempo = Math.max(s.upgrades.tempo ?? 0, 1);
+  s.upgrades.initiative = Math.max(s.upgrades.initiative ?? 0, 2);
+  s.upgrades.fianchetto = Math.max(s.upgrades.fianchetto ?? 0, 2);
 }
 
 // ---------------------------------------------------------------------------------- scene helpers
@@ -341,8 +387,6 @@ async function enterGame(page, name = "Continue") {
   await title.waitFor({ state: "detached" });
   await page.getByRole("button", { name: /^Carve an? / }).waitFor();
 }
-
-const mates = async (page) => Number((await page.getByTestId("mates-value").innerText()).replace(/[^0-9]/g, ""));
 
 /** Strikes (Space) and blocks (B) until `done()`; the fight's pace is the game's own. */
 async function fight(page, done, what, timeout = 60_000) {
@@ -377,8 +421,7 @@ const SCENES = [
   {
     file: "01-title.png",
     title: "title screen with a game in progress",
-    save: (lib, now) =>
-      saveAt(lib, now, 3, { mates: 2_400, gold: 84_000, workshops: { pawn: 45, knight: 20, bishop: 14, rook: 6 }, coaches: 2 }),
+    save: (lib, now) => simSave(lib, now, "mid3"),
     async run({ app, page, file, seenToasts }) {
       await page.getByRole("button", { name: "Continue", exact: true }).waitFor();
       await settle(page, seenToasts);
@@ -387,102 +430,68 @@ const SCENES = [
     },
   },
   {
-    file: "02-first-checkmate.png",
-    title: "a new game: the first checkmate, with the coach",
-    fresh: true,
-    async run({ app, page, file }) {
-      await enterGame(page, "New game");
-      const bench = page.getByRole("button", { name: /^Carve an? / });
-      const board = page.locator('[data-board="0"]');
-      // Carve pawns until board 1 can attack, then attack it.
-      await poll(
-        async () => {
-          await bench.click();
-          await sleep(150);
-          return board.getByRole("button", { name: /^Attack/ }).isEnabled();
-        },
-        "enough pawns for an attack",
-      );
-      await parkMouse(page);
-      await page.keyboard.press("1");
-      await poll(async () => (await mates(page)) >= 1, "the first checkmate", 15_000);
-      await sleep(350);
-      await capture(app, file);
-    },
-  },
-  {
-    file: "03-hall-four-boards.png",
-    title: "the hall with four boards attacking, mid-game",
-    save: (lib, now) =>
-      saveAt(lib, now, 3, {
-        mates: 3_150,
-        gold: 46_000,
-        workshops: { pawn: 60, knight: 28, bishop: 22, rook: 12 },
-        stock: { pawn: 900, knight: 300, bishop: 260, rook: 120 },
-      }),
+    file: "02-first-minutes.png",
+    title: "the first minutes: the Park Bench and the Tree tab's up next list",
+    save: (lib, now) => simSave(lib, now, "first"),
     async run({ app, page, file, seenToasts }) {
       await enterGame(page);
+      await openTab(page, "Tree");
       await settle(page, seenToasts);
-      for (const key of ["1", "2", "3", "4"]) {
-        await page.keyboard.press(key);
-        await sleep(450);
-      }
       await page.keyboard.press("1");
-      await page.keyboard.press("2");
-      await sleep(900);
+      await sleep(700);
       await checkDialogs(page, []);
       await capture(app, file);
     },
   },
   {
-    file: "04-eight-coached-boards.png",
-    title: "late game: eight coached boards",
-    save: (lib, now) => {
-      const s = saveAt(lib, now, 7, {
-        mates: 612_000,
-        gold: 3.2e9,
-        workshops: { pawn: 180, knight: 120, bishop: 110, rook: 90, queen: 70 },
-        stock: { pawn: 40_000, knight: 12_000, bishop: 11_000, rook: 9_000, queen: 5_000 },
-        coaches: 8,
-      });
-      s.upgrades.clocks = 6;
-      s.upgrades.tables = 7;
-      s.achievements = lib.factory.ACHIEVEMENTS.filter((a) => a.check(s)).map((a) => a.id);
-      return s;
-    },
+    file: "03-tree-node-card.png",
+    title: "the Opening Tree mid-game with a node card",
+    save: (lib, now) => simSave(lib, now, "mid3"),
     async run({ app, page, file, seenToasts }) {
       await enterGame(page);
-      await openTab(page, "Coaches");
+      // The Apprentice and the boards keep the hall moving under the tree: wait for the toasts only.
+      await waitForNoToasts(page, seenToasts);
+      await page.keyboard.press("t");
+      await page.getByTestId("tree-screen").waitFor();
+      await sleep(600);
+      const node = page.locator('[data-node-id][data-state="affordable"]').first();
+      await node.hover();
+      await page.getByTestId("node-card").waitFor();
+      await sleep(900);
+      await capture(app, file);
+    },
+  },
+  {
+    file: "04-hall-brilliant.png",
+    title: "the hall with its backdrop and a BRILLIANT!! checkmate",
+    save: (lib, now) => simSave(lib, now, "mid4"),
+    async run({ app, page, file, seenToasts }) {
+      await enterGame(page);
+      // Coached boards keep the FX layer busy: wait for the toasts only.
       await waitForNoToasts(page, seenToasts);
       await parkMouse(page);
-      await sleep(2_500);
+      const stamp = page.getByTestId("brilliant-stamp");
+      await poll(
+        async () => {
+          if ((await stamp.count()) > 0) return true;
+          for (const key of ["1", "2", "3", "4", "5", "6"]) await page.keyboard.press(key);
+          await sleep(150);
+          return false;
+        },
+        "a Brilliant checkmate",
+        60_000,
+      );
+      // The card's gold flash lasts 380 ms; the stamp stays 1.3 s. Stop the attacks and catch the
+      // stamp after the flash.
+      await sleep(500);
       await checkDialogs(page, []);
       await capture(app, file);
     },
   },
   {
-    file: "05-boss-at-the-gate.png",
-    title: "the boss panel at the gate",
-    save: (lib, now) =>
-      saveAt(lib, now, 2, {
-        mates: 1_000,
-        gold: 12_000,
-        workshops: { pawn: 40, knight: 18, bishop: 12 },
-        stock: strikeStock(lib, 2, 9),
-      }),
-    async run({ app, page, file, seenToasts }) {
-      await enterGame(page);
-      await page.getByRole("button", { name: /^CHALLENGE/ }).waitFor();
-      await settle(page, seenToasts);
-      await checkDialogs(page, []);
-      await capture(app, file);
-    },
-  },
-  {
-    file: "06-boss-fight-check.png",
+    file: "05-boss-fight-check.png",
     title: "a boss fight with CHECK! open",
-    save: (lib, now) =>
-      saveAt(lib, now, 2, { mates: 1_000, gold: 12_000, workshops: { pawn: 40, knight: 18, bishop: 12 }, stock: strikeStock(lib, 2, 14) }),
+    save: (lib, now) => simSave(lib, now, "gate2", (s) => addStrikes(lib, s, 14)),
     async run({ app, page, file, seenToasts }) {
       await enterGame(page);
       await waitForNoToasts(page, seenToasts);
@@ -505,9 +514,9 @@ const SCENES = [
     },
   },
   {
-    file: "07-league-up.png",
-    title: "LEAGUE UP after beating Pete",
-    save: (lib, now) => saveAt(lib, now, 0, { mates: 10, gold: 30, workshops: { pawn: 2 }, stock: strikeStock(lib, 0, 12) }),
+    file: "06-daily-gambit.png",
+    title: "The Daily Gambit after beating Pete",
+    save: (lib, now) => simSave(lib, now, "gate0", (s) => addStrikes(lib, s, 12)),
     async run({ app, page, file, seenToasts }) {
       await enterGame(page);
       await waitForNoToasts(page, seenToasts);
@@ -515,31 +524,60 @@ const SCENES = [
       await page.getByTestId("strike-button").waitFor();
       await parkMouse(page);
       await fight(page, async () => (await page.getByTestId("arena-won").count()) > 0, "the fight won");
-      await page.getByTestId("factory-ceremony").waitFor({ timeout: 15_000 });
-      await sleep(1_600);
+      await page.locator('[data-testid="factory-ceremony"][data-paper]').waitFor({ timeout: 15_000 });
+      // The front page spins in for 0.9 s and stays 3 s.
+      await sleep(1_500);
       await capture(app, file);
     },
   },
   {
-    file: "08-brilliancy.png",
-    title: "a Brilliancy puzzle",
-    timeoutMs: 120_000,
-    save: (lib, now) =>
-      seedForIncident(
-        lib,
-        saveAt(lib, now, 3, { mates: 2_900, gold: 60_000, workshops: { pawn: 50, knight: 22, bishop: 16, rook: 8 } }),
-        "brilliancy",
-      ),
+    file: "07-eight-boards-on-fire.png",
+    title: "eight coached boards, Tempo at 100 % and the bench on fire",
+    save: (lib, now) => simSave(lib, now, "mid7", withTempo),
     async run({ app, page, file, seenToasts }) {
       await enterGame(page);
-      const offer = page.getByRole("button", { name: /Brilliancy! Click to solve/ });
-      await offer.waitFor({ timeout: 60_000 });
-      await offer.click();
-      const modal = page.getByTestId("brilliancy-modal");
-      await modal.waitFor();
+      await openTab(page, "Coaches");
       await waitForNoToasts(page, seenToasts);
+      const bench = page.getByRole("button", { name: /^Carve an? / });
+      // Tempo rises with every carve and cools after 3 s without one: keep carving.
+      await poll(
+        async () => {
+          for (let i = 0; i < 5; i++) await bench.click();
+          return (await page.getByTestId("on-fire").count()) > 0;
+        },
+        "Tempo at 100 %",
+        30_000,
+      );
+      for (let i = 0; i < 10; i++) {
+        await bench.click();
+        await sleep(60);
+      }
       await parkMouse(page);
-      await sleep(400);
+      await sleep(150);
+      await checkDialogs(page, []);
+      await capture(app, file);
+    },
+  },
+  {
+    file: "08-late-tree.png",
+    title: "the Opening Tree late in the first season",
+    save: (lib, now) => simSave(lib, now, "mid7", withTempo),
+    async run({ app, page, file, seenToasts }) {
+      await enterGame(page);
+      // Coached boards keep the FX layer busy: wait for the toasts only.
+      await waitForNoToasts(page, seenToasts);
+      await page.keyboard.press("t");
+      await page.getByTestId("tree-screen").waitFor();
+      await page.getByRole("button", { name: /zoom out/i }).click();
+      await sleep(600);
+      const node = page.locator('[data-node-id][data-state="affordable"]').first();
+      if ((await node.count()) > 0) {
+        await node.hover();
+        await page.getByTestId("node-card").waitFor();
+      } else {
+        await parkMouse(page);
+      }
+      await sleep(900);
       await capture(app, file);
     },
   },
@@ -547,17 +585,13 @@ const SCENES = [
     file: "09-one-million.png",
     title: "checkmate number 1,000,000",
     timeoutMs: 150_000,
-    save: (lib, now) => {
-      const s = saveAt(lib, now, 7, {
-        mates: lib.factory.MILLION - 1,
-        gold: 4e10,
-        workshops: { pawn: 220, knight: 150, bishop: 140, rook: 110, queen: 90 },
-        stock: strikeStock(lib, 7, 30),
-        coaches: 8,
-      });
-      for (const b of s.boards) b.benched = true;
-      return s;
-    },
+    save: (lib, now) =>
+      simSave(lib, now, "late7", (s) => {
+        s.mates = lib.factory.LEAGUES[7].gate;
+        withTempo(s);
+        addStrikes(lib, s, 30);
+        for (const b of s.boards) b.benched = true;
+      }),
     async run({ app, page, file, seenToasts, chess }) {
       await enterGame(page);
       await waitForNoToasts(page, seenToasts);
@@ -573,8 +607,8 @@ const SCENES = [
       await clickSquare(board, move.from);
       await sleep(150);
       await clickSquare(board, move.to);
-      await page.getByTestId("factory-ceremony").waitFor({ timeout: 20_000 });
-      await sleep(1_800);
+      await page.locator('[data-testid="factory-ceremony"][data-paper]').waitFor({ timeout: 20_000 });
+      await sleep(1_500);
       await capture(app, file);
     },
   },

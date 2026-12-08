@@ -24,7 +24,7 @@ describe("toSteamApiName", () => {
 describe("STEAM_API_NAMES", () => {
   it("lists exactly the achievements of src/lib/factory/achievements.ts (version 3), in order", () => {
     expect([...GAME_ACHIEVEMENT_IDS]).toEqual([...ACHIEVEMENT_IDS]);
-    expect(GAME_ACHIEVEMENT_IDS).toHaveLength(25);
+    expect(GAME_ACHIEVEMENT_IDS).toHaveLength(35);
   });
 
   it("maps every game id to a valid Steam API name", () => {

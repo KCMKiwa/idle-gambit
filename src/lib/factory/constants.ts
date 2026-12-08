@@ -53,27 +53,27 @@ export const WORKSHOP_NAME: Readonly<Record<PieceId, string>> = {
  * unlocks the piece (gold = this × PRIZE[unlock league]; tuned).
  */
 export const WORKSHOP_BASE_MATES: Readonly<Record<PieceId, number>> = {
-  pawn: 5,
-  knight: 30,
-  bishop: 300,
+  pawn: 1.5,
+  knight: 6,
+  bishop: 400,
   rook: 640,
   queen: 400,
 };
 
 /** Pieces per second of one workshop before tools (tuned). */
 export const WORKSHOP_BASE_RATE: Readonly<Record<PieceId, number>> = {
-  pawn: 0.25,
-  knight: 0.15,
-  bishop: 0.15,
-  rook: 0.12,
-  queen: 0.1,
+  pawn: 0.15,
+  knight: 0.08,
+  bishop: 0.08,
+  rook: 0.06,
+  queen: 0.05,
 };
 
 /**
  * The hall's fame per league 0..7 (the Hall of Fame keeps league 7's): every workshop produces
  * this much more. Together with Blitz it is the `globalMultiplier` of SPEC §13.3 (tuned).
  */
-export const LEAGUE_FAME: readonly number[] = [1, 1, 1, 1, 1.3, 1.3, 2.2, 4.4];
+export const LEAGUE_FAME: readonly number[] = [1, 1, 1, 1, 1.1, 1.1, 1.15, 1.5];
 
 /** Each workshop makes the next one of its kind this much dearer. */
 export const WORKSHOP_COST_GROWTH = 1.15;
@@ -191,13 +191,13 @@ export interface BossDef {
 /** Per league 0..7 (tuned: factor). */
 export const BOSSES: readonly BossDef[] = [
   { hits: 5, fuseMs: 45_000, factor: 25, checks: [2, 2] },
-  { hits: 7, fuseMs: 50_000, factor: 17, checks: [2, 3] },
-  { hits: 9, fuseMs: 55_000, factor: 18, checks: [2, 3] },
+  { hits: 7, fuseMs: 50_000, factor: 28, checks: [2, 3] },
+  { hits: 9, fuseMs: 55_000, factor: 28, checks: [2, 3] },
   { hits: 11, fuseMs: 60_000, factor: 30, checks: [3, 3] },
-  { hits: 13, fuseMs: 60_000, factor: 140, checks: [3, 4] },
-  { hits: 15, fuseMs: 65_000, factor: 430, checks: [3, 4] },
-  { hits: 17, fuseMs: 70_000, factor: 670, checks: [3, 4] },
-  { hits: 20, fuseMs: 75_000, factor: 1_500, checks: [4, 4] },
+  { hits: 13, fuseMs: 60_000, factor: 70, checks: [3, 4] },
+  { hits: 15, fuseMs: 65_000, factor: 330, checks: [3, 4] },
+  { hits: 17, fuseMs: 70_000, factor: 450, checks: [3, 4] },
+  { hits: 20, fuseMs: 75_000, factor: 700, checks: [4, 4] },
 ];
 
 export const STRIKE_FLIGHT_MS = 1_200;
@@ -218,17 +218,15 @@ export const FINAL_MOVE_HEAL = 2;
 // ---------------------------------------------------------------------------------------------
 // Prize money, boards, coaches, foreman
 
-/** Gold per checkmate per league 0..7 (tuned, about ×4 per league); the Hall of Fame pays league 7's. */
-export const PRIZE: readonly number[] = [1, 4, 16, 64, 256, 1_024, 4_096, 16_384];
-/** Each Prize Money level multiplies prize money by this. */
-export const PRIZE_UPGRADE_FACTOR = 1.5;
+/** Gold per checkmate per league 0..7 (tuned, ×2 to ×16 per league, SPEC §14.7); the Hall of Fame pays league 7's. */
+export const PRIZE: readonly number[] = [4, 8, 16, 64, 256, 1_024, 16_384, 131_072];
 
 export const MAX_BOARDS = 8;
 /**
  * Price of board 2..8 (index 0 = the second board) in checkmates' worth of prize money of the
  * league that allows it (board n needs league n − 1; tuned).
  */
-export const BOARD_COST_MATES: readonly number[] = [15, 200, 150, 600, 2_000, 5_000, 15_000];
+export const BOARD_COST_MATES: readonly number[] = [10, 200, 150, 600, 2_000, 5_000, 15_000];
 
 /** The first coach costs this many league-3 checkmates' worth; each further one ×growth (tuned). */
 export const COACH_BASE_MATES = 700;
@@ -245,136 +243,36 @@ export const FOREMAN_MAX_BUYS = 10;
 export const INCIDENT_LEAGUE = 2;
 
 // ---------------------------------------------------------------------------------------------
-// Attacks
+// Attacks and the upgrades of version 3.0 (now nodes of the Opening Tree, `tree.ts`)
 
-/** Attack length per Faster Clocks level (ms); 0.5 s is the floor of every attack. */
-export const ATTACK_MS: readonly number[] = [4_000, 3_200, 2_500, 2_000, 1_600, 1_250, 1_000, 800, 650, 500];
-export const MIN_ATTACK_MS = 500;
-/** Checkmates per attack per Tables level. */
-export const TABLES: readonly number[] = [1, 2, 3, 5, 8, 12, 20, 30, 50, 80, 120, 200];
-/** Queue size per Longer Queue level. */
-export const QUEUE: readonly number[] = [2, 3, 4, 5, 6, 8];
-/** Attack-time factor of coached boards per Coach Training level (floor MIN_ATTACK_MS still holds). */
-export const COACH_TRAINING: readonly number[] = [1, 0.8, 0.64, 0.5, 0.4];
-/** Click power per Sharper Chisel level. */
-export const CLICK_POWER: readonly number[] = [1, 2, 3, 5, 8, 12, 20];
-/** Offline efficiency per Night Shift level. */
-export const NIGHT_SHIFT: readonly number[] = [0.5, 0.6, 0.7, 0.8, 0.9, 1];
+/** Attack length without Faster Clocks (ms). */
+export const BASE_ATTACK_MS = 4_000;
+/** No attack is shorter than this (before Blitz). */
+export const MIN_ATTACK_MS = 250;
+/** Queue size without Longer Queue. */
+export const BASE_QUEUE = 2;
+/** Offline efficiency without Night Shift (never above 1). */
+export const BASE_OFFLINE_EFFICIENCY = 0.5;
 /** Tool tiers: offered at this many workshops of the kind; each ×2 production of that kind. */
 export const TOOL_THRESHOLDS: readonly number[] = [10, 25, 50, 100, 150, 200];
 /** A tool costs this many times the price of the workshop at its threshold (tuned). */
-export const TOOL_COST_FACTOR = 3;
+export const TOOL_COST_FACTOR = 1;
 
-// ---------------------------------------------------------------------------------------------
-// Upgrades
-
-export interface UpgradeLevel {
-  cost: number;
-  /** League needed to buy this level. */
-  league: number;
-}
-
-export interface UpgradeDef {
-  id: UpgradeId;
-  name: string;
-  /** What one level does, for the list. */
-  effect: string;
-  /** Tools: the piece whose workshops it improves. */
-  piece?: PieceId;
-}
-
-/**
- * Levels of the upgrades without tools: [price in checkmates' worth of the level's league prize,
- * league needed]. Tool tiers are priced from the workshop price at their threshold (tuned).
- */
-export const UPGRADE_SPEC: Readonly<Record<Exclude<UpgradeId, `tools-${PieceId}`>, readonly (readonly [number, number])[]>> = {
-  chisel: [
-    [40, 2],
-    [100, 3],
-    [200, 4],
-    [300, 5],
-    [600, 6],
-    [1_000, 7],
-  ],
-  clocks: [
-    [8, 3],
-    [40, 3],
-    [100, 3],
-    [150, 4],
-    [250, 4],
-    [250, 5],
-    [400, 6],
-    [800, 7],
-    [1_500, 7],
-  ],
-  tables: [
-    [60, 3],
-    [100, 3],
-    [150, 4],
-    [250, 5],
-    [400, 5],
-    [400, 6],
-    [800, 6],
-    [600, 7],
-    [1_500, 7],
-    [4_000, 7],
-    [8_000, 7],
-  ],
-  queue: [
-    [10, 1],
-    [40, 2],
-    [100, 3],
-    [200, 4],
-    [400, 5],
-  ],
-  prize: [
-    [25, 1],
-    [60, 2],
-    [100, 2],
-    [100, 3],
-    [200, 3],
-    [150, 4],
-    [300, 4],
-    [250, 5],
-    [500, 5],
-    [400, 6],
-    [800, 6],
-    [600, 7],
-    [1_200, 7],
-    [2_500, 7],
-    [5_000, 7],
-  ],
-  coachTraining: [
-    [150, 3],
-    [300, 4],
-    [500, 5],
-    [800, 6],
-  ],
-  nightShift: [
-    [50, 2],
-    [100, 3],
-    [200, 4],
-    [400, 5],
-    [800, 6],
-  ],
-};
-
-export const UPGRADES: readonly UpgradeDef[] = [
-  { id: "chisel", name: "Sharper Chisel", effect: "More strokes per click at the bench" },
-  { id: "clocks", name: "Faster Clocks", effect: "Shorter attacks" },
-  { id: "tables", name: "Tables", effect: "More checkmates per attack" },
-  { id: "queue", name: "Longer Queue", effect: "Queue more attacks per board" },
-  { id: "prize", name: "Prize Money", effect: "Prize money ×1.5" },
-  { id: "coachTraining", name: "Coach Training", effect: "Coached boards attack faster" },
-  { id: "nightShift", name: "Night Shift", effect: "More production while away" },
-  { id: "tools-pawn", name: "Carving Tools", effect: "Pawn Carvers ×2", piece: "pawn" },
-  { id: "tools-knight", name: "Horseshoes", effect: "Knight Stables ×2", piece: "knight" },
-  { id: "tools-bishop", name: "Hymn Books", effect: "Bishop Chapels ×2", piece: "bishop" },
-  { id: "tools-rook", name: "Cranes", effect: "Rook Masonries ×2", piece: "rook" },
-  { id: "tools-queen", name: "Royal Charters", effect: "Queen's Courts ×2", piece: "queen" },
+/** The twelve upgrade ids of version 3.0, kept as tree nodes (same meaning, saves keep them). */
+export const UPGRADE_IDS: readonly UpgradeId[] = [
+  "chisel",
+  "clocks",
+  "tables",
+  "queue",
+  "prize",
+  "coachTraining",
+  "nightShift",
+  "tools-pawn",
+  "tools-knight",
+  "tools-bishop",
+  "tools-rook",
+  "tools-queen",
 ];
-
-export const UPGRADE_IDS: readonly UpgradeId[] = UPGRADES.map((u) => u.id);
 
 export const TOOL_UPGRADE: Readonly<Record<PieceId, UpgradeId>> = {
   pawn: "tools-pawn",
@@ -383,6 +281,48 @@ export const TOOL_UPGRADE: Readonly<Record<PieceId, UpgradeId>> = {
   rook: "tools-rook",
   queen: "tools-queen",
 };
+
+// ---------------------------------------------------------------------------------------------
+// Luck, Tempo, Trophies and seasons (SPEC §14.4–§14.5)
+
+/** A Brilliant checkmate multiplies its attack's checkmates and gold by this (nodes raise it). */
+export const BRILLIANT_POWER = 2;
+/** An Immortal (a Brilliant that rolls Immortal) multiplies by this instead. */
+export const IMMORTAL_POWER = 25;
+/** Share of Brilliants that are Immortal (nodes raise it). */
+export const IMMORTAL_SHARE = 0.05;
+/** A Perfect Cut makes this many pieces out of one (nodes raise it). */
+export const PERFECT_CUT_PIECES = 2;
+/** Pieces of one click rolled one by one; the rest of a big click gets the expected value. */
+export const PERFECT_CUT_ROLLS = 32;
+/** Tempo cools only after this long without a hand action. */
+export const TEMPO_GRACE_MS = 3_000;
+/** Then it loses this much per second (Rook nodes slow it). */
+export const TEMPO_COOL_PER_S = 0.1;
+/** Gold multiplier of a full meter without nodes: ×(1 + this). */
+export const TEMPO_BASE_BONUS = 0.5;
+/** The full-meter multiplier never goes above this. */
+export const TEMPO_MAX_MULT = 3;
+/** At 100 % ("on fire") the Brilliant chance gets this much more (nodes raise it). */
+export const TEMPO_FIRE_BRILLIANT = 0.02;
+/** What one hand action adds to the meter. */
+export const TEMPO_GAIN = {
+  carve: 0.02,
+  attack: 0.04,
+  strike: 0.1,
+  block: 0.15,
+  goldenKnight: 0.3,
+  brilliancy: 0.5,
+} as const;
+export type TempoAction = keyof typeof TEMPO_GAIN;
+/** Every finished season adds this to the season multiplier (workshop output and prize money). */
+export const SEASON_BONUS = 0.5;
+/** Trophies for every season finished (checkmate 1,000,000). */
+export const SEASON_TROPHIES = 5;
+/** Discounts (workshops, boards, coaches, strikes) never go past this share. */
+export const DISCOUNT_CAP = 0.6;
+/** The screen's one-shot events kept in the state. */
+export const MAX_FLASHES = 12;
 
 // ---------------------------------------------------------------------------------------------
 // Incidents

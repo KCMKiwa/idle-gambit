@@ -9,11 +9,11 @@
 // CHECK! opened, a check was missed or parried, the fight ended) is found while rendering (the
 // "adjust state when a prop changes" pattern) and kept as a numbered beat; sounds and particles run
 // in an effect per beat. Countdowns move with the root's ticks (about ten a second) and CSS
-// transitions, so a paused game (no ticks) freezes them.
+// transitions, so a paused game (no ticks) freezes them. Version 3.1: a CHECK! blocked by Castling
+// (a "castled" flash) gets its own log line and a shield flash on the action spot; the block
+// window and the burn of a missed check come from `bossView` (King nodes change them).
 import { memo, useEffect, useEffectEvent, useRef, useState } from "react";
 import {
-  CHECK_BLOCK_MS,
-  CHECK_MISS_FUSE_MS,
   PIECE_PLURAL,
   bossView,
   leagueName,
@@ -38,7 +38,7 @@ import {
 import { useFx } from "@/components/fx";
 import { Board } from "@/components/training/Board";
 import { revealMove, type Reveal } from "@/components/training/exercise";
-import { CheckAlarm, Fuse, HitPips, MiniBoard } from "../art";
+import { CheckAlarm, Fuse, HitPips, MiniBoard, NodeIcon } from "../art";
 import type { DramaProps } from "./contracts";
 import { FINAL_MOVE_LINE, LOSS_LINE, bossLine, type BossMoment } from "./lines";
 import { MateInOne } from "./MateInOne";
@@ -64,6 +64,8 @@ interface Snap {
   blocked: number;
   phase: BossView["phase"];
   check: boolean;
+  /** Id of the newest "castled" flash (0: none). */
+  castled: number;
 }
 
 interface Beat {
@@ -73,6 +75,8 @@ interface Beat {
   at: number;
   /** The pip the beat touched (emptied by a hit, refilled by a miss), or -1. */
   pip: number;
+  /** A sound other than the moment's own. */
+  sound?: SfxName;
 }
 
 interface End {
@@ -105,6 +109,8 @@ interface Memory {
   /** Screen shakes: a missed check. */
   quakeKey: number;
   blockAt: number | null;
+  /** Game clock of the last CHECK! that Castling blocked. */
+  castleAt: number | null;
   missAt: number | null;
   /** Fuse fraction before the last missed check (where the rope jumps back from). */
   missFrom: number;
@@ -122,6 +128,13 @@ const pipRowWidth = (hits: number) => Math.ceil(hits / (hits > 10 ? 2 : 1)) * PI
 /** The boss at twice his old size: 24 × 28 sprite pixels at 14 = 336 × 392 px. */
 const BOSS_SCALE = 14;
 
+/** The newest "castled" flash of the state (the lib keeps the last few). */
+function castledId(state: FactoryState): number {
+  let id = 0;
+  for (const f of state.flashes) if (f.kind === "castled" && f.id > id) id = f.id;
+  return id;
+}
+
 function snapOf(state: FactoryState, view: BossView | null): Snap | null {
   const fight = state.boss.fight;
   if (!fight || !view) return null;
@@ -133,6 +146,7 @@ function snapOf(state: FactoryState, view: BossView | null): Snap | null {
     blocked: view.blocked,
     phase: view.phase,
     check: view.check !== null,
+    castled: castledId(state),
   };
 }
 
@@ -145,7 +159,8 @@ function sameSnap(a: Snap | null, b: Snap | null): boolean {
     a.missed === b.missed &&
     a.blocked === b.blocked &&
     a.phase === b.phase &&
-    a.check === b.check
+    a.check === b.check &&
+    a.castled === b.castled
   );
 }
 
@@ -159,6 +174,7 @@ function initialMemory(snap: Snap | null, view: BossView | null, now: number, se
     shakeKey: 0,
     quakeKey: 0,
     blockAt: null,
+    castleAt: null,
     missAt: null,
     missFrom: 0,
     log: snap ? [{ seq, text: "The fight begins", tone: "plain" }] : [],
@@ -167,6 +183,12 @@ function initialMemory(snap: Snap | null, view: BossView | null, now: number, se
 }
 
 const withLog = (log: LogLine[], line: LogLine): LogLine[] => [line, ...log].slice(0, FIGHT_LOG_LINES);
+
+/** The fight log's line for a CHECK! that Castling blocked. */
+export const CASTLED_LINE = "Castled: the rook took the check";
+
+/** "5 s", "3.5 s": what a missed check burns off the fuse. */
+const burnText = (ms: number) => `${Math.round(ms / 100) / 10} s`;
 
 /** The next memory after the fight changed from `m.snap` to `snap`. */
 function advance(
@@ -217,14 +239,18 @@ function advance(
     next.healKey += 1;
     next.quakeKey += 1;
     next.missAt = now;
-    next.missFrom = m.view && m.view.fuseMs > 0 ? Math.min(1, (view.fuseLeftMs + CHECK_MISS_FUSE_MS) / m.view.fuseMs) : view.fuseFraction;
+    next.missFrom = m.view && m.view.fuseMs > 0 ? Math.min(1, (view.fuseLeftMs + view.missBurnMs) / m.view.fuseMs) : view.fuseFraction;
     next.beat = beat("missed", snap.hitsLeft - 1);
-    next.log = log(`Check missed: −${CHECK_MISS_FUSE_MS / 1000} s`, "bad");
+    next.log = log(`Check missed: −${burnText(view.missBurnMs)}`, "bad");
   } else if (snap.hitsLeft < prev.hitsLeft) {
     next.hitKey += 1;
     next.shakeKey += 1;
     next.beat = beat(snap.hitsLeft <= NEARLY_HITS ? "nearly" : "hit", snap.hitsLeft);
     next.log = log("Strike landed", "good");
+  } else if (snap.castled > prev.castled) {
+    next.castleAt = now;
+    next.beat = { ...beat("blocked"), sound: "castled" };
+    next.log = log(CASTLED_LINE, "good");
   } else if (snap.check && !prev.check) {
     next.shakeKey += 1;
     next.beat = beat("check");
@@ -420,7 +446,7 @@ export const BossArena = memo(function BossArena({ state, dispatch, now, clock, 
     if (beat.seq === 0 || played.current >= beat.seq) return;
     played.current = beat.seq;
     if (pausedRef.current) return;
-    const sound = SOUND[beat.moment];
+    const sound = beat.sound ?? SOUND[beat.moment];
     if (sound) playSfx(sound, settingsRef.current);
     const root = arenaRef.current;
     const pip = beat.pip >= 0 ? root?.querySelectorAll('[data-testid="hit-pips"] > .ig-fa-pip')[beat.pip] : undefined;
@@ -507,11 +533,12 @@ export const BossArena = memo(function BossArena({ state, dispatch, now, clock, 
   const sweating = !end && view.hitsLeft > 0 && view.hitsLeft <= NEARLY_HITS;
   const showMiss = m.missAt !== null && now < m.missAt + POP_MS && !end;
   const showBlock = m.blockAt !== null && now < m.blockAt + POP_MS && !end;
+  const showCastle = m.castleAt !== null && now < m.castleAt + POP_MS && !end;
   const quake = m.quakeKey > 0 ? (m.quakeKey % 2 === 1 ? "ig-dr-quake-a" : "ig-dr-quake-b") : "";
   const shake = m.shakeKey > 0 ? (m.shakeKey % 2 === 1 ? "ig-dr-shake-a" : "ig-dr-shake-b") : "";
   const leaving = confirmLeave !== null && confirmLeave === fightId;
   const fuseFraction = end?.result === "lost" ? 0 : view.fuseFraction;
-  const checkFraction = view.check ? Math.min(1, Math.max(0, view.check.msLeft / CHECK_BLOCK_MS)) : 0;
+  const checkFraction = view.check ? Math.min(1, Math.max(0, view.check.msLeft / Math.max(1, view.blockMs))) : 0;
 
   let reason: string | null = null;
   if (!end && !final1) {
@@ -583,7 +610,7 @@ export const BossArena = memo(function BossArena({ state, dispatch, now, clock, 
                 style={{ left: `${fuseFraction * 100}%` }}
                 data-testid="fuse-loss"
               >
-                −{CHECK_MISS_FUSE_MS / 1000} s
+                −{burnText(view.missBurnMs)}
               </span>
             ) : null}
           </div>
@@ -656,6 +683,12 @@ export const BossArena = memo(function BossArena({ state, dispatch, now, clock, 
                 ) : null}
               </div>
               <div className="ig-dr-action">
+                {showCastle ? (
+                  <span key={`castle${m.castleAt}`} className="ig-dr-castle" role="status" data-testid="castled">
+                    <NodeIcon icon="shield" scale={3} />
+                    <span>Castled!</span>
+                  </span>
+                ) : null}
                 {end ? (
                   resultCard
                 ) : view.check ? (
@@ -714,7 +747,7 @@ export const BossArena = memo(function BossArena({ state, dispatch, now, clock, 
         </div>
       </div>
 
-      <CheckAlarm active={!!view.check && !end && !paused} msLeft={view.check?.msLeft ?? 0} totalMs={CHECK_BLOCK_MS} position="absolute" />
+      <CheckAlarm active={!!view.check && !end && !paused} msLeft={view.check?.msLeft ?? 0} totalMs={view.blockMs} position="absolute" />
 
       {intro ? <VersusCard view={view} league={fightLeague} onSkip={skipIntro} /> : null}
 

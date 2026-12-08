@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { bossView, reduce, type FactoryAction, type FactoryState } from "@/lib/factory";
 import { stockOf } from "@/lib/factory/testing";
-import { BossArena } from "./BossArena";
+import { BossArena, CASTLED_LINE } from "./BossArena";
 import { BOSS_LINES, FINAL_MOVE_LINE, LOSS_LINE } from "./lines";
 import { WIN_AFTERMATH_MS, puzzleSeedOf } from "./shared";
 import { finalMoveState, fightState, playMateInOne } from "./testing";
@@ -106,6 +106,20 @@ describe("BossArena", () => {
     expect(BOSS_LINES.pete.blocked).toContain(speech());
     expect(screen.getByTestId("strike-button")).toBeInTheDocument();
     expect(screen.getByTestId("fight-log").firstChild).toHaveTextContent("Check parried");
+  });
+
+  it("Castling blocks a CHECK!: its own log line and a shield on the action spot", () => {
+    let s = fightState(0, 12, [1000]);
+    s = { ...s, boss: { ...s.boss, fight: { ...s.boss.fight!, castles: 1 } } };
+    const { rerender } = setup(s);
+    expect(screen.queryByTestId("castled")).toBeNull();
+    s = reduce(s, { type: "tick", now: 1100 });
+    expect(s.flashes.some((f) => f.kind === "castled")).toBe(true);
+    rerender(s);
+    expect(screen.getByTestId("castled")).toHaveTextContent("Castled!");
+    expect(screen.getByTestId("castled").closest(".ig-dr-action")).not.toBeNull();
+    expect(screen.getByTestId("fight-log").firstChild).toHaveTextContent(CASTLED_LINE);
+    expect(screen.queryByTestId("block-button")).toBeNull();
   });
 
   it("a missed check: the fuse loses 5 s, a pip comes back, the boss gloats", () => {

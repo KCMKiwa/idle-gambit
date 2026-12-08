@@ -59,7 +59,9 @@ describe("BossPanel: at the gate", () => {
     expect(screen.getByTestId("boss-hint")).toHaveTextContent(SHORT_STOCK_HINT);
     expect(panel).toHaveTextContent("5 hits · 45 s fuse");
     const btn = screen.getByRole("button", { name: /CHALLENGE PETE/ });
-    expect(btn).toHaveClass("ig-fx3-pulse");
+    // Short of strikes it can still be pressed, but it does not pulse and its tooltip says why.
+    expect(btn).not.toHaveClass("ig-fx3-pulse");
+    expect(btn).toHaveAttribute("title", expect.stringContaining("only 2 of 5 strikes"));
     fireEvent.click(btn);
     expect(onChallenge).toHaveBeenCalledTimes(1);
   });
@@ -67,6 +69,7 @@ describe("BossPanel: at the gate", () => {
   it("with enough strikes the count is green and the hint is gone", () => {
     setup(makeState({ mates: 10, stock: strikes(0, 5) }));
     expect(screen.getByTestId("strikes-in-stock")).toHaveClass("text-good");
+    expect(screen.getByRole("button", { name: /CHALLENGE PETE/ })).toHaveClass("ig-fx3-pulse");
     expect(screen.queryByTestId("boss-hint")).toBeNull();
   });
 
@@ -93,5 +96,15 @@ describe("BossPanel: Hall of Fame", () => {
     expect(panel).toHaveTextContent("The Champion");
     expect(panel).toHaveTextContent(HALL_OF_FAME_LINE);
     expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("offers the next season when asked to", () => {
+    const onStartSeason = vi.fn();
+    render(<BossPanel state={atLeague(8)} compact={false} onChallenge={() => {}} onStartSeason={onStartSeason} />);
+    fireEvent.click(screen.getByRole("button", { name: /^Start season 2/ }));
+    expect(onStartSeason).toHaveBeenCalled();
+    document.body.innerHTML = "";
+    render(<BossPanel state={atLeague(8)} compact onChallenge={() => {}} onStartSeason={onStartSeason} />);
+    expect(screen.getByTestId("start-season")).toHaveTextContent("Start season 2");
   });
 });

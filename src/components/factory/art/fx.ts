@@ -2,7 +2,7 @@
 // does: wood chips across the window, coins from a board to the gold counter, and the confetti
 // of the version 3 ceremonies. Thin wrappers with the factory's colours and counts; every call
 // returns at once and respects reduced motion inside the FX layer (coin callbacks still run).
-import type { FxApi, FxPoint, FxTarget } from "@/components/fx";
+import type { FxApi, FxPoint, FxTarget, FxXY } from "@/components/fx";
 import { WOOD_CHIP_COLORS } from "./ChipBurst";
 
 /**
@@ -77,4 +77,41 @@ export function celebrateFactory(kind: FactoryCeremonyKind, fx: FxApi): () => vo
       break;
   }
   return () => timers.forEach(clearTimeout);
+}
+
+// ---------------------------------------------------------------- version 3.1 feedback (SPEC §14.6)
+
+const GOLD_SPARKS = ["#ffffff", "#ffe58a", "#ffc94a", "#ffdb7a"];
+const RAINBOW_CONFETTI = ["#ff5d5d", "#ff9a3c", "#ffe58a", "#5fd36a", "#5db7ff", "#b06cff", "#fff4dc"];
+
+/**
+ * The coin fountain of a Brilliant checkmate: twice the coins of the usual `flyGold` (up to 16),
+ * a fountain of 16 coin particles and gold sparkles at the board. Callbacks as in `flyGold`.
+ */
+export function brilliantFountain(
+  fx: FxApi,
+  from: FxPoint,
+  to: FxTarget = GOLD_COUNTER,
+  count = 5,
+  options: { onLand?: (index: number) => void; onDone?: () => void } = {},
+): void {
+  fx.burst(from, "coin", { count: 16 });
+  fx.burst(from, "sparkle", { colors: GOLD_SPARKS, count: 20 });
+  fx.coins(from, to, Math.max(2, Math.min(16, 2 * Math.round(count))), options);
+}
+
+/**
+ * The particles of an Immortal: one strong shake of the stage (none under reduced motion, the FX
+ * layer drops it) and rainbow confetti from both sides of `at` (the hall). The caller shows
+ * `ImmortalStamp`, flies the gold (`brilliantFountain`) and plays the fanfare.
+ */
+export function immortalFx(fx: FxApi, at: FxXY): void {
+  fx.shake(3);
+  fx.burst({ x: at.x - 160, y: at.y }, "confetti", { colors: RAINBOW_CONFETTI, count: 90 });
+  fx.burst({ x: at.x + 160, y: at.y }, "confetti", { colors: RAINBOW_CONFETTI, count: 90 });
+}
+
+/** Perfect Cut: a small burst of white-gold sparks at the bench (with `PerfectCutSpark`). */
+export function perfectCutFx(fx: FxApi, at: FxPoint): void {
+  fx.burst(at, "sparkle", { colors: GOLD_SPARKS, count: 14 });
 }

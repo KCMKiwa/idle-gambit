@@ -2,6 +2,7 @@
 // after every state change; new ones are appended to `state.achievements` and queued as toasts.
 import { BOSS_NAME, LEAGUES } from "./constants";
 import { coachCount } from "./rules";
+import { goldLevelsOwned, masteryLevelsOwned } from "./treeRules";
 import type { AchievementId, FactoryState } from "./types";
 
 export interface AchievementDef {
@@ -53,6 +54,22 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
     name: "One Million",
     description: "Play checkmate number 1,000,000 against The Champion.",
     check: (s) => s.wonAtMs !== null,
+  },
+  // Version 3.1: the Opening Tree, Tempo, luck and seasons (SPEC §14). Each pays a Trophy.
+  { id: "first-node", name: "Opening Theory", description: "Buy your first node of the Opening Tree.", check: (s) => goldLevelsOwned(s) >= 1 },
+  { id: "nodes-100", name: "Deep Preparation", description: "Own 100 levels of the Opening Tree.", check: (s) => goldLevelsOwned(s) >= 100 },
+  { id: "tempo-full", name: "On Fire", description: "Fill the Tempo bar.", check: (s) => s.stats.tempoFull >= 1 },
+  { id: "perfect-cut", name: "Clean Cut", description: "Carve a Perfect Cut.", check: (s) => s.stats.perfectCuts >= 1 },
+  { id: "first-brilliant", name: "Brilliant Move", description: "Play a Brilliant attack.", check: (s) => s.stats.brilliants >= 1 },
+  { id: "brilliants-100", name: "Brilliant Career", description: "Play 100 Brilliant attacks.", check: (s) => s.stats.brilliants >= 100 },
+  { id: "first-immortal", name: "The Immortal Game", description: "Play an Immortal attack.", check: (s) => s.stats.immortals >= 1 },
+  { id: "first-mastery", name: "Mastery", description: "Buy your first Mastery node.", check: (s) => masteryLevelsOwned(s) >= 1 },
+  { id: "season-2", name: "Back to the Bench", description: "Start a second season.", check: (s) => s.season.number >= 2 },
+  {
+    id: "title-defended",
+    name: "Title Defence",
+    description: "Reach the millionth checkmate in a second season.",
+    check: (s) => s.season.records.length >= 2,
   },
 ];
 

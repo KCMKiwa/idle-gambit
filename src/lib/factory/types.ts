@@ -1,6 +1,7 @@
 // Types of version 3, the Checkmate Factory (SPEC §13.3). Pure data: every time is a timestamp in
 // ms of the game clock (the `now` the UI passes in), every random draw comes from `state.rng`.
 import type { RivalId, Settings } from "../game/types";
+import type { NodeId } from "./tree";
 
 export type { Settings };
 
@@ -52,7 +53,20 @@ export type AchievementId =
   | "golden-knight"
   | "mates-1000"
   | "mates-100000"
-  | "one-million";
+  | "one-million"
+  // Version 3.1: the Opening Tree, Tempo, luck and seasons.
+  | "first-node"
+  | "nodes-100"
+  | "tempo-full"
+  | "perfect-cut"
+  | "first-brilliant"
+  | "brilliants-100"
+  | "first-immortal"
+  | "first-mastery"
+  | "season-2"
+  | "title-defended";
+
+export type { NodeId };
 
 /** A running attack on a board: `mates` checkmates are scored at `endsAt`. */
 export interface Attack {
@@ -102,6 +116,12 @@ export interface BossFight {
   missed: number;
   /** Seed for the mate-in-one of the final move (the UI builds the puzzle from it). */
   puzzleSeed: number;
+  /** CHECK!s still blocked for the player by Castling (King branch). */
+  castles: number;
+  /** Length of a block window in this fight (ms; King branch nodes lengthen it). */
+  blockMs: number;
+  /** Fuse a missed CHECK! burns in this fight (ms). */
+  missBurnMs: number;
 }
 
 export interface BossState {
@@ -152,9 +172,22 @@ export interface Stats {
   goldenKnights: number;
   /** Workshops bought, by hand and by the foreman. */
   workshopsBought: number;
+  /** Brilliant checkmate attacks (Immortals included) and Immortal ones. */
+  brilliants: number;
+  immortals: number;
+  /** Perfect Cuts at the bench (clicks that made extra pieces). */
+  perfectCuts: number;
+  /** Times the Tempo meter reached 100 %. */
+  tempoFull: number;
 }
 
-export type ToastKind = "achievement" | "unlock" | "incident" | "boss";
+export type ToastKind = "achievement" | "unlock" | "incident" | "boss" | "tip";
+
+/**
+ * One-time explanations (`hints.ts`): the coach's Opening Tree hint and the tips shown as toasts
+ * when Trophies, Tempo, a Brilliant checkmate, the Apprentice and hold-to-carve first happen.
+ */
+export type HintId = "tree" | "trophies" | "tempo" | "brilliant" | "apprentice" | "hold";
 
 /** Notification for the UI; `dismissToast` removes it. Not persisted. */
 export interface Toast {
@@ -179,6 +212,43 @@ export interface TutorialState {
   step: number;
   /** Skipped by the player (no more bubbles until a restart). */
   skipped: boolean;
+}
+
+/**
+ * One-shot event for the screen (a stamp, a spark): delivered like `mateKey`, by a rising `id`.
+ * The UI remembers the last id it showed and plays every newer one; the list keeps the last
+ * `MAX_FLASHES`. Not persisted (the id counter is).
+ */
+export type Flash =
+  /** An attack on `board` ended Brilliant (or Immortal): `mates` scored, `gold` paid. */
+  | { id: number; kind: "brilliant" | "immortal"; board: number; mates: number; gold: number }
+  /** A click at the bench made `pieces` pieces of `piece` instead of `base` (a Perfect Cut). */
+  | { id: number; kind: "perfectCut"; piece: PieceId; pieces: number; base: number }
+  /** Castling blocked a CHECK! of the boss for the player. */
+  | { id: number; kind: "castled" };
+
+export type FlashKind = Flash["kind"];
+
+/** The Tempo meter (SPEC §14.4): 0..1, fed by hand actions, cools after a pause. */
+export interface TempoState {
+  value: number;
+  /** Game clock of the last hand action. */
+  lastHandAt: number;
+}
+
+export interface SeasonRecord {
+  season: number;
+  /** Time played in that season until checkmate 1,000,000. */
+  timeMs: number;
+}
+
+export interface SeasonState {
+  /** 1 for the first season. */
+  number: number;
+  /** `stats.timePlayedMs` when this season started. */
+  startedAtMs: number;
+  /** One entry per finished season (reached the million), oldest first. */
+  records: SeasonRecord[];
 }
 
 /** What the offline replay did; shown by the "while you were away" modal. Not persisted. */
@@ -214,7 +284,23 @@ export interface FactoryState {
   /** Bosses beaten, 0..7; 8 after the Champion (Hall of Fame, no gates). */
   league: number;
   boards: BoardState[];
-  upgrades: Record<UpgradeId, number>;
+  /**
+   * Level of every node of the Opening Tree (SPEC §14.3); the root `king` is always 1. The name
+   * is the one of version 3.0 (its twelve upgrade ids are tree nodes), so old saves keep it.
+   * Replace the object when a level changes (effect totals are cached per object).
+   */
+  upgrades: Record<NodeId, number>;
+  /** Trophies to spend on Mastery nodes. */
+  trophies: number;
+  tempo: TempoState;
+  season: SeasonState;
+  /** The three-panel intro has been shown (or skipped) for this game. */
+  introDone: boolean;
+  /** One-time hints already shown in this game (kept by a new season). */
+  hints: HintId[];
+  /** One-shot screen events (Brilliant, Immortal, Perfect Cut, Castling); not persisted. */
+  flashes: Flash[];
+  nextFlashId: number;
   foreman: boolean;
   boss: BossState;
   incidents: IncidentState;
@@ -252,7 +338,10 @@ export type FactoryAction =
   | { type: "buyBoard" }
   /** Start an attack on an idle board, or queue one on a busy board (board index from 0). */
   | { type: "attack"; board: number; now: number }
-  | { type: "buyUpgrade"; id: UpgradeId }
+  /** Buys one level (or as many as the money pays) of a tree node. */
+  | { type: "buyNode"; id: NodeId; amount: 1 | "max" }
+  /** Version 3.0 name of `buyNode` with amount 1 (any node id works). */
+  | { type: "buyUpgrade"; id: UpgradeId | NodeId }
   | { type: "hireCoach"; board: number }
   | { type: "setCoachBenched"; board: number; benched: boolean }
   | { type: "setForeman"; on: boolean }
@@ -275,6 +364,12 @@ export type FactoryAction =
   | { type: "ceremonyDone" }
   | { type: "tutorialSkip" }
   | { type: "tutorialRestart" }
+  /** The three-panel intro was shown or skipped. */
+  | { type: "introDone" }
+  /** A one-time hint was shown (the coach's tree hint: dismissed, or the tree was opened). */
+  | { type: "hintSeen"; id: HintId }
+  /** Hall of Fame only: a new season (SPEC §14.5). */
+  | { type: "startSeason"; now: number }
   | SetSettingAction
   /** New game (keeps the settings). */
   | { type: "reset"; now: number };
