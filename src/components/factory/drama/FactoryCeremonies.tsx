@@ -50,7 +50,7 @@ export function VictoryCard({ state, onKeepPlaying }: { state: DramaProps["state
       }
     >
       <div className="flex flex-col gap-4" data-testid="victory-card">
-        <p className="text-[17px] text-text">
+        <p className="text-[20px] text-text">
           You climbed from the park bench to the crown and played checkmate number {formatCount(e.target)} yourself.
         </p>
         <dl className="grid grid-cols-[auto_1fr] items-baseline gap-x-8 gap-y-2">
@@ -63,7 +63,7 @@ export function VictoryCard({ state, onKeepPlaying }: { state: DramaProps["state
             </div>
           ))}
         </dl>
-        <p className="text-[15px] text-muted">The Hall of Fame is open: no more gates, the counter runs on.</p>
+        <p className="text-[18px] text-muted">The Hall of Fame is open: no more gates, the counter runs on.</p>
       </div>
     </Modal>
   );

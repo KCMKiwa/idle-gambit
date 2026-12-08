@@ -64,7 +64,7 @@ export function Modal({ title, children, onClose, footer, size = "md", tone = "b
         <header className="flex shrink-0 items-center justify-between gap-4 border-b-[3px] border-ink bg-raised py-3 pr-3 pl-5 shadow-[inset_0_3px_0_rgb(255_255_255/0.1)]">
           <div className="flex min-w-0 items-center gap-3">
             {icon ? <span aria-hidden="true" className="flex shrink-0 items-center">{icon}</span> : null}
-            <h2 id={titleId} className={`ig-heading min-w-0 text-[26px] leading-tight ${TITLE_COLORS[tone]}`}>
+            <h2 id={titleId} className={`ig-heading min-w-0 text-[32px] font-display leading-tight ${TITLE_COLORS[tone]}`}>
               {title}
             </h2>
           </div>
@@ -80,7 +80,7 @@ export function Modal({ title, children, onClose, footer, size = "md", tone = "b
             </button>
           ) : null}
         </header>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 text-[17px] leading-normal">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 text-[20px] leading-normal">{children}</div>
         {footer ? (
           <footer className="flex shrink-0 flex-wrap justify-end gap-3 border-t-[3px] border-ink bg-bg/60 px-5 pt-3 pb-4">
             {footer}

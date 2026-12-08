@@ -20,6 +20,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Unpacked desktop builds (electron-builder).
     "release/**",
+    // Agent worktrees (other checkouts of this repository).
+    ".claude/**",
   ]),
 ]);
 

@@ -45,7 +45,7 @@ export function FactoryIntro({ panels, onDone }: FactoryIntroProps) {
       icon={<Icon name="crown" scale={3} />}
       footer={
         <>
-          <span className="mr-auto self-center text-[15px] text-muted" data-testid="intro-page">
+          <span className="mr-auto self-center text-[18px] text-muted" data-testid="intro-page">
             {page + 1} / {count}
           </span>
           {last ? null : (

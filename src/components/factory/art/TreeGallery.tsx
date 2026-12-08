@@ -24,7 +24,7 @@ function Section({ title, id, children, actions }: { title: string; id: string; 
   return (
     <section className="ig-panel flex flex-col gap-3 p-4" data-gallery={id}>
       <div className="flex flex-wrap items-center gap-3">
-        <h2 className="text-[20px] font-bold text-brass">{title}</h2>
+        <h2 className="text-[24px] text-brass">{title}</h2>
         {actions}
       </div>
       {children}
@@ -34,7 +34,7 @@ function Section({ title, id, children, actions }: { title: string; id: string; 
 
 function Btn({ onClick, children }: { onClick: () => void; children: ReactNode }) {
   return (
-    <button type="button" className="ig-btn min-h-8! px-3! text-[15px]!" onClick={onClick}>
+    <button type="button" className="ig-btn min-h-8! px-3! text-[18px]!" onClick={onClick}>
       {children}
     </button>
   );
@@ -238,14 +238,14 @@ function NodeStates() {
         <div className="grid gap-x-10 gap-y-14 pb-8" style={{ gridTemplateColumns: "110px repeat(7, 76px)" }}>
           <span />
           {[...TREE_NODE_STATES, "owned 7/10", "focused"].map((s) => (
-            <span key={s} className="text-[15px] text-muted">
+            <span key={s} className="text-[18px] text-muted">
               {s}
             </span>
           ))}
           {TREE_BRANCHES.map((branch) => (
             <Row key={branch} branch={branch} pop={pop} reveal={reveal} />
           ))}
-          <span className="text-[15px] text-brass">mastery</span>
+          <span className="text-[18px] text-brass">mastery</span>
           {TREE_NODE_STATES.map((state) => (
             <TreeNode
               key={state}
@@ -272,7 +272,7 @@ function Row({ branch, pop, reveal }: { branch: TreeBranch; pop: number; reveal:
   const icon = BRANCH_ICON[branch];
   return (
     <>
-      <span className="text-[15px]" style={{ color: `var(--tree-${branch})` }}>
+      <span className="text-[18px]" style={{ color: `var(--tree-${branch})` }}>
         {branch}
       </span>
       {TREE_NODE_STATES.map((state) => (
@@ -305,7 +305,7 @@ function IconSheet() {
               <NodeIcon icon={key} scale={2} />
               <TreeNode icon={key} branch={TREE_BRANCHES[i % 6]} state="owned" level={1} maxLevel={1} />
             </div>
-            <figcaption className="text-[15px] text-muted">{key}</figcaption>
+            <figcaption className="text-[18px] text-muted">{key}</figcaption>
           </figure>
         ))}
       </div>
@@ -522,12 +522,12 @@ function BackdropSection() {
                 {[0.2, 0.55, 1, 0].map((p, i) => (
                   <div key={i} className="ig-panel flex flex-col items-center gap-2 p-2">
                     <MiniBoard size={144} league={Math.min(7, league)} recipe={LEAGUE_RECIPES[league]} progress={p} idle={p === 0} />
-                    <span className="text-[15px] text-muted">Board {i + 1}</span>
+                    <span className="text-[18px] text-muted">Board {i + 1}</span>
                   </div>
                 ))}
               </div>
             </div>
-            <figcaption className="text-[15px] text-muted">
+            <figcaption className="text-[18px] text-muted">
               {league} {place}
             </figcaption>
           </figure>
@@ -536,7 +536,7 @@ function BackdropSection() {
           <div className="relative h-[560px] w-[820px] overflow-hidden ig-inset">
             <LeagueBackdrop league={3} />
           </div>
-          <figcaption className="text-[15px] text-muted">City League at 820 px</figcaption>
+          <figcaption className="text-[18px] text-muted">City League at 820 px</figcaption>
         </figure>
       </div>
     </Section>

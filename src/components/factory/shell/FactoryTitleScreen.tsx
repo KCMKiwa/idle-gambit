@@ -155,14 +155,14 @@ export function FactoryTitleScreen({
               <PieceSprite type="k" color="b" scale={5} halo="#d9c2ff" />
             </span>
           </div>
-          <p className="ig-text-outline mt-3 text-[20px] font-semibold text-text">{site.tagline}</p>
+          <p className="ig-text-outline mt-3 text-[20px] text-text">{site.tagline}</p>
           {progress ? (
-            <p className="ig-inset mt-3 px-3 py-1 text-[17px] text-brass" data-testid="title-summary">
+            <p className="ig-inset mt-3 px-3 py-1 text-[20px] text-brass" data-testid="title-summary">
               {progress.mates} {progress.mates === "1" ? "checkmate" : "checkmates"} · {progress.leagueName} · {progress.played} played
             </p>
           ) : null}
           {legacy ? (
-            <p className="ig-inset mt-3 max-w-[560px] px-3 py-1.5 text-[17px] leading-snug text-info" data-testid="title-legacy">
+            <p className="ig-inset mt-3 max-w-[560px] px-3 py-1.5 text-[20px] leading-snug text-info" data-testid="title-legacy">
               {OLD_SAVE_NOTICE}
             </p>
           ) : null}
@@ -211,7 +211,7 @@ export function FactoryTitleScreen({
         </div>
       </div>
 
-      {version ? <p className="ig-text-outline absolute top-4 left-5 text-[15px] text-muted">v{version}</p> : null}
+      {version ? <p className="ig-text-outline absolute top-4 left-5 text-[18px] text-muted">v{version}</p> : null}
 
       {confirmOpen ? (
         <Modal
@@ -236,7 +236,7 @@ export function FactoryTitleScreen({
             </>
           }
         >
-          <p className="text-[17px] text-muted">
+          <p className="text-[20px] text-muted">
             This erases your game: gold, checkmates, the tree, achievements and records. Your settings stay. This cannot
             be undone.
           </p>

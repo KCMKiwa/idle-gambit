@@ -57,10 +57,10 @@ export const FactoryToasts = memo(function FactoryToasts({ toast, settings, disp
           </span>
           <div className="min-w-0">
             {toast.text.toLowerCase().startsWith(style.label.toLowerCase()) ? null : (
-              <div className="text-[15px] leading-tight font-semibold tracking-wider text-muted uppercase">{style.label}</div>
+              <div className="text-[18px] leading-tight tracking-wider text-muted uppercase">{style.label}</div>
             )}
-            <div className={`text-[15px] leading-tight font-bold ${style.text}`}>{toast.text}</div>
-            {toast.detail ? <div className="text-[15px] leading-tight text-muted">{toast.detail}</div> : null}
+            <div className={`text-[18px] leading-tight ${style.text}`}>{toast.text}</div>
+            {toast.detail ? <div className="text-[18px] leading-tight text-muted">{toast.detail}</div> : null}
           </div>
         </div>
       ) : null}

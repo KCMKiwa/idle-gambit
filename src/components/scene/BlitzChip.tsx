@@ -36,8 +36,8 @@ export const BlitzChip = memo(function BlitzChip({
       </span>
       <span className="flex min-w-0 flex-col gap-1">
         <span className="flex items-baseline justify-between gap-3 leading-none">
-          <span className="ig-text-outline text-[17px] font-bold tracking-wider text-brass">BLITZ ×{multiplier}</span>
-          <span className="text-[15px] font-semibold text-text tabular-nums">{seconds}s</span>
+          <span className="ig-text-outline text-[20px] tracking-wider text-brass">BLITZ ×{multiplier}</span>
+          <span className="text-[18px] text-text tabular-nums">{seconds}s</span>
         </span>
         <span className="ig-bar ig-blitz-bar" style={{ "--bar-color": "var(--brass)", "--bar-seg": "8px" } as CSSProperties}>
           <span className="ig-bar-fill block" style={{ transform: `scaleX(${fraction})` }} />

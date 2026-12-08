@@ -263,15 +263,17 @@ colour on a dark stage, optional CRT filter) and copies no existing game's art o
 - **Palette** (CSS variables in `globals.css`; the token names stay, the values change):
   stage background `--bg #1a1423` with a faint checker of `#211a2d`; `--panel #2b2238`;
   `--raised #3a2f4b`; `--line #51426a`; `--ink #0f0a14` (every outline and hard shadow);
-  `--text #fff4dc`; `--muted #b9a9c9`; gold `--brass #ffc94a`, `--brass-strong #ffdb7a`,
-  `--brass-dark #c98a1b`, `--on-brass #2a1a05`; `--good #5fd36a`; `--bad #ff5d5d`;
-  `--info #5db7ff`; `--crown #b06cff` (prestige); wood `--wood #a0683c`, `--wood-dark #5c3a20`
+  `--text #f4ecd8`; `--muted #cfc2de` (8.9:1 on `--panel`, 7.4:1 on `--raised`); gold `--brass #ffc94a`, `--brass-strong #ffdb7a`,
+  `--brass-dark #c98a1b`, `--on-brass #2a1a05`; `--good #5fd36a`; `--bad #ff7272`;
+  `--info #5db7ff`; `--crown #bf85ff` (prestige; gold, green, red and violet accents are all at least 4.5:1 on `--panel` and `--raised`); wood `--wood #a0683c`, `--wood-dark #5c3a20`
   (board frame, desks). Board squares `--board-light #f6e7c1`, `--board-dark #5aa469`,
   selection `#ffd84a`.
-- **Type**: the bundled pixel font Tiny5 (OFL) for all text, with digits from VT323 (OFL) so
-  numbers are tabular and unmistakable (5 vs S, 0 vs O); bold is synthesized for headings.
-  Never below 15 px, lesson texts 17 px with 1.5 line height. The
-  old serif stack is gone (`font-serif` maps to the pixel font so nothing breaks).
+- **Type**: the bundled pixel fonts Jersey 20 (OFL) for all text and Jersey 25 (OFL,
+  `font-display`) for display text. On the 1280×720 stage nothing is below 18 px; body text is
+  20 px, titles 24 px, display text 32 px and up in Jersey 25 and keeps its outline or hard
+  shadow. Weight 400 only with `font-synthesis: none`: emphasis comes from size, colour or the
+  display face, never bold. Letter spacing 0.02em; numbers use `tabular-nums`. Primary text
+  `--text`, muted text at least 7:1 on its panel. `font-serif` maps to the text face.
 - **Shape**: 3 px `--ink` outlines, 6 px radius, hard offset shadows without blur
   (`0 4px 0 var(--ink)` buttons, `0 6px 0` panels). Buttons are physical: they sit 4 px high
   and press down on click. No gradients, no soft shadows, no hairlines.
@@ -283,8 +285,8 @@ colour on a dark stage, optional CRT filter) and copies no existing game's art o
   blinking eyes and one accessory each; the eight rivals and the students are built this way.
 - **Board**: wooden frame with coordinates on the frame, pieces as sprites that sit on a small
   ground shadow.
-- **CRT filter**: scanlines and a soft vignette over the whole window, on by default, with a
-  setting to switch it off.
+- **CRT filter**: scanlines and a soft vignette on the stage background only, under every panel
+  and never over text; on by default, with a setting to switch it off.
 - **Numbers**: `1,234` below 1e6, then `1.23M`, `B`, `T`, `Qa`, `Qi`, then scientific.
 
 ### 9a. Motion and game feel

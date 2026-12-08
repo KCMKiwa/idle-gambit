@@ -54,7 +54,7 @@ function Section({ title, icon, children }: { title: string; icon: IconName; chi
   );
 }
 
-const HINT = "mt-1 text-[15px] text-muted";
+const HINT = "mt-1 text-[18px] text-muted";
 
 export function FactorySettings({ state, dispatch, onClose, onImport, onReset, onReplayIntro }: FactorySettingsProps) {
   const { settings } = state;
@@ -112,7 +112,7 @@ export function FactorySettings({ state, dispatch, onClose, onImport, onReset, o
     <Modal title="Settings" onClose={onClose} icon={<Icon name="cog" scale={3} />}>
       <Section title="Sound" icon={settings.muted ? "speakerMuted" : "speaker"}>
         <div className="flex flex-wrap items-center gap-4">
-          <label htmlFor={volumeId} className="text-[17px] text-text">
+          <label htmlFor={volumeId} className="text-[20px] text-text">
             Volume
           </label>
           <input
@@ -125,7 +125,7 @@ export function FactorySettings({ state, dispatch, onClose, onImport, onReset, o
             onChange={(e) => dispatch({ type: "setSetting", key: "volume", value: Number(e.target.value) / 100 })}
             className="ig-range w-44"
           />
-          <span className="w-14 text-[17px] text-brass">{Math.round(settings.volume * 100)} %</span>
+          <span className="w-14 text-[20px] text-brass">{Math.round(settings.volume * 100)} %</span>
           <Switch label="Mute" checked={settings.muted} onChange={(v) => dispatch({ type: "setSetting", key: "muted", value: v })} />
         </div>
       </Section>
@@ -168,7 +168,7 @@ export function FactorySettings({ state, dispatch, onClose, onImport, onReset, o
           </div>
           <div>
             <Switch label="CRT filter" checked={settings.crt} onChange={(v) => dispatch({ type: "setSetting", key: "crt", value: v })} />
-            <p className={HINT}>Scanlines and a soft vignette over the whole window.</p>
+            <p className={HINT}>Scanlines and a soft vignette on the background, never over text.</p>
           </div>
         </div>
       </Section>
@@ -180,14 +180,14 @@ export function FactorySettings({ state, dispatch, onClose, onImport, onReset, o
           value={exported}
           onFocus={(e) => e.currentTarget.select()}
           rows={3}
-          className="ig-inset w-full resize-none p-2 font-mono text-[15px] break-all text-muted"
+          className="ig-inset w-full resize-none p-2 font-mono text-[18px] break-all text-muted"
         />
         <div className="mt-2 flex items-center gap-3">
           <Button size="sm" onClick={() => void copy()}>
             Copy
           </Button>
-          {copied === "done" ? <span className="text-[15px] text-good">Copied to the clipboard.</span> : null}
-          {copied === "failed" ? <span className="text-[15px] text-bad">Copy failed. Select the text and copy it by hand.</span> : null}
+          {copied === "done" ? <span className="text-[18px] text-good">Copied to the clipboard.</span> : null}
+          {copied === "failed" ? <span className="text-[18px] text-bad">Copy failed. Select the text and copy it by hand.</span> : null}
         </div>
       </Section>
 
@@ -204,7 +204,7 @@ export function FactorySettings({ state, dispatch, onClose, onImport, onReset, o
           }}
           rows={3}
           placeholder="Paste an export string"
-          className="ig-inset w-full resize-none p-2 font-mono text-[15px] break-all text-text placeholder:text-muted"
+          className="ig-inset w-full resize-none p-2 font-mono text-[18px] break-all text-text placeholder:text-muted"
         />
         <div className="mt-2 flex flex-wrap items-center gap-3">
           <Button
@@ -215,17 +215,17 @@ export function FactorySettings({ state, dispatch, onClose, onImport, onReset, o
           >
             Import
           </Button>
-          <span className="text-[15px] text-muted">Replaces your current factory.</span>
+          <span className="text-[18px] text-muted">Replaces your current factory.</span>
         </div>
         {importError ? (
-          <p role="alert" className="mt-2 text-[15px] text-bad">
+          <p role="alert" className="mt-2 text-[18px] text-bad">
             {importError}
           </p>
         ) : null}
       </Section>
 
       <Section title="Reset game" icon="heartBroken">
-        <p className="mb-3 text-[15px] text-muted">Erases everything: factory, checkmates, achievements. Settings stay.</p>
+        <p className="mb-3 text-[18px] text-muted">Erases everything: factory, checkmates, achievements. Settings stay.</p>
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="danger" size="sm" onClick={() => (confirmReset ? onReset() : setConfirmReset(true))}>
             {confirmReset ? "Click again to erase everything" : "Reset game"}
