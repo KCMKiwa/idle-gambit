@@ -218,7 +218,7 @@ export const FINAL_MOVE_HEAL = 2;
 // ---------------------------------------------------------------------------------------------
 // Prize money, boards, coaches, foreman
 
-/** Gold per checkmate per league 0..7 (tuned, about ×4 per league); the Hall of Fame pays league 7's. */
+/** Gold per checkmate per league 0..7 (tuned, ×2 to ×16 per league, SPEC §14.7); the Hall of Fame pays league 7's. */
 export const PRIZE: readonly number[] = [4, 8, 16, 64, 256, 1_024, 16_384, 131_072];
 
 export const MAX_BOARDS = 8;

@@ -249,7 +249,7 @@ function tr(n: number): NodeLevel {
   return { cost: n, currency: "trophies", league: 0 };
 }
 
-/** Tool tiers (version 3.0 rules): 3 × the workshop price at 10/25/50/100/150/200 workshops. */
+/** Tool tiers (version 3.0 rules, factor tuned in 3.1): `TOOL_COST_FACTOR` × the workshop price at 10/25/50/100/150/200 workshops. */
 function toolLevels(piece: PieceId): NodeLevel[] {
   const league = PIECE_UNLOCK_LEAGUE[piece];
   const base = WORKSHOP_BASE_MATES[piece] * PRIZE[league];
