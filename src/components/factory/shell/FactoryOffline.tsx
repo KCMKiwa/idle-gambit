@@ -45,12 +45,12 @@ export function FactoryOffline({ report, bossName, onClose }: FactoryOfflineProp
         </Button>
       }
     >
-      <p className="text-[17px] text-muted">
+      <p className="text-[20px] text-muted">
         {idle ? "You were away for " : "The factory kept working for "}
-        <span className="font-bold text-text">{formatDuration(report.elapsedMs)}</span>.
+        <span className="text-text">{formatDuration(report.elapsedMs)}</span>.
       </p>
       {automation ? (
-        <p className="mt-1 text-[15px] text-brass" data-testid="offline-automation">
+        <p className="mt-1 text-[18px] text-brass" data-testid="offline-automation">
           {automation}
         </p>
       ) : null}
@@ -58,28 +58,28 @@ export function FactoryOffline({ report, bossName, onClose }: FactoryOfflineProp
         <div className="ig-inset flex items-center gap-2 px-2 py-1.5">
           <PieceSprite type="k" color="b" scale={2} className="rotate-90" />
           <span className="flex flex-col">
-            <span className="ig-text-outline text-[26px] leading-none font-bold text-good" data-testid="offline-mates">
+            <span className="ig-text-outline text-[32px] font-display leading-none text-good" data-testid="offline-mates">
               +{formatWhole(report.mates)}
             </span>
-            <span className="text-[15px] text-muted">checkmates</span>
+            <span className="text-[18px] text-muted">checkmates</span>
           </span>
         </div>
         <div className="ig-inset flex items-center gap-2 px-2 py-1.5">
           <Icon name="coinStack" scale={2} />
           <span className="flex flex-col">
-            <span className="ig-text-outline text-[26px] leading-none font-bold text-brass" data-testid="offline-gold">
+            <span className="ig-text-outline text-[32px] font-display leading-none text-brass" data-testid="offline-gold">
               +{formatAmount(report.gold)}
             </span>
-            <span className="text-[15px] text-muted">gold</span>
+            <span className="text-[18px] text-muted">gold</span>
           </span>
         </div>
       </div>
       {made.length > 0 ? (
         <div className="mt-3">
-          <p className="text-[15px] text-muted">Pieces made</p>
+          <p className="text-[18px] text-muted">Pieces made</p>
           <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1" aria-label="Pieces made">
             {made.map((p) => (
-              <li key={p} className="flex items-center gap-1 text-[17px] text-text">
+              <li key={p} className="flex items-center gap-1 text-[20px] text-text">
                 <PieceSprite type={FACTORY_PIECE_TYPE[p]} color="w" scale={1} />
                 {formatWhole(report.made[p])} {PIECE_PLURAL[p]}
               </li>
@@ -87,18 +87,18 @@ export function FactoryOffline({ report, bossName, onClose }: FactoryOfflineProp
           </ul>
         </div>
       ) : null}
-      <p className="mt-3 text-[15px] text-muted">
+      <p className="mt-3 text-[18px] text-muted">
         Counted {formatDuration(report.creditedMs)} at {Math.round(report.efficiency * 100)} % (Night Shift raises it).
         {report.capped ? " Time away counts for at most 8 hours." : ""}
       </p>
       {report.fightCalledOff ? (
-        <p className="mt-2 text-[15px] text-text" data-testid="offline-fight">
+        <p className="mt-2 text-[18px] text-text" data-testid="offline-fight">
           The fight against {report.fightCalledOff} was called off when the game closed. It does not count as lost, and
           the pieces are back in stock.
         </p>
       ) : null}
       {report.stoppedAtGate ? (
-        <p className="mt-2 text-[15px] font-bold text-bad" data-testid="offline-gate">
+        <p className="mt-2 text-[18px] text-bad" data-testid="offline-gate">
           The boards stopped at the gate{bossName ? `: ${bossName} is waiting` : ""}. Beat the boss to go on.
         </p>
       ) : null}

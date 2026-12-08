@@ -145,8 +145,8 @@ function BrilliancyModal({
     >
       <div className="ig-dr-brill" data-testid="brilliancy-modal">
         <div className="ig-dr-brill-side">
-          <p className="ig-heading text-[22px] leading-tight">White to move: mate in one</p>
-          <p className="text-[17px] text-text" data-testid="brilliancy-reward">
+          <p className="ig-heading text-[24px] leading-tight">White to move: mate in one</p>
+          <p className="text-[20px] text-text" data-testid="brilliancy-reward">
             Reward: <span className="text-good">+{formatAmount(rewardMates)} {rewardMates === 1 ? "checkmate" : "checkmates"}</span>
             {rewardGold > 0 ? <span className="text-muted"> and {formatAmount(rewardGold)} gold</span> : null}
           </p>
@@ -171,7 +171,7 @@ function BrilliancyModal({
                 </span>
               )
             ) : (
-              <span className="text-[15px] text-muted">Click a white piece, then its square.</span>
+              <span className="text-[18px] text-muted">Click a white piece, then its square.</span>
             )}
           </div>
         </div>

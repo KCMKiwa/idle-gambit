@@ -64,6 +64,20 @@ export function useReducedMotion(): boolean {
   return useSyncExternalStore(subscribe, prefersReducedMotion, () => false);
 }
 
+/**
+ * How often `key` has changed since mount (0 at mount). A component that must not remount its
+ * content to replay an effect switches between two identical animations on the parity of this
+ * count (`-a` / `-b` classes), which restarts the animation on every change.
+ */
+export function usePlayCount(key: ReplayKey): number {
+  const [seen, setSeen] = useState({ key, plays: 0 });
+  if (seen.key !== key) {
+    setSeen({ key, plays: seen.plays + 1 });
+    return seen.plays + 1;
+  }
+  return seen.plays;
+}
+
 /** A stable small number from a string (animation offsets that differ between instances). */
 export function hashString(text: string): number {
   let sum = 0;

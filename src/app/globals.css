@@ -9,19 +9,21 @@
   --raised: #3a2f4b;
   --line: #51426a;
   --ink: #0f0a14;
-  --text: #fff4dc;
-  --muted: #b9a9c9;
+  /* Text contrast (SPEC §15.9): --text 12.8:1 on --panel; --muted at least 7:1 on --panel (8.9)
+     and --raised (7.4); accents as text at least 4.5:1 on --panel and --raised. */
+  --text: #f4ecd8;
+  --muted: #cfc2de;
   --brass: #ffc94a;
   --brass-strong: #ffdb7a;
   --brass-dark: #c98a1b;
   --on-brass: #2a1a05;
   --good: #5fd36a;
   --good-dark: #2f9a45;
-  --bad: #ff5d5d;
+  --bad: #ff7272;
   --bad-dark: #c2343f;
   --info: #5db7ff;
   --info-dark: #2f7fd0;
-  --crown: #b06cff;
+  --crown: #bf85ff;
   --crown-dark: #7a3fd0;
   --wood: #a0683c;
   --wood-dark: #5c3a20;
@@ -82,14 +84,13 @@
   --color-crown-dark: var(--crown-dark);
   --color-wood: var(--wood);
   --color-wood-dark: var(--wood-dark);
-  /* One typeface for everything: the bundled pixel font Tiny5 (next/font/local in layout.tsx).
-     `font-serif` maps to it as well, so the old heading classes keep working. */
-  /* `--font-digits-face` (VT323, unicode-range 0-9 only) comes first: legible, tabular digits. */
-  --font-sans:
-    var(--font-digits-face), var(--font-pixel-face), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
-    sans-serif;
-  --font-serif:
-    var(--font-digits-face), var(--font-pixel-face), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+  /* Type (SPEC §15.9): Jersey 20 for all text, Jersey 25 for display text (stamps, headings, big
+     numbers at 32 px and more); both bundled through next/font/local in layout.tsx. `font-serif`
+     maps to Jersey 20 as well, so the old heading classes keep working. One weight only. */
+  --font-sans: var(--font-pixel-face), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-serif: var(--font-pixel-face), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display:
+    var(--font-display-face), var(--font-pixel-face), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
     sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   /* Bundled Noto Sans Symbols 2 first (next/font/local in layout.tsx), then system symbol fonts. */
@@ -112,6 +113,16 @@ body {
   color: var(--text);
   font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
+  /* Pixel fonts have one weight: a synthesized bold or italic smears the pixels. Hierarchy comes
+     from size, colour and the display face (SPEC §15.9). */
+  font-weight: 400;
+  font-synthesis: none;
+  letter-spacing: 0.02em;
+}
+b,
+strong,
+th {
+  font-weight: 400;
 }
 
 /* Desktop feel: UI chrome is not selectable or draggable and keeps the arrow cursor; text
@@ -227,8 +238,7 @@ button {
     border-radius: 6px;
     background-color: var(--btn-face);
     color: var(--btn-text);
-    font-size: 16px;
-    font-weight: 600;
+    font-size: 20px;
     line-height: 1;
     white-space: nowrap;
     cursor: pointer;
@@ -309,12 +319,12 @@ button {
   .ig-btn-sm {
     min-height: 32px;
     padding: 0 10px 4px;
-    font-size: 15px;
+    font-size: 18px;
   }
   .ig-btn-lg {
     min-height: 52px;
     padding: 0 24px 4px;
-    font-size: 20px;
+    font-size: 24px;
   }
   /* Square button for one icon; combine with a size. */
   .ig-btn-icon {
@@ -482,7 +492,6 @@ button {
   position: absolute;
   color: var(--fx-color);
   font-size: 24px;
-  font-weight: 700;
   line-height: 1;
   white-space: nowrap;
   transform: translate(-50%, -150%);
@@ -522,8 +531,8 @@ button {
     inset 0 3px 0 rgb(255 255 255 / 0.35),
     inset 0 -4px 0 rgb(0 0 0 / 0.2),
     0 6px 0 var(--ink);
-  font-size: 30px;
-  font-weight: 700;
+  font-size: 32px;
+  font-family: var(--font-display);
   line-height: 1;
   letter-spacing: 0.04em;
   white-space: nowrap;
@@ -611,8 +620,8 @@ button {
   bottom: 14px;
 }
 .ig-fx-banner-text {
-  font-size: clamp(30px, 5vw, 56px);
-  font-weight: 700;
+  font-size: clamp(32px, 5vw, 56px);
+  font-family: var(--font-display);
   line-height: 1;
   letter-spacing: 0.06em;
   text-align: center;
@@ -658,11 +667,13 @@ button {
 }
 
 /* CRT filter (src/components/fx/CrtOverlay.tsx): a 1 px scanline every 3 px and a soft vignette.
-   Two static backgrounds on one fixed layer; nothing animates. */
+   Two static backgrounds on one fixed layer; nothing animates. It lies on the stage background
+   only (SPEC §15.9: no scanlines over text): z-index -1 puts it above the body's checker and
+   below every panel, sprite and line of text. */
 .ig-crt {
   position: fixed;
   inset: 0;
-  z-index: 1100;
+  z-index: -1;
   pointer-events: none;
   background-image:
     radial-gradient(ellipse at center, transparent 60%, rgb(10 5 16 / 0.36) 100%),
@@ -843,8 +854,7 @@ html.reduced-motion .ig-fx-flash {
     background-color: var(--chip-face);
     color: var(--chip-text);
     box-shadow: inset 0 -3px 0 rgb(0 0 0 / 0.25);
-    font-size: 15px;
-    font-weight: 600;
+    font-size: 18px;
     line-height: 1;
     letter-spacing: 0.04em;
     white-space: nowrap;
@@ -853,8 +863,8 @@ html.reduced-motion .ig-fx-flash {
 
   /* Heading on a panel: outline text, a smaller outline than `ig-text-outline`. */
   .ig-heading {
+    font-family: var(--font-display);
     color: var(--brass);
-    font-weight: 700;
     letter-spacing: 0.03em;
     text-shadow:
       2px 0 0 var(--ink),
@@ -950,8 +960,7 @@ html.reduced-motion .ig-fx-flash {
   background-color: var(--bg);
   color: var(--muted);
   box-shadow: inset 0 3px 0 rgb(255 255 255 / 0.06);
-  font-size: 15px;
-  font-weight: 600;
+  font-size: 18px;
   line-height: 1;
   letter-spacing: -0.03em;
   white-space: nowrap;
@@ -1288,8 +1297,8 @@ html.reduced-motion .ig-fx-flash {
 
 /* Title screen: logo, twinkling stars, a parade of pieces on a checker floor, a hopping knight. */
 .ig-logo {
+  font-family: var(--font-display);
   color: var(--brass);
-  font-weight: 700;
   letter-spacing: 0.04em;
   line-height: 1;
   text-shadow:
@@ -1632,12 +1641,11 @@ html.reduced-motion .ig-golden-blink {
   position: absolute;
   bottom: 18px;
   color: var(--muted);
-  font-size: 15px;
+  font-size: 18px;
 }
 .ig-cer-caption {
   color: var(--text);
-  font-size: 17px;
-  font-weight: 500;
+  font-size: 20px;
   text-align: center;
   text-shadow:
     2px 0 0 var(--ink),
@@ -1688,14 +1696,13 @@ html.reduced-motion .ig-golden-blink {
     inset -5px 0 0 var(--wood-dark);
 }
 .ig-cer-ribbon-label {
-  font-size: 17px;
-  font-weight: 600;
+  font-size: 20px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
 .ig-cer-ribbon-title {
   font-size: clamp(32px, 5vw, 52px);
-  font-weight: 700;
+  font-family: var(--font-display);
   line-height: 1;
   letter-spacing: 0.04em;
   text-align: center;
@@ -1706,6 +1713,7 @@ html.reduced-motion .ig-golden-blink {
 }
 .ig-cer-title-champion .ig-cer-ribbon-title {
   font-size: clamp(40px, 6.5vw, 68px);
+  font-family: var(--font-display);
 }
 @keyframes ig-cer-unroll {
   0% {
@@ -1851,15 +1859,13 @@ html.reduced-motion .ig-golden-blink {
 }
 .ig-cer-medal-label {
   color: var(--brass);
-  font-size: 15px;
-  font-weight: 600;
+  font-size: 18px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
 .ig-cer-medal-name {
   color: var(--text);
-  font-size: 20px;
-  font-weight: 700;
+  font-size: 24px;
   line-height: 1.2;
 }
 @keyframes ig-cer-drop {
@@ -2003,7 +2009,7 @@ html.reduced-motion .ig-golden-blink {
 .ig-cer-promo-head {
   color: var(--crown);
   font-size: clamp(36px, 5vw, 56px);
-  font-weight: 700;
+  font-family: var(--font-display);
   line-height: 1;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -2011,8 +2017,8 @@ html.reduced-motion .ig-golden-blink {
 }
 .ig-cer-promo-text {
   color: var(--brass);
-  font-size: 28px;
-  font-weight: 700;
+  font-size: 32px;
+  font-family: var(--font-display);
 }
 /* END scenes */
 
@@ -2038,7 +2044,7 @@ html.reduced-motion .ig-golden-blink {
   --rim: 8px;
   --edge: 3px;
   --drop: 6px;
-  --coord: 15px;
+  --coord: 18px;
   --sq: max(8px, round(down, calc((100cqw - 2 * var(--rim) - 2 * var(--edge) - var(--drop)) / 8), 1px));
   --px: max(1px, calc(round(down, calc(var(--sq) + 4px), 16px) / 16));
   --pad: round(down, calc((var(--sq) - 16 * var(--px)) / 2), 1px);
@@ -2064,7 +2070,6 @@ html.reduced-motion .ig-golden-blink {
   place-items: center;
   color: #ffe3b3;
   font-size: var(--coord);
-  font-weight: 700;
   line-height: 1;
   text-shadow: 0 2px 0 var(--wood-dark);
 }
@@ -2605,7 +2610,7 @@ html.reduced-motion .ig-golden-blink {
   gap: 6px;
   min-height: 36px;
   padding: 0 7px 4px;
-  font-size: 15px;
+  font-size: 18px;
 }
 .ig-tr-chip[aria-disabled="true"] {
   pointer-events: auto;
@@ -2638,7 +2643,7 @@ html.reduced-motion .ig-golden-blink {
   max-width: 75dvh;
 }
 .ig-tr-info {
-  --tr-text: 15px;
+  --tr-text: 18px;
 }
 @media (min-width: 1024px) {
   .ig-tr-boardbox {
@@ -2658,7 +2663,7 @@ html.reduced-motion .ig-golden-blink {
 }
 @media (min-width: 1800px) {
   .ig-tr-info {
-    --tr-text: 17px;
+    --tr-text: 20px;
     width: 400px;
   }
 }
@@ -2692,13 +2697,12 @@ html.reduced-motion .ig-golden-blink {
     inset 0 3px 0 rgb(255 255 255 / 0.08),
     0 4px 0 var(--ink);
   color: var(--text);
-  font-size: 17px;
-  font-weight: 600;
+  font-size: 20px;
   line-height: 1.4;
 }
 @media (min-width: 1800px) {
   .ig-tr-prompt {
-    font-size: 22px;
+    font-size: 24px;
   }
 }
 .ig-tr-inline-icon {
@@ -2744,8 +2748,7 @@ html.reduced-motion .ig-golden-blink {
   display: grid;
   place-items: center;
   color: var(--ink);
-  font-size: 15px;
-  font-weight: 700;
+  font-size: 18px;
   line-height: 1;
 }
 .ig-tr-speed-great {
@@ -2809,8 +2812,7 @@ html.reduced-motion .ig-golden-blink {
   border-radius: 6px;
   background-color: var(--info);
   color: #06213a;
-  font-size: 15px;
-  font-weight: 600;
+  font-size: 18px;
   line-height: 1.15;
 }
 .ig-tr-bubble {
@@ -2821,7 +2823,7 @@ html.reduced-motion .ig-golden-blink {
   border-radius: 6px;
   background-color: var(--bg);
   box-shadow: inset 0 3px 0 rgb(0 0 0 / 0.4);
-  font-size: var(--tr-text, 15px);
+  font-size: var(--tr-text, 18px);
   line-height: 1.35;
 }
 /* The bubble's tail points up at the coach. */
@@ -2851,8 +2853,7 @@ html.reduced-motion .ig-golden-blink {
   padding: 1px 7px 3px;
   border: 3px solid var(--ink);
   border-radius: 6px;
-  font-size: 15px;
-  font-weight: 700;
+  font-size: 18px;
   line-height: 1.1;
   white-space: nowrap;
   vertical-align: 1px;
@@ -2936,8 +2937,7 @@ html.reduced-motion .ig-golden-blink {
 }
 .ig-tr-combo-value {
   display: inline-block;
-  font-size: 22px;
-  font-weight: 700;
+  font-size: 24px;
   line-height: 1;
   transform-origin: 100% 100%;
 }
@@ -3104,8 +3104,7 @@ html.reduced-motion .ig-golden-blink {
   background-color: var(--text);
   box-shadow: 0 4px 0 var(--ink);
   color: var(--ink);
-  font-size: 15px;
-  font-weight: 600;
+  font-size: 18px;
   line-height: 1.3;
 }
 /* The tail of the bubble points at the speaker on its left. */
@@ -3124,7 +3123,7 @@ html.reduced-motion .ig-golden-blink {
   align-self: center;
   margin: 0;
   max-width: 100%;
-  font-size: 17px;
+  font-size: 20px;
   text-align: center;
 }
 .ig-duel-speech-wide::before {
@@ -3144,13 +3143,12 @@ html.reduced-motion .ig-golden-blink {
     inset 0 3px 0 rgb(255 255 255 / 0.08),
     0 4px 0 var(--ink);
   color: var(--text);
-  font-size: 17px;
-  font-weight: 600;
+  font-size: 20px;
   line-height: 1.4;
 }
 .ig-duel-feedback {
   min-height: 56px;
-  font-size: 15px;
+  font-size: 18px;
   line-height: 1.35;
 }
 .ig-duel-player {
@@ -3355,7 +3353,7 @@ html.reduced-motion .ig-duel-anim * {
     inset 0 3px 0 rgb(255 255 255 / 0.08),
     0 4px 0 var(--ink);
   color: var(--text);
-  font-size: 15px;
+  font-size: 18px;
   line-height: 1.3;
   text-align: center;
 }
@@ -3413,7 +3411,7 @@ html.reduced-motion .ig-duel-anim * {
   padding-top: 2px;
   border-top: 3px solid var(--ink);
   width: 100%;
-  font-size: 15px;
+  font-size: 18px;
   line-height: 1.2;
   text-align: center;
 }
@@ -3748,8 +3746,8 @@ html.reduced-motion .ig-tut-bubble {
   left: 50%;
   top: -6px;
   color: var(--brass);
-  font-size: 30px;
-  font-weight: 700;
+  font-size: 32px;
+  font-family: var(--font-display);
   line-height: 1;
   white-space: nowrap;
   opacity: 0;
@@ -4038,7 +4036,6 @@ html.reduced-motion .ig-tut-bubble {
     inset 0 3px 0 rgb(255 255 255 / 0.35),
     inset 0 -3px 0 rgb(0 0 0 / 0.2),
     0 4px 0 var(--ink);
-  font-weight: 700;
   white-space: nowrap;
   opacity: 0;
 }
@@ -4069,7 +4066,7 @@ html.reduced-motion .ig-tut-bubble {
 }
 .ig-fa-mb-tick {
   padding: 2px 6px 4px;
-  font-size: 15px;
+  font-size: 18px;
   letter-spacing: 0.06em;
   animation: ig-fa-tick 950ms ease-out forwards;
 }
@@ -4125,8 +4122,7 @@ html.reduced-motion .ig-tut-bubble {
 }
 .ig-fa-recipe-count {
   color: var(--text);
-  font-size: 15px;
-  font-weight: 600;
+  font-size: 18px;
 }
 .ig-fa-recipe-missing {
   border-color: var(--bad);
@@ -4259,7 +4255,7 @@ html.reduced-motion .ig-tut-bubble {
 .ig-fa-alarm-text {
   color: var(--text);
   font-size: 40px;
-  font-weight: 700;
+  font-family: var(--font-display);
   letter-spacing: 0.06em;
   text-shadow:
     3px 0 0 var(--ink),
@@ -4318,7 +4314,6 @@ html.reduced-motion .ig-tut-bubble {
   gap: 10px;
   color: var(--text);
   font-size: 20px;
-  font-weight: 600;
   text-shadow:
     2px 0 0 var(--ink),
     -2px 0 0 var(--ink),
@@ -4687,8 +4682,7 @@ html.reduced-motion .ig-fa-chips {
   border-radius: 4px;
   background-color: var(--ink);
   color: var(--tr-l);
-  font-size: 15px;
-  font-weight: 600;
+  font-size: 18px;
   line-height: 1;
   white-space: nowrap;
 }
@@ -4782,25 +4776,23 @@ html.reduced-motion .ig-fa-chips {
 .ig-tr-card-name {
   margin: 0;
   color: var(--text);
-  font-size: 20px;
-  font-weight: 700;
+  font-size: 24px;
   line-height: 1.1;
 }
 .ig-tr-card-branch {
   color: var(--tr-c);
-  font-size: 15px;
-  font-weight: 600;
+  font-size: 18px;
   line-height: 1.1;
 }
 .ig-tr-card-level {
   color: var(--muted);
-  font-size: 15px;
+  font-size: 18px;
   line-height: 1.1;
 }
 .ig-tr-card-flavour {
   margin: 0;
   color: var(--muted);
-  font-size: 15px;
+  font-size: 18px;
   font-style: italic;
   line-height: 1.35;
 }
@@ -4811,7 +4803,7 @@ html.reduced-motion .ig-fa-chips {
   gap: 4px 8px;
   margin: 0;
   padding: 6px 10px 8px;
-  font-size: 15px;
+  font-size: 18px;
   line-height: 1.3;
 }
 .ig-tr-card-arrow {
@@ -4826,7 +4818,7 @@ html.reduced-motion .ig-fa-chips {
   gap: 6px;
   margin: 0;
   color: var(--bad);
-  font-size: 15px;
+  font-size: 18px;
   line-height: 1.2;
 }
 .ig-tr-card-buy {
@@ -4841,8 +4833,7 @@ html.reduced-motion .ig-fa-chips {
   align-items: center;
   gap: 6px;
   color: var(--muted);
-  font-size: 22px;
-  font-weight: 700;
+  font-size: 24px;
   line-height: 1;
 }
 .ig-tr-card-cost-ok {
@@ -4942,8 +4933,7 @@ html.reduced-motion .ig-fa-chips {
 .ig-tr-tempo-label {
   min-width: 88px;
   color: var(--brass);
-  font-size: 17px;
-  font-weight: 700;
+  font-size: 20px;
   white-space: nowrap;
 }
 .ig-tr-tempo-fire .ig-tr-tempo-label {
@@ -4962,7 +4952,6 @@ html.reduced-motion .ig-fa-chips {
   box-shadow: inset 0 -3px 0 rgb(0 0 0 / 0.25);
   color: var(--brass-strong);
   font-size: 20px;
-  font-weight: 700;
   line-height: 1;
   white-space: nowrap;
 }
@@ -5032,7 +5021,6 @@ html.reduced-motion .ig-fa-chips {
     inset 0 3px 0 var(--brass-strong),
     inset 0 -3px 0 var(--brass-dark),
     0 4px 0 var(--ink);
-  font-weight: 700;
   letter-spacing: 0.04em;
   white-space: nowrap;
   opacity: 0;
@@ -5040,15 +5028,16 @@ html.reduced-motion .ig-fa-chips {
 }
 .ig-tr-brill[data-size="s"] .ig-tr-brill-stamp {
   padding: 2px 6px 4px;
-  font-size: 15px;
+  font-size: 18px;
 }
 .ig-tr-brill[data-size="m"] .ig-tr-brill-stamp {
   padding: 4px 9px 6px;
-  font-size: 22px;
+  font-size: 24px;
 }
 .ig-tr-brill[data-size="l"] .ig-tr-brill-stamp {
   padding: 6px 14px 8px;
   font-size: 32px;
+  font-family: var(--font-display);
 }
 .ig-tr-brill-star {
   position: absolute;
@@ -5163,7 +5152,7 @@ html.reduced-motion .ig-fa-chips {
 .ig-tr-immortal-text {
   display: inline-flex;
   font-size: 60px;
-  font-weight: 700;
+  font-family: var(--font-display);
   letter-spacing: 0.06em;
 }
 @keyframes ig-tr-letter {
@@ -5244,8 +5233,8 @@ html.reduced-motion .ig-fa-chips {
   left: 0;
   top: -30px;
   color: var(--brass-strong);
-  font-size: 30px;
-  font-weight: 700;
+  font-size: 32px;
+  font-family: var(--font-display);
   white-space: nowrap;
   opacity: 0;
   animation: ig-fa-plus 900ms ease-out forwards;
@@ -5338,7 +5327,7 @@ html.reduced-motion .ig-fa-chips {
 }
 .ig-tr-paper-title {
   font-size: 40px;
-  font-weight: 700;
+  font-family: var(--font-display);
   letter-spacing: 0.03em;
 }
 .ig-tr-paper-issue {
@@ -5346,7 +5335,7 @@ html.reduced-motion .ig-fa-chips {
   justify-content: space-between;
   padding: 4px 2px 5px;
   border-bottom: 2px solid #2a1a05;
-  font-size: 15px;
+  font-size: 18px;
   letter-spacing: 0.06em;
   line-height: 1;
   text-transform: uppercase;
@@ -5354,7 +5343,7 @@ html.reduced-motion .ig-fa-chips {
 .ig-tr-paper-headline {
   margin: 10px 0 12px;
   font-size: 32px;
-  font-weight: 700;
+  font-family: var(--font-display);
   line-height: 1.05;
   text-align: center;
   text-transform: uppercase;
@@ -5370,7 +5359,7 @@ html.reduced-motion .ig-fa-chips {
   align-items: center;
   gap: 4px;
   margin: 0;
-  font-size: 15px;
+  font-size: 18px;
   font-style: italic;
   line-height: 1.1;
   text-align: center;
@@ -5410,8 +5399,8 @@ html.reduced-motion .ig-fa-chips {
   line-height: 1.25;
 }
 .ig-tr-paper-said {
-  color: #6a5434;
-  font-size: 15px;
+  color: #5a4426; /* 7.2:1 on the paper */
+  font-size: 18px;
   font-style: normal;
   white-space: nowrap;
 }
@@ -5471,8 +5460,8 @@ html.reduced-motion .ig-fa-chips {
 .ig-tr-intro-ha {
   position: absolute;
   color: var(--brass-strong);
-  font-size: 30px;
-  font-weight: 700;
+  font-size: 32px;
+  font-family: var(--font-display);
   line-height: 1;
   text-shadow:
     3px 0 0 var(--ink),
@@ -5533,7 +5522,7 @@ html.reduced-motion .ig-fa-chips {
   padding: 8px 14px 10px;
   background-color: rgb(15 10 20 / 0.84);
   color: var(--text);
-  font-size: 17px;
+  font-size: 20px;
   line-height: 1.3;
   text-align: center;
 }
@@ -5620,8 +5609,7 @@ html.reduced-motion .ig-tr-flick-b {
 }
 .ig-dr-seconds {
   min-width: 52px;
-  font-size: 22px;
-  font-weight: 700;
+  font-size: 24px;
   text-align: right;
   white-space: nowrap;
 }
@@ -5720,8 +5708,7 @@ html.reduced-motion .ig-tr-flick-b {
   background-color: var(--text);
   box-shadow: 0 4px 0 var(--ink);
   color: var(--ink);
-  font-size: 19px;
-  font-weight: 600;
+  font-size: 20px;
   line-height: 1.3;
   text-align: center;
   animation: ig-dr-bubble-in 220ms steps(4, end) both;
@@ -5937,7 +5924,7 @@ html.reduced-motion .ig-tr-flick-b {
 }
 .ig-dr-hitsleft {
   color: var(--muted);
-  font-size: 17px;
+  font-size: 20px;
   line-height: 1.2;
 }
 .ig-dr-boardwrap {
@@ -6096,8 +6083,8 @@ html.reduced-motion .ig-tr-flick-b {
   background-color: var(--info, #5db7ff);
   box-shadow: 0 4px 0 var(--ink);
   color: var(--ink);
-  font-size: 26px;
-  font-weight: 700;
+  font-size: 32px;
+  font-family: var(--font-display);
   line-height: 1;
   white-space: nowrap;
   pointer-events: none;
@@ -6129,6 +6116,7 @@ html.reduced-motion .ig-dr-castle {
   width: 320px;
   min-height: 72px;
   font-size: 34px;
+  font-family: var(--font-display);
   letter-spacing: 0.06em;
 }
 .ig-dr-btnlabel {
@@ -6161,7 +6149,7 @@ html.reduced-motion .ig-dr-castle {
   padding: 1px 6px 2px;
   border: 2px solid currentColor;
   border-radius: 4px;
-  font-size: 15px;
+  font-size: 18px;
   letter-spacing: 0;
   opacity: 0.85;
 }
@@ -6169,7 +6157,7 @@ html.reduced-motion .ig-dr-castle {
   min-height: 22px;
   margin: 0;
   color: var(--muted);
-  font-size: 16px;
+  font-size: 18px;
   line-height: 22px;
   text-align: center;
 }
@@ -6214,8 +6202,8 @@ html.reduced-motion .ig-dr-castle {
   border-radius: 6px;
   box-shadow: 0 4px 0 var(--ink);
   color: var(--ink);
-  font-size: 30px;
-  font-weight: 700;
+  font-size: 32px;
+  font-family: var(--font-display);
   line-height: 1.2;
   white-space: nowrap;
   animation: ig-dr-pop 260ms ease-out both;
@@ -6231,7 +6219,7 @@ html.reduced-motion .ig-dr-castle {
   position: absolute;
   top: 28px;
   z-index: 3;
-  font-size: 22px;
+  font-size: 24px;
 }
 
 /* The right column: the army, strikes in stock, the fight log, leaving. */
@@ -6250,7 +6238,7 @@ html.reduced-motion .ig-dr-castle {
 }
 .ig-dr-label {
   color: var(--muted);
-  font-size: 15px;
+  font-size: 18px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -6270,11 +6258,10 @@ html.reduced-motion .ig-dr-castle {
 }
 .ig-dr-count {
   font-size: 24px;
-  font-weight: 700;
   line-height: 1;
 }
 .ig-dr-cost {
-  font-size: 15px;
+  font-size: 18px;
   white-space: nowrap;
 }
 .ig-dr-stockline {
@@ -6287,7 +6274,7 @@ html.reduced-motion .ig-dr-castle {
 .ig-dr-big {
   color: var(--brass);
   font-size: 48px;
-  font-weight: 700;
+  font-family: var(--font-display);
   line-height: 1;
 }
 .ig-dr-big-low {
@@ -6311,7 +6298,7 @@ html.reduced-motion .ig-dr-castle {
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 17px;
+  font-size: 20px;
   line-height: 1.25;
 }
 .ig-dr-log > li {
@@ -6319,7 +6306,6 @@ html.reduced-motion .ig-dr-castle {
 }
 .ig-dr-log > li.ig-dr-log-new {
   opacity: 1;
-  font-weight: 700;
   animation: ig-dr-log-in 200ms steps(4, end);
 }
 .ig-dr-log-good {
@@ -6353,7 +6339,7 @@ html.reduced-motion .ig-dr-castle {
   border: 0;
   background: none;
   color: var(--muted);
-  font-size: 15px;
+  font-size: 18px;
   text-decoration: underline;
   text-underline-offset: 3px;
   cursor: pointer;
@@ -6377,7 +6363,8 @@ html.reduced-motion .ig-dr-castle {
 .ig-dr-finalline {
   max-width: 520px;
   margin: 0;
-  font-size: 30px;
+  font-size: 32px;
+  font-family: var(--font-display);
   line-height: 1.15;
   text-align: center;
 }
@@ -6434,12 +6421,13 @@ html.reduced-motion .ig-dr-castle {
 .ig-dr-versus-you {
   color: var(--text);
   font-size: 56px;
+  font-family: var(--font-display);
   line-height: 1;
 }
 .ig-dr-versus-vs {
   color: var(--muted);
-  font-size: 30px;
-  font-weight: 700;
+  font-size: 32px;
+  font-family: var(--font-display);
 }
 .ig-dr-versus-boss {
   display: flex;
@@ -6450,6 +6438,7 @@ html.reduced-motion .ig-dr-castle {
 .ig-dr-versus-name {
   color: var(--bad);
   font-size: 40px;
+  font-family: var(--font-display);
   line-height: 1.05;
   text-align: center;
 }
@@ -6541,8 +6530,8 @@ html.reduced-motion .ig-dr-castle {
   background-color: var(--brass);
   box-shadow: 0 4px 0 var(--ink);
   color: var(--on-brass);
-  font-size: 30px;
-  font-weight: 700;
+  font-size: 32px;
+  font-family: var(--font-display);
   letter-spacing: 0.04em;
   animation: ig-dr-pop 300ms ease-out both;
 }
@@ -6566,7 +6555,7 @@ html.reduced-motion .ig-dr-castle {
   animation: ig-dr-slide-in 300ms steps(6, end) both;
 }
 .ig-dr-callout .ig-dr-bubble {
-  font-size: 17px;
+  font-size: 20px;
 }
 .ig-dr-callout-char {
   flex: none;
@@ -6662,8 +6651,7 @@ html.reduced-motion .ig-dr-castle {
   z-index: 2;
   flex: 1 1 0;
   color: var(--text);
-  font-size: 17px;
-  font-weight: 700;
+  font-size: 20px;
   line-height: 1.15;
   text-align: center;
 }
@@ -6684,8 +6672,7 @@ html.reduced-motion .ig-dr-castle {
   border-radius: 4px;
   background-color: var(--bg);
   color: var(--text);
-  font-size: 15px;
-  font-weight: 700;
+  font-size: 18px;
   line-height: 1;
   text-align: center;
 }
@@ -6696,8 +6683,7 @@ html.reduced-motion .ig-dr-castle {
   border-radius: 4px;
   background-color: var(--bad);
   color: #2c0709;
-  font-size: 15px;
-  font-weight: 700;
+  font-size: 18px;
   line-height: 1.05;
 }
 
@@ -6792,7 +6778,7 @@ html.reduced-motion .ig-dr-castle {
   padding: 1px 4px 2px;
   border: 2px solid currentColor;
   border-radius: 4px;
-  font-size: 15px;
+  font-size: 18px;
   line-height: 1;
   opacity: 0.75;
 }
@@ -6891,8 +6877,7 @@ html.reduced-motion .ig-dr-castle {
   background-color: var(--text);
   color: var(--ink);
   box-shadow: 0 4px 0 var(--ink);
-  font-size: 15px;
-  font-weight: 700;
+  font-size: 18px;
   line-height: 1.2;
 }
 .ig-fx3-say::before {
@@ -6907,6 +6892,7 @@ html.reduced-motion .ig-dr-castle {
 /* The checkmate counter, the biggest number on screen. */
 .ig-fx3-mates {
   font-size: 46px;
+  font-family: var(--font-display);
 }
 
 /* --- Version 3.1: the Opening Tree screen (tree/TreeScreen.tsx) --------------------------- */
@@ -6932,7 +6918,7 @@ html.reduced-motion .ig-dr-castle {
   box-shadow: 0 4px 0 rgb(15 10 20 / 0.55);
 }
 .ig-fx3-tree-title {
-  font-size: 20px;
+  font-size: 24px;
   line-height: 1;
   white-space: nowrap;
 }
@@ -6949,7 +6935,7 @@ html.reduced-motion .ig-dr-castle {
   gap: 1px 14px;
   margin-left: auto;
   color: var(--text);
-  font-size: 15px;
+  font-size: 18px;
   line-height: 1.05;
 }
 .ig-fx3-tree-legend > li {
@@ -6973,7 +6959,6 @@ html.reduced-motion .ig-dr-castle {
 }
 .ig-fx3-tree-sign {
   font-size: 24px;
-  font-weight: 700;
   line-height: 0.8;
 }
 .ig-fx3-tree-body {
@@ -7083,6 +7068,7 @@ html.reduced-motion .ig-dr-castle {
   box-shadow: 0 6px 0 var(--ink);
   color: var(--text);
   font-size: 44px;
+  font-family: var(--font-display);
   line-height: 1;
   white-space: nowrap;
   pointer-events: none;
@@ -7151,8 +7137,7 @@ html.reduced-motion .ig-dr-castle {
   border-radius: 6px;
   background-color: var(--bad);
   color: var(--text);
-  font-size: 17px;
-  font-weight: 700;
+  font-size: 20px;
   line-height: 1;
   text-align: center;
   box-shadow: 0 3px 0 var(--ink);
@@ -7222,3 +7207,1356 @@ html.reduced-motion .ig-fx3-attack-fill {
   transition: none;
 }
 /* END factory screen */
+
+/* ==========================================================================================
+   Board screen art (version 4, SPEC §15.3–§15.7, §15.9): src/components/factory/art
+   ArenaBoard, ArenaPiece, BoardEffects, ChessClock, CoachBoard, HandCursor, BoardIncidents.
+   Prefix `ig-bd4-`. Every one-shot effect stays under 600 ms of motion; loops are slow; every
+   animation has a reduced-motion rule at the end of the block. Art never takes the pointer:
+   the screen maps pointer positions to squares.
+   ========================================================================================== */
+
+/* --- The board: frame, squares, simul stack, checkmate flash, boss danger ----------------- */
+.ig-bd4-arena {
+  position: relative;
+  display: inline-block;
+  align-self: flex-start;
+  width: max-content;
+  isolation: isolate;
+}
+.ig-bd4-frame {
+  position: relative;
+  display: block;
+  padding: var(--frame);
+  border: 3px solid var(--ink);
+  border-radius: 8px;
+  background-color: #7f4e2b;
+  box-shadow:
+    inset 0 3px 0 rgb(255 255 255 / 0.16),
+    inset 0 -5px 0 var(--wood-dark),
+    0 6px 0 var(--ink);
+}
+.ig-bd4-stack {
+  position: absolute;
+  inset: 0;
+  border: 3px solid var(--ink);
+  border-radius: 8px;
+  background-color: var(--wood-dark);
+  box-shadow:
+    inset 0 3px 0 rgb(255 255 255 / 0.12),
+    0 6px 0 var(--ink);
+  transform: translate(calc(var(--i) * 9px), calc(var(--i) * -9px));
+  pointer-events: none;
+}
+.ig-bd4-squares {
+  position: relative;
+  display: block;
+  background-color: var(--board-light);
+  background-image: conic-gradient(var(--board-dark) 25%, transparent 0 50%, var(--board-dark) 0 75%, transparent 0);
+  background-size: calc(var(--sq) * 2) calc(var(--sq) * 2);
+  box-shadow: 0 0 0 3px var(--ink);
+}
+.ig-bd4-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.ig-bd4-coords {
+  position: absolute;
+  display: flex;
+  color: var(--text);
+  font-size: 18px;
+  line-height: 1;
+  text-shadow: 0 2px 0 var(--ink);
+  pointer-events: none;
+}
+.ig-bd4-coords > span {
+  flex: 1;
+  display: grid;
+  place-items: center;
+}
+.ig-bd4-files {
+  left: var(--frame);
+  right: var(--frame);
+  bottom: -1px;
+  height: var(--frame);
+}
+.ig-bd4-ranks {
+  top: var(--frame);
+  bottom: var(--frame);
+  left: 0;
+  width: var(--frame);
+  flex-direction: column;
+}
+@keyframes ig-bd4-flash {
+  0% {
+    opacity: 0.9;
+  }
+  35% {
+    opacity: 0.55;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.ig-bd4-flash {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  background-color: #ffffff;
+  opacity: 0;
+  pointer-events: none;
+  animation: ig-bd4-flash 340ms ease-out forwards;
+}
+.ig-bd4-simul {
+  position: absolute;
+  top: -14px;
+  right: -12px;
+  z-index: 2;
+  padding: 2px 10px 4px;
+  border: 3px solid var(--ink);
+  border-radius: 6px;
+  background-color: var(--brass);
+  color: var(--on-brass);
+  box-shadow:
+    inset 0 -3px 0 var(--brass-dark),
+    0 4px 0 var(--ink);
+  font-family: var(--font-display);
+  font-size: 32px;
+  line-height: 1;
+  transform: rotate(4deg);
+}
+@keyframes ig-bd4-danger {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+.ig-bd4-danger .ig-bd4-frame {
+  background-color: #8e3a33;
+  box-shadow:
+    inset 0 3px 0 rgb(255 255 255 / 0.16),
+    inset 0 -5px 0 #521a1c,
+    0 6px 0 var(--ink);
+}
+.ig-bd4-danger .ig-bd4-frame::after {
+  content: "";
+  position: absolute;
+  inset: -10px;
+  border: 4px solid var(--bad);
+  border-radius: 12px;
+  pointer-events: none;
+  animation: ig-bd4-danger 1.6s steps(4, end) infinite;
+}
+
+/* --- Pieces: glide, hit, lunge, guard bar, golden, shield, MATE!, crown -------------------- */
+.ig-bd4-piece {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 10;
+  width: var(--sq);
+  height: var(--sq);
+  pointer-events: none;
+  transition: transform 180ms cubic-bezier(0.25, 0.9, 0.35, 1.15);
+}
+.ig-bd4-lunge {
+  position: absolute;
+  inset: 0;
+}
+.ig-bd4-body {
+  position: absolute;
+  left: 50%;
+  top: calc((var(--sq) - var(--ps)) / 2 - 4px);
+  width: var(--ps);
+  height: var(--ps);
+  margin-left: calc(var(--ps) / -2);
+  transform-origin: 50% 100%;
+}
+.ig-bd4-sprite {
+  position: relative;
+}
+.ig-bd4-ground {
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  bottom: -3px;
+  height: 6px;
+  border-radius: 3px;
+  background-color: rgb(15 10 20 / 0.32);
+}
+@keyframes ig-bd4-hit {
+  0% {
+    transform: translate(0, 0) scale(1.2, 0.78);
+  }
+  16% {
+    transform: translate(-6px, 0) scale(0.86, 1.14);
+  }
+  33% {
+    transform: translate(5px, 0) scale(1.06, 0.95);
+  }
+  50% {
+    transform: translate(-3px, 0) scale(1, 1);
+  }
+  70% {
+    transform: translate(2px, 0);
+  }
+  100% {
+    transform: translate(0, 0);
+  }
+}
+/* Two identical animations: switching between them restarts the shake on every hit. */
+@keyframes ig-bd4-hit-b {
+  0% {
+    transform: translate(0, 0) scale(1.2, 0.78);
+  }
+  16% {
+    transform: translate(-6px, 0) scale(0.86, 1.14);
+  }
+  33% {
+    transform: translate(5px, 0) scale(1.06, 0.95);
+  }
+  50% {
+    transform: translate(-3px, 0) scale(1, 1);
+  }
+  70% {
+    transform: translate(2px, 0);
+  }
+  100% {
+    transform: translate(0, 0);
+  }
+}
+.ig-bd4-hit-a {
+  animation: ig-bd4-hit 200ms steps(1, end);
+}
+.ig-bd4-hit-b {
+  animation: ig-bd4-hit-b 200ms steps(1, end);
+}
+@keyframes ig-bd4-flash-sprite {
+  0%,
+  50% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.ig-bd4-flashsprite {
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+  animation: ig-bd4-flash-sprite 130ms steps(1, end) forwards;
+}
+@keyframes ig-bd4-bump {
+  0% {
+    transform: translate(0, 0);
+  }
+  40% {
+    transform: translate(var(--bx), var(--by)) scale(1.08);
+  }
+  100% {
+    transform: translate(0, 0);
+  }
+}
+@keyframes ig-bd4-bump-b {
+  0% {
+    transform: translate(0, 0);
+  }
+  40% {
+    transform: translate(var(--bx), var(--by)) scale(1.08);
+  }
+  100% {
+    transform: translate(0, 0);
+  }
+}
+.ig-bd4-bump-a {
+  animation: ig-bd4-bump 200ms cubic-bezier(0.3, 0.7, 0.4, 1);
+}
+.ig-bd4-bump-b {
+  animation: ig-bd4-bump-b 200ms cubic-bezier(0.3, 0.7, 0.4, 1);
+}
+.ig-bd4-guard {
+  position: absolute;
+  left: 50%;
+  bottom: 1px;
+  z-index: 3;
+  height: 6px;
+  border: 2px solid var(--ink);
+  border-radius: 2px;
+  background-color: #241b30;
+  box-shadow: 0 2px 0 var(--ink);
+  transform: translateX(-50%);
+  overflow: hidden;
+}
+.ig-bd4-guard-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: left center;
+  background-color: var(--good);
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.35);
+  transition: transform 120ms steps(3, end);
+}
+.ig-bd4-guard[data-tone="mid"] .ig-bd4-guard-fill {
+  background-color: var(--brass);
+}
+.ig-bd4-guard[data-tone="low"] .ig-bd4-guard-fill {
+  background-color: var(--bad);
+}
+@keyframes ig-bd4-shimmer {
+  0% {
+    background-position: 100% 0;
+  }
+  45%,
+  100% {
+    background-position: 0 0;
+  }
+}
+.ig-bd4-shimmer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--ps);
+  height: var(--ps);
+  background-image: linear-gradient(115deg, transparent 0 42%, rgb(255 255 255 / 0.85) 42% 50%, transparent 50% 56%, rgb(255 255 255 / 0.5) 56% 60%, transparent 60%);
+  background-size: 300% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  animation: ig-bd4-shimmer 2.4s steps(14, end) infinite;
+}
+.ig-bd4-golden .ig-bd4-sprite {
+  filter: drop-shadow(0 -2px 0 #fff3b0);
+}
+.ig-bd4-shield {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  z-index: 4;
+}
+@keyframes ig-bd4-exposed {
+  0%,
+  49% {
+    filter: drop-shadow(3px 0 0 var(--bad)) drop-shadow(-3px 0 0 var(--bad)) drop-shadow(0 3px 0 var(--bad)) drop-shadow(0 -3px 0 var(--bad));
+  }
+  50%,
+  100% {
+    filter: none;
+  }
+}
+.ig-bd4-exposed .ig-bd4-sprite {
+  animation: ig-bd4-exposed 640ms steps(1, end) infinite;
+}
+.ig-bd4-crown {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--ps) * -0.22);
+  transform: translateX(-50%) rotate(-8deg);
+}
+
+/* Tags over a square: MATE!, CHECK!, ?! (display face, ink plate, hard shadow). */
+@keyframes ig-bd4-tagbob {
+  0% {
+    transform: translate(-50%, 0);
+  }
+  100% {
+    transform: translate(-50%, -4px);
+  }
+}
+.ig-bd4-tag {
+  position: absolute;
+  left: 50%;
+  z-index: 20;
+  padding: 0 8px 3px;
+  border: 3px solid var(--ink);
+  border-radius: 6px;
+  box-shadow: 0 4px 0 var(--ink);
+  font-family: var(--font-display);
+  font-size: 32px;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  transform: translate(-50%, 0);
+  pointer-events: none;
+}
+.ig-bd4-mate-tag {
+  bottom: calc(100% - 10px);
+  background-color: var(--bad-dark);
+  color: #fff4dc;
+  text-shadow: 0 3px 0 var(--ink);
+  animation: ig-bd4-tagbob 320ms steps(1, end) infinite alternate;
+}
+
+/* --- CHECK! ring ------------------------------------------------------------------------------ */
+@keyframes ig-bd4-ring {
+  from {
+    transform: scale(2.6);
+    opacity: 0.85;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+@keyframes ig-bd4-wobble {
+  0% {
+    transform: translate(-50%, 0) rotate(-4deg);
+  }
+  100% {
+    transform: translate(-50%, -3px) rotate(3deg);
+  }
+}
+.ig-bd4-check {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 15;
+  width: var(--sq);
+  height: var(--sq);
+  pointer-events: none;
+}
+.ig-bd4-check-target {
+  position: absolute;
+  inset: 4px;
+  border: 3px dashed var(--bad);
+  border-radius: 50%;
+  opacity: 0.8;
+}
+.ig-bd4-check-ring {
+  position: absolute;
+  inset: 0;
+  border: 5px solid var(--bad);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 3px var(--ink),
+    inset 0 0 0 3px var(--ink);
+  animation: ig-bd4-ring var(--check-ms) linear var(--check-delay) forwards;
+}
+.ig-bd4-check-tag {
+  bottom: calc(100% + 6px);
+  background-color: var(--ink);
+  color: var(--bad);
+  animation: ig-bd4-wobble 240ms steps(1, end) infinite alternate;
+}
+.ig-bd4-check-bar {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: -12px;
+  height: 6px;
+  border: 2px solid var(--ink);
+  background-color: var(--bg);
+}
+.ig-bd4-check-bar > span {
+  display: block;
+  height: 100%;
+  transform-origin: left center;
+  background-color: var(--bad);
+}
+
+/* --- Damage numbers ----------------------------------------------------------------------------- */
+@keyframes ig-bd4-pop {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(0.5);
+  }
+  14% {
+    transform: translate(-50%, calc(-50% - 14px)) scale(1.3);
+  }
+  28% {
+    transform: translate(-50%, calc(-50% - 20px)) scale(1);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% - 40px)) scale(0.9);
+  }
+}
+.ig-bd4-pop {
+  position: absolute;
+  z-index: 25;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: #ffffff;
+  font-size: 24px;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+  text-shadow:
+    2px 0 0 var(--ink),
+    -2px 0 0 var(--ink),
+    0 2px 0 var(--ink),
+    0 -2px 0 var(--ink),
+    2px 2px 0 var(--ink),
+    -2px 2px 0 var(--ink),
+    2px -2px 0 var(--ink),
+    -2px -2px 0 var(--ink),
+    0 4px 0 var(--ink);
+  transform: translate(-50%, -50%);
+  animation: ig-bd4-pop 560ms cubic-bezier(0.2, 0.7, 0.4, 1) forwards;
+}
+.ig-bd4-pop[data-variant="brilliant"] {
+  z-index: 26;
+  color: var(--brass-strong);
+  font-family: var(--font-display);
+  font-size: 40px;
+}
+.ig-bd4-pop[data-variant="gold"] {
+  color: var(--brass);
+}
+
+/* --- Capture: bubble-wrap pop and chips ------------------------------------------------------- */
+@keyframes ig-bd4-ghost {
+  0% {
+    opacity: 1;
+    transform: scale(1.25, 0.72);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(0.9, 1.15);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+@keyframes ig-bd4-popring {
+  0% {
+    opacity: 1;
+    transform: scale(0.3);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.35);
+  }
+}
+.ig-bd4-capture {
+  position: absolute;
+  z-index: 24;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.ig-bd4-capture-ghost {
+  position: absolute;
+  left: calc(var(--ps) / -2);
+  top: calc(var(--ps) / -2 - 4px);
+  filter: brightness(1.9);
+  opacity: 0;
+  transform-origin: 50% 100%;
+  animation: ig-bd4-ghost 150ms steps(3, end) forwards;
+}
+.ig-bd4-capture-ring {
+  position: absolute;
+  left: -30px;
+  top: -30px;
+  width: 60px;
+  height: 60px;
+  border: 4px solid #ffffff;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 2px var(--ink),
+    inset 0 0 0 2px var(--ink);
+  opacity: 0;
+  animation: ig-bd4-popring 220ms ease-out forwards;
+}
+.ig-bd4-capture-chips {
+  left: 0;
+  top: 0;
+}
+@keyframes ig-bd4-star {
+  0% {
+    opacity: 1;
+    transform: scale(0.4) rotate(0deg);
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.6) rotate(20deg);
+  }
+}
+/* The pop's star: a white pixel cross that snaps open with the ring. */
+.ig-bd4-capture-star {
+  position: absolute;
+  left: -4px;
+  top: -4px;
+  width: 8px;
+  height: 8px;
+  background-color: #ffffff;
+  box-shadow:
+    0 -12px 0 #ffffff,
+    0 12px 0 #ffffff,
+    -12px 0 0 #ffffff,
+    12px 0 0 #ffffff,
+    0 -20px 0 #fff3b0,
+    0 20px 0 #fff3b0,
+    -20px 0 0 #fff3b0,
+    20px 0 0 #fff3b0;
+  opacity: 0;
+  animation: ig-bd4-star 200ms steps(4, end) forwards;
+}
+
+/* --- A flying coin ------------------------------------------------------------------------------ */
+@keyframes ig-bd4-coin-x {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0);
+  }
+  88% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--cx), var(--cy));
+  }
+}
+@keyframes ig-bd4-coin-arc {
+  0% {
+    transform: translateY(0);
+    animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1);
+  }
+  45% {
+    transform: translateY(var(--arc));
+    animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+@keyframes ig-bd4-coin-spin {
+  0% {
+    transform: scaleX(1);
+  }
+  100% {
+    transform: scaleX(0.35);
+  }
+}
+.ig-bd4-coin {
+  position: absolute;
+  z-index: 40;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  opacity: 0;
+  animation: ig-bd4-coin-x var(--coin-ms) linear var(--coin-delay) both;
+}
+.ig-bd4-coin-arc {
+  position: absolute;
+  left: -12px;
+  top: -12px;
+  animation: ig-bd4-coin-arc var(--coin-ms) var(--coin-delay) both;
+}
+.ig-bd4-coin-spin {
+  display: block;
+  animation: ig-bd4-coin-spin 120ms steps(1, end) infinite alternate;
+}
+
+/* --- Checkmate: the king topples, the stamp slams in --------------------------------------- */
+@keyframes ig-bd4-topple {
+  0% {
+    transform: rotate(0deg);
+  }
+  20% {
+    transform: rotate(-12deg);
+  }
+  62% {
+    transform: rotate(98deg);
+  }
+  78% {
+    transform: rotate(82deg);
+  }
+  90% {
+    transform: rotate(93deg);
+  }
+  100% {
+    transform: rotate(90deg);
+  }
+}
+@keyframes ig-bd4-dust {
+  0%,
+  55% {
+    opacity: 0;
+    transform: translateY(0) scaleX(0.6);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-8px) scaleX(1.3);
+  }
+}
+.ig-bd4-topple {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 12;
+  width: var(--sq);
+  height: var(--sq);
+  pointer-events: none;
+}
+.ig-bd4-topple-king {
+  position: absolute;
+  left: 50%;
+  top: calc((var(--sq) - var(--ps)) / 2 - 4px);
+  margin-left: calc(var(--ps) / -2);
+  transform-origin: 82% 96%;
+  transform: rotate(90deg);
+  animation: ig-bd4-topple 480ms cubic-bezier(0.4, 0, 0.6, 1) forwards;
+}
+.ig-bd4-topple-dust {
+  position: absolute;
+  left: 20%;
+  right: 20%;
+  bottom: 6px;
+  height: 8px;
+  opacity: 0;
+  background-image: repeating-linear-gradient(90deg, #e9dcc0 0 6px, transparent 6px 10px);
+  box-shadow: 0 2px 0 rgb(15 10 20 / 0.3);
+  animation: ig-bd4-dust 480ms ease-out forwards;
+}
+@keyframes ig-bd4-mate-life {
+  0%,
+  86% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes ig-bd4-slam {
+  0% {
+    opacity: 0;
+    transform: scale(2.4) rotate(-8deg);
+  }
+  35% {
+    opacity: 1;
+    transform: scale(0.88) rotate(-3deg);
+  }
+  55% {
+    transform: scale(1.07) rotate(-3deg);
+  }
+  75% {
+    transform: scale(0.98) rotate(-3deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(-3deg);
+  }
+}
+@keyframes ig-bd4-rays {
+  0% {
+    opacity: 0;
+    transform: scale(0.3) rotate(0deg);
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(24deg);
+  }
+}
+@keyframes ig-bd4-wave {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+.ig-bd4-mate {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  pointer-events: none;
+  animation: ig-bd4-mate-life 1150ms linear forwards;
+}
+.ig-bd4-mate-rays {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 900px;
+  height: 900px;
+  margin: -450px 0 0 -450px;
+  background-image: repeating-conic-gradient(rgb(255 201 74 / 0.3) 0 9deg, transparent 9deg 18deg);
+  animation: ig-bd4-rays 1150ms cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+}
+.ig-bd4-mate[data-immortal] .ig-bd4-mate-rays {
+  background-image: repeating-conic-gradient(rgb(255 255 255 / 0.3) 0 9deg, transparent 9deg 18deg);
+}
+.ig-bd4-mate-band {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 6px 28px 10px;
+  border: 4px solid var(--brass);
+  border-radius: 8px;
+  background-color: var(--ink);
+  box-shadow:
+    0 0 0 4px var(--ink),
+    0 10px 0 var(--ink);
+  animation: ig-bd4-slam 300ms cubic-bezier(0.3, 0.6, 0.4, 1) forwards;
+}
+.ig-bd4-mate[data-immortal] .ig-bd4-mate-band {
+  border-color: #ffffff;
+}
+.ig-bd4-mate-word {
+  color: var(--brass);
+  font-family: var(--font-display);
+  font-size: 64px;
+  line-height: 1;
+  letter-spacing: 0.03em;
+  text-shadow: 0 4px 0 #8a5a12;
+  white-space: nowrap;
+}
+.ig-bd4-mate-letter {
+  display: inline-block;
+  text-shadow: 0 4px 0 #2a1850;
+  animation: ig-bd4-wave 420ms ease-in-out 2;
+}
+.ig-bd4-mate-gain {
+  color: var(--good);
+  font-family: var(--font-display);
+  font-size: 40px;
+  line-height: 1;
+  text-shadow: 0 3px 0 #1c3d26;
+}
+.ig-bd4-brilliant {
+  z-index: 48;
+}
+
+/* --- The boss clock ------------------------------------------------------------------------------ */
+@keyframes ig-bd4-shake {
+  0% {
+    transform: translate(6px, 0);
+  }
+  20% {
+    transform: translate(-6px, 2px);
+  }
+  40% {
+    transform: translate(5px, -2px);
+  }
+  60% {
+    transform: translate(-4px, 0);
+  }
+  80% {
+    transform: translate(2px, 0);
+  }
+  100% {
+    transform: translate(0, 0);
+  }
+}
+@keyframes ig-bd4-shake-b {
+  0% {
+    transform: translate(6px, 0);
+  }
+  20% {
+    transform: translate(-6px, 2px);
+  }
+  40% {
+    transform: translate(5px, -2px);
+  }
+  60% {
+    transform: translate(-4px, 0);
+  }
+  80% {
+    transform: translate(2px, 0);
+  }
+  100% {
+    transform: translate(0, 0);
+  }
+}
+.ig-bd4-shake-a {
+  animation: ig-bd4-shake 280ms steps(1, end);
+}
+.ig-bd4-shake-b {
+  animation: ig-bd4-shake-b 280ms steps(1, end);
+}
+@keyframes ig-bd4-clock-low {
+  0%,
+  49% {
+    transform: scale(1);
+  }
+  50%,
+  100% {
+    transform: scale(1.05);
+  }
+}
+@keyframes ig-bd4-burn {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  15% {
+    opacity: 1;
+    transform: scale(1.3);
+  }
+  30% {
+    transform: scale(1);
+  }
+  75% {
+    opacity: 1;
+    transform: translateY(-8px);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-16px);
+  }
+}
+.ig-bd4-clock {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+}
+.ig-bd4-clock-buttons {
+  display: flex;
+  align-items: flex-end;
+  gap: 96px;
+  height: 14px;
+}
+.ig-bd4-clock-button {
+  width: 34px;
+  height: 14px;
+  border: 3px solid var(--ink);
+  border-bottom: none;
+  border-radius: 5px 5px 0 0;
+  background-color: var(--brass-dark);
+  box-shadow: inset 0 3px 0 rgb(255 255 255 / 0.3);
+}
+.ig-bd4-clock-button-down {
+  height: 7px;
+}
+.ig-bd4-clock-body {
+  display: block;
+  padding: 10px 14px 14px;
+  border: 3px solid var(--ink);
+  border-radius: 8px;
+  background-color: var(--wood);
+  box-shadow:
+    inset 0 3px 0 rgb(255 255 255 / 0.18),
+    inset 0 -5px 0 var(--wood-dark),
+    0 6px 0 var(--ink);
+}
+.ig-bd4-clock-face {
+  position: relative;
+  display: block;
+  padding: 4px 14px 8px;
+  border: 3px solid var(--ink);
+  border-radius: 6px;
+  background-color: #14101c;
+  box-shadow: inset 0 3px 0 rgb(0 0 0 / 0.45);
+  text-align: center;
+}
+.ig-bd4-clock-digits {
+  display: inline-block;
+  min-width: 5.2ch;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 48px;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 3px 0 var(--ink);
+}
+.ig-bd4-clock[data-state="low"] .ig-bd4-clock-digits,
+.ig-bd4-clock[data-state="fallen"] .ig-bd4-clock-digits {
+  color: var(--bad);
+}
+.ig-bd4-clock[data-state="low"] .ig-bd4-clock-face {
+  animation: ig-bd4-clock-low 1s steps(1, end) infinite;
+}
+@keyframes ig-bd4-flagfall {
+  0% {
+    transform: rotate(0deg);
+  }
+  70% {
+    transform: rotate(160deg);
+  }
+  85% {
+    transform: rotate(140deg);
+  }
+  100% {
+    transform: rotate(150deg);
+  }
+}
+.ig-bd4-clock-flag {
+  position: absolute;
+  top: -12px;
+  left: calc(50% - 3px);
+  z-index: 1;
+  transform-origin: 3px 27px;
+  transform: rotate(150deg);
+  animation: ig-bd4-flagfall 420ms ease-in forwards;
+}
+.ig-bd4-clock-burn {
+  position: absolute;
+  top: -10px;
+  right: -18px;
+  z-index: 2;
+  color: var(--bad);
+  font-family: var(--font-display);
+  font-size: 32px;
+  line-height: 1;
+  white-space: nowrap;
+  text-shadow:
+    2px 0 0 var(--ink),
+    -2px 0 0 var(--ink),
+    0 2px 0 var(--ink),
+    0 -2px 0 var(--ink),
+    2px 2px 0 var(--ink),
+    -2px 2px 0 var(--ink),
+    2px -2px 0 var(--ink),
+    -2px -2px 0 var(--ink),
+    0 4px 0 var(--ink);
+  opacity: 0;
+  pointer-events: none;
+  animation: ig-bd4-burn 600ms ease-out forwards;
+}
+
+/* --- Coach boards ------------------------------------------------------------------------------- */
+@keyframes ig-bd4-win {
+  0% {
+    opacity: 0;
+    transform: scale(2.2) rotate(-10deg);
+  }
+  25% {
+    opacity: 1;
+    transform: scale(0.9) rotate(-4deg);
+  }
+  40% {
+    transform: scale(1.05) rotate(-4deg);
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1) rotate(-4deg);
+  }
+}
+.ig-bd4-coach {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 88px;
+  height: 88px;
+  flex: none;
+  box-sizing: border-box;
+  border: 3px solid var(--ink);
+  border-radius: 6px;
+  background-color: var(--raised);
+  box-shadow: 0 4px 0 var(--ink);
+}
+.ig-bd4-coach[data-state="empty"] {
+  border-style: dashed;
+  border-color: var(--line);
+  background-color: transparent;
+  box-shadow: none;
+}
+.ig-bd4-coach[data-state="locked"] {
+  background-color: var(--panel);
+}
+.ig-bd4-coach-plus {
+  color: var(--muted);
+  font-family: var(--font-display);
+  font-size: 40px;
+  line-height: 1;
+}
+.ig-bd4-coach-board {
+  position: absolute;
+  left: 4px;
+  top: 3px;
+  width: 64px;
+  height: 64px;
+  background-color: var(--board-light);
+  background-image: conic-gradient(var(--board-dark) 25%, transparent 0 50%, var(--board-dark) 0 75%, transparent 0);
+  background-size: 16px 16px;
+  box-shadow: 0 0 0 2px var(--ink);
+}
+.ig-bd4-coach-piece {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.ig-bd4-coach-win {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--brass);
+  font-family: var(--font-display);
+  font-size: 56px;
+  line-height: 1;
+  text-shadow:
+    3px 0 0 var(--ink),
+    -3px 0 0 var(--ink),
+    0 3px 0 var(--ink),
+    0 -3px 0 var(--ink),
+    0 5px 0 var(--ink);
+  opacity: 0;
+  animation: ig-bd4-win 560ms ease-out forwards;
+}
+.ig-bd4-coach-face {
+  position: absolute;
+  right: -2px;
+  bottom: 9px;
+}
+.ig-bd4-coach-bar {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  bottom: 3px;
+  height: 6px;
+  border: 2px solid var(--ink);
+  border-radius: 2px;
+  background-color: var(--bg);
+  overflow: hidden;
+}
+.ig-bd4-coach-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: left center;
+  background-color: var(--good);
+  transition: transform 200ms steps(4, end);
+}
+
+/* --- The hand's sweep trail ------------------------------------------------------------------ */
+@keyframes ig-bd4-trail {
+  0% {
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+.ig-bd4-trail {
+  position: absolute;
+  inset: 0;
+  z-index: 45;
+  pointer-events: none;
+}
+.ig-bd4-trail-dot {
+  position: absolute;
+  border: 2px solid var(--ink);
+  background-color: var(--brass-strong);
+  animation: ig-bd4-trail 260ms steps(4, end) forwards;
+}
+
+/* --- Incidents: the Golden Knight, Blunder ?! ---------------------------------------------------- */
+@keyframes ig-bd4-hop {
+  0% {
+    transform: translateY(0) scale(1.12, 0.88);
+  }
+  40% {
+    transform: translateY(-26px) scale(0.94, 1.06);
+  }
+  78% {
+    transform: translateY(0) scale(1.14, 0.86);
+  }
+  100% {
+    transform: translateY(0) scale(1, 1);
+  }
+}
+@keyframes ig-bd4-hop-b {
+  0% {
+    transform: translateY(0) scale(1.12, 0.88);
+  }
+  40% {
+    transform: translateY(-26px) scale(0.94, 1.06);
+  }
+  78% {
+    transform: translateY(0) scale(1.14, 0.86);
+  }
+  100% {
+    transform: translateY(0) scale(1, 1);
+  }
+}
+@keyframes ig-bd4-twinkle {
+  0%,
+  49% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50%,
+  100% {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+}
+@keyframes ig-bd4-halo {
+  0%,
+  49% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  50%,
+  100% {
+    transform: scale(1.12);
+    opacity: 0.5;
+  }
+}
+.ig-bd4-goldknight {
+  z-index: 18;
+  transition-duration: 260ms;
+}
+.ig-bd4-hop-a {
+  animation: ig-bd4-hop 280ms cubic-bezier(0.3, 0.6, 0.4, 1);
+}
+.ig-bd4-hop-b {
+  animation: ig-bd4-hop-b 280ms cubic-bezier(0.3, 0.6, 0.4, 1);
+}
+.ig-bd4-halo {
+  position: absolute;
+  inset: -8px;
+  border: 3px solid var(--brass-strong);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 2px var(--ink),
+    inset 0 0 0 2px var(--ink);
+  animation: ig-bd4-halo 900ms steps(1, end) infinite;
+}
+.ig-bd4-spark {
+  position: absolute;
+  z-index: 2;
+  width: 4px;
+  height: 4px;
+  background-color: #ffffff;
+  box-shadow:
+    4px 0 0 #fff3b0,
+    -4px 0 0 #fff3b0,
+    0 4px 0 #fff3b0,
+    0 -4px 0 #fff3b0;
+  animation: ig-bd4-twinkle 700ms steps(1, end) infinite;
+}
+.ig-bd4-spark-1 {
+  left: -6px;
+  top: 6px;
+}
+.ig-bd4-spark-2 {
+  right: -4px;
+  top: -6px;
+  animation-delay: -230ms;
+}
+.ig-bd4-spark-3 {
+  right: 2px;
+  bottom: 4px;
+  animation-delay: -470ms;
+}
+@keyframes ig-bd4-drain {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+.ig-bd4-blunder {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 20;
+  width: var(--sq);
+  height: var(--sq);
+  pointer-events: none;
+}
+.ig-bd4-blunder-tag {
+  bottom: calc(100% + 8px);
+  background-color: var(--brass);
+  color: var(--on-brass);
+  box-shadow:
+    inset 0 -3px 0 var(--brass-dark),
+    0 4px 0 var(--ink);
+  animation: ig-bd4-tagbob 300ms steps(1, end) infinite alternate;
+}
+.ig-bd4-blunder-bar {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: -6px;
+  height: 6px;
+  border: 2px solid var(--ink);
+  background-color: var(--bg);
+  overflow: hidden;
+}
+.ig-bd4-blunder-bar > span {
+  display: block;
+  height: 100%;
+  transform-origin: left center;
+  background-color: var(--brass);
+  animation: ig-bd4-drain var(--blunder-ms) linear var(--blunder-delay) forwards;
+}
+
+/* --- Reduced motion (OS preference or the in-game setting): loops stop, one-shot effects that
+   carry information (stamps, tags, numbers, the clock burn) stand still for their lifetime, the
+   toppled king lies at once; pieces jump to their square. ------------------------------------ */
+.ig-bd4-still,
+.ig-bd4-still .ig-bd4-mate-band,
+.ig-bd4-still .ig-bd4-mate-letter,
+.ig-bd4-still .ig-bd4-topple-king,
+.ig-bd4-still .ig-bd4-topple-dust,
+.ig-bd4-still .ig-bd4-check-ring,
+.ig-bd4-still.ig-bd4-clock-flag,
+.ig-bd4-still .ig-bd4-blunder-bar > span,
+.ig-bd4-still.ig-bd4-clock-burn,
+.ig-bd4-still.ig-bd4-coach-win {
+  animation: none !important;
+  opacity: 1;
+}
+.ig-bd4-still .ig-bd4-mate-band {
+  transform: rotate(-3deg);
+}
+.ig-bd4-still .ig-bd4-topple-dust {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ig-bd4-piece,
+  .ig-bd4-guard-fill,
+  .ig-bd4-coach-fill {
+    transition: none !important;
+  }
+  .ig-bd4-danger .ig-bd4-frame::after,
+  .ig-bd4-exposed .ig-bd4-sprite,
+  .ig-bd4-shimmer,
+  .ig-bd4-tag,
+  .ig-bd4-clock-face,
+  .ig-bd4-halo,
+  .ig-bd4-spark,
+  .ig-bd4-coin-spin {
+    animation: none !important;
+  }
+}
+html.reduced-motion .ig-bd4-piece,
+html.reduced-motion .ig-bd4-guard-fill,
+html.reduced-motion .ig-bd4-coach-fill {
+  transition: none !important;
+}
+html.reduced-motion .ig-bd4-danger .ig-bd4-frame::after,
+html.reduced-motion .ig-bd4-exposed .ig-bd4-sprite,
+html.reduced-motion .ig-bd4-shimmer,
+html.reduced-motion .ig-bd4-tag,
+html.reduced-motion .ig-bd4-clock-face,
+html.reduced-motion .ig-bd4-halo,
+html.reduced-motion .ig-bd4-spark,
+html.reduced-motion .ig-bd4-coin-spin {
+  animation: none !important;
+}
+/* END board screen art */

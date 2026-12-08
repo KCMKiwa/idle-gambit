@@ -319,13 +319,13 @@ export function TreeScreen({ state, goldRate, camera, onCamera, onBuy, onClose }
         </h2>
         <span className="ig-fx3-tree-stat" title="Gold" data-testid="tree-gold">
           <Icon name="coin" scale={2} />
-          <span className="ig-text-outline text-[22px] leading-none font-bold text-brass">{formatAmount(view.gold)}</span>
-          <span className="text-[15px] leading-none text-muted">{formatPerSecond(goldRate)}</span>
+          <span className="ig-text-outline text-[24px] leading-none text-brass">{formatAmount(view.gold)}</span>
+          <span className="text-[18px] leading-none text-muted">{formatPerSecond(goldRate)}</span>
         </span>
         <TrophyChip count={view.trophies} label="Trophies (they buy Mastery nodes)" />
         <span className="ig-fx3-tree-stat" title="Checkmates" data-testid="tree-mates">
           <PieceSprite type="k" color="b" scale={1} />
-          <span className="text-[17px] leading-none font-bold text-good">{formatWhole(state.mates)}</span>
+          <span className="text-[20px] leading-none text-good">{formatWhole(state.mates)}</span>
         </span>
         <ul className="ig-fx3-tree-legend" aria-label="Branches">
           {BRANCHES.map((b) => (
@@ -347,7 +347,7 @@ export function TreeScreen({ state, goldRate, camera, onCamera, onBuy, onClose }
           >
             <span aria-hidden="true" className="ig-fx3-tree-sign">−</span>
           </button>
-          <span className="w-12 text-center text-[15px] text-muted" data-testid="tree-zoom">
+          <span className="w-12 text-center text-[18px] text-muted" data-testid="tree-zoom">
             {Math.round(cam.zoom * 100)} %
           </span>
           <button
@@ -472,7 +472,7 @@ export function TreeScreen({ state, goldRate, camera, onCamera, onBuy, onClose }
           {selectedView ? (
             <SelectedCard node={selectedView} onBuy={buy} />
           ) : (
-            <p className="ig-inset px-3 py-2 text-[15px] leading-snug text-muted" data-testid="tree-help">
+            <p className="ig-inset px-3 py-2 text-[18px] leading-snug text-muted" data-testid="tree-help">
               {TREE_HELP}
             </p>
           )}

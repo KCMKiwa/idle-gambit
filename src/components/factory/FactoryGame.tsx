@@ -119,9 +119,9 @@ function LoadingShell() {
     <div className="flex min-h-dvh flex-col items-center justify-center gap-3" aria-busy="true">
       <div className="flex items-center gap-2">
         <PieceSprite type="n" color="w" scale={2} />
-        <span className="ig-heading text-2xl uppercase">Idle Gambit</span>
+        <span className="ig-heading text-[24px] uppercase">Idle Gambit</span>
       </div>
-      <p className="text-[15px] text-muted">Opening the workshop…</p>
+      <p className="text-[18px] text-muted">Opening the workshop…</p>
     </div>
   );
 }

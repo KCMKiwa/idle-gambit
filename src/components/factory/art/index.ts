@@ -44,7 +44,7 @@ export {
   perfectCutFx,
   type FactoryCeremonyKind,
 } from "./fx";
-export { hashString, usePlayed, useReducedMotion, type ReplayKey } from "./motion";
+export { hashString, usePlayCount, usePlayed, useReducedMotion, type ReplayKey } from "./motion";
 
 // Version 3.1, the Opening Tree and its flair (SPEC §14.6).
 export {
@@ -114,3 +114,62 @@ export {
   type IntroPanelProps,
 } from "./IntroPanel";
 export { spriteSvg, spriteUrl } from "./pixelUri";
+
+// Version 4, the board screen (SPEC §15.3–§15.7, §15.9; CSS in the "Board screen art" block of
+// globals.css, `ig-bd4-*`). Props only; squares 0..63 with a1 = 0 and White at the bottom.
+export {
+  ARENA_PIECE_KINDS,
+  ARENA_SQUARE,
+  COACH_SQUARE,
+  KIND_LETTER,
+  formatClock,
+  frameWidth,
+  guardTone,
+  lungeVector,
+  pieceScale,
+  squareCenter,
+  squareFileRank,
+  squareOrigin,
+  type ArenaColor,
+  type ArenaPieceKind,
+  type ArenaPoint,
+  type PieceLetter,
+} from "./boardArt";
+export { ArenaBoard, MAX_STACKED_BOARDS, type ArenaBoardProps } from "./ArenaBoard";
+export { ArenaPiece, GUARD_BAR_WIDTH, type ArenaPieceProps } from "./ArenaPiece";
+export {
+  BRILLIANT_MOVE_TEXT,
+  BrilliantMoveStamp,
+  CAPTURE_BURST_MS,
+  COIN_FLY_MS,
+  CaptureBurst,
+  CheckRing,
+  CoinFly,
+  DAMAGE_POP_MS,
+  DamagePop,
+  KING_TOPPLE_MS,
+  KingTopple,
+  MATE_STAMP_MS,
+  MAX_CAPTURE_CHIPS,
+  MateStamp,
+  type BrilliantMoveStampProps,
+  type CaptureBurstProps,
+  type CheckRingProps,
+  type CoinFlyProps,
+  type DamagePopProps,
+  type DamagePopVariant,
+  type KingToppleProps,
+  type MateStampProps,
+} from "./BoardEffects";
+export { CLOCK_LOW_MS, ChessClock, clockState, type ChessClockProps, type ChessClockState } from "./ChessClock";
+export { COACH_TILE, CoachBoard, type CoachBoardPiece, type CoachBoardProps, type CoachBoardState } from "./CoachBoard";
+export {
+  HAND_CURSOR_OPEN,
+  HAND_CURSOR_STRIKE,
+  MAX_TRAIL_POINTS,
+  SweepTrail,
+  handCursor,
+  type SweepTrailProps,
+  type TrailPoint,
+} from "./HandCursor";
+export { BlunderTag, GoldenKnightSprite, type BlunderTagProps, type GoldenKnightSpriteProps } from "./BoardIncidents";

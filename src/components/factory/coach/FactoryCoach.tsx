@@ -90,14 +90,14 @@ export function FactoryCoach({ view, hidden, onSkip, skipLabel = "Skip" }: Facto
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <div className="flex items-baseline justify-between gap-2">
-            <span className="text-[15px] font-semibold text-brass">Coach</span>
+            <span className="text-[18px] text-brass">Coach</span>
             {view.total > 1 ? (
-              <span className="text-[15px] text-muted" data-testid="factory-coach-count">
+              <span className="text-[18px] text-muted" data-testid="factory-coach-count">
                 {view.index} / {view.total}
               </span>
             ) : null}
           </div>
-          <p className="text-[17px] leading-snug text-text" aria-live="polite" data-testid="factory-coach-text">
+          <p className="text-[20px] leading-snug text-text" aria-live="polite" data-testid="factory-coach-text">
             {view.text}
           </p>
           <div className="flex justify-end">

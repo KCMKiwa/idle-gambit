@@ -85,7 +85,7 @@ function Section({ title, id, children, actions }: { title: string; id: string; 
   return (
     <section className="ig-panel flex flex-col gap-3 p-4" data-gallery={id}>
       <div className="flex flex-wrap items-center gap-3">
-        <h2 className="text-[20px] font-bold text-brass">{title}</h2>
+        <h2 className="text-[24px] text-brass">{title}</h2>
         {actions}
       </div>
       {children}
@@ -97,14 +97,14 @@ function Cell({ label, children }: { label: string; children: ReactNode }) {
   return (
     <figure className="m-0 flex flex-col items-center gap-2">
       <div className="flex min-h-12 items-end justify-center">{children}</div>
-      <figcaption className="text-center text-[15px] leading-tight text-muted">{label}</figcaption>
+      <figcaption className="text-center text-[18px] leading-tight text-muted">{label}</figcaption>
     </figure>
   );
 }
 
 function Btn({ onClick, children }: { onClick: () => void; children: ReactNode }) {
   return (
-    <button type="button" className="ig-btn min-h-8! px-3! text-[15px]!" onClick={onClick}>
+    <button type="button" className="ig-btn min-h-8! px-3! text-[18px]!" onClick={onClick}>
       {children}
     </button>
   );
@@ -224,7 +224,7 @@ function FxDemo() {
         <div ref={boardRef}>
           <MiniBoard size={96} league={1} recipe={RECIPES[1]} progress={1} />
         </div>
-        <span className="ig-inset flex items-center gap-2 px-3 py-2 text-[20px] font-bold text-brass" data-gold-counter>
+        <span className="ig-inset flex items-center gap-2 px-3 py-2 text-[20px] text-brass" data-gold-counter>
           <Icon name="coinStack" scale={2} /> 12,345
         </span>
       </div>
@@ -294,7 +294,7 @@ function GalleryBody() {
   return (
     <div className="ig-stage flex min-h-screen flex-col gap-5 p-5 text-text" data-fx-stage>
       <header className="flex items-center gap-4">
-        <h1 className="text-[28px] font-bold">Factory art gallery</h1>
+        <h1 className="text-[32px] font-display">Factory art gallery</h1>
         <Btn onClick={() => setReduced((r) => !r)}>{reduced ? "Reduced motion: on" : "Reduced motion: off"}</Btn>
       </header>
 
@@ -336,7 +336,7 @@ function GalleryBody() {
             <Sprite sprite={GOLD_HEAP} palette={FACTORY_PALETTE} scale={4} />
           </Cell>
           <Cell label="coinStack (top bar counter)">
-            <span className="ig-inset flex items-center gap-2 px-3 py-1 text-[20px] font-bold text-brass">
+            <span className="ig-inset flex items-center gap-2 px-3 py-1 text-[20px] text-brass">
               <Icon name="coinStack" scale={2} /> 1.23M
             </span>
           </Cell>
@@ -439,7 +439,7 @@ function GalleryBody() {
         <div className="flex flex-wrap items-center gap-6">
           <div className="ig-panel relative flex h-16 w-[340px] items-center gap-3 px-3">
             <Sprite sprite={WORKSHOP_ART.knight.base} palette={FACTORY_PALETTE} scale={2} />
-            <span className="text-[17px]">Knight Stable · 12</span>
+            <span className="text-[20px]">Knight Stable · 12</span>
             <IceOverlay />
           </div>
           <div className="ig-panel relative h-32 w-48">
@@ -486,7 +486,7 @@ function GalleryBody() {
             <span key={c} title={c} className="inline-block h-6 w-6 border-[3px] border-ink" style={{ backgroundColor: c }} />
           ))}
         </div>
-        <p className="text-[15px] text-muted">{Object.keys(ICONS).length} icons in the shared set.</p>
+        <p className="text-[18px] text-muted">{Object.keys(ICONS).length} icons in the shared set.</p>
       </Section>
     </div>
   );

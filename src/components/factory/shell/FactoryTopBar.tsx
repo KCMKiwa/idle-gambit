@@ -86,10 +86,10 @@ export const FactoryTopBar = memo(function FactoryTopBar(props: FactoryTopBarPro
             format={formatAmount}
             gold
             testId="gold-value"
-            className="ig-text-outline inline-block origin-left text-[24px] leading-none font-bold text-brass"
+            className="ig-text-outline inline-block origin-left text-[24px] leading-none text-brass"
           />
           <span
-            className="text-[15px] leading-none whitespace-nowrap text-muted"
+            className="text-[18px] leading-none whitespace-nowrap text-muted"
             data-testid="gold-rate"
             title="Gold per second your workshops keep up on their own (carving and attacking by hand come on top)"
           >
@@ -113,15 +113,15 @@ export const FactoryTopBar = memo(function FactoryTopBar(props: FactoryTopBarPro
             perSecond={mateRate}
             format={formatWhole}
             testId="mates-value"
-            className="ig-text-outline ig-fx3-mates inline-block shrink-0 origin-left leading-none font-bold text-good"
+            className="ig-text-outline ig-fx3-mates inline-block shrink-0 origin-left leading-none text-good"
           />
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <div className="flex items-baseline gap-1.5 whitespace-nowrap">
-              <span className="text-[17px] leading-none text-muted" data-testid="mates-target">
+              <span className="text-[20px] leading-none text-muted" data-testid="mates-target">
                 / {formatWhole(target)}
               </span>
               <span
-                className="ml-auto text-[15px] leading-none font-bold text-good"
+                className="ml-auto text-[18px] leading-none text-good"
                 data-testid="mate-rate"
                 title="Checkmates per second your workshops keep up on their own (carving and attacking by hand come on top)"
               >
@@ -146,8 +146,8 @@ export const FactoryTopBar = memo(function FactoryTopBar(props: FactoryTopBarPro
           <Sprite sprite={leagueCrest(Math.min(league, 7))} palette={FACTORY_PALETTE} scale={2} />
         </span>
         <div className="flex min-w-0 flex-col gap-1">
-          <span className="truncate text-[17px] leading-tight font-bold text-text">{leagueName}</span>
-          <span className={`truncate text-[15px] leading-tight ${atGate ? "font-bold text-bad" : "text-brass"}`} data-testid="league-line">
+          <span className="truncate text-[20px] leading-tight text-text">{leagueName}</span>
+          <span className={`truncate text-[18px] leading-tight ${atGate ? "text-bad" : "text-brass"}`} data-testid="league-line">
             {leagueLine}
           </span>
         </div>
