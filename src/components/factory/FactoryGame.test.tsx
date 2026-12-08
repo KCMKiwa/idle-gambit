@@ -38,7 +38,17 @@ async function continueGame(save = makeState({ mates: 10 })) {
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 }
 
-const blackSquares = () => screen.getAllByTestId("board-square").filter((b) => b.getAttribute("data-tone") === "black");
+const blackPieces = () => screen.queryAllByTestId("arena-piece").filter((p) => p.getAttribute("data-color") === "black");
+
+/** A press on a square of the board's hit layer (jsdom has no layout: the layer is 576 px from 0, 0). */
+function pressSquare(square: number) {
+  const layer = screen.getByTestId("board-hit");
+  const at = { clientX: (square % 8) * 72 + 36, clientY: (7 - Math.floor(square / 8)) * 72 + 36, button: 0, buttons: 1, pointerId: 1 };
+  fireEvent.pointerDown(layer, at);
+  fireEvent.pointerUp(layer, { ...at, buttons: 0 });
+}
+
+const firstPawn = () => blackPieces().find((p) => p.getAttribute("data-kind") !== "king")!;
 
 describe("FactoryGame", () => {
   beforeEach(() => {
@@ -69,15 +79,13 @@ describe("FactoryGame", () => {
 
   it("New game shows the board and the first coach bubble; a press on a black piece takes it", async () => {
     await startNewGame();
-    expect(screen.getAllByTestId("board-square")).toHaveLength(64);
+    expect(screen.getByTestId("board-hit")).toBeInTheDocument();
     expect(screen.getByTestId("factory-coach-text")).toHaveTextContent("Click a black piece to take it.");
     expect(dramaProps.last.get("incident")?.paused).toBe(false);
-    const before = blackSquares().length;
-    const pawn = blackSquares().find((b) => !/king/.test(b.getAttribute("aria-label") ?? ""))!;
-    fireEvent.pointerDown(pawn, { button: 0, buttons: 1 });
-    fireEvent.pointerUp(window);
-    await waitFor(() => expect(blackSquares().length).toBe(before - 1));
-    expect(screen.getByTestId("board-gold")).not.toHaveTextContent("Gold 0");
+    const before = blackPieces().length;
+    pressSquare(Number(firstPawn().getAttribute("data-square")));
+    await waitFor(() => expect(blackPieces().length).toBe(before - 1));
+    await waitFor(() => expect(screen.getByTestId("gold-value").textContent).not.toBe("0"));
     expect(screen.getByTestId("factory-coach-text")).toHaveTextContent("Take his guards, then hit the king");
   });
 
@@ -85,10 +93,9 @@ describe("FactoryGame", () => {
     await startNewGame();
     fireEvent.keyDown(window, { key: "Escape" });
     expect(await screen.findByRole("dialog")).toHaveTextContent("Paused");
-    const before = blackSquares().length;
-    const pawn = blackSquares().find((b) => !/king/.test(b.getAttribute("aria-label") ?? ""))!;
-    fireEvent.pointerDown(pawn, { button: 0, buttons: 1 });
-    expect(blackSquares().length).toBe(before);
+    const before = blackPieces().length;
+    pressSquare(Number(firstPawn().getAttribute("data-square")));
+    expect(blackPieces().length).toBe(before);
     fireEvent.click(screen.getByRole("button", { name: "Resume" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
@@ -96,9 +103,10 @@ describe("FactoryGame", () => {
   it("CHALLENGE starts the fight on the board; the pause menu stops its clock; Space parries", async () => {
     await continueGame();
     fireEvent.click(screen.getByTestId("boss-challenge"));
-    const clock = () => screen.getByTestId("boss-clock").textContent;
-    await waitFor(() => expect(clock()).toMatch(/s left/));
-    expect(screen.getByTestId("board-phase")).toHaveTextContent("Boss fight");
+    const clock = () => screen.getByTestId("clock-digits").textContent;
+    await waitFor(() => expect(screen.getByTestId("boss-card")).toHaveAttribute("data-state", "fight"));
+    expect(screen.getByTestId("board-game")).toHaveTextContent("Boss fight");
+    expect(screen.getByTestId("board-hint")).toHaveTextContent("Space parries a CHECK!");
     fireEvent.keyDown(window, { key: "Escape" });
     expect(await screen.findByRole("dialog")).toHaveTextContent("Paused");
     const held = clock();
@@ -110,7 +118,35 @@ describe("FactoryGame", () => {
     const space = new KeyboardEvent("keydown", { key: " ", code: "Space", cancelable: true });
     window.dispatchEvent(space);
     expect(space.defaultPrevented).toBe(true);
-    expect(screen.getByTestId("board-phase")).toHaveTextContent("Boss fight");
+    expect(screen.getByTestId("board-game")).toHaveTextContent("Boss fight");
+  });
+
+  it("C challenges the boss at the gate", async () => {
+    await continueGame();
+    expect(screen.getByTestId("boss-card")).toHaveAttribute("data-state", "ready");
+    fireEvent.keyDown(window, { key: "c" });
+    await waitFor(() => expect(screen.getByTestId("boss-card")).toHaveAttribute("data-state", "fight"));
+  });
+
+  it("keys 1–4 buy the Up next rows", async () => {
+    await continueGame(makeState({ gold: 1e6, mates: 3 }));
+    const rows = screen.getAllByTestId("upnext-row");
+    expect(rows).toHaveLength(4);
+    expect(rows[1]).toHaveAttribute("data-kind", "buy");
+    const node = rows[1].getAttribute("data-node");
+    const level = () => screen.getAllByTestId("upnext-row").find((r) => r.getAttribute("data-node") === node)?.textContent;
+    const before = level();
+    fireEvent.keyDown(window, { key: "2" });
+    await waitFor(() => expect(level()).not.toBe(before));
+  });
+
+  it("the Trophies chip opens Records in a dialog", async () => {
+    await startNewGame();
+    fireEvent.click(screen.getByTestId("trophy-chip"));
+    const dialog = await screen.findByRole("dialog", { name: /Records/ });
+    expect(dialog).toContainElement(screen.getByRole("heading", { name: "League ladder" }));
+    fireEvent.keyDown(window, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: /Records/ })).toBeNull());
   });
 
   it("the title screen says once that an older save was kept", async () => {
@@ -131,12 +167,5 @@ describe("FactoryGame", () => {
     expect(screen.queryByText("Paused")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /^Opening Tree \(T\)/ }));
     expect(await screen.findByRole("dialog", { name: /Opening Tree/ })).toBeInTheDocument();
-  });
-
-  it("the side tabs switch panels", async () => {
-    await startNewGame();
-    expect(screen.getByRole("tab", { name: /Tree/ })).toHaveAttribute("aria-selected", "true");
-    fireEvent.click(screen.getByRole("tab", { name: /Records/ }));
-    expect(screen.getByRole("heading", { name: "League ladder" })).toBeInTheDocument();
   });
 });

@@ -10,12 +10,11 @@ import {
   LEAGUE_CRESTS,
   PARK_INTRO_PALETTE,
   PARK_TILES,
-  PIECE_SPRITES,
+  PieceSprite,
   Sprite,
   type CharacterDef,
 } from "@/components/art";
 import { SceneLayers } from "./LeagueBackdrop";
-import { RAW_WOOD_PALETTE } from "./Workbench";
 
 export const INTRO_PANEL_WIDTH = 560;
 export const INTRO_PANEL_HEIGHT = 300;
@@ -36,50 +35,47 @@ const PARK = {
 };
 const NIGHT = { ...PARK, layers: [{ ...PARK.layers[0], height: 75 }] };
 
-const CHIPS: readonly { x: number; y: number; c: string }[] = [
-  { x: 330, y: 214, c: "#dcb57b" },
-  { x: 344, y: 226, c: "#b97a48" },
-  { x: 360, y: 216, c: "#dcb57b" },
-  { x: 318, y: 230, c: "#a0683c" },
-  { x: 372, y: 232, c: "#b97a48" },
+/** The cheap plastic set on the bench: a few cream and dark pieces side by side. */
+const PLASTIC_SET: readonly { type: "p" | "n" | "b" | "r" | "k"; color: "w" | "b" }[] = [
+  { type: "r", color: "w" },
+  { type: "n", color: "w" },
+  { type: "p", color: "w" },
+  { type: "k", color: "b" },
+  { type: "p", color: "b" },
 ];
 
-/** Panel 1: you carve your first piece on a park bench. */
-function Carving() {
+/** Panel 1: a cheap plastic chess set on a park bench, and you beside it. */
+function Bench() {
   return (
     <>
       <SceneLayers scene={PARK} />
       <span className="ig-tr-intro-at" style={{ left: 160, bottom: 58 }}>
         <Sprite sprite={INTRO_BENCH} palette={PARK_INTRO_PALETTE} scale={4} />
       </span>
-      <span className="ig-tr-intro-at" style={{ left: 196, bottom: 90 }}>
+      <span className="ig-tr-intro-at" style={{ left: 176, bottom: 90 }}>
         <Character character={YOU_CHARACTER} mood="happy" scale={3} label="You" />
       </span>
-      <span className="ig-tr-intro-at" style={{ left: 268, bottom: 98 }}>
-        <Sprite sprite={PIECE_SPRITES.p} palette={RAW_WOOD_PALETTE} scale={3} />
-      </span>
-      <span className="ig-tr-intro-at ig-tr-intro-chisel" style={{ left: 300, bottom: 128 }}>
-        <Icon name="chisel" scale={3} />
-      </span>
-      {CHIPS.map((chip, i) => (
-        <span key={i} className="ig-tr-intro-chip" style={{ left: chip.x, top: chip.y, backgroundColor: chip.c }} />
+      {PLASTIC_SET.map((piece, i) => (
+        <span key={i} className="ig-tr-intro-at" style={{ left: 252 + i * 30, bottom: 98 }}>
+          <PieceSprite type={piece.type} color={piece.color} scale={2} />
+        </span>
       ))}
     </>
   );
 }
 
-/** Panel 2: Pete laughs at the wooden pieces. */
+/** Panel 2: Pete laughs at the plastic pieces. */
 function Laughing() {
-  const wood = ["p", "n", "b", "r"] as const;
+  const plastic = ["p", "n", "b", "r"] as const;
   return (
     <>
       <SceneLayers scene={PARK} />
       <span className="ig-tr-intro-at" style={{ left: 40, bottom: 58 }}>
         <Sprite sprite={INTRO_BENCH} palette={PARK_INTRO_PALETTE} scale={4} />
       </span>
-      {wood.map((type, i) => (
+      {plastic.map((type, i) => (
         <span key={type} className="ig-tr-intro-at" style={{ left: 64 + i * 34, bottom: 98 }}>
-          <Sprite sprite={PIECE_SPRITES[type]} palette={RAW_WOOD_PALETTE} scale={2} />
+          <PieceSprite type={type} color="w" scale={2} />
         </span>
       ))}
       <span className="ig-tr-intro-at" style={{ left: 236, bottom: 54 }}>
@@ -116,7 +112,7 @@ function Ladder() {
 }
 
 export interface IntroPanelProps {
-  /** Which of the three scenes (SPEC §14.2): 0 carving on the bench, 1 Pete laughs, 2 the ladder. */
+  /** Which of the three scenes (SPEC §14.2): 0 the plastic set on the bench, 1 Pete laughs, 2 the ladder. */
   index: 0 | 1 | 2;
   /** The panel's sentence, shown on a strip along the bottom (the UI passes it in). */
   caption?: ReactNode;
@@ -137,7 +133,7 @@ export function IntroPanel({ index, caption, className = "", style }: IntroPanel
       data-panel={index}
       data-testid="intro-panel"
     >
-      <span className="ig-tr-intro-scene">{index === 0 ? <Carving /> : index === 1 ? <Laughing /> : <Ladder />}</span>
+      <span className="ig-tr-intro-scene">{index === 0 ? <Bench /> : index === 1 ? <Laughing /> : <Ladder />}</span>
       {caption ? <figcaption className="ig-tr-intro-caption">{caption}</figcaption> : null}
     </figure>
   );

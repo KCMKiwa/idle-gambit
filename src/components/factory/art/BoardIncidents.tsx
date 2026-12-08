@@ -11,6 +11,8 @@ export interface GoldenKnightSpriteProps {
   /** Its square; a new square hops there (a glide with an arc). */
   square: number;
   squareSize?: number;
+  /** Whole pixel scale of the sprite. Default `pieceScale(squareSize)`. */
+  scale?: number;
   /** Accessible name, e.g. "Golden Knight: hit it". */
   label?: string;
   className?: string;
@@ -18,10 +20,17 @@ export interface GoldenKnightSpriteProps {
 }
 
 /** The Golden Knight on a square, gold with twinkling sparkles; hops when `square` changes. */
-export const GoldenKnightSprite = memo(function GoldenKnightSprite({ square, squareSize = ARENA_SQUARE, label = "Golden Knight", className = "", style }: GoldenKnightSpriteProps) {
+export const GoldenKnightSprite = memo(function GoldenKnightSprite({
+  square,
+  squareSize = ARENA_SQUARE,
+  scale: scaleProp,
+  label = "Golden Knight",
+  className = "",
+  style,
+}: GoldenKnightSpriteProps) {
   const reduced = useReducedMotion();
   const hops = usePlayCount(square);
-  const scale = pieceScale(squareSize);
+  const scale = scaleProp ?? pieceScale(squareSize);
   const o = squareOrigin(square, squareSize);
   const hop = hops === 0 || reduced ? "" : hops % 2 === 1 ? "ig-bd4-hop-a" : "ig-bd4-hop-b";
   return (

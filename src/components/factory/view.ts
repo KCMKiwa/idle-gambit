@@ -1,7 +1,7 @@
 // Formatting and small presentation helpers of the factory screen (no game maths): numbers,
 // prices, rates, the hall's grid shape, the bosses' taunts in the hall and throttled sounds.
 import { formatNumber, type BossId, type Settings } from "@/lib/factory";
-import { playSfx, type SfxName } from "@/lib/sfx";
+import { playSfx, type SfxName, type SfxOptions } from "@/lib/sfx";
 
 /** Whole numbers with separators up to the billions (`1,000,000`), then `1.23T` (the counters). */
 export function formatWhole(value: number): string {
@@ -91,13 +91,13 @@ export function gridCells(boards: number): number {
 /** What the bosses say in the hall from 80 % of their league on (two or three each, short). */
 export const BOSS_TAUNTS: Readonly<Record<BossId, readonly string[]>> = {
   pete: ["My pawns are warming up!", "Ten checkmates? Cute.", "Push, push, push!"],
-  knightley: ["I jump over your little army.", "Hast thou enough knights?", "En garde, carpenter!"],
-  bianca: ["I only move diagonally to you.", "Bless your tiny workshops.", "My bishops never sleep."],
-  rosa: ["Castles are built, not carved.", "Your queue looks thin.", "Bring rooks. Many rooks."],
+  knightley: ["I jump over your little army.", "Hast thou enough knights?", "En garde, bench player!"],
+  bianca: ["I only move diagonally to you.", "Bless your tiny plastic pieces.", "My bishops never sleep."],
+  rosa: ["Castles are built to last.", "Your army looks thin.", "Bring rooks. Many rooks."],
   queenie: ["A queen is worth nine of you.", "Gambit accepted, darling.", "Is that all your boards?"],
-  castellan: ["The walls do not fall.", "My fortress waits.", "Stone outlasts wood."],
+  castellan: ["The walls do not fall.", "My fortress waits.", "Stone outlasts plastic."],
   zug: ["Every move makes it worse.", "Your knights will freeze.", "I calculated this already."],
-  champion: ["A million? Show me.", "I have seen better factories.", "The last move is mine."],
+  champion: ["A million? Show me.", "I have seen better armies.", "The last move is mine."],
 };
 
 /** How often a taunt bubble shows and for how long (game clock). */
@@ -119,12 +119,12 @@ const lastPlayed = new Map<SfxName, number>();
  * Plays a sound unless the same one played less than `gapMs` ago (eight boards finishing at
  * once would otherwise drown everything). For event handlers and effects only.
  */
-export function playThrottled(name: SfxName, settings: Settings, gapMs = 120): void {
+export function playThrottled(name: SfxName, settings: Settings, gapMs = 120, options?: SfxOptions): void {
   const now = typeof performance !== "undefined" ? performance.now() : Date.now();
   const last = lastPlayed.get(name);
   if (last !== undefined && now - last < gapMs) return;
   lastPlayed.set(name, now);
-  playSfx(name, settings);
+  playSfx(name, settings, options);
 }
 
 /** Forget the throttle (tests). */

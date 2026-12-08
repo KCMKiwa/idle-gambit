@@ -33,6 +33,8 @@ export interface ArenaPieceProps {
   square: number;
   /** Default 72. */
   squareSize?: number;
+  /** Whole pixel scale of the sprite. Default `pieceScale(squareSize)` (3 on the 72 px board). */
+  scale?: number;
   /** Guard points left; with `maxHp`, a black piece shows its guard bar once `hp < maxHp`. */
   hp?: number;
   maxHp?: number;
@@ -69,6 +71,7 @@ export const ArenaPiece = memo(function ArenaPiece({
   color,
   square,
   squareSize = ARENA_SQUARE,
+  scale: scaleProp,
   hp,
   maxHp,
   golden = false,
@@ -84,7 +87,7 @@ export const ArenaPiece = memo(function ArenaPiece({
   const reduced = useReducedMotion();
   const hits = usePlayCount(hitKey);
   const bumps = usePlayCount(bumpToward === null ? null : `${bumpToward}:${String(bumpKey)}`);
-  const scale = pieceScale(squareSize);
+  const scale = scaleProp ?? pieceScale(squareSize);
   const size = 16 * scale;
   const origin = squareOrigin(square, squareSize);
   const sprite = PIECE_SPRITES[KIND_LETTER[kind]];

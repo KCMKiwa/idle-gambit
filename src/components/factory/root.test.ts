@@ -57,6 +57,18 @@ describe("rootReduce", () => {
     expect(after.events.checkmates).toBe(0);
   });
 
+  it("a boot or a new game sets the board effects' floor to the newest flash and starts a new epoch", () => {
+    const flashes = [{ id: 7, kind: "castled" as const }];
+    const root = initRoot(makeState());
+    const booted = rootReduce(root, { type: "boot", save: makeState({ flashes, nextFlashId: 8 }), status: "loaded", now: 0 });
+    expect(booted.events.floor).toBe(7);
+    expect(booted.events.epoch).toBe(root.events.epoch + 1);
+    // Play keeps the floor and the epoch.
+    const played = rootReduce(booted, { type: "hit", square: squareOf("e8"), now: 100 });
+    expect(played.events.floor).toBe(7);
+    expect(played.events.epoch).toBe(booted.events.epoch);
+  });
+
   it("an action that changes nothing keeps the root", () => {
     const root = initRoot(makeState());
     expect(rootReduce(root, { type: "dismissToast", id: 999 })).toBe(root);

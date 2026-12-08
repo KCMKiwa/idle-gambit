@@ -155,6 +155,8 @@ export interface CaptureBurstProps {
   count?: number;
   /** Seed of the chip pattern (the event id), so a re-render never reshuffles it. */
   seed?: ReplayKey;
+  /** Whole pixel scale of the piece's flash. Default `pieceScale(squareSize)`. */
+  scale?: number;
 }
 
 const GOLD_CHIPS = ["#ffc94a", "#ffdb7a", "#fffbe2", "#e0a42c"];
@@ -164,7 +166,7 @@ const GOLD_CHIPS = ["#ffc94a", "#ffdb7a", "#fffbe2", "#e0a42c"];
  * snaps open and chips of its own colours flying out (the `ig-fa-chip` motion of ChipBurst).
  * Plays on mount; reduced motion: nothing (the piece is simply gone).
  */
-export const CaptureBurst = memo(function CaptureBurst({ square, squareSize = ARENA_SQUARE, kind, color = "black", golden = false, count = 10, seed }: CaptureBurstProps) {
+export const CaptureBurst = memo(function CaptureBurst({ square, squareSize = ARENA_SQUARE, kind, color = "black", golden = false, count = 10, seed, scale: scaleProp }: CaptureBurstProps) {
   const reduced = useReducedMotion();
   if (reduced) return null;
   const c = squareCenter(square, squareSize);
@@ -172,7 +174,7 @@ export const CaptureBurst = memo(function CaptureBurst({ square, squareSize = AR
   const colors = golden ? GOLD_CHIPS : pieceColors(letter, color === "white" ? "w" : "b").filter((c) => c !== "#0f0a14").slice(0, 4);
   const n = Math.max(1, Math.min(MAX_CAPTURE_CHIPS, Math.floor(count)));
   const chips = chipsFor(seed ?? `${square}${kind}`, n, colors, 0);
-  const scale = pieceScale(squareSize);
+  const scale = scaleProp ?? pieceScale(squareSize);
   return (
     <span className="ig-bd4-capture" style={{ left: c.x, top: c.y, "--ps": `${16 * scale}px` } as CSSProperties} data-testid="capture-burst" aria-hidden="true">
       <span className="ig-bd4-capture-ghost">
@@ -258,15 +260,17 @@ export interface KingToppleProps {
   squareSize?: number;
   /** Default black (your mates). */
   color?: ArenaColor;
+  /** Whole pixel scale of the sprite. Default `pieceScale(squareSize)`. */
+  scale?: number;
 }
 
 /**
  * The mated king tips over on its square (a wobble back, the fall, a bounce) and lies there until
  * the next position. Plays on mount, in place of the king's ArenaPiece; reduced motion: it lies at once.
  */
-export const KingTopple = memo(function KingTopple({ square, squareSize = ARENA_SQUARE, color = "black" }: KingToppleProps) {
+export const KingTopple = memo(function KingTopple({ square, squareSize = ARENA_SQUARE, color = "black", scale: scaleProp }: KingToppleProps) {
   const reduced = useReducedMotion();
-  const scale = pieceScale(squareSize);
+  const scale = scaleProp ?? pieceScale(squareSize);
   const o = squareOrigin(square, squareSize);
   return (
     <span

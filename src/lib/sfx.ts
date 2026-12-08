@@ -23,7 +23,8 @@ export type SfxName =
   | "brilliantMate"
   | "immortal"
   | "perfectCut"
-  | "castled";
+  | "castled"
+  | "hit";
 
 export interface SfxSettings {
   /** 0..1 */
@@ -183,6 +184,11 @@ const SOUNDS: Record<SfxName, Note[]> = {
   perfectCut: [
     { freq: 1760, at: 0, dur: 0.05, type: "triangle", gain: 0.5, to: 2349.3 },
     { freq: 2637, at: 0.05, dur: 0.14, type: "sine", gain: 0.45 },
+  ],
+  // A hand hit on a piece (version 4): a short dull thump on plastic, quieter than a capture.
+  hit: [
+    { freq: 240, at: 0, dur: 0.05, type: "sine", gain: 0.7, to: 120 },
+    { freq: 900, at: 0, dur: 0.018, type: "triangle", gain: 0.22, to: 420 },
   ],
   // Castling blocks a check: a low clang and a short rising answer.
   castled: [

@@ -1,7 +1,7 @@
 "use client";
 
 // The toasts (`toastView`: achievement, unlock, incident, boss, and the one-time tips), bottom
-// right, one at a time (SPEC §15.9), 4 s each, then `dismissToast` and the next one. Clicks go
+// right of the stage over the coach boards (never over the board), one at a time (SPEC §15.9), 4 s each, then `dismissToast` and the next one. Clicks go
 // through it. Adapted from the version 2 `Toasts` (other kinds, a batch dismiss action and the
 // victory / mission hooks).
 import { memo, useEffect, useRef } from "react";
@@ -49,7 +49,7 @@ export const FactoryToasts = memo(function FactoryToasts({ toast, settings, disp
 
   const style = toast ? (STYLE[toast.kind] ?? STYLE.unlock) : null;
   return (
-    <div aria-live="polite" className="pointer-events-none fixed right-3 bottom-3 z-40 flex w-[320px] flex-col gap-2">
+    <div aria-live="polite" className="pointer-events-none absolute right-3 bottom-3 z-40 flex w-[320px] flex-col gap-2">
       {toast && style ? (
         <div key={toast.id} data-kind={toast.kind} className="ig-panel ig-panel-raised ig-toast-in flex items-center gap-2 p-1.5 pr-3">
           <span aria-hidden="true" className={`ig-tile h-11 w-11 ${style.tile}`}>

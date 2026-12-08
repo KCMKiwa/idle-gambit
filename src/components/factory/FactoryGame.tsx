@@ -3,15 +3,18 @@
 // Client root of version 4, the Board (SPEC §15): owns the game state (`reduce` from
 // @/lib/factory through `rootReduce`), the 100 ms tick, autosave, the keyboard (Space parries a
 // CHECK! in a boss fight, T opens the Opening Tree, Esc pauses), the title screen, the intro, the
-// pause menu, settings, credits, the season dialog, toasts, the offline report and the
-// first-minutes coach. Lays out the 1280×720 stage: top bar, the board (a placeholder until task
-// 36: `board/BoardPlaceholder.tsx`) and the side tabs (Tree, Records). The drama layer (the
-// Brilliancy puzzle, ceremonies) is mounted at all times above the screen and below the dialogs;
-// the Opening Tree overlays the stage while the game runs on.
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+// pause menu, settings, credits, the season dialog, Records, toasts, the offline report and the
+// first-minutes coach. Lays out the 1280×720 stage (centred in the window): the top bar and the
+// Board screen (`board/BoardScreen.tsx`: the board, the boss card, Up next, the coach boards); no
+// side tabs. Keys: Space parries, C challenges the boss, 1–4 buy the Up next rows, T opens the
+// Opening Tree, Esc pauses. The drama layer (the Brilliancy puzzle, ceremonies) is mounted at all
+// times above the screen and below the dialogs; the Opening Tree overlays the stage while the game
+// runs on.
+import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import {
   BOSS_SHORT_NAME,
   blitzView,
+  canStartBoss,
   clearSave,
   counterView,
   createInitialState,
@@ -23,9 +26,7 @@ import {
   reduce,
   saveGameAsync,
   saveGameOnExit,
-  tempoView,
   toastView,
-  treeBadge,
   trophyView,
   tutorialView,
   type FactoryAction,
@@ -38,17 +39,16 @@ import { PieceSprite } from "@/components/art";
 import { CrtOverlay, FxProvider } from "@/components/fx";
 import { CreditsModal } from "@/components/shell/CreditsModal";
 import { FactoryCeremonies, IncidentLayer } from "@/components/factory/drama";
-import { BoardPlaceholder } from "./board/BoardPlaceholder";
+import { BoardScreen } from "./board/BoardScreen";
+import { upNextRows } from "./board/UpNextPanel";
 import { FactoryCoach, treeHintView } from "./coach/FactoryCoach";
 import { SeasonDialog } from "./hall/SeasonDialog";
-import { RecordsTab } from "./panels/RecordsTab";
-import { TreeTab } from "./panels/TreeTab";
+import { RecordsModal } from "./panels/RecordsModal";
 import { initRoot, rootReduce, type RootAction } from "./root";
 import { FactoryIntro } from "./shell/FactoryIntro";
 import { FactoryOffline } from "./shell/FactoryOffline";
 import { FactoryPauseMenu } from "./shell/FactoryPauseMenu";
 import { FactorySettings } from "./shell/FactorySettings";
-import { FactorySidePanel, type FactoryTabId } from "./shell/FactorySidePanel";
 import { FactoryTitleScreen, type FactoryTitleProgress } from "./shell/FactoryTitleScreen";
 import { FactoryToasts } from "./shell/FactoryToasts";
 import { FactoryTopBar } from "./shell/FactoryTopBar";
@@ -59,7 +59,7 @@ import type { TreeCamera } from "./tree/treeLayout";
 export const TICK_MS = 100;
 export const AUTOSAVE_MS = 30_000;
 
-type ModalId = "settings" | "pause" | "credits" | "season";
+type ModalId = "settings" | "pause" | "credits" | "season" | "records";
 
 /** Purchases: "buy" when they go through, "wrong" when not. */
 const PURCHASES = new Set<FactoryAction["type"]>(["buyNode"]);
@@ -120,17 +120,24 @@ function LoadingShell() {
   );
 }
 
+/** The sound of an action the player took (the board's own sounds come from its flashes). */
 function soundFor(before: FactoryState, after: FactoryState, action: FactoryAction): SfxName | null {
   const changed = after !== before;
   if (PURCHASES.has(action.type)) return changed ? "buy" : "wrong";
-  return action.type === "hit" && changed ? "click" : null;
+  return null;
+}
+
+/** The hint of the moment under the board: the parry key in a fight, else the one-time tree hint. */
+function boardHint(state: FactoryState, treeHint: boolean): string | null {
+  if (state.boss.fight) return "Space parries a CHECK!";
+  if (treeHint) return "New: the Opening Tree. Press T.";
+  return null;
 }
 
 export function FactoryGame() {
   const [root, dispatchRoot] = useReducer(rootReduce, undefined, makeRoot);
   const { game: state, loaded, loadStatus } = root;
   const dispatch: (action: FactoryAction) => void = dispatchRoot;
-  const [tab, setTab] = useState<FactoryTabId>("tree");
   const [modal, setModal] = useState<ModalId | null>(null);
   const [modalReturn, setModalReturn] = useState<ModalId | null>(null);
   const [titleOpen, setTitleOpen] = useState(true);
@@ -218,13 +225,20 @@ export function FactoryGame() {
 
   const parry = useCallback(() => act({ type: "parry", now: clock() }), [act, clock]);
   const buyNode = useCallback((id: NodeId, amount: 1 | "max") => act({ type: "buyNode", id, amount }), [act]);
+  const buyOne = useCallback((id: NodeId) => act({ type: "buyNode", id, amount: 1 }), [act]);
+  const challenge = useCallback(() => {
+    if (canStartBoss(stateRef.current, clock())) act({ type: "challengeBoss", now: clock() });
+  }, [act, clock]);
+  const openRecords = useCallback(() => {
+    setModalReturn(null);
+    setModal("records");
+  }, []);
   const closeTree = useCallback(() => setTreeOpen(false), []);
   // Opening the tree (button or T) also retires the coach's one-time "New: the Opening Tree" hint.
   const openTree = useCallback(() => {
     setTreeOpen(true);
     if (!stateRef.current.hints.includes("tree")) dispatchRoot({ type: "hintSeen", id: "tree" });
   }, []);
-  const dismissTreeHint = useCallback(() => dispatchRoot({ type: "hintSeen", id: "tree" }), []);
   const skipTutorial = useCallback(() => act({ type: "tutorialSkip" }), [act]);
 
   const toggleMute = useCallback(() => {
@@ -262,7 +276,6 @@ export function FactoryGame() {
   const newGame = useCallback(() => {
     clearSave();
     dispatchRoot({ type: "reset", now: clock() });
-    setTab("tree");
     setTreeOpen(false);
     setTreeCamera(null);
     setIntroReplay(false);
@@ -344,6 +357,16 @@ export function FactoryGame() {
         if (treeBlockRef.current === null) openTree();
         return;
       }
+      if ((e.key === "c" || e.key === "C") && !e.repeat) {
+        challenge();
+        return;
+      }
+      if (/^[1-4]$/.test(e.key) && !e.repeat) {
+        // The Up next rows, top to bottom.
+        const row = upNextRows(stateRef.current)[Number(e.key) - 1];
+        if (row && row.kind === "buy") buyOne(row.node.id);
+        return;
+      }
       if (e.key === "Escape") {
         setModalReturn(null);
         setModal("pause");
@@ -359,20 +382,16 @@ export function FactoryGame() {
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("keyup", onKeyUp);
     };
-  }, [loaded, parry, openTree]);
+  }, [loaded, parry, openTree, challenge, buyOne]);
 
   // ---------------------------------------------------------------- derived view data
   const now = state.lastSeen;
   const counter = counterView(state);
   const info = leagueInfo(state);
   const blitz = blitzView(state);
-  const treeAlert = treeBadge(state) > 0;
-  const tabAlerts = useMemo(() => ({ tree: treeAlert }), [treeAlert]);
   const coach = tutorialView(state);
   const treeHint = treeHintView(state, coach.active);
-  const tempo = tempoView(state, now);
   const trophies = trophyView(state);
-  const everHadTrophy = trophies.trophies > 0 || trophies.earned > 0;
   const paused = anyOverlay;
 
   if (!loaded) return <LoadingShell />;
@@ -392,55 +411,56 @@ export function FactoryGame() {
 
   return (
     <FxProvider>
-      <div data-fx-stage className="flex h-dvh flex-col overflow-hidden" data-testid="factory-stage">
-        <div className="contents" inert={titleOpen}>
-          <FactoryTopBar
-            gold={state.gold}
-            goldRate={counter.goldRate}
-            mates={counter.mates}
-            target={counter.target}
-            fraction={counter.fraction}
-            mateRate={counter.rate}
-            league={state.league}
-            leagueName={info.name}
-            leagueLine={leagueLine}
-            atGate={info.atGate}
-            blitzMs={blitz.msLeft}
-            blitzTotalMs={blitz.totalMs}
-            blitzFactor={blitz.goldFactor}
-            trophies={everHadTrophy ? trophies.trophies : null}
-            tempo={tempo.unlocked ? { value: tempo.value, multiplier: tempo.goldMult, onFire: tempo.onFire } : null}
-            muted={state.settings.muted}
-            onToggleMute={toggleMute}
-            onOpenSettings={openSettings}
-          />
-          <main className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_320px] gap-2 px-2 pt-2 pb-2">
-            <BoardPlaceholder state={state} now={now} clock={clock} dispatch={act} paused={paused} onStartSeason={askSeason} />
-            <FactorySidePanel active={tab} alerts={tabAlerts} onChange={setTab}>
-              {tab === "tree" ? (
-                <TreeTab state={state} onBuy={buyNode} onOpenTree={openTree} treeBlocked={treeBlocked} />
-              ) : (
-                <RecordsTab state={state} />
-              )}
-            </FactorySidePanel>
-          </main>
+      <div className="ig-bs-viewport">
+        <div data-fx-stage data-board-stage className="ig-bs-stage" data-testid="factory-stage">
+          <div className="contents" inert={titleOpen}>
+            <FactoryTopBar
+              gold={state.gold}
+              goldRate={counter.goldRate}
+              mates={counter.mates}
+              target={counter.target}
+              fraction={counter.fraction}
+              mateRate={counter.rate}
+              league={state.league}
+              leagueName={info.name}
+              leagueLine={leagueLine}
+              atGate={info.atGate}
+              blitzMs={blitz.msLeft}
+              blitzTotalMs={blitz.totalMs}
+              blitzFactor={blitz.goldFactor}
+              trophies={trophies.trophies}
+              onOpenRecords={openRecords}
+              muted={state.settings.muted}
+              onToggleMute={toggleMute}
+              onOpenSettings={openSettings}
+            />
+            <BoardScreen
+              state={state}
+              events={root.events}
+              clock={clock}
+              dispatch={act}
+              paused={paused}
+              onBuy={buyOne}
+              onOpenTree={openTree}
+              treeBlocked={treeBlocked}
+              onStartSeason={askSeason}
+              hint={boardHint(state, treeHint.active)}
+              tutorial={coach.active && !coachCovered}
+            />
+          </div>
+
+          {titleOpen ? null : <FactoryToasts toast={toastView(state)} settings={state.settings} dispatch={dispatch} />}
+
+          {coach.active ? <FactoryCoach view={coach} hidden={coachCovered} onSkip={skipTutorial} /> : null}
         </div>
 
         {treeShown ? (
           <TreeScreen state={state} goldRate={counter.goldRate} camera={treeCamera} onCamera={setTreeCamera} onBuy={buyNode} onClose={closeTree} />
         ) : null}
 
-        {titleOpen ? null : <FactoryToasts toast={toastView(state)} settings={state.settings} dispatch={dispatch} />}
-
         {/* The drama layer: above the screen, below the dialogs. Each part decides from the state whether it shows. */}
         <IncidentLayer state={state} dispatch={dispatch} now={now} clock={clock} paused={paused} />
         <FactoryCeremonies state={state} dispatch={dispatch} now={now} clock={clock} paused={paused} />
-
-        {coach.active ? (
-          <FactoryCoach view={coach} hidden={coachCovered} onSkip={skipTutorial} />
-        ) : (
-          <FactoryCoach view={treeHint} hidden={coachCovered} onSkip={dismissTreeHint} skipLabel="Got it" />
-        )}
 
         {titleOpen ? (
           <FactoryTitleScreen
@@ -478,6 +498,8 @@ export function FactoryGame() {
           />
         ) : modal === "season" ? (
           <SeasonDialog state={state} onConfirm={startSeason} onClose={closeModal} />
+        ) : modal === "records" ? (
+          <RecordsModal state={state} onClose={closeModal} />
         ) : offlineOpen && state.offline ? (
           <FactoryOffline report={state.offline} bossName={state.offline.stoppedAtGate ? info.bossName : null} onClose={dismissOffline} />
         ) : introOpen ? (

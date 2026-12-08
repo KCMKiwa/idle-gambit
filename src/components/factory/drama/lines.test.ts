@@ -69,7 +69,7 @@ describe("The Daily Gambit", () => {
     }
     expect(frontPage("million")).toBe(SPECIAL_EDITION);
     expect(SPECIAL_EDITION.headline).toBe("ONE MILLION CHECKMATES! THE CROWN CHANGES HANDS");
-    expect(DAILY_GAMBIT.pete.headline).toBe("PARK BENCH CARVER TOPPLES PETE");
+    expect(DAILY_GAMBIT.pete.headline).toBe("PARK BENCH NOBODY TOPPLES PETE");
     const headlines = Object.values(DAILY_GAMBIT).map((p) => p.headline);
     expect(new Set(headlines).size).toBe(headlines.length);
   });

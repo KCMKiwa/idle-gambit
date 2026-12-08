@@ -1,9 +1,9 @@
 // The state of the root (`FactoryGame`): the game state plus the screen's event counters that key
 // one-shot animations and sounds. The counters are read off `flashesSince` (the last flash id
 // shown is kept here; a boot or a load starts after the newest one, so nothing old replays); no
-// game maths happens here. Version 4 counts captures, checkmates and Immortal checkmates; the board
-// screen of task 36 may read the flashes itself (`flashesSince(game, events.flashSeen)` before the
-// reducer moves on).
+// game maths happens here. Version 4 counts captures, checkmates and Immortal checkmates. The board
+// screen plays the flashes itself (`useBoardFx`): it plays every flash above `floor` once, and
+// starts over at `floor` whenever `epoch` changes (a boot, a load or a new game).
 import { flashesSince, reduce, type FactoryAction, type FactoryState, type LoadStatus } from "@/lib/factory";
 
 export interface ScreenEvents {
@@ -16,6 +16,10 @@ export interface ScreenEvents {
   immortal: number;
   /** Id of the newest flash already turned into a counter. */
   flashSeen: number;
+  /** The newest flash id at the last boot, load or new game: nothing at or below it is played. */
+  floor: number;
+  /** +1 per boot, load and new game (flash ids may start over). */
+  epoch: number;
 }
 
 export interface Root {
@@ -34,8 +38,8 @@ export type RootAction =
   /** Replace the game (an imported save), then replay the time away. */
   | { type: "load"; save: FactoryState; now: number };
 
-export function emptyEvents(flashSeen = 0): ScreenEvents {
-  return { captures: 0, checkmates: 0, lastMates: 0, immortal: 0, flashSeen };
+export function emptyEvents(flashSeen = 0, epoch = 0): ScreenEvents {
+  return { captures: 0, checkmates: 0, lastMates: 0, immortal: 0, flashSeen, floor: flashSeen, epoch };
 }
 
 /** The newest flash id of a state (nothing at or below it is played). */
@@ -72,12 +76,12 @@ export function rootReduce(root: Root, action: RootAction): Root {
       game,
       loaded: true,
       loadStatus: action.type === "boot" ? action.status : root.loadStatus,
-      events: emptyEvents(newestFlash(game)),
+      events: emptyEvents(newestFlash(game), root.events.epoch + 1),
     };
   }
   const prev = root.game;
   const game = reduce(prev, action);
   if (game === prev) return root;
-  const events = action.type === "reset" ? emptyEvents(newestFlash(game)) : root.events;
+  const events = action.type === "reset" ? emptyEvents(newestFlash(game), root.events.epoch + 1) : root.events;
   return { ...root, game, events: flashEvents(game, events) };
 }
