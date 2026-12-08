@@ -102,8 +102,9 @@ function sanitizeStats(raw: unknown): Stats {
 function sanitizeAttack(raw: unknown, now: number, maxMates: number): Attack | null {
   if (!isObj(raw)) return null;
   const durationMs = num(raw.durationMs, NaN, BASE_ATTACK_MS);
-  const mates = int(raw.mates, 0, maxMates);
-  if (!(durationMs > 0) || mates < 1 || typeof raw.endsAt !== "number" || !Number.isFinite(raw.endsAt)) return null;
+  const mates = int(raw.mates, 0);
+  // More checkmates than the tables allow: not an attack this save could have started.
+  if (!(durationMs > 0) || mates < 1 || mates > maxMates || typeof raw.endsAt !== "number" || !Number.isFinite(raw.endsAt)) return null;
   // A clock that went backwards must not leave an attack running for longer than its length.
   const endsAt = Math.min(raw.endsAt, now + durationMs);
   return { endsAt, durationMs, mates };
