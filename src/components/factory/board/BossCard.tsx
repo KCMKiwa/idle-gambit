@@ -1,11 +1,12 @@
 "use client";
 
 // The boss card at the top of the right column (SPEC §15.6, §15.9), about 132 px high. Before the
-// gate: the boss's portrait, name, "8 / 10 checkmates" with its bar, and the one line of what
-// beating him unlocks. At the gate a big pulsing CHALLENGE button (key C); after a lost fight it
-// shows the cooldown. During a fight the card is the chess clock (48 px digits), the boss's line,
-// "CHECK! 1 / 3 parried" and the boss king's guard bar; after it, the result for a moment. In the
-// Hall of Fame (no boss) the card offers the next season. Everything comes from `bossCardView`.
+// gate: the boss's portrait, name, "8 / 10 checkmates" (compact: "182.4K / 250K") with a bar of
+// fixed width, and what beating him unlocks (it wraps to a second line rather than being cut). At
+// the gate a big pulsing CHALLENGE button (key C); after a lost fight it shows the cooldown. During
+// a fight the card is the chess clock (48 px digits), the boss's line, "CHECK! 1 / 3 parried" and
+// the boss king's guard bar; after it, the result for a moment. In the Hall of Fame (no boss) the
+// card offers the next season. Everything comes from `bossCardView`.
 import { memo } from "react";
 import { HALL_OF_FAME_NAME, type BossCardView } from "@/lib/factory";
 import { Character, Icon } from "@/components/art";
@@ -13,7 +14,7 @@ import { Button } from "@/components/ui/Button";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { ChessClock, formatClock } from "../art";
 import { bossLine } from "../drama/lines";
-import { formatWhole } from "../view";
+import { formatCompact } from "../view";
 
 export interface BossCardProps {
   /** `bossCardView(state, now)`; null in the Hall of Fame. */
@@ -26,6 +27,11 @@ export interface BossCardProps {
   /** Hall of Fame: "Start season N" is possible, and the season it would be. */
   nextSeason?: number | null;
   onStartSeason?: () => void;
+}
+
+/** "182.4K / 250K checkmates": compact, so the line keeps its length whatever the gate. */
+export function bossProgressText(mates: number, gate: number): string {
+  return `${formatCompact(mates)} / ${formatCompact(gate)} checkmates`;
 }
 
 /** Whole seconds, rounded up. */
@@ -100,12 +106,14 @@ export const BossCard = memo(function BossCard({ card, burnKey, burnText, paused
         ) : (
           <>
             <div className="flex items-center gap-3">
-              <span className="shrink-0 text-[20px] leading-none text-text tabular-nums" data-testid="boss-progress">
-                {formatWhole(card.mates)} / {formatWhole(card.gate)} checkmates
+              <span className="shrink-0 text-[20px] leading-none whitespace-nowrap text-text tabular-nums" data-testid="boss-progress">
+                {bossProgressText(card.mates, card.gate)}
               </span>
-              <ProgressBar value={card.progress} label={`Checkmates to ${card.shortName}`} color={card.atGate ? "var(--bad)" : "var(--good)"} segment={8} className="h-3.5" />
+              <span className="ig-bs-boss-bar" data-testid="boss-bar">
+                <ProgressBar value={card.progress} label={`Checkmates to ${card.shortName}`} color={card.atGate ? "var(--bad)" : "var(--good)"} segment={8} className="h-3.5" />
+              </span>
             </div>
-            <p className="truncate text-[18px] leading-tight text-brass" data-testid="boss-unlock" title={card.unlockLine}>
+            <p className="ig-bs-boss-unlock" data-testid="boss-unlock">
               {card.unlockLine}
             </p>
           </>

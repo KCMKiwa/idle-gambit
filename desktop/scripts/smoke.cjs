@@ -19,18 +19,19 @@
 // window really has. Every failure says what was expected and what was found.
 //
 // What it does, with a fresh user-data folder (IDLE_GAMBIT_USER_DATA): check the version 4 title
-// screen (tagline, "New game"), start a new game, walk through the three-panel intro and reach the
-// board, hit the black pieces until the first checkmate, buy one level of the Opening Tree from
-// the Tree tab's "Up next" (its level goes up),
-// open the tree with T and close it with T, check the bridge (platform, version,
+// screen (tagline, "New game"), start a new game, walk through the three-panel intro, dismiss the
+// tutorial (Skip) and reach the board; hit the black pieces on the board (a press on a square of
+// the hit layer) until a capture pays gold and the first checkmate is on the counter; buy the
+// first Up next row with key 1 (gold goes down, its level goes up); open the Opening Tree with T
+// (the bought node shows its new level) and close it with T; check the bridge (platform, version,
 // steamAvailable() false, no Node in the page), check the virtual resolution (zoom factor follows
 // the window size, no page scroll), toggle fullscreen through the bridge and with F11, close the
-// window, check saves/save.json (version 4, written on close, the checkmates shown), relaunch, find
-// the progress on the title screen and the same checkmates after Continue, then quit through the
-// bridge. Then a version 2 save file is put on disk in a second fresh folder: the title screen must
-// say that version 4 is a new game, the old save must be kept as saves/save.unreadable.json, and
-// New game must start the board (the intro skipped this time) and write a version 4 save. Any console error or page error
-// fails the run. Exit code 0 = passed.
+// window, check saves/save.json (version 4, written on close, the gold and checkmates shown),
+// relaunch, find the progress on the title screen and the same gold and checkmates after Continue,
+// then quit through the bridge. Then a version 2 save file is put on disk in a second fresh folder:
+// the title screen must say that version 4 is a new game, the old save must be kept as
+// saves/save.unreadable.json, and New game must start the board (the intro skipped this time) and
+// write a version 4 save. Any console error or page error fails the run. Exit code 0 = passed.
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -44,7 +45,7 @@ const MATES_TO_MAKE = 1;
 /** Below this content size the layout reflows (SPEC §11 window minimum); no-scroll is not promised. */
 const LAYOUT_MIN = [1024, 640];
 /** The title screen's tagline (`site.tagline` in src/lib/site.ts). */
-const TAGLINE = "Carve the pieces. Checkmate the kings. Reach one million.";
+const TAGLINE = "Take the pieces. Mate the kings. Reach one million.";
 /** The title screen's line when a version 1, 2 or 3 save was found (`OLD_SAVE_NOTICE`). */
 const LEGACY_LINE = "Version 4 is a new game. Your old save is kept as a backup.";
 /** What the game writes into saves/save.json (FactoryState.version, src/lib/factory/types.ts). */
@@ -121,7 +122,7 @@ async function poll(fn, what, timeout = 10_000, describe = null) {
  * clicked ("New game" for a game without progress, "Continue" otherwise) and the board is
  * awaited.
  */
-async function launch(electron, userData, { enter, onTitle = null, intro = null }) {
+async function launch(electron, userData, { enter, onTitle = null, intro = null, tutorial = false }) {
   const app = await electron.launch({
     executablePath,
     args: electronArgs([], { packaged }),
@@ -144,6 +145,7 @@ async function launch(electron, userData, { enter, onTitle = null, intro = null 
     await title.waitFor({ state: "detached" });
     if (intro) await passIntro(page, intro);
     await board(page).waitFor();
+    if (tutorial) await skipTutorial(page);
   } catch (err) {
     // A failed check must not leave the app running (main's cleanup only knows a returned session).
     await app.close().catch(() => {});
@@ -153,7 +155,7 @@ async function launch(electron, userData, { enter, onTitle = null, intro = null 
 }
 
 /**
- * The three-panel intro of a new game (version 3.1): "walk" clicks Next through every panel,
+ * The three-panel intro of a new game (version 4): "walk" clicks Next through every panel,
  * "skip" presses Skip on the first. Either way it must close and stay closed.
  */
 async function passIntro(page, how) {
@@ -175,26 +177,32 @@ async function passIntro(page, how) {
   check(true, `the intro ${how === "skip" ? "was skipped" : "is done"} and closed`);
 }
 
+/** The first-minutes coach of a new game: its Skip button dismisses it for good. */
+async function skipTutorial(page) {
+  const coach = page.getByTestId("factory-coach");
+  await coach.waitFor();
+  const text = (await page.getByTestId("factory-coach-text").innerText()).trim();
+  await coach.getByRole("button", { name: "Skip", exact: true }).click();
+  await coach.waitFor({ state: "detached" });
+  check(true, `the tutorial ("${text}") is dismissed with Skip`);
+}
+
 /**
- * Buys one level of the first affordable node in the Tree tab's "Up next" (the first checkmate
- * pays for one). Returns its name and the level it had; the row may leave the list afterwards (its
- * next level can wait for a boss), so the new level is read in the tree (`openAndCloseTree`).
+ * Buys the first "Up next" row with key 1 (the first checkmate pays for one). Returns its name and
+ * the level it reaches; the row may leave the list afterwards, so the new level is read in the
+ * tree (`openAndCloseTree`).
  */
-async function buyFromTreeTab(page) {
-  const tab = page.getByRole("tab", { name: /^Tree\b/ });
-  await tab.click();
-  const row = page.locator('[aria-label="Up next"] li[data-can-buy="true"]').first();
-  await poll(async () => (await row.count()) > 0, "an affordable row in Up next (the first checkmate pays for one)", 15_000);
+async function buyWithKey1(page) {
+  const row = page.getByTestId("upnext-row").first();
+  await poll(async () => (await row.count()) > 0 && (await row.getAttribute("data-kind")) === "buy", "an affordable first row in Up next (the first checkmate pays for one)", 20_000);
   const id = await row.getAttribute("data-node");
-  const name = (await row.locator("span.truncate").first().innerText()).trim();
-  const before = Number((await row.getByTestId("upnext-level").innerText()).trim().split("/")[0]);
-  const gold = await readCount(page, "gold-value").catch(() => null);
-  await row.getByRole("button").click();
-  await poll(
-    async () => (await page.locator(`[aria-label="Up next"] li[data-node="${id}"][data-can-buy="true"]`).count()) === 0 || (await readCount(page, "gold-value").catch(() => gold)) !== gold,
-    `the purchase of ${name} to go through`,
-  );
-  check(true, `bought ${name} (${id}) from Up next at level ${before}`);
+  const name = (await row.locator(".ig-bs-row-name .truncate").first().innerText()).trim();
+  const before = Number((await row.locator(".ig-bs-row-level").innerText()).trim().split("/")[0]);
+  const gold = await readGold(page);
+  await page.mouse.move(2, 2);
+  await page.keyboard.press("1");
+  await poll(async () => (await readGold(page)) < gold, `key 1 to buy ${name} (gold below ${gold})`);
+  check(true, `key 1 bought ${name} (${id}) at level ${before}: gold ${gold} → ${await readGold(page)}`);
   return { id, name, level: before + 1 };
 }
 
@@ -212,9 +220,9 @@ async function openAndCloseTree(page, bought) {
   check(await board(page).isVisible(), "T closes the Opening Tree again");
 }
 
-/** The board, the click target of the game screen (the placeholder of `BoardPlaceholder.tsx`). */
+/** The board's hit layer over the 64 squares (board/BoardHitLayer.tsx). */
 function board(page) {
-  return page.getByRole("grid", { name: "Board" });
+  return page.getByTestId("board-hit");
 }
 
 async function readCount(page, testId) {
@@ -222,30 +230,54 @@ async function readCount(page, testId) {
   return Number(text.replace(/[^0-9.]/g, ""));
 }
 
-/** The checkmate counter once it has stopped rolling (useRollingNumber rolls up after a change). */
-async function readSettledMates(page) {
-  let last = await readCount(page, "mates-value");
+/** Gold on the top bar as shown (formatAmount: "5.4", "1,234"; small numbers in the first minutes). */
+async function readGold(page) {
+  return readCount(page, "gold-value");
+}
+
+/** A value once it has stopped changing (the gold counter rolls up after a reward). */
+async function readSettled(page, testId) {
+  let last = await readCount(page, testId);
   return poll(async () => {
     await page.waitForTimeout(700);
-    const now = await readCount(page, "mates-value");
+    const now = await readCount(page, testId);
     const settled = now === last;
     last = now;
     return settled ? { value: now } : null;
-  }, "the checkmate counter to stop rolling").then((r) => r.value);
+  }, `the ${testId} counter to settle`).then((r) => r.value);
 }
 
-/** Hits the black pieces (the guards first, then the king) until `target` checkmates are on the counter. */
-async function makeCheckmates(page, target) {
-  const black = page.locator('[data-testid="board-square"][data-tone="black"]');
-  const guards = page.locator('[data-testid="board-square"][data-tone="black"]:not([data-factory-tutorial="king"])');
+/** A press on a square of the board (a1 = 0): a hit (SPEC §15.3). */
+async function hitSquare(page, square) {
+  await board(page).click({ position: { x: (square % 8) * 72 + 36, y: (7 - Math.floor(square / 8)) * 72 + 36 } });
+}
+
+/** The black pieces on the board: their squares and kinds. */
+function blackPieces(page) {
+  return page.$$eval('[data-testid="arena-piece"][data-color="black"]', (els) => els.map((e) => ({ square: Number(e.dataset.square), kind: e.dataset.kind })));
+}
+
+/**
+ * Hits the black pieces (the guards first, then the king) until `target` checkmates are on the
+ * counter. Checks once that a capture paid gold.
+ */
+async function makeCheckmates(page, target, { checkGold = false } = {}) {
+  const goldBefore = await readGold(page);
+  let goldSeen = !checkGold;
   let lastBlack = 0;
   await poll(
     async () => {
-      if ((await readCount(page, "mates-value")) >= target) return true;
-      lastBlack = await black.count();
-      if ((await guards.count()) > 0) await guards.first().click();
-      else if (lastBlack > 0) await black.first().click();
-      await page.waitForTimeout(120);
+      if (!goldSeen && (await readGold(page)) > goldBefore) {
+        goldSeen = true;
+        check(true, `a capture paid gold: ${goldBefore} → ${await readGold(page)}`);
+      }
+      if ((await readCount(page, "mates-value")) >= target && goldSeen) return true;
+      const black = await blackPieces(page);
+      lastBlack = black.length;
+      const guard = black.find((b) => b.kind !== "king");
+      const next = guard ?? black[0];
+      if (next) await hitSquare(page, next.square);
+      await page.waitForTimeout(90);
       return false;
     },
     `${target} checkmate(s) from hitting the black pieces`,
@@ -282,6 +314,7 @@ async function main() {
     session = await launch(electron, userData, {
       enter: "New game",
       intro: "walk",
+      tutorial: true,
       onTitle: async (title) => {
         check(await title.getByText(TAGLINE, { exact: true }).isVisible(), `title screen shows "${TAGLINE}"`);
         checkEqual(await title.getByRole("button", { name: "Continue", exact: true }).count(), 0, "Continue buttons for a fresh save");
@@ -293,8 +326,8 @@ async function main() {
     checkEqual(await page.title(), "Idle Gambit", "window title");
     check(await page.getByTestId("boss-card").isVisible(), `New game reaches the board: "${(await page.getByTestId("boss-progress").innerText()).trim()}"`);
 
-    await makeCheckmates(page, MATES_TO_MAKE);
-    const bought = await buyFromTreeTab(page);
+    await makeCheckmates(page, MATES_TO_MAKE, { checkGold: true });
+    const bought = await buyWithKey1(page);
     await openAndCloseTree(page, bought);
 
     const bridge = await page.evaluate(async () => {
@@ -429,7 +462,11 @@ async function main() {
     await waitFullscreen(false, "true,false,true,false", "fullscreen off after Alt+Enter");
     check(true, "F11 and Alt+Enter toggle fullscreen; the page heard every change");
 
-    const matesAtClose = await readSettledMates(page);
+    const matesAtClose = await readSettled(page, "mates-value");
+    const goldAtClose = await readSettled(page, "gold-value");
+    // Without an army nothing plays while the game is closed: gold and checkmates come back exactly.
+    const idleArmy = /Army 0\/s/.test(await page.getByTestId("board-power").innerText());
+    log(`at close: ${matesAtClose} checkmate(s), ${goldAtClose} gold, ${idleArmy ? "no army" : "an army that plays on"}`);
     const savedBeforeClose = fs.existsSync(saveFile);
     log(`save.json before closing: ${savedBeforeClose ? "present (autosave)" : "absent"}`);
     const exit = await closeWindowAndWait(session.app, session.exited);
@@ -440,6 +477,7 @@ async function main() {
     const saved = JSON.parse(fs.readFileSync(saveFile, "utf8"));
     checkEqual(saved !== null && typeof saved === "object" ? saved.version : saved, SAVE_VERSION, "save.json version");
     check(saved.mates >= matesAtClose, `save.json holds the checkmates shown at close: expected at least ${matesAtClose}, found ${saved.mates}`);
+    check(saved.gold >= goldAtClose, `save.json holds the gold shown at close: expected at least ${goldAtClose}, found ${saved.gold}`);
     check(fs.existsSync(path.join(userData, "window.json")), "window.json written");
     check(!fs.existsSync(path.join(userData, "saves", "save.unreadable.json")), "no old-save backup for a fresh game");
 
@@ -452,8 +490,15 @@ async function main() {
       },
     });
     page = session.page;
-    const matesAgain = await readSettledMates(page);
-    check(matesAgain >= matesAtClose, `checkmates after relaunch: expected at least ${matesAtClose}, found ${matesAgain}`);
+    const matesAgain = await readSettled(page, "mates-value");
+    const goldAgain = await readSettled(page, "gold-value");
+    if (idleArmy) {
+      checkEqual(matesAgain, matesAtClose, "checkmates after relaunch (the same as at close)");
+      checkEqual(goldAgain, goldAtClose, "gold after relaunch (the same as at close)");
+    } else {
+      check(matesAgain >= matesAtClose, `checkmates after relaunch: expected at least ${matesAtClose}, found ${matesAgain}`);
+      check(goldAgain >= goldAtClose, `gold after relaunch: expected at least ${goldAtClose}, found ${goldAgain}`);
+    }
     await page.evaluate(() => window.idleGambit.quit());
     const quit = await Promise.race([
       session.exited,

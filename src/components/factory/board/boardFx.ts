@@ -1,6 +1,6 @@
 // The Board screen's effects layer (SPEC §15.9, budget of task 36): the one-shot flashes of the lib
-// (`flashesSince`) turned into short-lived effects with hard caps (12 damage numbers, 8 capture
-// bursts, 6 coins, 6 small tags: the oldest goes first), per-piece hit and lunge counters, the
+// (`flashesSince`) turned into short-lived effects with hard caps (12 damage numbers and at most 3
+// on one square, 8 capture bursts, 6 coins, 6 small tags: the oldest goes first), per-piece hit and lunge counters, the
 // checkmate stamp (or a compact "+N #" at the king when mates come faster than every 3 s), the
 // Brilliant stamp (at most one per 1.2 s), the clock burn, the FLAG FELL stamp, and the sounds to
 // play. A small external store with its own state, read through `useSyncExternalStore` by the
@@ -12,6 +12,8 @@ import { CAPTURE_BURST_MS, COIN_FLY_MS, DAMAGE_POP_MS, MATE_STAMP_MS, type Arena
 import { formatAmount, formatWhole } from "../view";
 
 export const FX_CAPS = { pops: 12, bursts: 8, coins: 6, marks: 6 } as const;
+/** At most this many damage numbers on one square at once (the oldest goes first). */
+export const POPS_PER_SQUARE = 3;
 /** Checkmates closer together than this show the compact "+N #" instead of the big stamp. */
 export const COMPACT_MATE_MS = 3000;
 /** At most one BRILLIANT MOVE!! stamp in this long. */
@@ -175,7 +177,13 @@ export class BoardFxStore {
 
   private addPop(square: number, amount: string, variant: DamagePopVariant, patch: Partial<FxSnapshot>): Partial<FxSnapshot> {
     const id = this.nextId++;
-    const pops = capped(patch.pops ?? this.snap.pops, { id, square, amount, variant, offsetX: nudge(id) }, FX_CAPS.pops);
+    let list = patch.pops ?? this.snap.pops;
+    const here = list.filter((p) => p.square === square);
+    if (here.length >= POPS_PER_SQUARE) {
+      const drop = new Set(here.slice(0, here.length - POPS_PER_SQUARE + 1).map((p) => p.id));
+      list = list.filter((p) => !drop.has(p.id));
+    }
+    const pops = capped(list, { id, square, amount, variant, offsetX: nudge(id) }, FX_CAPS.pops);
     this.later(DAMAGE_POP_MS + 40, () => this.set({ ...this.snap, pops: this.snap.pops.filter((p) => p.id !== id) }));
     return { ...patch, pops };
   }

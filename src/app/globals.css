@@ -6563,7 +6563,7 @@ html.reduced-motion .ig-dr-castle {
 /* END factory drama */
 
 /* ==========================================================================================
-   Opening Tree screen (tree/TreeScreen.tsx) and the league scene strip, prefix `ig-fx3-` (the
+   Opening Tree screen (tree/TreeScreen.tsx), prefix `ig-fx3-` (the
    rest of the version 3 factory screen is gone; the Board screen is the `ig-bs-` block).
    ========================================================================================== */
 
@@ -6673,18 +6673,6 @@ html.reduced-motion .ig-dr-castle {
 }
 .ig-fx3-tnode-btn:focus-visible {
   outline: none;
-}
-/* A window onto the league's scene, brighter than the backdrop behind it. */
-.ig-fx3-strip {
-  position: relative;
-  flex: none;
-  overflow: hidden;
-  border: 3px solid var(--ink);
-  border-radius: 6px;
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06);
-}
-.ig-fx3-strip > .ig-tr-backdrop {
-  filter: brightness(1.9) saturate(1.25);
 }
 .ig-fx3-tree-side {
   display: flex;
@@ -8305,9 +8293,30 @@ html.reduced-motion .ig-bd4-coin-spin {
   top: calc(100% - 8px);
   bottom: auto;
 }
+/* Rank 8: the number appears below the piece and sinks a little, so it never piles up at the top edge. */
+@keyframes ig-bs-pop-down {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(0.5);
+  }
+  14% {
+    transform: translate(-50%, calc(-50% + 6px)) scale(1.3);
+  }
+  28% {
+    transform: translate(-50%, calc(-50% + 10px)) scale(1);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% + 22px)) scale(0.9);
+  }
+}
+/* Below the piece and below its MATE! / CHECK! tag (which hang under rank 8 too). */
 .ig-bs-top > .ig-bd4-pop {
-  /* Rank 8: start the number lower so it rises inside the board, not into the line above. */
-  margin-top: 40px;
+  margin-top: 80px;
+  animation-name: ig-bs-pop-down;
 }
 .ig-bs-top .ig-bd4-check-tag {
   top: calc(100% + 4px);
@@ -8450,6 +8459,34 @@ html.reduced-motion .ig-bd4-coin-spin {
   pointer-events: none;
 }
 
+/* --- Toasts: one at a time over the right half of the top bar ------------------------------------ */
+.ig-bs-toasts {
+  position: absolute;
+  left: 536px;
+  top: 4px;
+  z-index: 40;
+  width: 640px;
+  pointer-events: none;
+}
+.ig-bs-toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 4px 12px 6px 6px;
+}
+.ig-bs-toast-text {
+  min-width: 0;
+  color: var(--text);
+  font-size: 18px;
+  line-height: 1.1;
+}
+.ig-bs-toast-label {
+  color: var(--muted);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
 /* --- Boss card ------------------------------------------------------------------------------------ */
 .ig-bs-boss {
   display: flex;
@@ -8491,6 +8528,21 @@ html.reduced-motion .ig-bd4-coin-spin {
 .ig-bs-boss-action {
   flex: none;
 }
+.ig-bs-boss-bar {
+  display: flex;
+  flex: none;
+  width: 140px;
+}
+/* Beside CHALLENGE the bar gets shorter, still fixed. */
+.ig-bs-boss:has(> .ig-bs-boss-action) .ig-bs-boss-bar {
+  width: 72px;
+}
+.ig-bs-boss-unlock {
+  color: var(--brass);
+  font-size: 18px;
+  line-height: 1.1;
+}
+
 /* With CHALLENGE beside it the longest name ("Pete the Pawn-Pusher") still fits on one line. */
 .ig-bs-boss:has(> .ig-bs-boss-action) .ig-bs-boss-name {
   font-size: 28px;
@@ -8538,18 +8590,16 @@ html.reduced-motion .ig-bd4-coin-spin {
 .ig-bs-clock {
   flex: none;
 }
+/* The boss's line wraps to a second line rather than being cut (the longest are about 60 characters). */
 .ig-bs-speech {
   position: relative;
-  overflow: hidden;
   padding: 4px 10px 6px;
   border: 3px solid var(--ink);
   border-radius: 6px;
   background-color: var(--text);
   color: var(--ink);
   font-size: 20px;
-  line-height: 1.1;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.05;
 }
 
 /* --- Up next ---------------------------------------------------------------------------------------- */
@@ -8724,14 +8774,106 @@ html.reduced-motion .ig-bd4-coin-spin {
   font-size: 20px;
 }
 
+/* The one locked teaser row at the end of Up next: may wrap to two lines, never clipped. */
+.ig-bs-teaser-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 20px;
+  line-height: 1.1;
+}
+.ig-bs-teaser .ig-bs-row-medal {
+  background-color: var(--bg);
+}
+
+/* --- Army roster: "Your set 7 / 15" and the fifteen pieces of the set ------------------------------ */
+.ig-bs-roster {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 14px;
+  height: 40px;
+  padding: 0 10px;
+  border: 3px solid var(--ink);
+  border-radius: 6px;
+  background-color: var(--panel);
+}
+.ig-bs-roster-title {
+  flex: none;
+  color: var(--text);
+  font-size: 20px;
+  line-height: 1;
+  white-space: nowrap;
+}
+.ig-bs-roster-count {
+  margin-left: 6px;
+  color: var(--brass);
+  font-variant-numeric: tabular-nums;
+}
+.ig-bs-roster-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.ig-bs-roster-group {
+  position: relative;
+  display: flex;
+  line-height: 0;
+  outline: none;
+}
+.ig-bs-roster-slot {
+  display: block;
+  width: 24px;
+  height: 24px;
+}
+.ig-bs-roster-lock {
+  position: absolute;
+  right: -8px;
+  bottom: -4px;
+  line-height: 0;
+}
+/* Not recruited yet: a dark silhouette, still visible on the panel. */
+.ig-bs-roster-slot.ig-silhouette {
+  filter: brightness(0) invert(0.32);
+}
+.ig-bs-roster-tip {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  z-index: 30;
+  display: none;
+  padding: 2px 8px 4px;
+  border: 3px solid var(--ink);
+  border-radius: 6px;
+  background-color: var(--raised);
+  color: var(--text);
+  font-size: 18px;
+  line-height: 1;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.ig-bs-roster-group:hover .ig-bs-roster-tip,
+.ig-bs-roster-group:focus-visible .ig-bs-roster-tip {
+  display: block;
+}
+.ig-bs-roster-group:focus-visible {
+  box-shadow: 0 0 0 3px var(--brass);
+}
+
 /* --- Coach boards ------------------------------------------------------------------------------------- */
 .ig-bs-coaches {
   display: flex;
+  flex: none;
   flex-direction: column;
   justify-content: flex-end;
   gap: 6px;
   margin-top: auto;
   height: 116px;
+}
+/* Before the coaches only the quiet line: no reserved height, so the roster above keeps its room. */
+.ig-bs-coaches[data-quiet] {
+  height: auto;
 }
 .ig-bs-coaches-quiet {
   padding: 10px 12px 12px;

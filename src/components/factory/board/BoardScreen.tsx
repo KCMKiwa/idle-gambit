@@ -2,11 +2,13 @@
 
 // The Board screen of version 4 (SPEC §15.9) below the top bar: the board column on the left
 // (x 0–624: the league backdrop, the line above, the 576 px board, the line below) and the right
-// column (x 640–1264): the boss card, the Opening Tree button with "Up next", and the coach
-// boards. Flashes of the lib become effects and sounds here (`useBoardFx`); coins fly over the
-// whole stage to the gold counter. No game maths: view models in, actions out.
+// column (x 640–1264): the boss card, the Opening Tree button with "Up next", the army roster and
+// the coach boards (the roster and the quiet coach line step aside for the tutorial bubble).
+// Flashes of the lib become effects and sounds here (`useBoardFx`); coins fly over the whole stage
+// to the gold counter. No game maths: view models in, actions out.
 import { memo, useCallback, useMemo, useSyncExternalStore } from "react";
 import {
+  armyRosterView,
   boardView,
   bossCardView,
   canStartSeason,
@@ -18,6 +20,7 @@ import {
 } from "@/lib/factory";
 import { CoinFly } from "../art";
 import type { ScreenEvents } from "../root";
+import { ArmyRoster } from "./ArmyRoster";
 import { BoardArena } from "./BoardArena";
 import type { BoardFxStore } from "./boardFx";
 import { BossCard } from "./BossCard";
@@ -73,6 +76,7 @@ export function BoardScreen({ state, events, clock, dispatch, paused, onBuy, onO
   const tempo = tempoView(state, now);
   const card = bossCardView(state, now);
   const coaches = coachBoardsView(state, now);
+  const roster = useMemo(() => armyRosterView(state), [state]);
   const burn = useBurn(store);
 
   const onHit = useCallback((square: number) => dispatch({ type: "hit", square, now: clock() }), [dispatch, clock]);
@@ -94,6 +98,7 @@ export function BoardScreen({ state, events, clock, dispatch, paused, onBuy, onO
           onStartSeason={onStartSeason}
         />
         <UpNextPanel state={state} onBuy={onBuy} onOpenTree={onOpenTree} treeBlocked={treeBlocked} />
+        {tutorial ? null : <ArmyRoster view={roster} />}
         <CoachStrip view={coaches} quiet={!tutorial} />
       </div>
       <CoinLayer store={store} />

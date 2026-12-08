@@ -1,6 +1,6 @@
-// Formatting and small presentation helpers of the factory screen (no game maths): numbers,
-// prices, rates, the hall's grid shape, the bosses' taunts in the hall and throttled sounds.
-import { formatNumber, type BossId, type Settings } from "@/lib/factory";
+// Formatting and small presentation helpers of the Board screen (no game maths): numbers, prices,
+// rates and throttled sounds.
+import { formatNumber, type Settings } from "@/lib/factory";
 import { playSfx, type SfxName, type SfxOptions } from "@/lib/sfx";
 
 /** Whole numbers with separators up to the billions (`1,000,000`), then `1.23T` (the counters). */
@@ -19,6 +19,29 @@ export function formatAmount(value: number): string {
   if (value >= 1e4 && value < 1e6) {
     const k = Math.floor(value / 100 + 1e-9) / 10;
     return `${k >= 100 ? Math.floor(k) : k}K`;
+  }
+  return formatNumber(value);
+}
+
+/**
+ * Short counts for tight lines (the caption above the board, the boss card), floored: `950`,
+ * `9,999`, `12.3K`, `182.4K`, `250K`, `1M`, `4.56B`.
+ */
+export function formatCompact(value: number): string {
+  if (!Number.isFinite(value) || value <= 0) return "0";
+  if (value < 1e4) return Math.floor(value).toLocaleString("en-US");
+  for (const [unit, suffix] of [
+    [1e12, "T"],
+    [1e9, "B"],
+    [1e6, "M"],
+    [1e3, "K"],
+  ] as const) {
+    if (value < unit) continue;
+    const m = value / unit;
+    const decimals = m >= 10 ? 1 : 2;
+    const f = Math.pow(10, decimals);
+    const shown = Math.floor(m * f + 1e-9) / f;
+    return `${Number(shown.toFixed(decimals))}${suffix}`;
   }
   return formatNumber(value);
 }
@@ -52,67 +75,6 @@ export function formatPerSecond(value: number): string {
   return `+${formatAmount(v)} /s`;
 }
 
-/** `45 s`, `1 min 30 s`. */
-export function formatSeconds(ms: number): string {
-  const s = Math.max(0, Math.ceil(ms / 1000));
-  if (s < 60) return `${s} s`;
-  const m = Math.floor(s / 60);
-  return s % 60 === 0 ? `${m} min` : `${m} min ${s % 60} s`;
-}
-
-/** "Rook, board 4, coaches" → "Rook · Board 4 · Coaches" (the boss panel's unlock line). */
-export function unlockList(text: string): string {
-  return text
-    .split(/,\s*/)
-    .filter((part) => part.length > 0)
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(" · ");
-}
-
-/** How the hall lays out its board cards (SPEC §13.4). */
-export type CardVariant = "large" | "tall" | "wide" | "small";
-
-export function cardVariant(boards: number): CardVariant {
-  if (boards <= 1) return "large";
-  if (boards === 2) return "tall";
-  if (boards <= 4) return "wide";
-  return "small";
-}
-
-/** Grid columns per variant. */
-export const GRID_COLUMNS: Readonly<Record<CardVariant, number>> = { large: 1, tall: 2, wide: 2, small: 4 };
-
-/** Cells of the grid: 1 → 1, 2 → 2, 3–4 → 4, 5–8 → 8. */
-export function gridCells(boards: number): number {
-  const v = cardVariant(boards);
-  return v === "large" ? 1 : v === "tall" ? 2 : v === "wide" ? 4 : 8;
-}
-
-/** What the bosses say in the hall from 80 % of their league on (two or three each, short). */
-export const BOSS_TAUNTS: Readonly<Record<BossId, readonly string[]>> = {
-  pete: ["My pawns are warming up!", "Ten checkmates? Cute.", "Push, push, push!"],
-  knightley: ["I jump over your little army.", "Hast thou enough knights?", "En garde, bench player!"],
-  bianca: ["I only move diagonally to you.", "Bless your tiny plastic pieces.", "My bishops never sleep."],
-  rosa: ["Castles are built to last.", "Your army looks thin.", "Bring rooks. Many rooks."],
-  queenie: ["A queen is worth nine of you.", "Gambit accepted, darling.", "Is that all your boards?"],
-  castellan: ["The walls do not fall.", "My fortress waits.", "Stone outlasts plastic."],
-  zug: ["Every move makes it worse.", "Your knights will freeze.", "I calculated this already."],
-  champion: ["A million? Show me.", "I have seen better armies.", "The last move is mine."],
-};
-
-/** How often a taunt bubble shows and for how long (game clock). */
-export const TAUNT_EVERY_MS = 24_000;
-export const TAUNT_SHOW_MS = 6_000;
-
-/** The taunt showing at `now`, or null between taunts. Pure: derived from the clock. */
-export function tauntAt(boss: BossId, now: number): string | null {
-  if (!Number.isFinite(now) || now < 0) return null;
-  const cycle = Math.floor(now / TAUNT_EVERY_MS);
-  if (now - cycle * TAUNT_EVERY_MS >= TAUNT_SHOW_MS) return null;
-  const lines = BOSS_TAUNTS[boss];
-  return lines[cycle % lines.length];
-}
-
 const lastPlayed = new Map<SfxName, number>();
 
 /**
@@ -125,9 +87,4 @@ export function playThrottled(name: SfxName, settings: Settings, gapMs = 120, op
   if (last !== undefined && now - last < gapMs) return;
   lastPlayed.set(name, now);
   playSfx(name, settings, options);
-}
-
-/** Forget the throttle (tests). */
-export function resetSoundThrottle(): void {
-  lastPlayed.clear();
 }

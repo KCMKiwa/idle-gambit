@@ -420,7 +420,6 @@ export function FactoryGame() {
               mates={counter.mates}
               target={counter.target}
               fraction={counter.fraction}
-              mateRate={counter.rate}
               league={state.league}
               leagueName={info.name}
               leagueLine={leagueLine}

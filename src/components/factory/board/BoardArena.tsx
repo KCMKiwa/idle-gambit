@@ -24,7 +24,7 @@ import {
   TempoMeter,
   squareOrigin,
 } from "../art";
-import { formatAmount, formatWhole } from "../view";
+import { formatAmount, formatCompact } from "../view";
 import type { BoardFxStore, FxSnapshot } from "./boardFx";
 import { BoardHitLayer } from "./BoardHitLayer";
 import { BOARD_FRAME, BOARD_SIDE, PIECE_SCALE, SQUARE, dropDelayMs } from "./layout";
@@ -174,6 +174,12 @@ function BrilliantNear({ square, playKey }: { square: number; playKey: number })
   );
 }
 
+/** "Game 1,136" (compact from 10,000: "Game 52.3K") or "Boss fight": the left of the line above the board. */
+export function boardCaption(view: Pick<BoardView, "phase" | "gameNo">): string {
+  if (view.phase === "boss" || view.phase === "bossWon" || view.phase === "bossLost") return "Boss fight";
+  return `Game ${formatCompact(view.gameNo)}`;
+}
+
 /** The board's flash key and the mate stamp's key come from the store; the board itself re-renders with the view. */
 function useFlashKey(store: BoardFxStore): number {
   return useSyncExternalStore(store.subscribe, () => store.getSnapshot().flashKey, () => store.getSnapshot().flashKey);
@@ -194,8 +200,8 @@ export const BoardArena = memo(function BoardArena({ view, tempo, store, paused,
       <LeagueBackdrop league={view.league} className="ig-bs-backdrop" />
       <div className="ig-bs-above">
         <span className="ig-bs-line-text" data-testid="board-game">
-          {view.phase === "boss" || view.phase === "bossWon" || view.phase === "bossLost" ? "Boss fight" : `Game ${formatWhole(view.gameNo)}`}
-          {view.simul > 1 ? <span className="text-brass"> · Simul ×{formatWhole(view.simul)}</span> : null}
+          {boardCaption(view)}
+          {view.simul > 1 ? <span className="text-brass"> · Simul ×{formatCompact(view.simul)}</span> : null}
         </span>
         {tempo.unlocked ? (
           <span title="Tempo: hit by hand to heat it up; it cools down after 3 s without">

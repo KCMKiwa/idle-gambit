@@ -19,7 +19,7 @@ export function coachGap(count: number, width = RIGHT_COLUMN_WIDTH): number {
 export const CoachStrip = memo(function CoachStrip({ view, quiet = true }: { view: CoachBoardsView; /** Show the quiet line (hidden while the tutorial bubble sits there). */ quiet?: boolean }) {
   const count = view.coaches.length;
   return (
-    <section className="ig-bs-coaches" aria-label="Coach boards" data-testid="coach-boards">
+    <section className="ig-bs-coaches" aria-label="Coach boards" data-testid="coach-boards" data-quiet={count === 0 ? "" : undefined}>
       {count === 0 ? (
         quiet && view.quietLine ? (
           <p className="ig-bs-coaches-quiet" data-testid="coach-quiet">

@@ -109,10 +109,11 @@ npm run desktop:smoke -- "release/mac-arm64/Idle Gambit.app/Contents/MacOS/Idle 
 ```
 
 The smoke test needs Playwright (`npm install --no-save playwright` or `npm i -g playwright`); it
-starts a new game of version 3, walks through the intro, plays, buys a level from the Tree tab and
-finds it at its new level in the Opening Tree (opened and closed with `T`), checks the save on
-disk, quits, relaunches and continues,
-and checks that a version 2 save on disk is kept as a backup while a new game starts. It runs without Steam. On a small display it checks
+starts a new game of version 4, walks through the intro and skips the tutorial, hits the black
+pieces on the board until checkmates and gold come in, buys the first Up next row with key `1`,
+opens and closes the Opening Tree with `T`, checks the save on disk, quits, relaunches and
+continues, and checks that a version 2 save on disk is kept as a backup while a new game starts.
+It runs without Steam. On a small display it checks
 the window zoom at the sizes the display allows and logs the sizes it had to skip.
 
 ### Download files for a GitHub release (not for Steam)
@@ -238,8 +239,8 @@ to be unreliable (verify on a real machine).
 
 How the game unlocks them: the game sends all earned achievement ids once after loading a save
 and each new one when it is earned (`src/components/factory/FactoryGame.tsx` → bridge →
-`desktop/steam.cjs`). The list is the one of version 3 (`src/lib/factory/achievements.ts`); the
-parked version 2 list was never entered in Steamworks.
+`desktop/steam.cjs`). The list is the one of version 4 (`src/lib/factory/achievements.ts`); the
+parked version 2 list and the version 3 list were never entered in Steamworks.
 Each id is mapped to its API name (`desktop/lib/steam-achievements.cjs`), activated once if Steam
 does not already have it, and stats are stored. Unlocks earned while Steam was not running are
 therefore sent on the next start with Steam.
@@ -251,7 +252,7 @@ therefore sent on the next start with Steam.
 2. Put a `steam_appid.txt` with your app id next to the executable of a local build (or start it
    with `STEAM_APP_ID=<id>`), start Steam, then start the game. The console shows
    `Steam: connected (app id …)`.
-3. Earn "Woodworker" (carve one pawn at the workbench): the Steam notification should appear and
+3. Earn "Century" (deliver 100 checkmates): the Steam notification should appear and
    the achievement shows on your profile. A save with more progress (Settings → Import) unlocks the rest
    on load.
 4. Reset your achievements for another test with the Steam console (`steam://open/console`) and its
@@ -276,14 +277,14 @@ in [`cloud.md`](cloud.md); no code is needed. Window size and position are delib
   logo, and screenshots; a trailer is optional but recommended. The exact sizes are listed in the
   Steamworks "Graphical Assets" documentation; this guide does not quote them (verify in Steamworks).
   Capsule art should be made by an artist; the game's icon is `build/icon.svg`.
-- Screenshots: nine 1920×1080 PNGs of version 3.1 in `store/screenshots/` (`01-title`,
-  `02-first-minutes` (the Park Bench with the Tree tab's Up next list), `03-tree-node-card` (the
-  Opening Tree mid-game with a node card), `04-hall-brilliant` (the hall with its league backdrop
-  and a BRILLIANT!! checkmate), `05-boss-fight-check` (a boss fight with CHECK! open),
-  `06-daily-gambit` (The Daily Gambit after Pete), `07-eight-boards-on-fire` (eight coached boards
-  with Tempo at 100 %), `08-late-tree` (the tree late in the first season), `09-one-million` (the
-  special edition for checkmate 1,000,000)), made by `scripts/screenshots.cjs` from states of the
-  game's own pacing simulation (`src/lib/factory/simulate.ts`). They show the game as a 1920×1080
+- Screenshots: seven 1920×1080 PNGs of version 4 in `store/screenshots/` (`01-first-game` (the
+  first game on the Park Bench, the hand taking pieces), `02-sweep` (a sweep across the board with
+  captures and coins), `03-boss-fight-check` (a boss fight on the chess clock with a CHECK! ring),
+  `04-opening-tree` (the Opening Tree mid-game with a node card), `05-simul-army` (a late Simul
+  board with the full army of 15), `06-coaches` (the coach strip with a coached board's win),
+  `07-one-million` (checkmate number 1,000,000 and the Hall of Fame)), made by
+  `scripts/screenshots.cjs` from states of the game's own pacing simulation
+  (`src/lib/factory/simulate.ts`). They show the game as a 1920×1080
   window shows it: the 1280×720 layout zoomed ×1.5. Regenerate after UI changes with
   `npm run desktop:build` (if `out/` is stale), then
   `xvfb-run -a -s "-screen 0 1920x1080x24" node steam/scripts/screenshots.cjs` (add `03 05` to redo

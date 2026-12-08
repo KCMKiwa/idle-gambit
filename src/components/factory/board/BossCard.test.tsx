@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { bossCardView, reduce, type BossCardView } from "@/lib/factory";
 import { makeState } from "@/lib/factory/testing";
-import { BossCard } from "./BossCard";
+import { BossCard, bossProgressText } from "./BossCard";
 
 const card = (patch: Partial<BossCardView> = {}): BossCardView => ({ ...bossCardView(makeState({ mates: 8 }))!, ...patch });
 
@@ -62,5 +62,17 @@ describe("BossCard", () => {
     expect(screen.getByTestId("hall-of-fame")).toHaveTextContent("No gates: the counter runs on.");
     fireEvent.click(screen.getByTestId("start-season"));
     expect(onStartSeason).toHaveBeenCalledTimes(1);
+  });
+
+  it("late gates: compact counts, a bar of fixed width, the unlock line wraps instead of being cut", () => {
+    expect(bossProgressText(182_449, 250_000)).toBe("182.4K / 250K checkmates");
+    expect(bossProgressText(8, 10)).toBe("8 / 10 checkmates");
+    const long = "Beat Professor Zugzwang: the World Championship and a lot more besides";
+    render(<BossCard card={card({ mates: 182_449, gate: 250_000, progress: 0.73, unlockLine: long })} paused={false} onChallenge={() => {}} />);
+    expect(screen.getByTestId("boss-progress")).toHaveTextContent("182.4K / 250K checkmates");
+    expect(screen.getByTestId("boss-bar")).toHaveClass("ig-bs-boss-bar");
+    const unlock = screen.getByTestId("boss-unlock");
+    expect(unlock).toHaveTextContent(long);
+    expect(unlock.className).not.toMatch(/truncate/);
   });
 });

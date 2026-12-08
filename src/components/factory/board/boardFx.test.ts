@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Flash } from "@/lib/factory";
-import { BoardFxStore, COMPACT_MATE_MS, FX_CAPS, type IngestContext } from "./boardFx";
+import { MATE_STAMP_MS } from "../art";
+import { BoardFxStore, COMPACT_MATE_MS, FX_CAPS, POPS_PER_SQUARE, type IngestContext } from "./boardFx";
 
 let id = 0;
 const hit = (square: number, patch: Partial<Extract<Flash, { kind: "hit" }>> = {}): Flash => ({
@@ -130,5 +131,30 @@ describe("BoardFxStore", () => {
     store.reset();
     expect(store.getSnapshot().pops).toHaveLength(0);
     off();
+  });
+
+  it("at most three numbers on one square: the oldest goes first", () => {
+    const store = new BoardFxStore();
+    store.ingest([hit(12, { damage: 1 }), hit(12, { damage: 2 }), hit(12, { damage: 3 }), hit(20, { damage: 9 }), hit(12, { damage: 4 })], ctx());
+    const pops = store.getSnapshot().pops;
+    const here = pops.filter((p) => p.square === 12);
+    expect(here).toHaveLength(POPS_PER_SQUARE);
+    expect(here.map((p) => p.amount)).toEqual(["2", "3", "4"]);
+    expect(pops.some((p) => p.square === 20)).toBe(true);
+  });
+
+  it("the CHECKMATE! stamp stays at least 350 ms, even when the next games come at once", () => {
+    const store = new BoardFxStore();
+    store.ingest([mate(false, 4)], ctx({ now: 10_000 }));
+    const key = store.getSnapshot().mate!.key;
+    // The next position and two quick mates (compact tags) do not take the stamp away.
+    store.ingest([{ id: ++id, kind: "newGame", gameNo: 2, boss: false }, mate(false, 4)], ctx({ now: 10_100 }));
+    vi.advanceTimersByTime(200);
+    store.ingest([{ id: ++id, kind: "newGame", gameNo: 3, boss: false }, mate(false, 4)], ctx({ now: 10_300 }));
+    vi.advanceTimersByTime(150);
+    expect(store.getSnapshot().mate?.key).toBe(key);
+    expect(MATE_STAMP_MS).toBeGreaterThanOrEqual(350);
+    vi.advanceTimersByTime(MATE_STAMP_MS);
+    expect(store.getSnapshot().mate).toBeNull();
   });
 });

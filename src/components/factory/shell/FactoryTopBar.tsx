@@ -3,9 +3,10 @@
 // The top bar of the Board screen (SPEC §15.9), 64 px, one line that never wraps: a small logo ·
 // the gold chip (coin, 30 px digits that roll and bump when gold arrives; the coins of a capture
 // land on it, `data-gold-counter`) with "+x /s" under it · the Trophies chip (opens Records) · the
-// goal in the middle: checkmates in 36 px display type, "/ 1,000,000" and a bar · league crest,
+// goal in the middle: checkmates in 36 px display type (exact, never rolling, so it matches the boss card), "/ 1,000,000" and a bar · league crest,
 // name and "Boss in N" (red at the gate) · the Blitz chip while it runs · sound · settings.
-import { memo, useRef } from "react";
+import { memo, useLayoutEffect, useRef } from "react";
+import { prefersReducedMotion } from "@/components/fx";
 import { FACTORY_PALETTE, Icon, PieceSprite, Sprite, leagueCrest } from "@/components/art";
 import { BlitzChip } from "@/components/scene/BlitzChip";
 import { useRollingNumber } from "@/components/shell/useRollingNumber";
@@ -20,7 +21,6 @@ export interface FactoryTopBarProps {
   target: number;
   /** Progress to the million, 0..1. */
   fraction: number;
-  mateRate: number;
   league: number;
   leagueName: string;
   /** "Boss in 655", "Pete blocks the way", "No gates: play on". */
@@ -65,8 +65,31 @@ function Rolling({
   );
 }
 
+/**
+ * The checkmate counter: always the exact number of this render (the boss card shows the same
+ * count in the same frame, so it never rolls behind it), with a small bump when it rises.
+ */
+function MatesCounter({ value }: { value: number }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const prev = useRef(value);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const rose = value > prev.current;
+    prev.current = value;
+    if (!el || !rose || prefersReducedMotion()) return;
+    el.classList.remove("ig-bump");
+    void el.offsetWidth;
+    el.classList.add("ig-bump");
+  }, [value]);
+  return (
+    <span ref={ref} className="ig-text-outline ig-bs-mates inline-block shrink-0 origin-left" data-testid="mates-value">
+      {formatWhole(value)}
+    </span>
+  );
+}
+
 export const FactoryTopBar = memo(function FactoryTopBar(props: FactoryTopBarProps) {
-  const { gold, goldRate, mates, target, fraction, mateRate, league, leagueName, leagueLine, atGate, blitzMs, muted, trophies } = props;
+  const { gold, goldRate, mates, target, fraction, league, leagueName, leagueLine, atGate, blitzMs, muted, trophies } = props;
   const blitz = blitzMs > 0;
   return (
     <header className="ig-bs-topbar" data-testid="top-bar">
@@ -110,7 +133,7 @@ export const FactoryTopBar = memo(function FactoryTopBar(props: FactoryTopBarPro
         title="The goal: one million checkmates"
       >
         <PieceSprite type="k" color="b" scale={2} className="shrink-0" />
-        <Rolling value={mates} perSecond={mateRate} format={formatWhole} testId="mates-value" className="ig-text-outline ig-bs-mates inline-block shrink-0 origin-left" />
+        <MatesCounter value={mates} />
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="text-[20px] leading-none whitespace-nowrap text-muted" data-testid="mates-target">
             / {formatWhole(target)}

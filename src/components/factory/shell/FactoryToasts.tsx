@@ -1,9 +1,11 @@
 "use client";
 
-// The toasts (`toastView`: achievement, unlock, incident, boss, and the one-time tips), bottom
-// right of the stage over the coach boards (never over the board), one at a time (SPEC §15.9), 4 s each, then `dismissToast` and the next one. Clicks go
-// through it. Adapted from the version 2 `Toasts` (other kinds, a batch dismiss action and the
-// victory / mission hooks).
+// The toasts (`toastView`: achievement, unlock, incident, boss, and the one-time tips), one at a
+// time (SPEC §15.9), 4 s each, then `dismissToast` and the next one. They drop in over the right
+// half of the top bar (the "/ 1,000,000" bar and the league line; the gold and the checkmate
+// digits stay visible) and end above the boss card and the board, so they never cover the board,
+// the boss card or its clock, Up next or the coach boards (`ig-bs-toasts`). The label, the text and
+// the detail run as one paragraph of at most two lines. Clicks go through it.
 import { memo, useEffect, useRef } from "react";
 import type { FactoryAction, Settings, Toast, ToastKind } from "@/lib/factory";
 import { playSfx, type SfxName } from "@/lib/sfx";
@@ -49,19 +51,17 @@ export const FactoryToasts = memo(function FactoryToasts({ toast, settings, disp
 
   const style = toast ? (STYLE[toast.kind] ?? STYLE.unlock) : null;
   return (
-    <div aria-live="polite" className="pointer-events-none absolute right-3 bottom-3 z-40 flex w-[320px] flex-col gap-2">
+    <div aria-live="polite" className="ig-bs-toasts" data-testid="toasts">
       {toast && style ? (
-        <div key={toast.id} data-kind={toast.kind} className="ig-panel ig-panel-raised ig-toast-in flex items-center gap-2 p-1.5 pr-3">
-          <span aria-hidden="true" className={`ig-tile h-11 w-11 ${style.tile}`}>
+        <div key={toast.id} data-kind={toast.kind} className="ig-panel ig-panel-raised ig-toast-in ig-bs-toast" data-testid="toast">
+          <span aria-hidden="true" className={`ig-tile h-10 w-10 shrink-0 ${style.tile}`}>
             <Icon name={style.icon} scale={2} />
           </span>
-          <div className="min-w-0">
-            {toast.text.toLowerCase().startsWith(style.label.toLowerCase()) ? null : (
-              <div className="text-[18px] leading-tight tracking-wider text-muted uppercase">{style.label}</div>
-            )}
-            <div className={`text-[18px] leading-tight ${style.text}`}>{toast.text}</div>
-            {toast.detail ? <div className="text-[18px] leading-tight text-muted">{toast.detail}</div> : null}
-          </div>
+          <p className="ig-bs-toast-text">
+            {toast.text.toLowerCase().startsWith(style.label.toLowerCase()) ? null : <span className="ig-bs-toast-label">{style.label} </span>}
+            <span className={style.text}>{toast.text}</span>
+            {toast.detail ? <span className="text-muted"> · {toast.detail}</span> : null}
+          </p>
         </div>
       ) : null}
     </div>

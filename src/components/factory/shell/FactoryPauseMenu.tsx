@@ -23,7 +23,7 @@ export function FactoryPauseMenu({ onResume, onSettings, onCredits, onBackToTitl
   }, []);
   return (
     <Modal title="Menu" size="sm" onClose={onResume} icon={<Icon name="hourglass" scale={3} />}>
-      <p className="mb-4 text-center text-[20px] text-muted">Paused. The factory waits for you.</p>
+      <p className="mb-4 text-center text-[20px] text-muted">Paused. The board waits for you.</p>
       <div className="flex flex-col gap-3 px-6 pb-2">
         <Button ref={resumeRef} variant="primary" size="lg" onClick={onResume}>
           Resume

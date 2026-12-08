@@ -1,8 +1,8 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { lockedNext, reduce, upNext } from "@/lib/factory";
-import { makeState } from "@/lib/factory/testing";
-import { priceFill, upNextRows, UpNextPanel } from "./UpNextPanel";
+import { coachBoardsView, reduce, upNext, upNextTeaser, type FactoryState } from "@/lib/factory";
+import { atLeague, makeState, withLevels } from "@/lib/factory/testing";
+import { priceFill, upNextLimit, upNextPanel, upNextRows, UpNextPanel } from "./UpNextPanel";
 
 const panel = (state = makeState({ gold: 1e6 }), patch: { treeBlocked?: string | null } = {}) => {
   const onBuy = vi.fn();
@@ -30,7 +30,7 @@ describe("UpNextPanel", () => {
     expect(priceFill(10, null)).toBe(1);
   });
 
-  it("shows exactly four rows; an affordable row has a gold price button that buys", () => {
+  it("rich: four buyable rows; an affordable row has a gold price button that buys", () => {
     const { onBuy } = panel();
     const rows = screen.getAllByTestId("upnext-row");
     expect(rows).toHaveLength(4);
@@ -56,24 +56,45 @@ describe("UpNextPanel", () => {
     expect(within(row).getByTestId("price-fill").style.transform).toBe("scaleX(0.5)");
   });
 
-  it("tops the list up with the next locked levels after what can be bought or saved for", () => {
-    const state = { ...boughtOut(), gold: 0 };
-    expect(lockedNext(state).length).toBeGreaterThan(0);
-    const rows = upNextRows(state, 4);
-    const offered = Math.min(4, upNext(state).length);
-    expect(rows.slice(0, offered).every((r) => r.kind !== "locked")).toBe(true);
-    expect(rows.slice(offered).every((r) => r.kind === "locked" && Boolean(r.node.lockReason))).toBe(true);
-    expect(rows.length).toBe(Math.min(4, offered + lockedNext(state, 4).length));
+  it("at most one locked row: the teaser of what the next boss unlocks, always last, whole names", () => {
+    const state: FactoryState = { ...boughtOut(), gold: 0 };
+    expect(upNextTeaser(state)).not.toBeNull();
+    panel(state);
+    const items = screen.getAllByRole("listitem");
+    const teasers = screen.getAllByTestId("upnext-teaser");
+    expect(teasers).toHaveLength(1);
+    expect(items[items.length - 1]).toBe(teasers[0]);
+    expect(teasers[0].textContent).toMatch(/^After Pete: /);
+    const names = upNextTeaser(state)!.names;
+    const body = teasers[0].textContent!.replace(/^After Pete: /, "").replace(/ \+\d+ more$/, "");
+    for (const part of body.split(", ")) expect(names).toContain(part);
+    // No other locked row.
+    expect(screen.queryAllByTestId("upnext-row").every((r) => r.getAttribute("data-kind") !== "locked")).toBe(true);
   });
 
-  it("shows the locked rows with their reason when nothing else fills the list", () => {
-    panel(boughtOut());
-    const rows = screen.getAllByTestId("upnext-row");
-    const locked = rows.filter((r) => r.getAttribute("data-kind") === "locked");
-    for (const r of locked) expect(within(r).getByTestId("upnext-lock").textContent).not.toBe("");
-    if (rows.every((r) => r.getAttribute("data-kind") === "locked")) {
-      expect(screen.getByRole("heading", { name: "Coming up next" })).toBeInTheDocument();
-    }
+  it("rows freed stay empty: a short list is not topped up with locked rows", () => {
+    const state: FactoryState = { ...boughtOut(), gold: 0 };
+    const { rows, teaser } = upNextPanel(state);
+    panel(state);
+    expect(screen.queryAllByTestId("upnext-row")).toHaveLength(rows.length);
+    expect(rows.length + (teaser ? 1 : 0)).toBeLessThanOrEqual(4);
+  });
+
+  it("keeps three rows while coach boards take the bottom of the column", () => {
+    expect(upNextLimit(makeState())).toBe(4);
+    const coached: FactoryState = {
+      ...withLevels(atLeague(4), { "recruit-pawn": 8, coaches: 2 }),
+      coaches: [
+        { progress: 0.2, wins: 1 },
+        { progress: 0.6, wins: 0 },
+      ],
+    };
+    expect(coachBoardsView(coached).coaches.length).toBeGreaterThan(0);
+    expect(upNextLimit(coached)).toBe(3);
+    const rich = { ...coached, gold: 1e18 };
+    expect(upNextRows(rich)).toHaveLength(3);
+    panel(rich);
+    expect(screen.getAllByTestId("upnext-row")).toHaveLength(3);
   });
 
   it("a bought row flashes", () => {

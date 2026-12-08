@@ -9,7 +9,6 @@ function props(patch: Partial<FactoryTopBarProps> = {}): FactoryTopBarProps {
     mates: 12_345,
     target: 1_000_000,
     fraction: 0.012345,
-    mateRate: 3.5,
     league: 4,
     leagueName: "City League",
     leagueLine: "Boss in 655",
@@ -38,6 +37,15 @@ describe("FactoryTopBar", () => {
     expect(screen.getByTestId("league-line")).toHaveTextContent("Boss in 655");
     expect(screen.getByTestId("mates-target")).toHaveTextContent("/ 1,000,000");
     expect(screen.getByTestId("gold-rate")).toHaveTextContent("/s");
+  });
+
+  it("the checkmate counter shows the exact number at once, even on a jump (no roll behind the boss card)", () => {
+    const { rerender } = render(<FactoryTopBar {...props({ mates: 0 })} />);
+    expect(screen.getByTestId("mates-value")).toHaveTextContent(/^0$/);
+    rerender(<FactoryTopBar {...props({ mates: 1 })} />);
+    expect(screen.getByTestId("mates-value")).toHaveTextContent(/^1$/);
+    rerender(<FactoryTopBar {...props({ mates: 250_000 })} />);
+    expect(screen.getByTestId("mates-value")).toHaveTextContent(/^250,000$/);
   });
 
   it("marks the gate line as a warning", () => {

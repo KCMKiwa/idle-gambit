@@ -1,6 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { BLITZ_MS, BOSS_COOLDOWN_MS, BOSS_NAME, BOSSES, CHECK_MS, MILLION, squareOf } from "./constants";
-import { boardView, bossCardView, coachBoardsView, toastView, topBarView } from "./boardView";
+import { BLITZ_MS, BOSS_COOLDOWN_MS, BOSS_NAME, BOSS_SHORT_NAME, BOSSES, CHECK_MS, LEAGUES, MILLION, squareOf } from "./constants";
+import {
+  UP_NEXT_PANEL_ROWS,
+  UP_NEXT_SHORT_WAIT_MS,
+  armyRosterView,
+  boardView,
+  bossCardView,
+  coachBoardsView,
+  teaserLine,
+  toastView,
+  topBarView,
+  upNextPanelView,
+  upNextTeaser,
+} from "./boardView";
+import { counterView } from "./selectors";
 import { reduce } from "./reducer";
 import { armyDpsOf, handPowerOf, holdRateOf, reachOf } from "./rules";
 import { cloneState } from "./state";
@@ -184,5 +197,96 @@ describe("topBarView and toastView", () => {
     });
     expect(toastView(s)!.text).toBe("One");
     expect(toastView(reduce(s, { type: "dismissToast", id: 1 }))!.text).toBe("Two");
+  });
+});
+
+describe("upNextPanelView", () => {
+  it("lists buyable rows first, never more than four, keys in order", () => {
+    const s = { ...atLeague(3), gold: 1e15 };
+    const v = upNextPanelView(s);
+    expect(v.rows.length).toBe(UP_NEXT_PANEL_ROWS);
+    expect(v.rows.every((r) => r.kind === "buy" && r.waitMs === 0)).toBe(true);
+    // Full rows leave no room for the teaser.
+    expect(v.teaser).toBeNull();
+  });
+
+  it("a level short of gold is listed only when the income pays it within the short wait", () => {
+    const base = makeState({ gold: 0 });
+    const poor = upNextPanelView({ ...base, income: { ...base.income, rate: 0 } });
+    // Nothing buyable and no income: the one cheapest level to save for.
+    expect(poor.rows).toHaveLength(1);
+    expect(poor.rows[0].kind).toBe("save");
+    const cost = poor.rows[0].node.cost!;
+    const soon = upNextPanelView({ ...base, income: { ...base.income, rate: (cost / UP_NEXT_SHORT_WAIT_MS) * 1000 * 2 } });
+    expect(soon.rows.length).toBeGreaterThanOrEqual(1);
+    for (const r of soon.rows) expect(r.waitMs).toBeLessThanOrEqual(UP_NEXT_SHORT_WAIT_MS);
+  });
+
+  it("a short list ends with one teaser of what the next boss unlocks", () => {
+    const s = withLevels(makeState({ gold: 0 }), { chisel: 1, clocks: 1 });
+    const v = upNextPanelView({ ...s, income: { ...s.income, rate: 0 } });
+    expect(v.rows.length).toBeLessThan(UP_NEXT_PANEL_ROWS);
+    expect(v.teaser).not.toBeNull();
+    expect(v.teaser!.bossShortName).toBe("Pete");
+    expect(v.teaser!.names.length).toBeGreaterThan(0);
+  });
+
+  it("no teaser in the Hall of Fame", () => {
+    expect(upNextTeaser(atLeague(8))).toBeNull();
+  });
+});
+
+describe("teaserLine", () => {
+  const t = { bossShortName: "Pete", names: ["Golden Set", "Sponsors", "Recruit Knights", "Gambit", "Touch-Move", "Fork"] };
+  it("whole names only, with the rest counted", () => {
+    const line = teaserLine(t, 57);
+    expect(line).toBe("After Pete: Golden Set, Sponsors, Recruit Knights +3 more");
+    expect(line.length).toBeLessThanOrEqual(57);
+  });
+  it("never cuts inside a name and keeps at least one", () => {
+    for (let max = 0; max < 90; max++) {
+      const line = teaserLine(t, max);
+      const body = line.slice("After Pete: ".length).replace(/ \+\d+ more$/, "");
+      for (const part of body.split(", ")) expect(t.names).toContain(part);
+    }
+    expect(teaserLine(t, 0)).toBe("After Pete: Golden Set +5 more");
+  });
+  it("all names when they fit", () => {
+    expect(teaserLine({ bossShortName: "Rosa", names: ["Queen"] })).toBe("After Rosa: Queen");
+  });
+});
+
+describe("armyRosterView", () => {
+  it("the real set: 15 slots, 8 pawns, 2 knights, 2 bishops, 2 rooks, 1 queen", () => {
+    const v = armyRosterView(makeState());
+    expect(v.total).toBe(15);
+    const count = (k: string) => v.slots.filter((s) => s.kind === k).length;
+    expect([count("pawn"), count("knight"), count("bishop"), count("rook"), count("queen")]).toEqual([8, 2, 2, 2, 1]);
+  });
+  it("owned pieces follow the recruit levels; locked kinds name their boss", () => {
+    const v = armyRosterView(withLevels(makeState(), { "recruit-pawn": 3 }));
+    expect(v.owned).toBe(3);
+    expect(v.slots.filter((s) => s.kind === "pawn" && s.owned)).toHaveLength(3);
+    const knight = v.slots.find((s) => s.kind === "knight")!;
+    expect(knight).toMatchObject({ locked: true, owned: false, unlockAfter: "Pete" });
+    expect(v.slots.find((s) => s.kind === "queen")!.unlockAfter).toBe(BOSS_SHORT_NAME.rosa);
+    expect(v.slots.filter((s) => s.kind === "pawn").every((s) => !s.locked && s.unlockAfter === null)).toBe(true);
+  });
+  it("owned equals the army on the board", () => {
+    const s = withLevels(atLeague(4), { "recruit-pawn": 8, "recruit-knight": 2, "recruit-queen": 1 });
+    expect(armyRosterView(s).owned).toBe(s.army.length);
+  });
+});
+
+describe("the two checkmate counters", () => {
+  it("the top bar and the boss card show the same number below the gate", () => {
+    for (const league of [0, 1, 4, 7]) {
+      for (const share of [0, 0.37, 0.999]) {
+        const def = LEAGUES[league];
+        const s = atLeague(league, { mates: def.start + (def.gate - def.start) * share + 0.6 });
+        expect(bossCardView(s)!.mates).toBe(counterView(s).mates);
+        expect(topBarView(s).mates).toBe(counterView(s).mates);
+      }
+    }
   });
 });

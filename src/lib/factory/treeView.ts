@@ -557,7 +557,7 @@ export interface IntroView {
 export const INTRO_PANELS: readonly string[] = [
   "A cheap plastic chess set on a park bench. It is all you have.",
   "Pete the Pawn-Pusher laughs at you and your plastic pieces.",
-  "So you take on all comers, climb eight leagues and deliver one million checkmates to take the Champion's crown.",
+  "So you take on all comers, climb eight leagues and win one million checkmates to take the Champion's crown.",
 ];
 
 export function introView(state: FactoryState): IntroView {

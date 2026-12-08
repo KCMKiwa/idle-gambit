@@ -40,4 +40,10 @@ describe("FactoryToasts", () => {
     const { container } = render(<FactoryToasts toast={null} settings={settings} dispatch={() => {}} />);
     expect(container.textContent).toBe("");
   });
+
+  it("sits in its own place over the top bar (not over the coach strip): label, text and detail in one paragraph", () => {
+    render(<FactoryToasts toast={{ id: 5, kind: "tip", refId: "tempo", text: "Tempo", detail: "Keep hitting." }} settings={settings} dispatch={() => {}} />);
+    expect(screen.getByTestId("toasts")).toHaveClass("ig-bs-toasts");
+    expect(screen.getByTestId("toast")).toHaveTextContent("Tip Tempo · Keep hitting.");
+  });
 });

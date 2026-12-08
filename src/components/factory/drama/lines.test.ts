@@ -3,7 +3,7 @@ import { LEAGUES } from "@/lib/factory";
 import { BOSS_LINES, DAILY_GAMBIT, SPECIAL_EDITION, bossLine, frontPage, type BossMoment } from "./lines";
 import { mateCounterTarget, mateInOne, puzzleSeedOf, secondsLeft } from "./shared";
 
-const MAIN: BossMoment[] = ["start", "check", "hit", "nearly", "missed", "victory", "defeat", "freed"];
+const MAIN: BossMoment[] = ["start", "check", "hit", "nearly", "missed", "victory", "defeat"];
 
 describe("boss lines", () => {
   it("every boss has two or three lines for every main moment, short and distinct", () => {
@@ -15,8 +15,7 @@ describe("boss lines", () => {
         expect(new Set(lines[m]).size).toBe(lines[m].length);
         for (const l of lines[m]) expect(l.length).toBeLessThanOrEqual(70);
       }
-      expect(lines.finalMove.length).toBeGreaterThan(0);
-      expect(lines.finalWrong.length).toBeGreaterThan(0);
+      expect(lines.blocked.length).toBeGreaterThan(0);
     }
   });
 

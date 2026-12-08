@@ -55,11 +55,12 @@
 //   gold, golden, brilliant, by }, "checkmate" { mates, gold, immortal, by, boss }, "check",
 //   "parried", "missed" { burnedMs }, "castled", "wave", "goldenKnight" { square, blitzMs },
 //   "blunder" { square, gold }, "flag", "newGame" { gameNo, boss }.
-import { BOSS_NAME, BOSS_SHORT_NAME, COACH_LEAGUE, HALL_OF_FAME, LEAGUES, MILLION, type LeagueDef } from "./constants";
+import { ARMY_MAX, BOSS_NAME, BOSS_SHORT_NAME, COACH_LEAGUE, HALL_OF_FAME, LEAGUES, MILLION, PIECES, PIECE_UNLOCK_LEAGUE, type LeagueDef } from "./constants";
 import { isGuarded, playsAs } from "./engine";
 import { nextGoal } from "./guide";
 import { canStartBoss } from "./reducer";
 import {
+  armyCountOf,
   armyDpsOf,
   blitzMsOf,
   coachCountOf,
@@ -74,6 +75,9 @@ import {
   simulOf,
 } from "./rules";
 import { goldRate, leagueName } from "./selectors";
+import { nodeNext } from "./treeRules";
+import { TREE } from "./tree";
+import { upNext, type TreeNodeView } from "./treeView";
 import type { BlackKind, BossId, BossMoment, FactoryState, PieceId, Toast } from "./types";
 
 const floor = (v: number) => Math.floor(v + 1e-9);
@@ -329,4 +333,143 @@ export function topBarView(state: FactoryState, now: number = state.lastSeen): T
 /** The one toast to show now (the oldest queued), or null. */
 export function toastView(state: FactoryState): Toast | null {
   return state.toasts.length > 0 ? state.toasts[0] : null;
+}
+
+// ----- Up next and its teaser ----------------------------------------------------------------
+
+/** A level is listed in "Up next" when it can be bought now or after at most this long of income. */
+export const UP_NEXT_SHORT_WAIT_MS = 60_000;
+
+/** Rows of the "Up next" panel (task 37): at most this many, the teaser included. */
+export const UP_NEXT_PANEL_ROWS = 4;
+
+/** Characters the teaser line may take (the 72 px row without a price button, 20 px type). */
+export const TEASER_MAX_CHARS = 60;
+
+export interface UpNextListRow {
+  node: TreeNodeView;
+  /** "buy": can be bought now; "save": short of gold, affordable within `UP_NEXT_SHORT_WAIT_MS`. */
+  kind: "buy" | "save";
+  /** Time until the price is on hand at the current income, ms (0 for "buy"; Infinity without income). */
+  waitMs: number;
+}
+
+export interface UpNextTeaser {
+  /** The next boss ("Pete"). */
+  bossShortName: string;
+  /** Names of the nodes whose next level his defeat unlocks, cheapest first. */
+  names: string[];
+}
+
+export interface UpNextPanelView {
+  /** The rows that can be bought now or soon (keys 1–4 in this order). */
+  rows: UpNextListRow[];
+  /** One locked row at the end: what the next boss unlocks; null when the rows are full or nothing waits. */
+  teaser: UpNextTeaser | null;
+}
+
+/** Time until `cost` gold is on hand at the current income (0 when it is; Infinity without income). */
+function waitFor(state: FactoryState, cost: number): number {
+  const missing = cost - state.gold;
+  if (!(missing > 0)) return 0;
+  const rate = goldRate(state);
+  return rate > 0 ? (missing / rate) * 1000 : Infinity;
+}
+
+/** What the next boss's defeat unlocks in the tree (null in the Hall of Fame or when nothing waits). */
+export function upNextTeaser(state: FactoryState): UpNextTeaser | null {
+  if (state.league >= HALL_OF_FAME) return null;
+  const opens = state.league + 1;
+  const waiting: { name: string; cost: number }[] = [];
+  for (const n of TREE) {
+    const next = nodeNext(state, n.id);
+    if (!next || next.currency !== "gold" || next.block !== "league" || next.league !== opens) continue;
+    waiting.push({ name: n.name, cost: next.cost });
+  }
+  if (waiting.length === 0) return null;
+  // Cheapest first (the order of `lockedNext`): what the player buys first after the boss.
+  const names = waiting.sort((a, b) => a.cost - b.cost).map((w) => w.name);
+  return { bossShortName: BOSS_SHORT_NAME[LEAGUES[state.league].boss], names };
+}
+
+/**
+ * "After Pete: Golden Set, Sponsors, Recruit Knights +4 more": whole names only (never cut inside
+ * a word), as many as fit `maxChars` with the "+n more" tail.
+ */
+export function teaserLine(teaser: UpNextTeaser, maxChars: number = TEASER_MAX_CHARS): string {
+  const head = `After ${teaser.bossShortName}: `;
+  const total = teaser.names.length;
+  let shown = 0;
+  let body = "";
+  for (let i = 0; i < total; i++) {
+    const candidate = body === "" ? teaser.names[i] : `${body}, ${teaser.names[i]}`;
+    const rest = total - (i + 1);
+    const tail = rest > 0 ? ` +${rest} more` : "";
+    if (shown > 0 && head.length + candidate.length + tail.length > maxChars) break;
+    body = candidate;
+    shown = i + 1;
+  }
+  const rest = total - shown;
+  return `${head}${body}${rest > 0 ? ` +${rest} more` : ""}`;
+}
+
+/**
+ * The "Up next" panel: the levels that can be bought now (cheapest first), then those affordable
+ * within `UP_NEXT_SHORT_WAIT_MS`; with neither, the one cheapest gold level to save for. At most
+ * `max` rows; when a row is left over, one teaser of what the next boss unlocks goes last.
+ */
+export function upNextPanelView(state: FactoryState, max: number = UP_NEXT_PANEL_ROWS): UpNextPanelView {
+  const limit = Math.max(0, Math.floor(max));
+  const candidates = upNext(state);
+  const rows: UpNextListRow[] = [];
+  for (const node of candidates) {
+    if (rows.length >= limit) break;
+    if (node.canBuy) {
+      rows.push({ node, kind: "buy", waitMs: 0 });
+      continue;
+    }
+    if (node.currency !== "gold" || node.cost === null) continue;
+    const waitMs = waitFor(state, node.cost);
+    if (waitMs <= UP_NEXT_SHORT_WAIT_MS) rows.push({ node, kind: "save", waitMs });
+  }
+  if (rows.length === 0 && limit > 0) {
+    const cheapest = candidates.find((n) => !n.canBuy && n.currency === "gold" && n.cost !== null);
+    if (cheapest) rows.push({ node: cheapest, kind: "save", waitMs: waitFor(state, cheapest.cost!) });
+  }
+  const teaser = rows.length < limit ? upNextTeaser(state) : null;
+  return { rows, teaser };
+}
+
+// ----- the army roster ----------------------------------------------------------------------
+
+export interface RosterSlot {
+  kind: PieceId;
+  /** This piece stands in your army. */
+  owned: boolean;
+  /** Its kind cannot be recruited yet. */
+  locked: boolean;
+  /** "Pete": the boss whose defeat unlocks the kind (null once it is unlocked). */
+  unlockAfter: string | null;
+}
+
+export interface ArmyRosterView {
+  owned: number;
+  /** The real set: 15 (8 pawns, 2 knights, 2 bishops, 2 rooks, 1 queen). */
+  total: number;
+  slots: RosterSlot[];
+}
+
+/** "Your set 7 / 15": one slot per piece of the real set, in unlock order. */
+export function armyRosterView(state: FactoryState): ArmyRosterView {
+  const slots: RosterSlot[] = [];
+  let owned = 0;
+  for (const kind of PIECES) {
+    const unlockLeague = PIECE_UNLOCK_LEAGUE[kind];
+    const locked = state.league < unlockLeague;
+    const count = armyCountOf(state, kind);
+    owned += count;
+    const unlockAfter = locked ? BOSS_SHORT_NAME[LEAGUES[Math.max(0, unlockLeague - 1)].boss] : null;
+    for (let i = 0; i < ARMY_MAX[kind]; i++) slots.push({ kind, owned: i < count, locked, unlockAfter });
+  }
+  return { owned, total: slots.length, slots };
 }
