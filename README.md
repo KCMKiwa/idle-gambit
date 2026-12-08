@@ -4,12 +4,12 @@ A chess incremental game: carve chess pieces, spend them on checkmates, beat eig
 **1,000,000 checkmates**. No chess knowledge needed.
 
 You start alone at a workbench, carving pawns by hand and mating one king at a time in the park.
-Every checkmate pays prize money; prize money buys workshops that carve for you, more boards, more
-checkmates per attack and faster clocks. Each league needs a bigger army (a knight in the Chess
+Every checkmate pays prize money; prize money buys workshops that carve for you, more boards, and
+levels in the **Opening Tree**, a tree of about a hundred upgrades around the king. Each league needs a bigger army (a knight in the Chess
 Café, a bishop at the Local Club, all the way to two full armies at the World Championship), and
 at the end of each league a boss blocks the gate. You end with a hall of eight boards run by
 coaches, fed by five workshops and a foreman who buys more of them, and you play checkmate number
-1,000,000 yourself.
+1,000,000 yourself. Then a new season starts faster, with the Trophies you earned.
 
 The loop: **pieces → checkmates → gold → more pieces.**
 
@@ -25,19 +25,41 @@ beaten, and an optional CRT filter.
 2. **Checkmate.** Click a board (or press `1`–`8`) to attack its king. The attack uses the
    league's recipe (two pawns in the park) and scores checkmates that pay gold.
 3. **Build.** Buy workshops (Pawn Carver, Knight Stable, …) that make pieces by themselves, and
-   upgrades in the side panel: more checkmates per attack, faster clocks, a longer queue, prize money.
+   levels in the **Opening Tree** (`T`, or the *Up next* list in the Tree tab): a sharper chisel,
+   Brilliant checkmates, prize money, faster clocks, more checkmates per attack, cheaper strikes.
 4. **Beat the boss.** At the end of each league the boards stop at the gate. Let the pieces pile
    up, then **CHALLENGE** the boss: `STRIKE` (`Space`) until his hits run out before the fuse burns
    down, and `BLOCK` (`B`) his CHECK!s.
 5. **Automate.** Each boss unlocks the next piece and a new board; Bianca Bishop unlocks
    **coaches** who play the boards for you, Queenie Gambit the **foreman** who buys workshops.
 6. **Reach the million.** The last checkmate is a real mate in one against the Champion. After it
-   the Hall of Fame opens: no more gates, the counter runs on.
+   the Hall of Fame opens: no more gates, the counter runs on, and **Start season 2** begins a new
+   run that keeps your Trophies, Mastery nodes and achievements and runs faster.
 
 The banner above the boards always says what to do next; a coach bubble walks you through the
-first minutes. Keys: `Space` carve (and strike in a boss fight), `1`–`8` attack a board (or open a
-Brilliancy on it), `B` block a CHECK!, `Esc` pause. On the desktop `F11` or `Alt+Enter` toggles
+first minutes, and a short tip explains Tempo, Trophies, Brilliant checkmates, the Apprentice and
+hold-to-carve the first time each one comes up. Keys: `Space` carve (and strike in a boss fight),
+`1`–`8` attack a board (or open a Brilliancy on it), `B` block a CHECK!, `T` the Opening Tree,
+`Esc` pause. On the desktop `F11` or `Alt+Enter` toggles
 fullscreen.
+
+## What's new in 3.1
+
+Version 3.1 adds **the Opening Tree** and a reason to play on:
+
+- **The Opening Tree**: 98 nodes (the king included) and 380 levels in six branches (the hand, tricks
+  and luck, gold, the boards, workshops and staff, the fight). New branches come into view as you
+  buy; levels that wait for a boss say which one. Open it with `T`, or buy the cheapest levels from
+  the *Up next* list without opening it.
+- **Luck**: Brilliant checkmates (×2 and more, with a BRILLIANT!! stamp), the rare Immortal (×25),
+  Perfect Cuts at the bench.
+- **The Apprentice** carves on his own; **hold the mouse** to carve; **Tempo**, a flame meter that
+  pays up to ×3 gold while you keep playing by hand; **Sponsors** pay a little gold at the gate.
+- **Trophies** (one per achievement, five per finished season) buy **Mastery** nodes that stay
+  forever. **Seasons**: after the million, start again faster; the Records tab compares them.
+- A three-panel intro, **The Daily Gambit** newspaper after every boss, and a backdrop for every
+  league above the boards.
+- 35 achievements (10 new). Saves of 3.0.0 load as they are, with the new fields at their defaults.
 
 ## What's new in 3.0
 
@@ -52,7 +74,7 @@ Version 3 is a new game, **the Checkmate Factory**:
   workshops.
 - **The goal: 1,000,000 checkmates**, with ceremonies at 100, 1,000, 10,000 and 100,000, the ONE
   MILLION ceremony and a victory card with your run in numbers.
-- 25 new achievements (Steam). Offline progress: workshops and coached boards keep working while
+- 25 achievements (Steam). Offline progress: workshops and coached boards keep working while
   you are away (50 %, more with Night Shift, at most 8 hours).
 - Saves of versions 1 and 2 are not carried over: the old save is kept as a backup and a new game
   starts (the title screen says so).
@@ -70,7 +92,7 @@ Created with the [Software Factory](https://github.com/KCMKiwa/software-factory)
 ## Download and run
 
 Every GitHub release lists ready-made files under *Assets*. Download the one for your system
-(`<version>` is the release number, for example `3.0.0`):
+(`<version>` is the release number, for example `3.1.0`):
 
 | System | File | How to start it |
 | --- | --- | --- |
@@ -96,8 +118,8 @@ None of the files is signed by a certificate, so the first start needs one extra
   23.10 and newer restrict the user namespaces Electron's sandbox uses), start it with
   `--no-sandbox`.
 
-Status: 2.0.0 is the last published release; 3.0.0 is prepared in this repository but has no
-release files yet. For 1.0.1 both Linux files were started and played through by the smoke test (in
+Status: 2.0.0 is the last published release; 3.1.0 is prepared in this repository but has no
+release files yet (3.0.0 was never published). For 1.0.1 both Linux files were started and played through by the smoke test (in
 a Linux container). The Windows and macOS files are built by the release workflow on GitHub's runners,
 which runs the smoke test against the unpacked Windows app and the Apple Silicon app before the
 upload; the Intel app is built there but not started. Nobody has started the downloads on a
@@ -145,7 +167,7 @@ instead of staying small; the browser version is not zoomed.
 | `npm run desktop:release:win` | `desktop:build`, then `release/Idle-Gambit-<version>-windows-x64.zip` (and `release/win-unpacked/`); works on Linux too |
 | `npm run desktop:release:mac` | macOS only: `desktop:build`, then `release/Idle-Gambit-<version>-macos-apple-silicon.dmg` and `-macos-intel.dmg` (and `release/mac-arm64/`, `release/mac/`), ad-hoc signed |
 | `node desktop/scripts/release-files.cjs <linux\|win\|mac>` | Prints the paths of that system's download files; fails if one is missing or under 30 MB |
-| `npm run desktop:smoke`      | End-to-end test: title screen, a new game reaches the factory and plays, a version 3 save on disk, quit, relaunch and continue, a version 2 save on disk is kept as a backup and a new game starts (run `desktop:build` first; `-- <executable>` tests a packaged build) |
+| `npm run desktop:smoke`      | End-to-end test: title screen, a new game walks through the intro, plays, buys a level from the Tree tab and finds it in the Opening Tree (`T`), a version 3 save on disk, quit, relaunch and continue, a version 2 save on disk is kept as a backup and a new game starts (run `desktop:build` first; `-- <executable>` tests a packaged build) |
 
 On Linux without a display, run Electron through `xvfb-run -a` (for example
 `xvfb-run -a npm run desktop:smoke`); when Chromium's sandbox cannot start (as root, or with user
@@ -187,10 +209,11 @@ src/
   app/              Next.js App Router shell (layout, page, theme in globals.css)
   components/
     factory/        Version 3 UI: FactoryGame.tsx (client root), shell/, workshop/, hall/,
-                    panels/, coach/, drama/ (boss arena, incidents, ceremonies), art/
+                    panels/, coach/, drama/ (boss arena, incidents, ceremonies), tree/ (the
+                    Opening Tree screen), art/
     art/ fx/ ui/    Pixel sprites, the effects layer, UI primitives (shared)
     ...             The parked version 2 UI (Game.tsx, training/, school/, play/, road/, …)
-  lib/factory/      Version 3 economy, pure: state, reducer, selectors, saves, achievements, pacing simulation
+  lib/factory/      Version 3 economy, pure: state, reducer, the Opening Tree, selectors, saves, achievements, tips, pacing simulation
   lib/chess/        Pure chess rules engine (moves, check, mate, perft-tested)
   lib/puzzles/      Seeded exercise generators (the mate in one of the Brilliancy and the last checkmate)
   lib/game/, lib/school/, lib/bot/   The parked version 2 economy, Master Class and bots
@@ -223,7 +246,7 @@ What is in this repo:
 - An Electron desktop shell with saves on disk, fullscreen and unpacked Windows/Linux builds (see Desktop build),
   plus download files for Windows, macOS and Linux for GitHub releases (see Download and run).
 - Steamworks through `steamworks.js` in the main process (`desktop/steam.cjs`): started in try/catch, Steam
-  overlay, the 25 achievements mapped to Steam API names (`first-pawn` → `FIRST_PAWN`) and unlocked with
+  overlay, the 35 achievements mapped to Steam API names (`first-pawn` → `FIRST_PAWN`) and unlocked with
   catch-up for unlocks earned offline, and an opt-in "relaunch through Steam" guard. Without Steam (not
   running, no app id, unsupported system) the game runs normally and logs one line.
 - The app id goes into `desktop/steam-config.cjs` (release builds without it run without Steam);
@@ -239,8 +262,8 @@ What is in this repo:
 - No network access at runtime and no external assets: sounds are synthesised.
 - A layout designed for a 1280×720 stage, the Steam minimum resolution; in the desktop window it is
   zoomed to fill bigger windows (virtual resolution, SPEC §11).
-- 1920×1080 store screenshots of version 3 in `steam/store/screenshots/`, generated from prepared saves
-  (`steam/scripts/screenshots.cjs`).
+- 1920×1080 store screenshots of version 3.1 in `steam/store/screenshots/`, generated from states of the
+  game's own pacing simulation (`steam/scripts/screenshots.cjs`).
 
 What the publisher still has to do (not doable from this repo, see `steam/README.md`):
 

@@ -109,7 +109,9 @@ npm run desktop:smoke -- "release/mac-arm64/Idle Gambit.app/Contents/MacOS/Idle 
 ```
 
 The smoke test needs Playwright (`npm install --no-save playwright` or `npm i -g playwright`); it
-starts a new game of version 3, plays, checks the save on disk, quits, relaunches and continues,
+starts a new game of version 3, walks through the intro, plays, buys a level from the Tree tab and
+finds it at its new level in the Opening Tree (opened and closed with `T`), checks the save on
+disk, quits, relaunches and continues,
 and checks that a version 2 save on disk is kept as a backup while a new game starts. It runs without Steam. On a small display it checks
 the window zoom at the sizes the display allows and logs the sizes it had to skip.
 
@@ -274,14 +276,16 @@ in [`cloud.md`](cloud.md); no code is needed. Window size and position are delib
   logo, and screenshots; a trailer is optional but recommended. The exact sizes are listed in the
   Steamworks "Graphical Assets" documentation; this guide does not quote them (verify in Steamworks).
   Capsule art should be made by an artist; the game's icon is `build/icon.svg`.
-- Screenshots: nine 1920×1080 PNGs of version 3 in `store/screenshots/` (`01-title`,
-  `02-first-checkmate` (the first checkmate with the coach bubble), `03-hall-four-boards` (the hall
-  with four boards mid-game), `04-eight-coached-boards` (late game, eight coached boards),
-  `05-boss-at-the-gate` (the boss panel at the gate), `06-boss-fight-check` (a boss fight with
-  CHECK! open), `07-league-up` (the LEAGUE UP ceremony), `08-brilliancy` (the Brilliancy puzzle),
-  `09-one-million` (the ONE MILLION ceremony)), made from prepared saves by
-  `scripts/screenshots.cjs`. They show the game as a 1920×1080 window shows it: the 1280×720 layout
-  zoomed ×1.5. Regenerate after UI changes with `npm run desktop:build` (if `out/` is stale), then
+- Screenshots: nine 1920×1080 PNGs of version 3.1 in `store/screenshots/` (`01-title`,
+  `02-first-minutes` (the Park Bench with the Tree tab's Up next list), `03-tree-node-card` (the
+  Opening Tree mid-game with a node card), `04-hall-brilliant` (the hall with its league backdrop
+  and a BRILLIANT!! checkmate), `05-boss-fight-check` (a boss fight with CHECK! open),
+  `06-daily-gambit` (The Daily Gambit after Pete), `07-eight-boards-on-fire` (eight coached boards
+  with Tempo at 100 %), `08-late-tree` (the tree late in the first season), `09-one-million` (the
+  special edition for checkmate 1,000,000)), made by `scripts/screenshots.cjs` from states of the
+  game's own pacing simulation (`src/lib/factory/simulate.ts`). They show the game as a 1920×1080
+  window shows it: the 1280×720 layout zoomed ×1.5. Regenerate after UI changes with
+  `npm run desktop:build` (if `out/` is stale), then
   `xvfb-run -a -s "-screen 0 1920x1080x24" node steam/scripts/screenshots.cjs` (add `03 05` to redo
   only some).
 - Content survey, pricing, release date and supported languages (English only) are filled in on

@@ -75,7 +75,9 @@ export interface EffectText {
 }
 
 const pct = (v: number) => `${Math.round(v * 1000) / 10} %`;
-const secs = (ms: number) => `${formatNumber(ms / 1000)} s`;
+/** Seconds for an effect line; below one second two decimals, so "0.5 s → 0.45 s" does not read "0.5 s → 0.5 s". */
+const secs = (ms: number) =>
+  ms > 0 && ms < 1000 ? `${Math.round(ms / 10) / 100} s` : `${formatNumber(ms / 1000)} s`;
 
 /** Effective value of a node's effect if the node had `level` levels (base and other nodes included). */
 function effectiveAt(state: FactoryState, id: NodeId, level: number): number {
@@ -188,9 +190,13 @@ export function effectText(state: FactoryState, id: NodeId): EffectText {
 }
 
 /** "Strokes per click: 2 → 3"; maxed: "Strokes per click: 50". */
+/** A value with its unit glued on (no-break space), so a narrow row never wraps "9 %" or "4.5 /s". */
+const glued = (v: string) => v.replace(/ (?=%|\/s|s$|h$|gold$)/g, "\u00a0");
+
 export function effectLine(e: EffectText): string {
   if (!e.label) return "";
-  return e.next === null ? `${e.label}: ${e.now}` : `${e.label}: ${e.now} → ${e.next}`;
+  // "now → next" stays on one line; a narrow row wraps after the label.
+  return e.next === null ? `${e.label}: ${glued(e.now)}` : `${e.label}: ${glued(e.now)}\u00a0→\u00a0${glued(e.next)}`;
 }
 
 // ----- the tree ----------------------------------------------------------------------------

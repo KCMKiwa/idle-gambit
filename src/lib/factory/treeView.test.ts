@@ -28,7 +28,7 @@ describe("effect texts", () => {
   it("say what a node does now → next, in plain words", () => {
     const s = makeState();
     expect(effectText(s, "chisel")).toEqual({ label: "Strokes per click", now: "1", next: "2" });
-    expect(effectLine(effectText(s, "chisel"))).toBe("Strokes per click: 1 → 2");
+    expect(effectLine(effectText(s, "chisel"))).toBe("Strokes per click: 1\u00a0→\u00a02");
     expect(effectText(s, "fork")).toMatchObject({ label: "Brilliant chance", now: "0 %" });
     expect(effectText(s, "tempo")).toEqual({ label: "Tempo meter", now: "off", next: "on" });
     expect(effectText(s, "fortress")).toMatchObject({ label: "Longer boss fuse", now: "+0 s", next: "+3 s" });
@@ -38,6 +38,20 @@ describe("effect texts", () => {
     expect(effectText(maxed, "tempo").next).toBeNull();
     expect(effectLine(effectText(maxed, "tempo"))).toBe("Tempo meter: on");
     expect(effectText(s, ROOT_ID)).toEqual({ label: "", now: "", next: null });
+  });
+
+  it("effect lines keep units with their numbers and now → next on one line", () => {
+    const s = makeState();
+    expect(effectLine(effectText(s, "fork"))).toBe("Brilliant chance: 0\u00a0%\u00a0→\u00a02\u00a0%");
+    expect(effectLine(effectText(s, "fortress"))).toBe("Longer boss fuse: +0\u00a0s\u00a0→\u00a0+3\u00a0s");
+    expect(effectLine(effectText(s, "offlineCap"))).toBe("Time away that counts: 8\u00a0h\u00a0→\u00a010\u00a0h");
+    expect(effectLine(effectText(s, "royalTreasury"))).toBe("Gold at a season's start: 0\u00a0gold\u00a0→\u00a0500\u00a0gold");
+  });
+
+  it("show two decimals below one second, so a small step does not read as no change", () => {
+    const s = withLevels(makeState(), { clocks: 8 });
+    expect(effectText(s, "clocks")).toMatchObject({ label: "Attack time", now: "0.65 s", next: "0.5 s" });
+    expect(effectText(withLevels(makeState(), { clocks: 1 }), "clocks")).toMatchObject({ now: "3.2 s", next: "2.5 s" });
   });
 });
 

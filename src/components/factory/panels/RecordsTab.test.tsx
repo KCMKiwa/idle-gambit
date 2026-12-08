@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { HALL_OF_FAME, seasonView, trophyView } from "@/lib/factory";
+import { HALL_OF_FAME, seasonView, treeView, trophiesSpent, trophyView } from "@/lib/factory";
 import { atLeague } from "@/lib/factory/testing";
 import { RecordsTab, trophyLedger } from "./RecordsTab";
 
@@ -32,9 +32,11 @@ describe("RecordsTab", () => {
 
   it("lists the finished seasons with the best marked, the current one and the Trophies", () => {
     const base = atLeague(HALL_OF_FAME);
+    const mastery = treeView(base).nodes.find((n) => n.mastery)!;
     const state = {
       ...base,
       trophies: 3,
+      upgrades: { ...base.upgrades, [mastery.id]: 1 },
       season: { number: 3, startedAtMs: 0, records: [{ season: 1, timeMs: 7_200_000 }, { season: 2, timeMs: 3_600_000 }] },
     };
     render(<RecordsTab state={state} />);
@@ -48,7 +50,9 @@ describe("RecordsTab", () => {
     const ledger = trophyLedger(state);
     const t = trophyView(state);
     expect(ledger.earned).toBe(t.fromAchievements + t.fromSeasons);
-    expect(ledger.spent).toBe(ledger.earned - t.trophies);
+    expect(ledger.spent).toBe(trophiesSpent(state));
+    expect(ledger.spent).toBe(t.spent);
+    expect(ledger.spent).toBeGreaterThan(0);
     expect(screen.getByTestId("records-trophies")).toHaveTextContent(`Trophies: ${ledger.earned} earned · ${ledger.spent} spent`);
   });
 });

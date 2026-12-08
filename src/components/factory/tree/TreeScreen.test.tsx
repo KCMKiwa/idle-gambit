@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ROOT_ID, reduce, treeView, type FactoryState, type NodeId } from "@/lib/factory";
 import { makeState } from "@/lib/factory/testing";
-import { TREE_HELP, TreeScreen } from "./TreeScreen";
+import { TREE_HELP, TreeScreen, showCostLabel } from "./TreeScreen";
 import type { TreeCamera } from "./treeLayout";
 
 function setup(state: FactoryState, camera: TreeCamera | null = null) {
@@ -130,5 +130,17 @@ describe("TreeScreen", () => {
     const child = shown(after).find((c) => c.parents.includes(parent.id) && !shown(s).some((o) => o.id === c.id))!;
     expect(nodeButton(child.id).querySelector(".ig-tr-fadein")).not.toBeNull();
     expect(nodeButton(parent.id).querySelector(".ig-tr-fadein")).toBeNull();
+  });
+});
+
+describe("showCostLabel", () => {
+  it("shows every price above the smallest zoom, and only affordable or selected ones at 0.6", () => {
+    const owned = { id: "chisel" as NodeId, state: "owned" as const };
+    const affordable = { id: "fork" as NodeId, state: "affordable" as const };
+    expect(showCostLabel(owned, 0.8, null)).toBe(true);
+    expect(showCostLabel(owned, 1, null)).toBe(true);
+    expect(showCostLabel(owned, 0.6, null)).toBe(false);
+    expect(showCostLabel(owned, 0.6, "chisel")).toBe(true);
+    expect(showCostLabel(affordable, 0.6, null)).toBe(true);
   });
 });

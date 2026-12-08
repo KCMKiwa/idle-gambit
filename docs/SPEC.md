@@ -998,9 +998,12 @@ Rules:
   cost curve, `league` lock, `mastery` flag, and an `effect` (one of a closed list of effect kinds
   with a per-level value).
 - Selectors give the UI everything: the tree view (nodes with state `hidden | locked | available
-  | affordable | owned | maxed`, level, cost, effect now → next as text, lock reason), the edges,
-  the "up next" list (the cheapest buyable levels, at most 7), and how many levels are affordable
-  (for the badge). Actions: `buyNode {id, amount: 1 | "max"}` (replaces `buyUpgrade`, which stays
+  | affordable | owned | maxed`, level, cost, effect now → next as text, lock reason, and for a
+  league lock the league and the boss: `lockLeague`, `lockBoss`), the edges, the "up next" list
+  (the cheapest buyable levels, at most 7), the "coming up next" list (`lockedNext`: the next
+  levels that wait for a boss or a workshop count, nearest first, at most 4), and how many levels
+  are affordable (for the badge). Effect lines keep a unit with its number and "now → next" on
+  one line (no-break spaces); below one second they show two decimals ("0.65 s → 0.5 s"). Actions: `buyNode {id, amount: 1 | "max"}` (replaces `buyUpgrade`, which stays
   as an alias for old tests).
 
 ### 14.4 New mechanics
@@ -1021,9 +1024,15 @@ Rules:
   not exist offline.
 - **Sponsors.** Steady gold per second: a share of the current league's prize times the boards
   you own (not times checkmates), so gold keeps trickling at the gate.
-- **Trophies.** One per achievement (the 25 of §13 plus about 10 new ones for the tree, Tempo,
-  Brilliant/Immortal and seasons), paid at once for achievements a loaded save already has, plus
-  5 for every finished season. Spent on Mastery nodes.
+- **Trophies.** One per achievement (the 25 of §13 plus 10 new ones for the tree, Tempo,
+  Brilliant/Immortal and seasons: 35), paid at once for achievements a loaded save already has,
+  plus 5 for every finished season. Spent on Mastery nodes. `trophyView` gives the balance, the
+  Trophies earned and the Trophies spent (the Trophy prices of the owned Mastery levels).
+- **Tips.** Six one-time explanations (`hints.ts`, `state.hints`, kept across seasons): the
+  Opening Tree hint of the coach (once per game, retired by opening the tree or buying a gold
+  level) and a `tip` toast the first time each of these comes up: Trophies (after the tutorial),
+  Tempo, a Brilliant checkmate, the Apprentice, hold-to-carve. A 3.0.0 save marks the ones its
+  progress already passed.
 
 ### 14.5 Seasons (the permanent layer)
 
@@ -1038,7 +1047,8 @@ the best. Bosses and recipes are the same every season.
 
 **Tree screen.** A full-stage overlay opened with `T` or the "Opening Tree" button; the game keeps
 running under it (it is not a pause); it cannot be opened during a boss fight, a ceremony or a
-puzzle. Top strip: gold (with +/s), Trophies, the checkmate counter small, close (`Esc` or `T`).
+puzzle. At zoom 0.6 only affordable and selected nodes show their price (the others keep the
+level pips), so labels do not overlap. Top strip: gold (with +/s), Trophies, the checkmate counter small, close (`Esc` or `T`).
 The tree fills the rest on a dark board-pattern ground. Nodes are 56 px medallions (72 px for
 Mastery) in the branch colour with the node's icon; edges are 4 px pixel lines that light up in
 the branch colour once the child is owned. States: locked (grey, padlock, boss crest), available
@@ -1052,11 +1062,15 @@ the nearest node in that direction and keep it in view, `Home` centres the king.
 remembered while the game is open. Opening the tree the first time centres the king at zoom 1.
 
 **Right column.** The Upgrades tab becomes **Tree**: the big button `Opening Tree [T]` with the
-number of affordable levels as a badge, Trophies, and under it "Up next": at most seven rows
-(icon, name, level, effect now → next, price button) that buy without opening the tree.
+number of affordable levels as a badge, Trophies (once the first was earned) with the line
+"Trophies buy Mastery nodes: they stay forever.", and under it "Up next": at most seven rows
+(icon, name, level, effect now → next, price button) that buy without opening the tree. When no
+level can be bought with gold, "Nothing to buy right now. Coming up next:" lists at most four
+greyed rows of `lockedNext` (name, level, lock reason with a padlock, price), without buttons.
 
 **Top bar.** After Tempo is unlocked, a flame meter sits under the checkmate counter (fills left
-to right, flickers at 100 %, shows `×1.8 gold`). A Trophy chip next to the gold.
+to right, flickers at 100 %, shows `×1.8 gold`). A Trophy chip next to the gold, shown from the
+first Trophy ever earned (a fresh game does not show it).
 
 **Feedback.** Brilliant: the board flashes, a `BRILLIANT!!` stamp in gold, a coin fountain twice
 the usual size, a short shake of the card. Immortal: the whole stage shakes once, a rainbow
@@ -1065,14 +1079,24 @@ and `+2` in gold. All of it respects the reduced-motion setting (no shake, no fl
 
 **The Daily Gambit.** The LEAGUE UP ceremony gains a newspaper front page: masthead, a headline
 for the league ("PARK BENCH CARVER TOPPLES PETE"), a one-line quote of the beaten boss, the photo
-frame with the boss's portrait, then the unlocks as before. The million gets a special edition.
+frame with the boss's portrait, then the unlocks as before. The page spins in (0.9 s) and stays
+3 s, or until a click or a key. The million gets a special edition.
 
 **League backdrops.** Behind the boards the hall shows the current league's place as a subdued
 pixel backdrop (low contrast, never fighting the boards): park trees and a bench; café shelves
 and cups; club room with trophy shelves; city skyline through windows; flags; spotlights; heavy
-curtains; a stage with cameras. The Hall of Fame gets gold drapes.
+curtains; a stage with cameras. The Hall of Fame gets gold drapes. With four or eight boards the
+cards cover most of it, so a 44 px band of the same scene, brighter and cropped to its most
+telling part, sits under the goal banner (`LeagueStrip`), and the board cards are slightly
+translucent: the place reads at 1, 2, 4 and 8 boards in every league.
 
 **Intro.** Three panels (pixel scenes with one sentence each, §14.2), `Next` / `Skip`.
+
+**Coach and hints.** The coach's bubble and the tree hint hide while a ceremony, a boss fight, a
+puzzle, the intro or the tree is open. At the gate the banner says "Stock up for Pete the
+Pawn-Pusher: 2 / 5 strikes ready" while strikes are missing, and CHALLENGE pulses only when the
+stock is enough (its title says how many strikes are missing). The bench shows the Apprentice at
+the workbench and his rate ("Apprentice +1.5/s") in the text column, clear of the on-fire flames.
 
 **Icon keys for nodes** (art provides one 16×16 pixel icon each; the tree data uses only these):
 `king, pawn, knight, bishop, rook, queen, chisel, hand, spark, apprentice, fork, star, immortal,
@@ -1182,6 +1206,13 @@ on Divine Right 2, Coronation 2, Royal Treasury 2, Patronage 1, Queen's Gambit 1
 Divine Right 3 follows early in season 2): Pete 40 s, Bianca 8 min 24 s, Rosa 21 min 55 s,
 Zugzwang 59 min 27 s, the million after **1 h 20 min = 47 %** of the first season (44–51 % over
 the seeds above).
+
+Known gap (found in task 32, not fixed): the scripted players value a node by the income it adds
+with Tempo counted only once Tempo is unlocked, so buying the Tempo node itself shows no gain and
+the active player never buys it, nor Initiative and Fianchetto behind it (the default seed ends
+the first season with Tempo, the Apprentice nodes and Touch-Move at level 0). The "Tempo" in the
+active column above is therefore never switched on; a real player who buys Tempo (160 gold in
+league 1) should be faster than these times.
 
 Notes: "a purchase is affordable" is measured at each decision of the scripted player: something
 that raises the income model, or a utility node, costs no more than the gold on hand (the player
