@@ -814,7 +814,7 @@ of its own.
 - Bosses (hits / fuse / factor / CHECK!s per fight): Pete 5 / 45 s / 25 / 2; Sir Knightley
   7 / 50 s / 17 / 2–3; Bianca 9 / 55 s / 18 / 2–3; Rosa 11 / 60 s / 30 / 3; Queenie
   13 / 60 s / 140 / 3–4; Castellan 15 / 65 s / 430 / 3–4; Zugzwang 17 / 70 s / 670 / 3–4;
-  the Champion 20 / 75 s / 1,500 / 4 (changed in 3.1, see §14.7: the factors are 50, 28, 28, 30,
+  the Champion 20 / 75 s / 1,500 / 4 (changed in 3.1, see §14.7: the factors are 25, 28, 28, 30,
   70, 330, 450, 700).
 - Upgrade lines below: changed in 3.1, they are nodes of the Opening Tree now (levels, prices and
   leagues in §14.7).
@@ -1125,7 +1125,7 @@ crown`.
   6 → 48, bishop 400 → 6,400, rook 640 → 40,960, queen 400 → 102,400; growth ×1.15. A tool costs
   1 × the price of the workshop that triggers it (3.0: 3 ×). Boards 2–8: 80; 3,200; 9,600;
   153,600; 2.05 M; 81.9 M; 1.97 B. Coaches 44,800 gold, ×2 for each next one.
-- Boss factors (hits, fuses and CHECK!s as in §13.3): Pete 50 (five strikes of 100 pawns), Sir
+- Boss factors (hits, fuses and CHECK!s as in §13.3): Pete 25 (five strikes of 50 pawns), Sir
   Knightley 28, Bianca 28, Rosa 30, Queenie 70, the Castellan 330, Professor Zugzwang 450, the
   Champion 700. Attack time floor 0.25 s. Discounts (workshops, boards, coaches, strikes) never
   pass 60 %.
@@ -1184,6 +1184,8 @@ Coronation, Royal Treasury, then branch tips), and the active one keeps carving 
 | Longest stretch with nothing useful affordable, before the last league | 18 s | 18 s | 5 min (looks in every 5 min) |
 | Longest stretch without a purchase, leagues 0–1 | **1 min 02 s** | 56 s | 1 min 02 s |
 | Longest stretch without a purchase, league 2 to the million | **2 min 51 s** | 4 min 14 s | 10 min |
+
+*After these measurements Pete's factor was halved from 50 to 25, because stocking 500 pawns behind the closed boards made the first gate drag for a human player. Active player, same seed, with factor 25: Pete after 1 min 23 s, Sir Knightley after 4 min 24 s, the million after 2 h 39 min; the other rows shift by about the same 12 minutes or less.*
 
 The active player, league by league (0 to 7):
 

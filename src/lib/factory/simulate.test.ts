@@ -27,9 +27,9 @@ describe("pacing simulation (long run)", () => {
   log(active);
   log(season2);
 
-  it("active player: first checkmate within 20 s, Pete after 2–3 min, the first tree nodes in the Park Bench", () => {
+  it("active player: first checkmate within 20 s, Pete after 1–3 min, the first tree nodes in the Park Bench", () => {
     expect(active.firstMateAt!).toBeLessThanOrEqual(20);
-    expect(active.bossWinAt[0]!).toBeGreaterThanOrEqual(2 * MIN);
+    expect(active.bossWinAt[0]!).toBeGreaterThanOrEqual(1 * MIN);
     expect(active.bossWinAt[0]!).toBeLessThanOrEqual(3 * MIN);
     const early = active.nodeBuys.filter((b) => b.t <= 2 * MIN && !nodeById(b.id).mastery);
     expect(early.length).toBeGreaterThanOrEqual(3);

@@ -190,7 +190,7 @@ export interface BossDef {
 
 /** Per league 0..7 (tuned: factor). */
 export const BOSSES: readonly BossDef[] = [
-  { hits: 5, fuseMs: 45_000, factor: 50, checks: [2, 2] },
+  { hits: 5, fuseMs: 45_000, factor: 25, checks: [2, 2] },
   { hits: 7, fuseMs: 50_000, factor: 28, checks: [2, 3] },
   { hits: 9, fuseMs: 55_000, factor: 28, checks: [2, 3] },
   { hits: 11, fuseMs: 60_000, factor: 30, checks: [3, 3] },
