@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   BOSS_COOLDOWN_MS,
+  BOSS_WEAR_MIN,
+  BOSS_WEAR_PER_LOSS,
   BOSSES,
   BOSS_NAME,
   CHECK_MS,
@@ -10,7 +12,9 @@ import {
   MISS_BURN_MS,
   OFFLINE_CAP_MS,
   PRIZE,
+  SEASON_BONUS,
   SEASON_TROPHIES,
+  TEMPO_GAIN,
   TUTORIAL_STEPS,
   squareOf,
 } from "./constants";
@@ -20,6 +24,7 @@ import { armyDpsOf, gateRoom, hpScaleOf, prizeOf, simulOf } from "./rules";
 import { sanitizeState } from "./sanitize";
 import { serialize } from "./save";
 import { cloneState, createInitialState } from "./state";
+import { nodeById } from "./tree";
 import { levelOf } from "./treeRules";
 import { atLeague, deepFreeze, makeState, run, tickTo, withBlack, withLevels } from "./testing";
 import type { FactoryAction, FactoryState } from "./types";
@@ -134,10 +139,14 @@ describe("boss fights (SPEC §15.6)", () => {
 
   it("the King branch: a longer clock and ring, less burn, more damage", () => {
     const f = challenge(withLevels(gate(), { fortress: 1, prophylaxis: 1, luft: 1, sharpAttack: 1 }));
-    expect(f.boss.fight!).toMatchObject({ totalMs: BOSSES[0].clockMs + 3_000, checkMs: CHECK_MS + 250, missBurnMs: MISS_BURN_MS - 1_000 });
+    expect(f.boss.fight!).toMatchObject({
+      totalMs: BOSSES[0].clockMs + nodeById("fortress").effect!.values[0],
+      checkMs: CHECK_MS + nodeById("prophylaxis").effect!.values[0],
+      missBurnMs: MISS_BURN_MS - nodeById("luft").effect!.values[0],
+    });
     const p = f.game.black.find((b) => b.kind === "pawn")!;
     const t = reduce(f, { type: "hit", square: p.square, now: 0 });
-    expect(p.hp - t.game.black.find((b) => b.id === p.id)!.hp).toBeCloseTo(1.1);
+    expect(p.hp - t.game.black.find((b) => b.id === p.id)!.hp).toBeCloseTo(nodeById("sharpAttack").effect!.values[0]);
   });
 
   it("mating the boss king: league up, the prize, a toast and the ceremony; no checkmates", () => {
@@ -161,7 +170,7 @@ describe("boss fights (SPEC §15.6)", () => {
 
   it("the flag falls: nothing is lost, CHALLENGE is back after 5 s", () => {
     let t = challenge(gate());
-    for (let now = 500; t.boss.fight && now < 60_000; now += 500) t = reduce(t, { type: "tick", now });
+    for (let now = 500; t.boss.fight && now < 200_000; now += 500) t = reduce(t, { type: "tick", now });
     expect(t.boss.fight).toBeNull();
     expect(t.boss.result).toMatchObject({ won: false });
     expect(t.stats.bossesLost).toBe(1);
@@ -172,6 +181,22 @@ describe("boss fights (SPEC §15.6)", () => {
     expect(t.boss.cooldownUntil).toBe(lostAt + BOSS_COOLDOWN_MS);
     expect(canStartBoss(t, lostAt + BOSS_COOLDOWN_MS - 1)).toBe(false);
     expect(canStartBoss(t, lostAt + BOSS_COOLDOWN_MS)).toBe(true);
+  });
+
+  it("every lost try wears the boss down, to a quarter at most; a win resets it", () => {
+    const full = challenge(gate());
+    const fullHp = full.game.black.reduce((a, b) => a + b.maxHp, 0);
+    let t = full;
+    for (let i = 0; i < 9; i++) {
+      for (let now = t.lastSeen + 500; t.boss.fight && now < t.lastSeen + 200_000; now += 500) t = reduce(t, { type: "tick", now });
+      expect(t.boss.losses).toBe(i + 1);
+      t = challenge(t, t.boss.cooldownUntil);
+      const hp = t.game.black.reduce((a, b) => a + b.maxHp, 0);
+      expect(hp / fullHp).toBeCloseTo(Math.max(BOSS_WEAR_MIN, 1 - BOSS_WEAR_PER_LOSS * (i + 1)));
+    }
+    const won = reduce(fightBlack(t, [["king", "e8", 1]]), { type: "hit", square: sq("e8"), now: t.lastSeen + 1_000 });
+    expect(won.boss.losses).toBe(0);
+    expect(won.league).toBe(1);
   });
 
   it("Professor Zugzwang's pieces win guard points back", () => {
@@ -285,11 +310,11 @@ describe("seasons and Trophies (SPEC §14.5)", () => {
     expect(canStartSeason(early)).toBe(false);
     expect(reduce(early, { type: "startSeason", now: 0 })).toBe(early);
     expect(canStartSeason(champion())).toBe(true);
-    expect(nextSeasonMultiplier(champion())).toBeCloseTo(1 + 0.5 + 0.2);
+    expect(nextSeasonMultiplier(champion())).toBeCloseTo(1 + SEASON_BONUS + 0.2);
   });
 
   it("resets the board and the gold nodes, keeps Trophies, Mastery, achievements and records", () => {
-    const s = { ...champion(), achievements: ["first-capture" as const], season: { number: 1, startedAtMs: 0, records: [{ season: 1, timeMs: 9_000 }] } };
+    const s = { ...champion(), achievements: ["captures-1000" as const], season: { number: 1, startedAtMs: 0, records: [{ season: 1, timeMs: 9_000 }] } };
     const t = reduce(s, { type: "startSeason", now: 50_000 });
     expect(t).toMatchObject({ league: 0, mates: 0 });
     // Trophies stay (new achievements may add some).
@@ -299,11 +324,11 @@ describe("seasons and Trophies (SPEC §14.5)", () => {
     expect(levelOf(t, "recruit-pawn")).toBe(0);
     expect(t.army).toEqual([]);
     expect(levelOf(t, "coronation")).toBe(2);
-    expect(t.achievements).toContain("first-capture");
+    expect(t.achievements).toContain("captures-1000");
     expect(t.season).toMatchObject({ number: 2, records: [{ season: 1, timeMs: 9_000 }] });
     expect(t.game).toMatchObject({ gameNo: 1, phase: "play" });
     expect(t.toasts.some((x) => x.text === "Season 2 begins")).toBe(true);
-    expect(prizeOf(t)).toBeCloseTo(PRIZE[0] * (1 + 0.5 + 0.2));
+    expect(prizeOf(t)).toBeCloseTo(PRIZE[0] * (1 + SEASON_BONUS + 0.2));
   });
 });
 
@@ -313,10 +338,11 @@ describe("Tempo (SPEC §15.3)", () => {
       ["king", sq("e8"), 1e9],
       ["pawn", sq("e7"), 1e9],
     ]);
-    for (let i = 0; i < 40; i++) s = reduce(s, { type: "hit", square: sq("e7"), now: i * 10 });
+    const n = Math.ceil(1 / TEMPO_GAIN.hit) + 5;
+    for (let i = 0; i < n; i++) s = reduce(s, { type: "hit", square: sq("e7"), now: i * 10 });
     expect(s.tempo.value).toBe(1);
     expect(s.stats.tempoFull).toBe(1);
-    s = reduce(s, { type: "hit", square: sq("e7"), now: 500 });
+    s = reduce(s, { type: "hit", square: sq("e7"), now: n * 10 });
     expect(s.stats.tempoFull).toBe(1);
   });
 });
@@ -374,14 +400,15 @@ describe("ceremonies, tutorial, settings, reset", () => {
   });
 
   it("achievements arrive with a toast and a Trophy; dismissToast removes it", () => {
-    const s = withBlack(makeState(), [
+    const base = makeState();
+    const s = withBlack({ ...base, stats: { ...base.stats, handCaptures: 999 } }, [
       ["king", sq("e8"), 9],
       ["pawn", sq("e7"), 1],
     ]);
     const t = reduce(s, { type: "hit", square: sq("e7"), now: 0 });
-    expect(t.achievements).toContain("first-capture");
+    expect(t.achievements).toContain("captures-1000");
     expect(t.trophies).toBe(s.trophies + 1);
-    const toast = t.toasts.find((x) => x.refId === "first-capture")!;
+    const toast = t.toasts.find((x) => x.refId === "captures-1000")!;
     expect(toast.kind).toBe("achievement");
     expect(reduce(t, { type: "dismissToast", id: toast.id }).toasts).toHaveLength(t.toasts.length - 1);
   });

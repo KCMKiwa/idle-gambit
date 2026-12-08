@@ -1,6 +1,6 @@
 // Balance numbers and tables of version 4, the Board (SPEC §15). The league table (gates, bosses,
-// unlock order), the piece values and PRIZE are fixed by the spec; everything marked
-// "provisional" is a first cut that the economy task (35) tunes with `simulate.ts`.
+// unlock order) and the piece values are fixed by the spec; the rest was tuned by the economy task
+// (35) with `simulate.ts` against the targets of SPEC §15.11 (its "Measured" table).
 import type { BlackKind, BossId, PieceId, TutorialStep } from "./types";
 
 export const SAVE_VERSION = 4;
@@ -67,8 +67,21 @@ export const HOME_SQUARES: Readonly<Record<PieceId, readonly number[]>> = {
 export const MOVE_MS: Readonly<Record<PieceId, number>> = { pawn: 2_000, knight: 1_600, bishop: 1_600, rook: 1_800, queen: 1_400 };
 /** No white piece acts more often than this (before Blitz). */
 export const MIN_MOVE_MS = 250;
-/** Army strike power per point of piece value before nodes, per league 0..7 (provisional). */
-export const ARMY_POWER_SCALE: readonly number[] = [9, 12, 15, 18, 24, 30, 36, 42];
+/**
+ * A quiet move (an approach, SPEC §15.4 steps 2 and 3) takes this share of the piece's move time,
+ * never under QUIET_MOVE_MIN_MS (before Blitz); a strike takes the whole move time.
+ */
+export const QUIET_MOVE_SHARE = 0.3;
+export const QUIET_MOVE_MIN_MS = 150;
+/**
+ * The army strikes this much harder against a boss (the hand does not): a boss fight is where the
+ * army earns its keep, so a player who mostly watches can still beat the boss.
+ */
+export const ARMY_BOSS_POWER = 4;
+/** Quiet moves the army needs at the start of a game to reach the black pieces (the rate estimates). */
+export const APPROACH_MOVES = 2;
+/** Army strike power per point of piece value before nodes, per league 0..7. */
+export const ARMY_POWER_SCALE: readonly number[] = [15, 43.7, 32.7, 4.9, 4.93, 4.0, 3.04, 3.32];
 
 // ---------------------------------------------------------------------------------------------
 // Leagues and bosses (the fixed ladder of SPEC §13.3)
@@ -166,28 +179,32 @@ export type ArmyCounts = Readonly<Record<PieceId, number>>;
 
 const army = (pawn: number, knight = 0, bishop = 0, rook = 0, queen = 0): ArmyCounts => ({ pawn, knight, bishop, rook, queen });
 
-/** Black's army besides the king at the start of a league and at its gate (provisional). */
+/**
+ * Black's army besides the king at the start of a league and at its gate: the board fills up
+ * (three pawns in the first game, eight by the Park Bench's last games, nine or more pieces from
+ * the Chess Café, the full set from the City League). Difficulty comes from guard points.
+ */
 export const LEAGUE_ARMY: readonly { from: ArmyCounts; to: ArmyCounts }[] = [
-  { from: army(3), to: army(6) },
-  { from: army(4, 1), to: army(8, 2) },
-  { from: army(6, 2, 1), to: army(8, 2, 2) },
-  { from: army(8, 2, 2, 1), to: army(8, 2, 2, 2) },
-  { from: army(8, 2, 2, 2), to: army(8, 2, 2, 2, 1) },
+  { from: army(3), to: army(8) },
+  { from: army(8, 1), to: army(8, 2) },
+  { from: army(8, 2, 1), to: army(8, 2, 2, 1) },
+  { from: army(8, 2, 2, 2, 1), to: army(8, 2, 2, 2, 1) },
+  { from: army(8, 2, 2, 2, 1), to: army(8, 2, 2, 2, 1) },
   { from: army(8, 2, 2, 2, 1), to: army(8, 2, 2, 2, 1) },
   { from: army(8, 2, 2, 2, 1), to: army(8, 2, 2, 2, 1) },
   { from: army(8, 2, 2, 2, 1), to: army(8, 2, 2, 2, 1) },
 ];
 
-/** Guard points per point of piece value at a league's first game, per league 0..7 (provisional). */
-export const HP_SCALE: readonly number[] = [1, 8.2, 22, 150, 870, 3_600, 11_000, 28_600];
-/** Guard points grow by this factor from a league's first game to its gate (and its boss; provisional). */
-export const HP_GROWTH: readonly number[] = [12, 2, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5];
+/** Guard points per point of piece value at a league's first game, per league 0..7. */
+export const HP_SCALE: readonly number[] = [1, 2.8, 11.1, 36.2, 80.9, 379, 1580, 9000];
+/** Guard points grow by this factor from a league's first game to its gate (and its boss). */
+export const HP_GROWTH: readonly number[] = [18, 2.12, 2.07, 1.41, 2.99, 2.66, 3.41, 6.1];
 
-/** Gold per point of piece value captured, per league 0..7 (provisional). */
-export const CAPTURE_GOLD: readonly number[] = [1, 2, 5, 20, 80, 320, 5_000, 40_000];
+/** Gold per point of piece value captured, per league 0..7. */
+export const CAPTURE_GOLD: readonly number[] = [1, 3, 6, 15, 35, 70, 105, 160];
 
 /** Gold per checkmate per league 0..7 (SPEC §14.7); the Hall of Fame pays league 7's. */
-export const PRIZE: readonly number[] = [4, 8, 16, 64, 256, 1_024, 16_384, 131_072];
+export const PRIZE: readonly number[] = [2, 5, 15, 40, 100, 200, 300, 450];
 
 /** Pawns of a formation may stand up to this many ranks in front of rank 7 (never below rank 4). */
 export const PAWN_ADVANCE_MAX = 2;
@@ -207,7 +224,7 @@ export const BOSS_RESULT_MS = 1_800;
 export interface BossDef {
   /** The chess clock (ms). */
   clockMs: number;
-  /** Guard points of his army × this (provisional). */
+  /** Guard points of his army × this. */
   factor: number;
   /** CHECK!s per fight (min, max). */
   checks: readonly [number, number];
@@ -230,47 +247,47 @@ const backRank = (): [BlackKind, string][] => [
   ["rook", "h8"],
 ];
 
-/** Per league 0..7 (provisional factors). */
+/** Per league 0..7. */
 export const BOSSES: readonly BossDef[] = [
   // Pete: a wall of pawns.
   {
-    clockMs: 45_000,
-    factor: 2,
+    clockMs: 90_000,
+    factor: 14.2,
     checks: [2, 2],
     layout: [["king", "e8"], ...rank7Pawns(), ["pawn", "c6"], ["pawn", "d6"], ["pawn", "e6"], ["pawn", "f6"]],
   },
   // Sir Knightley: knights.
   {
     clockMs: 50_000,
-    factor: 4,
+    factor: 400,
     checks: [2, 3],
     layout: [["king", "e8"], ...rank7Pawns(), ["knight", "b8"], ["knight", "g8"], ["knight", "c6"], ["knight", "f6"]],
   },
   // Bianca: bishops.
   {
     clockMs: 55_000,
-    factor: 5,
+    factor: 250,
     checks: [2, 3],
     layout: [["king", "e8"], ...rank7Pawns(), ["bishop", "c8"], ["bishop", "f8"], ["bishop", "b6"], ["bishop", "g6"], ["knight", "d6"], ["knight", "e6"]],
   },
   // Rookmaster Rosa: rooks.
   {
     clockMs: 60_000,
-    factor: 5,
+    factor: 88.8,
     checks: [3, 3],
     layout: [["king", "e8"], ...rank7Pawns(), ["rook", "a8"], ["rook", "h8"], ["rook", "d8"], ["rook", "f8"], ["bishop", "c8"], ["knight", "g8"]],
   },
   // Queenie Gambit: queens.
   {
     clockMs: 60_000,
-    factor: 5,
+    factor: 165,
     checks: [3, 4],
     layout: [["king", "e8"], ...rank7Pawns(), ["queen", "d8"], ["queen", "c8"], ["queen", "f8"], ["rook", "a8"], ["rook", "h8"]],
   },
   // The Castellan: a king behind a pawn wall and rooks.
   {
     clockMs: 65_000,
-    factor: 8,
+    factor: 500,
     checks: [3, 4],
     layout: [
       ["king", "g8"],
@@ -287,11 +304,11 @@ export const BOSSES: readonly BossDef[] = [
     ],
   },
   // Professor Zugzwang: the full army, winning guard points back.
-  { clockMs: 70_000, factor: 6, checks: [3, 4], layout: [["king", "e8"], ...backRank(), ...rank7Pawns()], regenPerS: 0.03 },
+  { clockMs: 70_000, factor: 1000, checks: [3, 4], layout: [["king", "e8"], ...backRank(), ...rank7Pawns()], regenPerS: 0.01 },
   // The Champion: the full army in two waves.
   {
     clockMs: 75_000,
-    factor: 5,
+    factor: 1400,
     checks: [4, 4],
     layout: [["king", "e8"], ...backRank(), ...rank7Pawns()],
     wave: [...backRank(), ...rank7Pawns()],
@@ -306,6 +323,13 @@ export const MISS_BURN_MS = 5_000;
 export const CHECK_WINDOW: readonly [number, number] = [0.15, 0.8];
 /** After a lost fight CHALLENGE is back after this long. */
 export const BOSS_COOLDOWN_MS = 5_000;
+/**
+ * Every lost try wears the boss down: the next fight starts with this share fewer guard points,
+ * down to BOSS_WEAR_MIN of the full amount (a win resets it). A player who mostly watches gets
+ * through in a handful of tries instead of dozens; the first try is untouched.
+ */
+export const BOSS_WEAR_PER_LOSS = 0.1;
+export const BOSS_WEAR_MIN = 0.25;
 /** The boss's line moments last this long before he goes back to his idle line. */
 export const BOSS_MOMENT_MS = 2_500;
 
@@ -324,10 +348,10 @@ export const COACH_MIN_GAME_MS = 1_000;
 export const BRILLIANT_LEAGUE = 2;
 export const IMMORTAL_LEAGUE = 3;
 /** An Immortal checkmate counts and pays this many times. */
-export const IMMORTAL_POWER = 25;
+export const IMMORTAL_POWER = 15;
 
 /** Every finished season adds this to the season multiplier (all gold). */
-export const SEASON_BONUS = 0.5;
+export const SEASON_BONUS = 1;
 /** Trophies for every season finished (checkmate 1,000,000). */
 export const SEASON_TROPHIES = 5;
 /** The screen's one-shot events kept in the state. */
@@ -347,11 +371,11 @@ export const TEMPO_BASE_BONUS = 0.5;
 /** The full-meter multiplier never goes above this. */
 export const TEMPO_MAX_MULT = 3;
 /** At 100 % ("on fire") the Brilliant chance gets this much more. */
-export const TEMPO_FIRE_BRILLIANT = 0.02;
-/** What one hand action adds to the meter (provisional). */
+export const TEMPO_FIRE_BRILLIANT = 0.002;
+/** What one hand action adds to the meter. */
 export const TEMPO_GAIN = {
-  hit: 0.025,
-  capture: 0.04,
+  hit: 0.006,
+  capture: 0.012,
   parry: 0.15,
   goldenKnight: 0.3,
   blunder: 0.3,
@@ -365,7 +389,7 @@ export type TempoAction = keyof typeof TEMPO_GAIN;
 /** League from which incidents happen (after Sir Knightley). */
 export const INCIDENT_LEAGUE = 2;
 /** Time between incidents (seeded, uniform; Knight nodes shorten it). */
-export const INCIDENT_GAP_MS: readonly [number, number] = [60_000, 120_000];
+export const INCIDENT_GAP_MS: readonly [number, number] = [70_000, 130_000];
 /** The first incident after a boss fight comes at least this late. */
 export const INCIDENT_AFTER_FIGHT_MS = 20_000;
 /** Relative weights of the incidents. */

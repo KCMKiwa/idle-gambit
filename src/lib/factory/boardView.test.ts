@@ -57,7 +57,7 @@ describe("boardView", () => {
     const won = reduce(f, { type: "hit", square: sq("e8"), now: 1_000 });
     expect(boardView(won).phase).toBe("bossWon");
     let lost = challenge(makeState({ mates: 10 }));
-    for (let now = 500; lost.boss.fight && now < 60_000; now += 500) lost = reduce(lost, { type: "tick", now });
+    for (let now = 500; lost.boss.fight && now < 200_000; now += 500) lost = reduce(lost, { type: "tick", now });
     expect(boardView(lost).phase).toBe("bossLost");
   });
 
@@ -128,7 +128,7 @@ describe("bossCardView", () => {
       line: { moment: "defeat" },
     });
     let lost = challenge(makeState({ mates: 10 }));
-    for (let now = 500; lost.boss.fight && now < 60_000; now += 500) lost = reduce(lost, { type: "tick", now });
+    for (let now = 500; lost.boss.fight && now < 200_000; now += 500) lost = reduce(lost, { type: "tick", now });
     const at = lost.boss.result!.at;
     expect(bossCardView(lost, at + 1_000)).toMatchObject({ result: { won: false }, cooldownMs: BOSS_COOLDOWN_MS - 1_000, canChallenge: false, line: { moment: "victory" } });
   });
@@ -178,7 +178,7 @@ describe("topBarView and toastView", () => {
     expect(toastView(makeState())).toBeNull();
     const s = makeState({
       toasts: [
-        { id: 1, kind: "achievement", refId: "first-capture", text: "One" },
+        { id: 1, kind: "achievement", refId: "captures-1000", text: "One" },
         { id: 2, kind: "achievement", refId: "first-mate", text: "Two" },
       ],
     });

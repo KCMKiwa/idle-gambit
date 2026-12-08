@@ -19,11 +19,13 @@ import {
   PIECE_VALUE,
   PRIZE,
   REMATCH_MS,
+  SEASON_BONUS,
   TEMPO_FIRE_BRILLIANT,
   TEMPO_MAX_MULT,
 } from "./constants";
 import { draw, drawInt, nextRandom, seedFrom } from "./rng";
 import {
+  approachMsOf,
   armyCountOf,
   armyDpsOf,
   armyPowerOf,
@@ -111,7 +113,7 @@ describe("gates and leagues", () => {
 
   it("the season multiplier grows by the season bonus per finished season", () => {
     expect(seasonMultiplier(makeState())).toBe(1);
-    expect(seasonMultiplier({ ...makeState(), season: { number: 3, startedAtMs: 0, records: [] } })).toBe(2);
+    expect(seasonMultiplier({ ...makeState(), season: { number: 3, startedAtMs: 0, records: [] } })).toBe(1 + 2 * SEASON_BONUS);
   });
 });
 
@@ -151,9 +153,9 @@ describe("the hand (Pawn branch)", () => {
   it("hold rate, reach and the Ghost Hand are 0 without their nodes", () => {
     const s = makeState();
     expect([holdRateOf(s), reachOf(s), ghostRateOf(s)]).toEqual([0, 0, 0]);
-    expect(holdRateOf(withLevels({ touchMove: 1 }))).toBe(2);
-    expect(reachOf(withLevels({ doubledPawns: 2 }))).toBeCloseTo(0.1);
-    expect(ghostRateOf(withLevels({ second: 1 }))).toBe(0.5);
+    expect(holdRateOf(withLevels({ touchMove: 1 }))).toBe(nodeById("touchMove").effect!.values[0]);
+    expect(reachOf(withLevels({ doubledPawns: 2 }))).toBeCloseTo(nodeById("doubledPawns").effect!.values[1]);
+    expect(ghostRateOf(withLevels({ second: 1 }))).toBe(nodeById("second").effect!.values[0]);
     // Reach never passes 100 %.
     expect(reachOf(withLevels({ doubledPawns: 5, tripledPawns: 3 }))).toBeLessThanOrEqual(1);
   });
@@ -164,26 +166,30 @@ describe("tricks and luck (Knight branch)", () => {
     const s = makeState();
     expect([forkOf(s), skewerOf(s), discoveredOf(s), zwischenzugOf(s)]).toEqual([0, 0, 0, 0]);
     expect(forkOf(withLevels({ fork: 2, knightsTour: 1 }))).toBe(3);
-    expect(skewerOf(withLevels({ skewer: 2 }))).toBe(0.5);
-    expect(discoveredOf(withLevels({ discovered: 1 }))).toBe(1);
-    expect(zwischenzugOf(withLevels({ zwischenzug: 3 }))).toBeCloseTo(0.15);
+    expect(skewerOf(withLevels({ skewer: 2 }))).toBe(nodeById("skewer").effect!.values[1]);
+    expect(discoveredOf(withLevels({ discovered: 1 }))).toBe(nodeById("discovered").effect!.values[0]);
+    expect(zwischenzugOf(withLevels({ zwischenzug: 3 }))).toBeCloseTo(nodeById("zwischenzug").effect!.values[2]);
   });
 
   it("Brilliant from league 2, Immortal from league 3; full Tempo adds a little", () => {
     expect(brilliantChanceOf(makeState())).toBe(0);
     const l2 = atLeague(2);
-    expect(brilliantChanceOf(l2)).toBeCloseTo(0.03);
-    expect(brilliantChanceOf(l2, true)).toBeCloseTo(0.03 + TEMPO_FIRE_BRILLIANT);
+    const brilliant = brilliantChanceOf(l2);
+    expect(brilliant).toBeGreaterThan(0.01);
+    expect(brilliant).toBeLessThan(0.05);
+    expect(brilliantChanceOf(l2, true)).toBeCloseTo(brilliant + TEMPO_FIRE_BRILLIANT);
     expect(brilliantPowerOf(l2)).toBe(2);
     expect(immortalChanceOf(l2)).toBe(0);
-    expect(immortalChanceOf(atLeague(3))).toBeCloseTo(0.01);
-    expect(luckExpectation(atLeague(3))).toBeCloseTo(1 + 0.01 * (IMMORTAL_POWER - 1));
+    const immortal = immortalChanceOf(atLeague(3));
+    expect(immortal).toBeGreaterThan(0);
+    expect(immortal).toBeLessThan(0.05);
+    expect(luckExpectation(atLeague(3))).toBeCloseTo(1 + immortal * (IMMORTAL_POWER - 1));
     expect(luckExpectation(makeState())).toBe(1);
   });
 
   it("golden pieces, incident gaps and Blitz", () => {
     expect(goldenChanceOf(makeState())).toBe(0);
-    expect(goldenChanceOf(withLevels({ goldenSet: 1 }))).toBeCloseTo(0.02);
+    expect(goldenChanceOf(withLevels({ goldenSet: 1 }))).toBeCloseTo(nodeById("goldenSet").effect!.values[0]);
     expect(goldenValueOf(makeState())).toBe(10);
     expect(goldenValueOf(withLevels({ goodBishop: 1 }))).toBe(15);
     expect(incidentGapFactor(makeState())).toBe(1);
@@ -215,7 +221,7 @@ describe("the army (Queen branch)", () => {
   it("move time: the start values, speed and haste nodes, never under 250 ms", () => {
     const s = makeState();
     for (const k of PIECES) expect(moveMsOf(s, k)).toBe(MOVE_MS[k]);
-    expect(moveMsOf(withLevels({ "speed-pawn": 1 }), "pawn")).toBeCloseTo(MOVE_MS.pawn * 0.9);
+    expect(moveMsOf(withLevels({ "speed-pawn": 1 }), "pawn")).toBeCloseTo(MOVE_MS.pawn * nodeById("speed-pawn").effect!.values[0]);
     expect(moveMsOf(withLevels({ haste: 4, deepBlue: 3, "speed-pawn": 5 }), "pawn")).toBeGreaterThanOrEqual(MIN_MOVE_MS);
   });
 
@@ -223,9 +229,9 @@ describe("the army (Queen branch)", () => {
     const s = makeState();
     expect(armyPowerOf(s, "pawn")).toBe(PIECE_VALUE.pawn * ARMY_POWER_SCALE[0]);
     expect(armyPowerOf(atLeague(3), "rook")).toBe(PIECE_VALUE.rook * ARMY_POWER_SCALE[3]);
-    expect(armyPowerOf(withLevels({ "power-pawn": 1 }), "pawn")).toBeCloseTo(ARMY_POWER_SCALE[0] * 1.6);
+    expect(armyPowerOf(withLevels({ "power-pawn": 1 }), "pawn")).toBeCloseTo(ARMY_POWER_SCALE[0] * nodeById("power-pawn").effect!.values[0]);
     const team = withLevels({ teamwork: 1 });
-    expect(armyPowerOf(team, "pawn", 10)).toBeCloseTo(ARMY_POWER_SCALE[0] * (1 + 0.02 * 10));
+    expect(armyPowerOf(team, "pawn", 10)).toBeCloseTo(ARMY_POWER_SCALE[0] * (1 + nodeById("teamwork").effect!.values[0] * 10));
   });
 
   it("armyDps sums power / move time over the army; 0 without one", () => {
@@ -244,10 +250,10 @@ describe("the boards (Rook branch)", () => {
     expect(simulOf(withLevels({ queue: 1 }))).toBe(1 + nodeById("queue").effect!.values[0]);
     expect(simulOf(withLevels({ queue: 1, simulMaster: 3 }))).toBe(Math.floor((1 + nodeById("queue").effect!.values[0]) * 2));
     expect(rematchMsOf(s)).toBe(REMATCH_MS);
-    expect(rematchMsOf(withLevels({ clocks: 6, openFile: 3, increment: 3 }))).toBe(MIN_REMATCH_MS);
+    expect(rematchMsOf(withLevels({ clocks: 7, openFile: 5, increment: 5 }))).toBe(MIN_REMATCH_MS);
     expect(exposeAtOf(withLevels({ backRank: 2 }))).toBe(2);
     expect(gambitOf(withLevels({ tables: 5, initiative: 3, tablebase: 2 }))).toBeLessThanOrEqual(0.9);
-    expect(gambitOf(withLevels({ tables: 1 }))).toBeCloseTo(0.05);
+    expect(gambitOf(withLevels({ tables: 1 }))).toBeCloseTo(nodeById("tables").effect!.values[0]);
   });
 
   it("coaches from league 3, at most seven; a coach board wins at most once a second", () => {
@@ -255,8 +261,9 @@ describe("the boards (Rook branch)", () => {
     expect(coachCountOf(withLevels(levels))).toBe(0);
     const s = atLeague(3, { upgrades: withLevels(levels).upgrades });
     expect(coachCountOf(s)).toBe(7);
-    expect(coachShareOf(s)).toBe(0.25);
-    expect(coachWinRateOf(s)).toBeCloseTo((armyDpsOf(s) * 0.25) / positionHpOf(s));
+    const share = coachShareOf(s);
+    expect(share).toBeGreaterThan(0);
+    expect(coachWinRateOf(s)).toBeCloseTo(1000 / (approachMsOf(s) + (positionHpOf(s) / (armyDpsOf(s) * share)) * 1000));
     const huge = atLeague(3, { upgrades: withLevels({ ...levels, "power-pawn": 7, queensGambit: 4, divineRight: 5 }).upgrades });
     expect(coachWinRateOf(huge)).toBeLessThanOrEqual(1);
     expect(coachWinRateOf(atLeague(3))).toBe(0);
@@ -269,17 +276,17 @@ describe("the boards (Rook branch)", () => {
     expect(hpScaleOf(9, 0)).toBe(HP_SCALE[7]);
     // The first game of the Park Bench: a king (value 2) and three pawns.
     expect(positionHpOf(makeState())).toBe(5 * HP_SCALE[0]);
-    expect(positionHpOf(withLevels({ tables: 1 }))).toBeCloseTo(5 * HP_SCALE[0] * 0.95);
+    expect(positionHpOf(withLevels({ tables: 1 }))).toBeCloseTo(5 * HP_SCALE[0] * (1 - nodeById("tables").effect!.values[0]));
   });
 });
 
 describe("money (Bishop branch)", () => {
   it("capture gold and prize money per league, with their nodes and the season bonus", () => {
     expect(captureGoldOf(makeState(), "rook")).toBe(PIECE_VALUE.rook * CAPTURE_GOLD[0]);
-    expect(captureGoldOf(withLevels({ bounty: 1 }), "pawn")).toBeCloseTo(CAPTURE_GOLD[0] * 1.4);
+    expect(captureGoldOf(withLevels({ bounty: 1 }), "pawn")).toBeCloseTo(CAPTURE_GOLD[0] * nodeById("bounty").effect!.values[0]);
     expect(prizeOf(makeState())).toBe(PRIZE[0]);
     expect(prizeOf(atLeague(5))).toBe(PRIZE[5]);
-    expect(prizeOf({ ...makeState(), season: { number: 2, startedAtMs: 0, records: [] } })).toBe(PRIZE[0] * 1.5);
+    expect(prizeOf({ ...makeState(), season: { number: 2, startedAtMs: 0, records: [] } })).toBe(PRIZE[0] * (1 + SEASON_BONUS));
   });
 
   it("sponsors pay a share of the prize per second for every board you play", () => {
@@ -291,7 +298,7 @@ describe("money (Bishop branch)", () => {
 
   it("offline: 50 % at first, never over 100 %, at most eight hours", () => {
     expect(offlineEfficiencyOf(makeState())).toBe(0.5);
-    expect(offlineEfficiencyOf(withLevels({ oppositeBishops: 2 }))).toBeCloseTo(0.8);
+    expect(offlineEfficiencyOf(withLevels({ oppositeBishops: 2 }))).toBeCloseTo(0.5 + nodeById("oppositeBishops").effect!.values[1]);
     expect(offlineEfficiencyOf(withLevels({ oppositeBishops: 2, nonsense: 1 }))).toBeLessThanOrEqual(1);
     expect(offlineCapMsOf()).toBe(OFFLINE_CAP_MS);
   });
@@ -316,12 +323,12 @@ describe("the fight (King branch)", () => {
     expect(clockMsOf(s, 0)).toBe(BOSSES[0].clockMs);
     expect(clockMsOf(withLevels({ fortress: 1 }), 0)).toBe(BOSSES[0].clockMs + 3_000);
     expect(checkMsOf(s)).toBe(CHECK_MS);
-    expect(checkMsOf(withLevels({ prophylaxis: 1 }))).toBe(CHECK_MS + 250);
+    expect(checkMsOf(withLevels({ prophylaxis: 1 }))).toBe(CHECK_MS + nodeById("prophylaxis").effect!.values[0]);
     expect(missBurnMsOf(s)).toBe(MISS_BURN_MS);
     expect(missBurnMsOf(withLevels({ luft: 3, perpetual: 2 }))).toBeGreaterThanOrEqual(1_000);
     expect(castlesOf(withLevels({ castling: 2 }))).toBe(2);
     expect(bossDamageOf(s)).toBe(1);
-    expect(bossDamageOf(withLevels({ sharpAttack: 1 }))).toBeCloseTo(1.1);
+    expect(bossDamageOf(withLevels({ sharpAttack: 1 }))).toBeCloseTo(nodeById("sharpAttack").effect!.values[0]);
   });
 
   it("a boss has his army's value × the gate's scale × his factor", () => {

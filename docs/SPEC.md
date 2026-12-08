@@ -1278,8 +1278,10 @@ a fork hits two pieces, a simul is many boards at once, the boss fight runs on a
   (`hp`, `maxHp`). `maxHp = PIECE_VALUE × hpScale(league)`; the king counts as value 2. Black does
   not move in a normal game.
 - **Positions** come from `positionFor(league, gameNo, rng)`: a table per league gives the army
-  (the Park Bench starts with a king and three pawns; the World Championship fields all sixteen),
-  placed in formation from rank 8 downwards, never below rank 4. Seeded, deterministic.
+  (the Park Bench starts with a king and three pawns and fields eight pawns by its last games;
+  from the Chess Café nine or more pieces stand, from the City League all sixteen; later leagues
+  are harder through guard points, not more pieces), placed in formation from rank 8 downwards,
+  never below rank 4. Seeded, deterministic.
 - **The king is guarded** while more than `exposeAt` other black pieces stand (0 at the start; the
   "Back-Rank Weakness" node raises it). A guarded king takes no damage and shows a shield. An
   exposed king pulses "MATE!".
@@ -1299,7 +1301,7 @@ a fork hits two pieces, a simul is many boards at once, the boss fight runs on a
   piece is golden: ten times the gold).
 - **Checkmate**: the hit that takes the exposed king's last guard point. It adds
   `matesPerWin` (Simul, see 15.5) checkmates and pays the prize `PRIZE[league] × matesPerWin ×
-  multipliers`. A checkmate rolls **Immortal** (`immortalChance`, from league 3): ×25 checkmates
+  multipliers`. A checkmate rolls **Immortal** (`immortalChance`, from league 3): ×15 checkmates
   and prize for that game. Then the board rests for `rematchMs` (900 ms at the start, never under
   250 ms) and the next game begins.
 - **The gate** is unchanged: the counter stops at the league's gate until the boss is beaten;
@@ -1320,16 +1322,22 @@ a fork hits two pieces, a simul is many boards at once, the boss fight runs on a
 - Every white piece acts once per `moveMs(kind)` (start: pawn 2.0 s, knight 1.6 s, bishop 1.6 s,
   rook 1.8 s, queen 1.4 s; nodes shorten it; never under 250 ms):
   1. If it attacks black pieces from its square, it strikes one for `armyPower(kind)`
-     (`PIECE_VALUE × powerScale × nodes`): first choice a piece it captures with this strike, then
-     the exposed king, then the most valuable. A capture moves it onto that square.
+     (`PIECE_VALUE × powerScale × nodes`; ×4 against a boss, `ARMY_BOSS_POWER`): first choice a
+     piece it captures with this strike, then the exposed king, then the most valuable. A capture
+     moves it onto that square. A strike takes the whole `moveMs`.
   2. Otherwise it makes a legal quiet move to a square from which it attacks a black piece
-     (seeded choice); a pawn steps forward.
-  3. Otherwise any legal move. A pawn on the last rank goes back to its home square (with the
-     "Promotion" node it plays as a queen for the rest of the game).
+     (seeded choice); a pawn steps forward, two squares from its home rank.
+  3. Otherwise any legal move. A quiet move (2 or 3, the approach) takes 0.3 × `moveMs`, never
+     under 150 ms, so the first pawn strike of a game lands within about 2.5 s.
+  4. A stuck pawn (on the last rank, or with a black piece straight in front) goes back to a free
+     square of rank 2 on a file next to a black piece it can still march up to (else to its home
+     square). With the "Promotion" node a pawn on the last rank plays as a queen for the rest of
+     the game.
 - An exposed king can be mated by the army: the game plays itself, slowly, while you are away.
 - Between games the white pieces return to their home squares on ranks 1 and 2.
 - `armyDps` (shown under the board) is the sum of `armyPower / moveMs`; offline progress and the
-  coach boards use it.
+  coach boards use it and add the approach (two quiet moves of the slowest recruited kind) to
+  every game, so their numbers stay honest.
 
 ### 15.5 Simul and coaches
 
@@ -1337,7 +1345,7 @@ a fork hits two pieces, a simul is many boards at once, the boss fight runs on a
   N times (`matesPerWin`) and pays N prizes. The board frame shows the stack of boards behind it.
 - **Coaches** (from league 3, after Bianca; at most 7; tree nodes): each coach plays his own small
   board beside yours with `coachShare` of your army's damage per second. A coach board wins a game
-  every `positionHp(league) / (armyDps × coachShare)` seconds (never under 1 s) and scores like
+  every `approach + positionHp(league) / (armyDps × coachShare)` seconds (never under 1 s) and scores like
   your own checkmate, without Tempo and Brilliant. The "Head Coach" node (league 5, the old
   foreman) raises the share.
 - **Offline**: army and coaches keep playing at the offline efficiency of §13.3; the report stays.
@@ -1348,14 +1356,17 @@ a fork hits two pieces, a simul is many boards at once, the boss fight runs on a
 - The fight is a game on the big board against the boss's own army (Pete: a wall of pawns; Sir
   Knightley: knights; Bianca: bishops; Rosa: rooks; Queenie: queens; the Castellan: a king behind a
   pawn wall and rooks; Professor Zugzwang: pieces that win guard points back; the Champion: the
-  full army in two waves) with `hp × bossFactor(league)`, on a **chess clock** (45–75 s). Your
-  hand and your army both play.
+  full army in two waves) with `hp × bossFactor(league)`, on a **chess clock** (50–90 s; Pete
+  90 s). Your hand and your army both play; the army strikes four times as hard as in a game.
 - **CHECK!**: several times per fight a black piece gives check: a red ring closes on it over
   `checkMs` (2.5 s). Hit that piece before the ring closes (click, sweep, or Space) to parry: it
   takes a Brilliant hit. If the ring closes, the clock loses `missBurnMs` (5 s) and the screen
   shakes. The Castling node parries the first checks by itself.
 - Mate the boss king before the flag falls: league up, the Daily Gambit, new pieces. If the flag
-  falls: "Flag fell." The boss laughs, nothing is lost, and CHALLENGE is back after 5 s.
+  falls: "Flag fell." The boss laughs, nothing is lost, and CHALLENGE is back after 5 s. Every
+  lost try wears him down: the next fight starts with 10 % fewer guard points, down to a quarter
+  (`BOSS_WEAR_PER_LOSS`, `BOSS_WEAR_MIN`; a win resets it), so a player who mostly watches gets
+  through in a handful of tries. The first try is never touched.
 - Tuning target: a player who bought what he could afford wins on the first try with 20–50 % of
   the clock left; a player who skipped upgrades loses and wins after two or three more nodes.
 
@@ -1383,6 +1394,14 @@ the board offers the same levels. At least 90 nodes and 350 levels.
 | Queen (red) | the army | Recruit per kind, power per kind, speed per kind, Promotion, Teamwork (power per piece on the board) |
 | King (white) | the fight | clock, check window, smaller clock loss, Castling, damage against bosses |
 | Crown | Mastery | permanent gold, power, a head start for new seasons |
+
+As built by the economy task: 106 nodes, 664 gold levels and 65 Mastery levels (729). A version 4
+node has 1–20 levels (the hand, capture gold, prize money, Simul and army-power lines run through
+all eight leagues). Brilliant chance is Double Check; the other Brilliant nodes raise its power.
+Prices follow planned minutes (`PLAN_END_MIN`) between `PRICE_START` and `PRICE_END` of each
+league, with a reserve that makes a league's last levels dearer (`tree.ts`). The first ring costs
+4–8 gold; every league reveals new levels in at least three branches. Gold levels per league:
+9, 27, 31, 65, 105, 115, 152, 160.
 
 ### 15.9 Screens (1280×720 stage)
 
@@ -1424,7 +1443,10 @@ One screen. No side tabs.
   is kept as a backup the way version 2 saves were, a new game starts and the title screen says so
   once.
 - The achievements keep their count (35) and, where the meaning carries over, their ids; the Steam
-  table and `steam/achievements.md` follow.
+  table and `steam/achievements.md` follow. None is earned in the first 10 s of play: the economy
+  task replaced "first-capture", "first-checkmate", "first-node" and "sweep-5" with
+  "captures-1000" (1,000 pieces), "mates-100", "nodes-10" (10 levels) and "sweep-10" (10 pieces by
+  hand within a second).
 
 ### 15.11 Targets (measured with `simulate.ts`, written back here by the economy task)
 
@@ -1439,3 +1461,53 @@ challenges every boss at once), *lazy* (1 hit a second), *idle* (stops hitting a
   league; never more than 2.5 min without an affordable level.
 - Hand hits stay worth it: in every league the active profile's hand deals at least 25 % of the
   damage.
+
+*Measured* (task 35; `FACTORY_TIMELINE=1 npx vitest run src/lib/factory/simulate.test.ts
+--silent=false`, report with `measure()` in `simulate.ts`). Active, seed 1 (seeds 2 and 3 for the
+league ends). "Hits" are hand hits to take a pawn / knight / rook / queen (no tricks, no luck) in a
+league's first game → its last game before the boss.
+
+| League | Ends (seed 1, 2, 3) | Boss clock left | Buys/min | Game | Hand share | Hits P/N/R/Q |
+|---|---|---|---|---|---|---|
+| 0 Park Bench | 1:31, 1:34, 1:34 | 34 % | 6.6 | 2.2 s | 40 % | 1/3/5/9 → 5/14/23/41 |
+| 1 Chess Café | 5:39, 5:41, 5:44 | 34 % | 6.3 | 1.7 s | 15 % | 1/3/5/8 → 1/3/4/7 |
+| 2 Local Club | 14:22, 13:21, 13:33 | 24 % | 4.0 | 1.7 s | 33 % | 2/4/7/12 → 2/4/6/10 |
+| 3 City League | 27:54, 27:42, 29:24 | 37 % | 5.0 | 2.4 s | 66 % | 2/5/8/14 → 1/3/5/9 |
+| 4 National Open | 53:37, 53:11, 52:49 | 58 % | 4.0 | 1.7 s | 61 % | 2/5/8/14 → 1/3/5/9 |
+| 5 Grand Prix | 84:18, 82:01, 85:35 | 48 % | 3.8 | 1.5 s | 58 % | 2/5/8/14 → 1/3/5/9 |
+| 6 Candidates | 124:54, 122:45, 122:32 | 42 % | 3.4 | 1.2 s | 52 % | 2/5/7/13 → 2/4/7/11 |
+| 7 World Championship | 168:12, 165:07, 162:36 | 41 % | 3.8 | 1.1 s | 64 % | 2/6/10/17 → 1/2/3/5 |
+
+- First capture 0:00, first checkmate 0:01, first purchase 0:01, first pawn 0:05, Pete
+  challenged 0:31 and beaten 1:31. Every boss falls at the first try (seeds 2 and 3 too, with
+  17–54 % left). Longest wait for an affordable level: 91 s (seeds 2 and 3: 97 s, 83 s). 659
+  purchases.
+- Luck from league 2 on: a Brilliant every 4–7 s (target 5–10 s); an Immortal every 3.2 min in
+  league 3, then more often as games get shorter (70 s in league 7); a golden piece every 22–40 s
+  up to league 3, then every 10–15 s; an incident every 69–160 s. The first minutes after Pete
+  offer a level about every 10 s (6.3 purchases a minute).
+- Season 2: the million at 78:37, 47 % of season 1; it waits up to 460 s for an affordable level
+  in its late leagues (the doubled gold buys the tree out). With the whole tree bought a game in
+  the Hall of Fame lasts 0.23 s.
+- Underbuilt (no purchases in the 2 minutes before each gate): every boss still falls at the first
+  try, with 32–76 % left.
+- Lazy (1 hit/s, seed 2): leagues end at 3:05, 13:41, 31:51, 67:52, 126:39, 208:09, 304:14 and
+  444:28 (the million at 7 h 24); boss tries 1, 1, 2, 1, 2, 3, 7, 12; hand share 6–22 %; longest
+  wait 200 s.
+- Idle (no hand after league 1, seed 3): leagues end at 1:34, 5:44, 33:52, 114:21 and 266:39
+  (tries 1, 1, 4, 5, 8); league 5 is not reached in 6 h: its normal games take 12–17 s on the
+  army alone.
+- Not reached yet: the Park Bench ends 22–24 % early (Pete is challenged at 0:31, not about 1
+  min); games from the Chess Café on run under 2 s (1.1 s at the end, 0.23 s with the whole tree;
+  the hand tricks, Touch-Move and the Ghost Hand stack), which also makes Brilliants, Immortals
+  and golden pieces come too often late; the hand share of the Chess Café is 15 % (boss fights,
+  where the army strikes ×4, carry most of a league's damage); the underbuilt player is not
+  punished; lazy takes 7 h 24 instead of 4 h; idle does not finish in 6 h; a pawn at the end of
+  the Park Bench takes 5 hits (a shorter Park Bench would need fewer).
+- Tuned constants (`constants.ts`, `tree.ts`): `HP_SCALE`, `HP_GROWTH`, `ARMY_POWER_SCALE`,
+  `CAPTURE_GOLD`, `PRIZE`, `LEAGUE_ARMY`, the boss factors (14.2, 400, 250, 88.8, 165, 500, 1000,
+  1400) and Pete's clock (90 s), `ARMY_BOSS_POWER` 4, `BOSS_WEAR_PER_LOSS` 0.1 and `BOSS_WEAR_MIN`
+  0.25, `QUIET_MOVE_SHARE` 0.3 and `QUIET_MOVE_MIN_MS` 150, `APPROACH_MOVES` 2, `IMMORTAL_POWER`
+  15, `SEASON_BONUS` 1, `TEMPO_GAIN` (hit 0.006, capture 0.012), `TEMPO_FIRE_BRILLIANT` 0.002,
+  `INCIDENT_GAP_MS` 70–130 s; in the tree `PLAN_END_MIN`, `PRICE_START`, `PRICE_END`,
+  `PRICE_RESERVE` 2 and every node's levels and values.

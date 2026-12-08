@@ -141,9 +141,9 @@ describe("records and the end", () => {
     expect(recordsView(makeState()).handShare).toBe(0);
     expect(r.achievements).toHaveLength(ACHIEVEMENTS.length);
     expect(r.achievementsEarned).toBe(0);
-    const earned = recordsView(makeState({ achievements: ["first-capture"] }));
+    const earned = recordsView(makeState({ achievements: ["captures-1000"] }));
     expect(earned.achievementsEarned).toBe(1);
-    expect(earned.achievements.find((a) => a.id === "first-capture")?.earned).toBe(true);
+    expect(earned.achievements.find((a) => a.id === "captures-1000")?.earned).toBe(true);
   });
 
   it("the ladder gives each league its checkmate range, beaten and current", () => {

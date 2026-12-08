@@ -80,7 +80,7 @@ export function createInitialState(now: number, seed?: number, settings: Setting
     coaches: [],
     flashes: [],
     nextFlashId: 1,
-    boss: { fight: null, cooldownUntil: 0, result: null },
+    boss: { fight: null, cooldownUntil: 0, result: null, losses: 0 },
     incidents: { nextAt: 0, active: null, blitzUntil: 0 },
     stats: defaultStats(),
     recentCaptures: [],

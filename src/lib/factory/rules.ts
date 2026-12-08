@@ -3,12 +3,15 @@
 // the reducer, the selectors, the achievements and the simulation (no view text here).
 import { leagueArmy, valueOf } from "./board";
 import {
+  APPROACH_MOVES,
   ARMY_MAX,
   ARMY_POWER_SCALE,
   BLITZ_GOLD,
   BLITZ_MS,
   BLITZ_SPEED,
   BOSSES,
+  BOSS_WEAR_MIN,
+  BOSS_WEAR_PER_LOSS,
   BRILLIANT_LEAGUE,
   CAPTURE_GOLD,
   CHECK_MS,
@@ -32,6 +35,8 @@ import {
   PIECE_UNLOCK_LEAGUE,
   PIECE_VALUE,
   PRIZE,
+  QUIET_MOVE_MIN_MS,
+  QUIET_MOVE_SHARE,
   SEASON_BONUS,
   TEMPO_BASE_BONUS,
   TEMPO_COOL_PER_S,
@@ -115,9 +120,14 @@ export function holdRateOf(state: S): number {
   return Math.max(0, effectTotal(state, "holdRate"));
 }
 
-/** Long Reach: share of a hit's damage the eight neighbours take. */
+/** Long Reach: share of a hit's damage the neighbours take. */
 export function reachOf(state: S): number {
   return Math.max(0, Math.min(1, effectTotal(state, "reach")));
+}
+
+/** Wide Reach: how many squares around a hit Long Reach strikes (1 = the eight neighbours). */
+export function reachRadiusOf(state: S): number {
+  return Math.max(1, Math.min(7, Math.floor(effectTotal(state, "reachRadius") + 1e-9)));
 }
 
 /** Ghost Hand hits per second. */
@@ -142,6 +152,11 @@ export function discoveredOf(state: S): number {
   return Math.max(0, effectTotal(state, "discovered"));
 }
 
+/** Windmill: Discovered Attacks that capture open another one, this many times in a row. */
+export function chainOf(state: S): number {
+  return Math.max(0, Math.floor(effectTotal(state, "chain") + 1e-9));
+}
+
 /** Zwischenzug: chance that a hit lands twice. */
 export function zwischenzugOf(state: S): number {
   return Math.max(0, Math.min(1, effectTotal(state, "zwischenzug")));
@@ -164,7 +179,7 @@ export function immortalChanceOf(state: S): number {
   return Math.max(0, Math.min(1, effectTotal(state, "immortalChance")));
 }
 
-/** Chance that a black piece (not the king) of a normal game is golden. */
+/** Chance that a normal game has a golden piece (one of black's pieces, never the king). */
 export function goldenChanceOf(state: S): number {
   return Math.max(0, Math.min(1, effectTotal(state, "goldenChance")));
 }
@@ -234,6 +249,21 @@ export function armyDpsOf(state: S): number {
   return dps;
 }
 
+/** Time of a quiet move (an approach): a share of the move time, never under QUIET_MOVE_MIN_MS (before Blitz). */
+export function quietMsOf(state: S, kind: PieceId): number {
+  return Math.max(QUIET_MOVE_MIN_MS, QUIET_MOVE_SHARE * moveMsOf(state, kind));
+}
+
+/**
+ * Time the army needs at the start of a game before it strikes: the slowest recruited kind's
+ * approach moves (the rate estimates add it to every game, so offline and coach numbers stay honest).
+ */
+export function approachMsOf(state: S): number {
+  let ms = 0;
+  for (const k of PIECES) if (armyCountOf(state, k) > 0) ms = Math.max(ms, APPROACH_MOVES * quietMsOf(state, k));
+  return ms;
+}
+
 /** A pawn on the last rank plays as a queen for the rest of the game (the Promotion node). */
 export function promotionOn(state: S): boolean {
   return effectTotal(state, "promotion") >= 1;
@@ -301,7 +331,7 @@ export function coachWinRateOf(state: S): number {
   const hp = positionHpOf(state);
   const dps = armyDpsOf(state) * coachShareOf(state);
   if (!(hp > 0) || !(dps > 0)) return 0;
-  return Math.min(1000 / COACH_MIN_GAME_MS, dps / hp);
+  return Math.min(1000 / COACH_MIN_GAME_MS, 1000 / (approachMsOf(state) + (hp / dps) * 1000));
 }
 
 // ----- money (Bishop branch) -----------------------------------------------------------------
@@ -397,6 +427,11 @@ export function bossDamageOf(state: S): number {
 }
 
 /** Guard points of the boss of `league` (his whole army). */
+/** Share of the full guard points the boss starts the next fight with (lost tries wear him down). */
+export function bossWearOf(state: Pick<FactoryState, "boss">): number {
+  return Math.max(BOSS_WEAR_MIN, 1 - BOSS_WEAR_PER_LOSS * state.boss.losses);
+}
+
 export function bossHpOf(league: number, pieces: readonly { kind: BlackKind }[]): number {
   return valueOf(pieces) * hpScaleOf(league, 1) * BOSSES[tableLeague(league)].factor;
 }

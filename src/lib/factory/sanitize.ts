@@ -210,7 +210,7 @@ export function sanitizeState(raw: unknown, now: number): FactoryState | null {
   // the load can call it off (no verdict); Blitz keeps at most its length.
   const rawBoss = isObj(raw.boss) ? raw.boss : {};
   const cooldown = num(rawBoss.cooldownUntil, 0);
-  d.boss = { fight: null, cooldownUntil: Math.min(cooldown, lastSeen + BOSS_COOLDOWN_MS), result: null };
+  d.boss = { fight: null, cooldownUntil: Math.min(cooldown, lastSeen + BOSS_COOLDOWN_MS), result: null, losses: int(rawBoss.losses, 0, 1_000) };
   if (isObj(rawBoss.fight) && rawBoss.fight.league === league && league < HALL_OF_FAME) startFight(d, lastSeen);
   d.flashes = [];
   const rawIncidents = isObj(raw.incidents) ? raw.incidents : {};

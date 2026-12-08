@@ -44,25 +44,26 @@ describe("effect texts", () => {
 
   it("effect lines keep units with their numbers and now → next on one line", () => {
     const s = makeState();
-    expect(effectLine(effectText(s, "doubledPawns"))).toBe("Neighbours take: 0\u00a0%\u00a0→\u00a05\u00a0%");
+    expect(effectLine(effectText(s, "doubledPawns"))).toBe("Neighbours take: 0\u00a0%\u00a0→\u00a01.2\u00a0%");
     expect(effectLine(effectText(s, "fortress"))).toBe("Extra clock time: +0\u00a0s\u00a0→\u00a0+3\u00a0s");
     expect(effectLine(effectText(s, "royalTreasury"))).toBe("Gold at a season's start: 0\u00a0gold\u00a0→\u00a0500\u00a0gold");
   });
 
   it("show two decimals below one second, so a small step does not read as no change", () => {
-    expect(effectText(withLevels(makeState(), { clocks: 5 }), "clocks")).toMatchObject({ label: "Rematch wait", now: "0.38 s", next: "0.32 s" });
-    expect(effectText(withLevels(makeState(), { clocks: 1 }), "clocks")).toMatchObject({ now: "0.77 s", next: "0.65 s" });
+    expect(effectText(withLevels(makeState(), { clocks: 5 }), "clocks")).toMatchObject({ label: "Rematch wait", now: "0.47 s", next: "0.42 s" });
+    expect(effectText(withLevels(makeState(), { clocks: 1 }), "clocks")).toMatchObject({ now: "0.77 s", next: "0.68 s" });
   });
 });
 
 describe("treeView", () => {
   it("a new game: the king maxed, his children shown, the rest hidden; edges only between shown nodes", () => {
-    const s = makeState({ gold: 8 });
+    const s = makeState({ gold: 6 });
     const v = treeView(s);
     expect(v.nodes).toHaveLength(TREE.length);
     const byId = new Map(v.nodes.map((n) => [n.id, n]));
     expect(byId.get(ROOT_ID)!.state).toBe("maxed");
-    expect(byId.get("recruit-pawn")!.state).toBe("available"); // 11 gold, 8 on hand
+    expect(byId.get("sharpAttack")!.state).toBe("available"); // 8 gold, 6 on hand
+    expect(byId.get("recruit-pawn")!.state).toBe("affordable");
     expect(byId.get("fork")!.state).toBe("affordable");
     expect(byId.get("touchMove")!.state).toBe("hidden");
     expect(byId.get("divineRight")!).toMatchObject({ state: "available", currency: "trophies", mastery: true });
@@ -76,14 +77,14 @@ describe("treeView", () => {
     expect(v.bounds.minX).toBeLessThan(0);
     expect(v.bounds.maxX).toBeGreaterThan(0);
     expect(v.badge).toBe(treeBadge(s));
-    expect(v.gold).toBe(8);
+    expect(v.gold).toBe(6);
   });
 
   it("owned, locked (with the reason) and maxed nodes; lit edges", () => {
-    const s = withLevels(makeState({ gold: 1e9 }), { clocks: 1, chisel: 1, "recruit-pawn": 1, promotion: 1 });
+    const s = withLevels(makeState({ gold: 1e9 }), { clocks: 1, chisel: 2, "recruit-pawn": 1, promotion: 1 });
     const v = treeView(s);
     const byId = new Map(v.nodes.map((n) => [n.id, n]));
-    expect(byId.get("clocks")).toMatchObject({ state: "owned", level: 1, lockReason: "Beat Pete the Pawn-Pusher", canBuy: false });
+    expect(byId.get("chisel")).toMatchObject({ state: "owned", level: 2, lockReason: "Beat Pete the Pawn-Pusher", canBuy: false });
     expect(byId.get("tables")).toMatchObject({ state: "locked", lockReason: "Beat Pete the Pawn-Pusher" });
     // A league lock names the league and the boss as data too (the crest of a locked medallion).
     expect(byId.get("tables")).toMatchObject({ lockLeague: 1, lockBoss: "pete" });
@@ -152,7 +153,7 @@ describe("Tempo, Trophies, seasons, intro, flashes", () => {
   });
 
   it("trophyView splits the sources", () => {
-    const s = makeState({ trophies: 12, achievements: ["first-capture", "first-checkmate"] });
+    const s = makeState({ trophies: 12, achievements: ["captures-1000", "mates-100"] });
     const t = trophyView({ ...withLevels(s, { divineRight: 2 }), season: { number: 2, startedAtMs: 0, records: [{ season: 1, timeMs: 1 }] } });
     expect(t).toMatchObject({ trophies: 12, fromAchievements: 2, fromSeasons: 5, masteryLevels: 2, earned: 7 });
     // Spent: the price of the Mastery levels owned (Divine Right 1 and 2).
@@ -163,7 +164,7 @@ describe("Tempo, Trophies, seasons, intro, flashes", () => {
   it("seasonView: the next season's multiplier, what stays and goes, the records with the best marked", () => {
     const s = atLeague(8, { stats: { ...makeState().stats, timePlayedMs: 5_000 } });
     const v = seasonView({ ...s, season: { number: 2, startedAtMs: 1_000, records: [{ season: 1, timeMs: 9_000 }, { season: 2, timeMs: 4_000 }] } });
-    expect(v).toMatchObject({ season: 2, seasonsFinished: 2, multiplier: 1.5, canStart: true, nextSeason: 3, nextMultiplier: 2, currentTimeMs: 4_000 });
+    expect(v).toMatchObject({ season: 2, seasonsFinished: 2, multiplier: 2, canStart: true, nextSeason: 3, nextMultiplier: 3, currentTimeMs: 4_000 });
     expect(v.records).toEqual([
       { season: 1, timeMs: 9_000, best: false },
       { season: 2, timeMs: 4_000, best: true },

@@ -23,7 +23,7 @@ describe("one-time hints", () => {
   it("a new game has seen none; a save without the field counts what its progress passed", () => {
     expect(createInitialState(0, 1).hints).toEqual([]);
     expect(hintsFromProgress(makeState())).toEqual([]);
-    const advanced = withLevels(atLeague(3, { achievements: ["first-capture"], stats: { ...makeState().stats, hits: 50 } }), { touchMove: 1, second: 1 });
+    const advanced = withLevels(atLeague(3, { achievements: ["captures-1000"], stats: { ...makeState().stats, hits: 50 } }), { touchMove: 1, second: 1 });
     expect(hintsFromProgress(advanced)).toEqual(["tree", "trophies", "tempo", "ghost", "hold"]);
   });
 
@@ -35,7 +35,7 @@ describe("one-time hints", () => {
       else expect(t).toMatchObject({ kind: "tip", refId: id, text: expect.any(String), detail: expect.any(String) });
     }
     expect(tipToast(s, "tempo")!.detail).toContain("×1.5");
-    expect(tipToast(s, "ghost")!.detail).toContain("0.5");
+    expect(tipToast(s, "ghost")!.detail).toContain("0.1");
   });
 
   it("the Tempo tip comes after ten hand hits, once", () => {
@@ -57,9 +57,10 @@ describe("one-time hints", () => {
   });
 
   it("the Trophy tip waits for the end of the first-minutes coach", () => {
-    let s: FactoryState = target({ ...createInitialState(0, 1), introDone: true });
+    const fresh = createInitialState(0, 1);
+    let s: FactoryState = target({ ...fresh, introDone: true, stats: { ...fresh.stats, handCaptures: 999 } });
     s = reduce(withBlack(s, [["king", 60, 9], ["pawn", 52, 1]]), { type: "hit", square: 52, now: 10 });
-    expect(s.achievements).toContain("first-capture");
+    expect(s.achievements).toContain("captures-1000");
     expect(tips(s)).toEqual([]);
     s = reduce(s, { type: "tutorialSkip" });
     s = reduce(s, { type: "tick", now: 200 });
@@ -67,7 +68,7 @@ describe("one-time hints", () => {
   });
 
   it("Touch-Move and the Ghost Hand explain themselves when bought", () => {
-    let s = withLevels(makeState({ gold: 1e6, hints: ["tree", "trophies"] }), { chisel: 1 });
+    let s = withLevels(atLeague(1, { gold: 1e6, hints: ["tree", "trophies"] }), { chisel: 1 });
     s = reduce(s, { type: "buyNode", id: "touchMove", amount: 1 });
     expect(tips(s)).toEqual(["hold"]);
     s = withLevels(atLeague(1, { gold: 1e6, hints: ["tree", "trophies", "hold"] }), { chisel: 2, touchMove: 1 });
