@@ -1,8 +1,10 @@
 // The state of the factory root (`FactoryGame`): the game state plus the screen's event counters
 // that key one-shot animations (a chisel strike, a finished piece, a finished attack, the
-// foreman's last purchase). The counters are read off the difference between the state before
-// and after an action; no game maths happens here.
-import { PIECES, reduce, type FactoryAction, type FactoryState, type LoadStatus, type PieceId } from "@/lib/factory";
+// foreman's last purchase, and the 3.1 flashes: Brilliant and Immortal checkmates, Perfect Cuts).
+// The counters are read off the difference between the state before and after an action and off
+// `flashesSince` (the last flash id shown is kept here; a boot or a load starts after the newest
+// one, so nothing old replays); no game maths happens here.
+import { PIECES, flashesSince, reduce, type FactoryAction, type FactoryState, type LoadStatus, type PieceId } from "@/lib/factory";
 
 /** What the foreman bought on his last round. */
 export interface ForemanBuy {
@@ -24,6 +26,17 @@ export interface ScreenEvents {
   /** Per board: checkmates of its last finished attack (the floating `+N`). */
   boardLastMates: number[];
   foreman: ForemanBuy | null;
+  /** Per board: +1 per Brilliant checkmate (stamp, shake, coin fountain). */
+  boardBrilliant: number[];
+  /** Per board: +1 per Immortal checkmate (shake and fountain on the card). */
+  boardImmortal: number[];
+  /** +1 per Immortal anywhere (the IMMORTAL!!! stamp over the hall, the fanfare). */
+  immortal: number;
+  /** +1 per Perfect Cut at the bench, with its text ("+2"). */
+  perfectCut: number;
+  perfectCutText: string;
+  /** Id of the newest flash already turned into a counter. */
+  flashSeen: number;
 }
 
 export interface Root {
@@ -42,8 +55,45 @@ export type RootAction =
   /** Replace the game (an imported save), then replay the time away. */
   | { type: "load"; save: FactoryState; now: number };
 
-export function emptyEvents(): ScreenEvents {
-  return { benchHits: 0, benchFinished: 0, finishedText: "+1", boardMates: [], boardLastMates: [], foreman: null };
+export function emptyEvents(flashSeen = 0): ScreenEvents {
+  return {
+    benchHits: 0,
+    benchFinished: 0,
+    finishedText: "+1",
+    boardMates: [],
+    boardLastMates: [],
+    foreman: null,
+    boardBrilliant: [],
+    boardImmortal: [],
+    immortal: 0,
+    perfectCut: 0,
+    perfectCutText: "+2",
+    flashSeen,
+  };
+}
+
+/** The newest flash id of a state (nothing at or below it is played). */
+function newestFlash(game: FactoryState): number {
+  return Math.max(game.nextFlashId - 1, ...game.flashes.map((f) => f.id), 0);
+}
+
+/** The counters for the flashes newer than the last one seen. */
+function flashEvents(game: FactoryState, events: ScreenEvents): ScreenEvents {
+  const fresh = flashesSince(game, events.flashSeen);
+  if (fresh.length === 0) return events;
+  const out: ScreenEvents = { ...events, boardBrilliant: events.boardBrilliant.slice(), boardImmortal: events.boardImmortal.slice() };
+  for (const f of fresh) {
+    out.flashSeen = Math.max(out.flashSeen, f.id);
+    if (f.kind === "brilliant") out.boardBrilliant[f.board] = (out.boardBrilliant[f.board] ?? 0) + 1;
+    else if (f.kind === "immortal") {
+      out.boardImmortal[f.board] = (out.boardImmortal[f.board] ?? 0) + 1;
+      out.immortal += 1;
+    } else if (f.kind === "perfectCut") {
+      out.perfectCut += 1;
+      out.perfectCutText = `+${f.pieces}`;
+    }
+  }
+  return out;
 }
 
 export function initRoot(game: FactoryState): Root {
@@ -83,7 +133,7 @@ export function rootReduce(root: Root, action: RootAction): Root {
       game,
       loaded: true,
       loadStatus: action.type === "boot" ? action.status : root.loadStatus,
-      events: emptyEvents(),
+      events: emptyEvents(newestFlash(game)),
     };
   }
   const prev = root.game;
@@ -106,7 +156,7 @@ export function rootReduce(root: Root, action: RootAction): Root {
       if (bought) events = { ...events, foreman: bought };
     }
   } else if (action.type === "reset") {
-    events = emptyEvents();
+    events = emptyEvents(newestFlash(game));
   }
-  return { ...root, game, events };
+  return { ...root, game, events: flashEvents(game, events) };
 }

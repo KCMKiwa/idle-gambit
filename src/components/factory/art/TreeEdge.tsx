@@ -50,6 +50,8 @@ export interface TreeEdgeProps {
   lit?: boolean;
   /** Change it to send one spark from `from` to `to` (a buy that revealed the child). */
   sparkKey?: ReplayKey;
+  /** Send one spark when the edge mounts (it appears because a buy revealed the child). */
+  sparkOnMount?: boolean;
   className?: string;
   style?: CSSProperties;
 }
@@ -60,8 +62,8 @@ export interface TreeEdgeProps {
  * Draw the edges before the nodes so the medallions cover the ends. A new `sparkKey` sends a spark
  * along it once (not under reduced motion: the child's own fade-in carries the news).
  */
-export const TreeEdge = memo(function TreeEdge({ from, to, branch, lit = false, sparkKey, className = "", style }: TreeEdgeProps) {
-  const sparked = usePlayed(sparkKey);
+export const TreeEdge = memo(function TreeEdge({ from, to, branch, lit = false, sparkKey, sparkOnMount = false, className = "", style }: TreeEdgeProps) {
+  const sparked = usePlayed(sparkKey) || sparkOnMount;
   const reduced = useReducedMotion();
   const { x: fx, y: fy } = from;
   const { x: tx, y: ty } = to;

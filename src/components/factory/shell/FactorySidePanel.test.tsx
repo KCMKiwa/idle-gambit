@@ -5,12 +5,12 @@ import { FactorySidePanel } from "./FactorySidePanel";
 describe("FactorySidePanel", () => {
   it("renders three tabs, the active one selected, and the children in the panel", () => {
     render(
-      <FactorySidePanel active="coaches" alerts={{ upgrades: false, coaches: false }} onChange={() => {}}>
+      <FactorySidePanel active="coaches" alerts={{ tree: false, coaches: false }} onChange={() => {}}>
         <p>panel body</p>
       </FactorySidePanel>,
     );
     const tabs = screen.getAllByRole("tab");
-    expect(tabs.map((t) => t.textContent?.trim())).toEqual(["Upgrades", "Coaches", "Records"]);
+    expect(tabs.map((t) => t.textContent?.trim())).toEqual(["Tree", "Coaches", "Records"]);
     expect(screen.getByRole("tab", { name: /Coaches/ })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("tabpanel")).toHaveTextContent("panel body");
   });
@@ -18,7 +18,7 @@ describe("FactorySidePanel", () => {
   it("a click on a tab calls onChange with its id", () => {
     const onChange = vi.fn();
     render(
-      <FactorySidePanel active="upgrades" alerts={{ upgrades: false, coaches: false }} onChange={onChange}>
+      <FactorySidePanel active="tree" alerts={{ tree: false, coaches: false }} onChange={onChange}>
         <p />
       </FactorySidePanel>,
     );
@@ -26,15 +26,15 @@ describe("FactorySidePanel", () => {
     expect(onChange).toHaveBeenCalledWith("records");
   });
 
-  it("shows alert dots for affordable upgrades and coaches", () => {
+  it("shows alert dots for affordable tree nodes and coaches", () => {
     const { container, rerender } = render(
-      <FactorySidePanel active="records" alerts={{ upgrades: false, coaches: false }} onChange={() => {}}>
+      <FactorySidePanel active="records" alerts={{ tree: false, coaches: false }} onChange={() => {}}>
         <p />
       </FactorySidePanel>,
     );
     expect(container.querySelectorAll(".ig-pip")).toHaveLength(0);
     rerender(
-      <FactorySidePanel active="records" alerts={{ upgrades: true, coaches: true }} onChange={() => {}}>
+      <FactorySidePanel active="records" alerts={{ tree: true, coaches: true }} onChange={() => {}}>
         <p />
       </FactorySidePanel>,
     );

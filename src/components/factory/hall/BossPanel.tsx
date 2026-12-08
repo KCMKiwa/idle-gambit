@@ -5,10 +5,11 @@
 // him unlocks and, from 80 % of the league on, his taunts in a speech bubble. At the gate the same
 // panel is the challenge card: the pulsing CHALLENGE button (or the rematch countdown), the strikes
 // in stock (green when enough, red when short), hits and fuse, and a hint while the stock is short.
-// With 5–8 boards it collapses to a strip; in the Hall of Fame it shows the beaten Champion.
+// With 5–8 boards it collapses to a strip; in the Hall of Fame it shows the beaten Champion and
+// "Start season N" (SPEC §14.5; the root asks for confirmation).
 // The first-minutes coach rings it on its last step (`data-factory-tutorial="gate"`).
 import { memo } from "react";
-import { bossCard, bossTauntsActive, gateStatus, leagueInfo, type BossCard, type BossId, type FactoryState } from "@/lib/factory";
+import { bossCard, bossTauntsActive, formatMultiplier, gateStatus, leagueInfo, seasonView, type BossCard, type BossId, type FactoryState } from "@/lib/factory";
 import { Character, Icon, type Mood } from "@/components/art";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { formatSeconds, formatWhole, tauntAt, unlockList } from "../view";
@@ -18,6 +19,26 @@ export interface BossPanelProps {
   /** 5–8 boards: one strip of about 56 px instead of the full panel. */
   compact: boolean;
   onChallenge: () => void;
+  /** Hall of Fame: "Start season N" (opens the confirm dialog). Without it there is no button. */
+  onStartSeason?: () => void;
+}
+
+function SeasonButton({ state, compact, onStartSeason }: { state: FactoryState; compact: boolean; onStartSeason: () => void }) {
+  const season = seasonView(state);
+  return (
+    <span className="shrink-0" title={season.canStart ? `Start over with workshops and prize money ${formatMultiplier(season.nextMultiplier)} all season` : "Not during a fight"}>
+      <button
+        type="button"
+        className={`ig-btn ${compact ? "ig-btn-sm" : ""} ig-btn-crown`}
+        disabled={!season.canStart}
+        onClick={onStartSeason}
+        data-testid="start-season"
+      >
+        <Icon name="crown" scale={compact ? 1 : 2} />
+        Start season {season.nextSeason}
+      </button>
+    </span>
+  );
 }
 
 export const SHORT_STOCK_HINT = "Keep producing: the boards are closed, your pieces pile up for the fight.";
@@ -114,7 +135,7 @@ function LeagueBar({ view }: { view: PanelView }) {
   );
 }
 
-export const BossPanel = memo(function BossPanel({ state, compact, onChallenge }: BossPanelProps) {
+export const BossPanel = memo(function BossPanel({ state, compact, onChallenge, onStartSeason }: BossPanelProps) {
   const view = panelView(state);
   const { mode, card } = view;
   const short = card ? card.strikesInStock < card.strikesNeeded && card.cooldownMs === 0 : false;
@@ -148,10 +169,13 @@ export const BossPanel = memo(function BossPanel({ state, compact, onChallenge }
             </span>
           </>
         ) : mode === "fame" ? (
-          <span className="flex min-w-0 flex-col gap-0.5 text-[15px] leading-tight">
-            <span className="font-bold text-text">{view.name}, beaten</span>
-            <span className="text-brass">{HALL_OF_FAME_LINE}</span>
-          </span>
+          <>
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5 text-[15px] leading-tight">
+              <span className="truncate font-bold text-text">{view.name}, beaten</span>
+              <span className="truncate text-brass">{HALL_OF_FAME_LINE}</span>
+            </span>
+            {onStartSeason ? <SeasonButton state={state} compact onStartSeason={onStartSeason} /> : null}
+          </>
         ) : (
           <>
             <span className="flex w-[160px] shrink-0 flex-col gap-0.5 text-[15px] leading-tight">
@@ -199,6 +223,11 @@ export const BossPanel = memo(function BossPanel({ state, compact, onChallenge }
             <Icon name="trophy" scale={2} />
             {HALL_OF_FAME_LINE}
           </span>
+          {onStartSeason ? (
+            <span className="flex">
+              <SeasonButton state={state} compact={false} onStartSeason={onStartSeason} />
+            </span>
+          ) : null}
         </div>
       ) : (
         <div className="flex min-w-0 flex-1 flex-col justify-between gap-1.5">

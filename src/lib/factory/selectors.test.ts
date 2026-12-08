@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOSSES, PIECES } from "./constants";
+import { BOSSES, PIECES, PRIZE } from "./constants";
 import { reduce } from "./reducer";
 import { bossRecipeOf, recipeOf, workshopCost } from "./rules";
 import {
@@ -155,7 +155,7 @@ describe("rates", () => {
     const slow = makeState({ workshops: { ...makeState().workshops, pawn: 0 } });
     expect(mateRate(slow)).toBe(0);
     expect(bottleneck(slow)).toEqual({ kind: "piece", piece: "pawn" });
-    expect(goldRate(s)).toBeCloseTo(0.25);
+    expect(goldRate(s)).toBeCloseTo(0.25 * PRIZE[0]);
     expect(goldRate({ ...s, mates: 10 })).toBe(0);
   });
 });
@@ -252,7 +252,7 @@ describe("drama view models (boss arena, incidents, ceremonies)", () => {
     expect(leagueUpView(1)).toEqual({ league: 1, name: "Chess Café", bossId: "pete", unlocks: ["Knight", "Board 2"] });
     expect(leagueUpView(2).unlocks).toEqual(["Bishop", "Board 3", "Incidents"]);
     expect(leagueUpView(4)).toMatchObject({ name: "National Open", bossId: "rosa", unlocks: ["Queen", "Board 5", "Fame: all production ×1.1"] });
-    expect(leagueUpView(7).unlocks).toEqual(["Board 8", "Fame: all production ×1.3"]);
+    expect(leagueUpView(7).unlocks).toEqual(["Board 8", "Fame: all production ×1.5"]);
     expect(leagueUpView(8)).toMatchObject({ name: "Hall of Fame", bossId: "champion" });
     expect(leagueUpView(0)).toMatchObject({ bossId: null, unlocks: [] });
   });

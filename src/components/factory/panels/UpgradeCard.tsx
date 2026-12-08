@@ -1,10 +1,10 @@
 "use client";
 
-// The Upgrades tab (SPEC §13.3/§13.4): one card per upgrade (affordable first): icon, name,
-// level, what it does now → after the next level ("Checkmates per attack: 1 → 2"), the price,
-// and what it waits for when locked.
+// One upgrade of version 3.0 as a card (now a node of the Opening Tree, kept for the Coaches tab's
+// Coach Training): icon, name, level, what it does now → after the next level, the price, and
+// what it waits for when locked.
 import { memo } from "react";
-import { upgradeEffect, upgradeRows, type FactoryState, type UpgradeId, type UpgradeRow } from "@/lib/factory";
+import type { UpgradeId, UpgradeRow } from "@/lib/factory";
 import { FACTORY_PIECE_TYPE, Icon, PieceSprite, type IconName } from "@/components/art";
 import { formatPrice } from "../view";
 
@@ -86,22 +86,3 @@ export const UpgradeCard = memo(function UpgradeCard({ row, effect, onBuy }: Upg
     </li>
   );
 });
-
-export interface UpgradesTabProps {
-  state: FactoryState;
-  onBuy: (id: UpgradeId) => void;
-}
-
-export function UpgradesTab({ state, onBuy }: UpgradesTabProps) {
-  const rows = upgradeRows(state);
-  return (
-    <div className="flex flex-col gap-2">
-      <h2 className="ig-heading text-[20px] leading-none">Upgrades</h2>
-      <ul className="flex flex-col gap-2" aria-label="Upgrades">
-        {rows.map((row) => (
-          <UpgradeCard key={row.id} row={row} effect={upgradeEffect(state, row.id)} onBuy={onBuy} />
-        ))}
-      </ul>
-    </div>
-  );
-}

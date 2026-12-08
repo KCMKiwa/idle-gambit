@@ -1,7 +1,7 @@
 // Version 3.1 mechanics in the reducer (SPEC §14.4, §14.5): Brilliant and Immortal checkmates,
 // Perfect Cut, the Apprentice, Tempo, Sponsors, the King branch in boss fights, seasons, Trophies.
 import { describe, expect, it } from "vitest";
-import { BOSSES, CHECK_BLOCK_MS, CHECK_MISS_FUSE_MS, IMMORTAL_POWER, LEAGUES, TEMPO_GAIN } from "./constants";
+import { BOSSES, CHECK_BLOCK_MS, CHECK_MISS_FUSE_MS, IMMORTAL_POWER, LEAGUES, PRIZE, TEMPO_GAIN } from "./constants";
 import { canStartSeason, nextSeasonMultiplier, reduce } from "./reducer";
 import { bossRecipeOf, brilliantChance, luckExpectation, prizeOf, seasonMultiplier, sponsorRate, strikeCostOf, tempoGoldMult, tempoValueAt } from "./rules";
 import { createInitialState } from "./state";
@@ -202,7 +202,7 @@ describe("seasons and Trophies", () => {
     const bonus = 0.5 + nodeById("coronation").effect!.values[0];
     expect(seasonMultiplier(next)).toBeCloseTo(1 + bonus);
     expect(nextSeasonMultiplier(done)).toBeCloseTo(1 + bonus);
-    expect(prizeOf(next)).toBeCloseTo(1 + bonus);
+    expect(prizeOf(next)).toBeCloseTo(PRIZE[0] * (1 + bonus));
     expect(next.toasts.some((t) => t.text === "Season 2 begins")).toBe(true);
   });
 

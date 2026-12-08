@@ -53,9 +53,9 @@ export const WORKSHOP_NAME: Readonly<Record<PieceId, string>> = {
  * unlocks the piece (gold = this × PRIZE[unlock league]; tuned).
  */
 export const WORKSHOP_BASE_MATES: Readonly<Record<PieceId, number>> = {
-  pawn: 5,
-  knight: 30,
-  bishop: 300,
+  pawn: 1.5,
+  knight: 6,
+  bishop: 400,
   rook: 640,
   queen: 400,
 };
@@ -73,7 +73,7 @@ export const WORKSHOP_BASE_RATE: Readonly<Record<PieceId, number>> = {
  * The hall's fame per league 0..7 (the Hall of Fame keeps league 7's): every workshop produces
  * this much more. Together with Blitz it is the `globalMultiplier` of SPEC §13.3 (tuned).
  */
-export const LEAGUE_FAME: readonly number[] = [1, 1, 1, 1, 1.1, 1.1, 1.15, 1.3];
+export const LEAGUE_FAME: readonly number[] = [1, 1, 1, 1, 1.1, 1.1, 1.15, 1.5];
 
 /** Each workshop makes the next one of its kind this much dearer. */
 export const WORKSHOP_COST_GROWTH = 1.15;
@@ -190,14 +190,14 @@ export interface BossDef {
 
 /** Per league 0..7 (tuned: factor). */
 export const BOSSES: readonly BossDef[] = [
-  { hits: 5, fuseMs: 45_000, factor: 25, checks: [2, 2] },
-  { hits: 7, fuseMs: 50_000, factor: 17, checks: [2, 3] },
-  { hits: 9, fuseMs: 55_000, factor: 18, checks: [2, 3] },
+  { hits: 5, fuseMs: 45_000, factor: 50, checks: [2, 2] },
+  { hits: 7, fuseMs: 50_000, factor: 28, checks: [2, 3] },
+  { hits: 9, fuseMs: 55_000, factor: 28, checks: [2, 3] },
   { hits: 11, fuseMs: 60_000, factor: 30, checks: [3, 3] },
-  { hits: 13, fuseMs: 60_000, factor: 140, checks: [3, 4] },
-  { hits: 15, fuseMs: 65_000, factor: 430, checks: [3, 4] },
-  { hits: 17, fuseMs: 70_000, factor: 670, checks: [3, 4] },
-  { hits: 20, fuseMs: 75_000, factor: 1_500, checks: [4, 4] },
+  { hits: 13, fuseMs: 60_000, factor: 70, checks: [3, 4] },
+  { hits: 15, fuseMs: 65_000, factor: 330, checks: [3, 4] },
+  { hits: 17, fuseMs: 70_000, factor: 450, checks: [3, 4] },
+  { hits: 20, fuseMs: 75_000, factor: 700, checks: [4, 4] },
 ];
 
 export const STRIKE_FLIGHT_MS = 1_200;
@@ -219,14 +219,14 @@ export const FINAL_MOVE_HEAL = 2;
 // Prize money, boards, coaches, foreman
 
 /** Gold per checkmate per league 0..7 (tuned, about ×4 per league); the Hall of Fame pays league 7's. */
-export const PRIZE: readonly number[] = [1, 4, 16, 64, 256, 1_024, 4_096, 16_384];
+export const PRIZE: readonly number[] = [4, 8, 16, 64, 256, 1_024, 16_384, 131_072];
 
 export const MAX_BOARDS = 8;
 /**
  * Price of board 2..8 (index 0 = the second board) in checkmates' worth of prize money of the
  * league that allows it (board n needs league n − 1; tuned).
  */
-export const BOARD_COST_MATES: readonly number[] = [15, 200, 150, 600, 2_000, 5_000, 15_000];
+export const BOARD_COST_MATES: readonly number[] = [10, 200, 150, 600, 2_000, 5_000, 15_000];
 
 /** The first coach costs this many league-3 checkmates' worth; each further one ×growth (tuned). */
 export const COACH_BASE_MATES = 700;
@@ -256,7 +256,7 @@ export const BASE_OFFLINE_EFFICIENCY = 0.5;
 /** Tool tiers: offered at this many workshops of the kind; each ×2 production of that kind. */
 export const TOOL_THRESHOLDS: readonly number[] = [10, 25, 50, 100, 150, 200];
 /** A tool costs this many times the price of the workshop at its threshold (tuned). */
-export const TOOL_COST_FACTOR = 3;
+export const TOOL_COST_FACTOR = 1;
 
 /** The twelve upgrade ids of version 3.0, kept as tree nodes (same meaning, saves keep them). */
 export const UPGRADE_IDS: readonly UpgradeId[] = [

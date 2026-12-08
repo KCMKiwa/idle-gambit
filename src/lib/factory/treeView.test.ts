@@ -40,12 +40,12 @@ describe("effect texts", () => {
 
 describe("treeView", () => {
   it("a new game: the king maxed, his children shown, the rest hidden; edges only between shown nodes", () => {
-    const s = makeState({ gold: 3 });
+    const s = makeState({ gold: 5 });
     const v = treeView(s);
     expect(v.nodes).toHaveLength(TREE.length);
     const byId = new Map(v.nodes.map((n) => [n.id, n]));
     expect(byId.get(ROOT_ID)!.state).toBe("maxed");
-    expect(byId.get("chisel")!.state).toBe("available"); // 4 gold, 3 on hand
+    expect(byId.get("overtime-pawn")!.state).toBe("available"); // 6 gold, 5 on hand
     expect(byId.get("fork")!.state).toBe("affordable");
     expect(byId.get("touchMove")!.state).toBe("hidden");
     expect(byId.get("divineRight")!).toMatchObject({ state: "available", currency: "trophies", mastery: true });
@@ -59,7 +59,7 @@ describe("treeView", () => {
     expect(v.bounds.minX).toBeLessThan(0);
     expect(v.bounds.maxX).toBeGreaterThan(0);
     expect(v.badge).toBe(treeBadge(s));
-    expect(v.gold).toBe(3);
+    expect(v.gold).toBe(5);
   });
 
   it("owned, locked (with the reason) and maxed nodes; lit edges", () => {
@@ -80,7 +80,7 @@ describe("treeView", () => {
 
 describe("upNext and the badge", () => {
   it("at most seven levels: buyable now first, then cheapest; no locked or hidden ones", () => {
-    const s = makeState({ gold: 3 });
+    const s = makeState({ gold: 5 });
     const rows = upNext(s);
     expect(rows.length).toBeLessThanOrEqual(UP_NEXT_MAX);
     expect(rows[0].canBuy).toBe(true);

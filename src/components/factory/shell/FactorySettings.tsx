@@ -19,6 +19,8 @@ export interface FactorySettingsProps {
   onImport: (state: FactoryState) => void;
   /** Erases the save and starts a new game. */
   onReset: () => void;
+  /** Shows the three-panel intro again (the root closes the settings and opens it). */
+  onReplayIntro: () => void;
 }
 
 function fullscreenElement(): Element | null {
@@ -54,7 +56,7 @@ function Section({ title, icon, children }: { title: string; icon: IconName; chi
 
 const HINT = "mt-1 text-[15px] text-muted";
 
-export function FactorySettings({ state, dispatch, onClose, onImport, onReset }: FactorySettingsProps) {
+export function FactorySettings({ state, dispatch, onClose, onImport, onReset, onReplayIntro }: FactorySettingsProps) {
   const { settings } = state;
   const volumeId = useId();
   const importId = useId();
@@ -139,16 +141,21 @@ export function FactorySettings({ state, dispatch, onClose, onImport, onReset }:
             <p className={HINT}>Effects become instant; nothing hops, slides or shakes.</p>
           </div>
           <div>
-            <Button
-              size="sm"
-              onClick={() => {
-                dispatch({ type: "tutorialRestart" });
-                onClose();
-              }}
-            >
-              Replay tutorial
-            </Button>
-            <p className={HINT}>The knight shows the first steps again.</p>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                size="sm"
+                onClick={() => {
+                  dispatch({ type: "tutorialRestart" });
+                  onClose();
+                }}
+              >
+                Replay tutorial
+              </Button>
+              <Button size="sm" onClick={onReplayIntro}>
+                Replay the intro
+              </Button>
+            </div>
+            <p className={HINT}>The knight shows the first steps again; the intro tells the story of the bench.</p>
           </div>
         </div>
       </Section>

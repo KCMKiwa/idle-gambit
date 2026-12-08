@@ -1,9 +1,10 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FACTORY_CEREMONY_MS } from "../art";
-import { reduce, type Ceremony, type FactoryAction, type FactoryState } from "@/lib/factory";
+import { BOSS_NAME, leagueUpView, reduce, type Ceremony, type FactoryAction, type FactoryState } from "@/lib/factory";
 import { atLeague, makeState } from "@/lib/factory/testing";
-import { FactoryCeremonies } from "./FactoryCeremonies";
+import { FactoryCeremonies, PAPER_MS } from "./FactoryCeremonies";
+import { DAILY_GAMBIT, SPECIAL_EDITION } from "./lines";
 import { WIN_AFTERMATH_MS } from "./shared";
 import { fightState } from "./testing";
 
@@ -23,10 +24,19 @@ afterEach(() => {
 });
 
 describe("FactoryCeremonies", () => {
-  it("LEAGUE UP names the league and the unlocks with the fame; a click ends it", () => {
+  it("LEAGUE UP opens with the newspaper, then names the league and the unlocks with the fame; a click ends it", () => {
     const { dispatch } = setup(withCeremony({ id: 1, kind: "leagueUp", league: 4 }));
     const cer = screen.getByTestId("factory-ceremony");
     expect(cer).toHaveAttribute("data-kind", "leagueUp");
+    const boss = leagueUpView(4).bossId!;
+    expect(cer).toHaveAttribute("data-paper", "true");
+    expect(cer).toHaveTextContent(DAILY_GAMBIT[boss].headline);
+    expect(cer).toHaveTextContent("League edition No. 4");
+    expect(cer).toHaveTextContent(BOSS_NAME[boss]);
+    expect(cer).not.toHaveTextContent("National Open");
+    fireEvent.click(cer);
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(cer).not.toHaveAttribute("data-paper");
     expect(cer).toHaveTextContent("National Open");
     expect(cer).toHaveTextContent("Queen");
     expect(cer).toHaveTextContent("Board 5");
@@ -37,11 +47,25 @@ describe("FactoryCeremonies", () => {
     expect(dispatch).toHaveBeenCalledWith({ type: "ceremonyDone" });
   });
 
-  it("a milestone ends with a key or by its timer", () => {
+  it("the newspaper turns by itself after a moment, then the card runs its own timer", () => {
+    vi.useFakeTimers();
+    const { dispatch } = setup(withCeremony({ id: 1, kind: "leagueUp", league: 2 }));
+    expect(screen.getByTestId("factory-ceremony")).toHaveAttribute("data-paper", "true");
+    act(() => {
+      vi.advanceTimersByTime(PAPER_MS + 10);
+    });
+    expect(screen.getByTestId("factory-ceremony")).not.toHaveAttribute("data-paper");
+    expect(dispatch).not.toHaveBeenCalled();
+    fireEvent.keyDown(window, { key: "Enter" });
+    expect(dispatch).toHaveBeenCalledWith({ type: "ceremonyDone" });
+  });
+
+  it("a milestone has no newspaper and ends with a key or by its timer", () => {
     vi.useFakeTimers();
     const s = withCeremony({ id: 3, kind: "milestone", value: 1000 });
     const { dispatch, rerender } = setup(s);
     expect(screen.getByTestId("factory-ceremony")).toHaveTextContent("1,000");
+    expect(screen.getByTestId("factory-ceremony")).not.toHaveAttribute("data-paper");
     fireEvent.keyDown(window, { key: "Enter" });
     expect(dispatch).toHaveBeenCalledTimes(1);
     const next = { ...s, ceremonies: [{ id: 4, kind: "milestone" as const, value: 10_000 }] };
@@ -53,11 +77,15 @@ describe("FactoryCeremonies", () => {
     expect(dispatch).toHaveBeenCalledTimes(2);
   });
 
-  it("ONE MILLION, then the victory card; Keep playing ends it", () => {
+  it("ONE MILLION opens with the special edition, then the victory card; Keep playing ends it", () => {
     const stats = { ...makeState().stats, clicks: 4321, bossesLost: 2, checksBlocked: 17, brilliancySolved: 6, made: { pawn: 900, knight: 100, bishop: 0, rook: 0, queen: 0 } };
     const s = withCeremony({ id: 1, kind: "million" }, { wonAtMs: 3_600_000 + 5 * 60_000, stats });
     const { dispatch } = setup(s);
     expect(screen.getByTestId("factory-ceremony")).toHaveAttribute("data-kind", "million");
+    expect(screen.getByTestId("factory-ceremony")).toHaveTextContent(SPECIAL_EDITION.headline);
+    expect(screen.getByText("Special edition")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("factory-ceremony"));
+    expect(screen.getByTestId("factory-ceremony")).not.toHaveTextContent(SPECIAL_EDITION.headline);
     fireEvent.click(screen.getByTestId("factory-ceremony"));
     expect(dispatch).not.toHaveBeenCalled();
     const card = screen.getByTestId("victory-card");
@@ -100,6 +128,7 @@ describe("FactoryCeremonies", () => {
     rerender(s);
     expect(screen.queryByTestId("factory-ceremony")).toBeNull();
     rerender({ ...s, lastSeen: 1300 + WIN_AFTERMATH_MS });
+    fireEvent.click(screen.getByTestId("factory-ceremony"));
     expect(screen.getByTestId("factory-ceremony")).toHaveTextContent("Chess Café");
   });
 });

@@ -77,4 +77,30 @@ describe("Hall", () => {
     setup(makeState({ mates: 3 }));
     expect(screen.getByTestId("boss-panel")).toHaveAttribute("data-factory-tutorial", "gate");
   });
+
+  it("draws the league's backdrop behind the boards, the Hall of Fame's in league 8", () => {
+    const { rerender } = setup(makeState());
+    expect(document.querySelector(".ig-tr-backdrop")).toHaveAttribute("data-league", "0");
+    rerender(atLeague(8));
+    expect(document.querySelector(".ig-tr-backdrop")).toHaveAttribute("data-league", "8");
+  });
+
+  it("stamps IMMORTAL!!! over the hall on a new Immortal, not while covered", () => {
+    const handlers = { onAttack: vi.fn(), onBrilliancy: vi.fn(), onBench: vi.fn(), onChallenge: vi.fn(), onBuyBoard: vi.fn() };
+    const s = atLeague(3);
+    const { rerender } = render(<Hall state={s} boardMates={[]} boardLastMates={[]} immortalKey={0} {...handlers} />);
+    rerender(<Hall state={s} boardMates={[]} boardLastMates={[]} immortalKey={1} boardImmortal={[1]} {...handlers} />);
+    expect(screen.getByTestId("immortal-stamp")).toBeInTheDocument();
+    rerender(<Hall state={s} boardMates={[]} boardLastMates={[]} immortalKey={2} boardImmortal={[2]} quiet {...handlers} />);
+    expect(screen.queryByTestId("immortal-stamp")).toBeNull();
+  });
+
+  it("shows Season N when a new season starts", () => {
+    const s = atLeague(8);
+    const { rerender } = setup(s);
+    expect(screen.queryByTestId("season-banner")).toBeNull();
+    rerender({ ...makeState(), season: { ...s.season, number: 2 } });
+    expect(screen.getByTestId("season-banner")).toHaveTextContent("Season 2");
+  });
 });
+

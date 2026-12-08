@@ -15,6 +15,10 @@ function props(patch: Partial<FactoryTopBarProps> = {}): FactoryTopBarProps {
     leagueLine: "Boss in 655",
     atGate: false,
     blitzMs: 0,
+    blitzTotalMs: 30_000,
+    blitzFactor: 5,
+    trophies: null,
+    tempo: null,
     muted: false,
     onToggleMute: vi.fn(),
     onOpenSettings: vi.fn(),
@@ -55,5 +59,23 @@ describe("FactoryTopBar", () => {
     expect(screen.queryByTestId("blitz-chip")).toBeNull();
     rerender(<FactoryTopBar {...props({ blitzMs: 20_000 })} />);
     expect(screen.getByTestId("blitz-chip")).toHaveAccessibleName(/Blitz: production ×\d+, 20 seconds left/);
+  });
+
+  it("shows the Trophy chip only once the player has had a Trophy", () => {
+    const { rerender } = render(<FactoryTopBar {...props()} />);
+    expect(screen.queryByTestId("trophy-chip")).toBeNull();
+    rerender(<FactoryTopBar {...props({ trophies: 0 })} />);
+    expect(screen.getByTestId("trophy-chip")).toHaveAccessibleName("Trophies: 0");
+  });
+
+  it("reserves the Tempo row and fills it once Tempo is unlocked", () => {
+    const { rerender } = render(<FactoryTopBar {...props()} />);
+    expect(screen.getByTestId("tempo-slot")).toBeEmptyDOMElement();
+    rerender(<FactoryTopBar {...props({ tempo: { value: 0.5, multiplier: 1.25, onFire: false } })} />);
+    const meter = screen.getByRole("meter", { name: "Tempo" });
+    expect(meter).toHaveAttribute("aria-valuenow", "50");
+    expect(screen.getByTestId("tempo-label")).toHaveTextContent("×1.3 gold");
+    rerender(<FactoryTopBar {...props({ tempo: { value: 1, multiplier: 1.5, onFire: true } })} />);
+    expect(screen.getByTestId("tempo-flames")).toBeInTheDocument();
   });
 });

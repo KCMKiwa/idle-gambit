@@ -1,22 +1,26 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { benchView } from "@/lib/factory";
+import { benchView, type BenchView } from "@/lib/factory";
 import { atLeague, makeState } from "@/lib/factory/testing";
-import { BenchPanel, HOLD_DELAY_MS, REPEAT_MS } from "./BenchPanel";
+import { BenchPanel, HOLD_DELAY_MS, holdInterval, type BenchPanelProps } from "./BenchPanel";
 
-function setup(state = makeState()) {
+function setup(bench: BenchView = benchView(makeState()), patch: Partial<BenchPanelProps> = {}) {
   const onCarve = vi.fn();
   const onSelect = vi.fn();
-  render(<BenchPanel bench={benchView(state)} hitKey={0} finishedKey={0} finishedText="+1" onCarve={onCarve} onSelect={onSelect} />);
-  return { onCarve, onSelect };
+  const props: BenchPanelProps = { bench, hitKey: 0, finishedKey: 0, finishedText: "+1", onCarve, onSelect, ...patch };
+  const r = render(<BenchPanel {...props} />);
+  const rerender = (p: Partial<BenchPanelProps>) => r.rerender(<BenchPanel {...props} {...p} />);
+  return { onCarve, onSelect, rerender };
 }
+
+const benchButton = () => screen.getByRole("button", { name: /Carve a pawn/ });
 
 describe("BenchPanel", () => {
   afterEach(() => vi.useRealTimers());
 
   it("the workbench is the click target and anchors the coach", () => {
     const { onCarve } = setup();
-    const bench = screen.getByRole("button", { name: /Carve a pawn/ });
+    const bench = benchButton();
     expect(bench).toHaveAttribute("data-factory-tutorial", "bench");
     fireEvent.pointerDown(bench, { button: 0 });
     fireEvent.pointerUp(bench);
@@ -28,28 +32,91 @@ describe("BenchPanel", () => {
     expect(onCarve).toHaveBeenCalledTimes(2);
   });
 
-  it("holding repeats at most 8 times a second", () => {
+  it("holding does nothing more until Steady Hands is bought", () => {
     vi.useFakeTimers();
-    const { onCarve } = setup();
-    const bench = screen.getByRole("button", { name: /Carve a pawn/ });
-    fireEvent.pointerDown(bench, { button: 0 });
+    const bench = benchView(makeState());
+    expect(bench.holdRate).toBe(0);
+    const { onCarve } = setup(bench);
+    fireEvent.pointerDown(benchButton(), { button: 0 });
     act(() => {
-      vi.advanceTimersByTime(HOLD_DELAY_MS + REPEAT_MS * 8);
+      vi.advanceTimersByTime(HOLD_DELAY_MS + 2000);
     });
-    expect(onCarve).toHaveBeenCalledTimes(9);
-    fireEvent.pointerUp(bench);
+    expect(onCarve).toHaveBeenCalledTimes(1);
+  });
+
+  it("with a hold rate, holding repeats at that rate until release, leave, blur or pause", () => {
+    vi.useFakeTimers();
+    const bench = { ...benchView(makeState()), holdRate: 4 };
+    const every = holdInterval(4);
+    expect(every).toBe(250);
+    const { onCarve, rerender } = setup(bench);
+    expect(benchButton()).toHaveAttribute("data-hold", "true");
+    fireEvent.pointerDown(benchButton(), { button: 0 });
+    act(() => {
+      vi.advanceTimersByTime(HOLD_DELAY_MS + every * 4);
+    });
+    expect(onCarve).toHaveBeenCalledTimes(5);
+    fireEvent.pointerUp(benchButton());
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(onCarve).toHaveBeenCalledTimes(5);
+
+    fireEvent.pointerDown(benchButton(), { button: 0 });
+    fireEvent.pointerLeave(benchButton());
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(onCarve).toHaveBeenCalledTimes(6);
+
+    fireEvent.pointerDown(benchButton(), { button: 0 });
+    act(() => {
+      vi.advanceTimersByTime(HOLD_DELAY_MS + every);
+    });
+    expect(onCarve).toHaveBeenCalledTimes(8);
+    act(() => {
+      window.dispatchEvent(new Event("blur"));
+      vi.advanceTimersByTime(1000);
+    });
+    expect(onCarve).toHaveBeenCalledTimes(8);
+
+    fireEvent.pointerDown(benchButton(), { button: 0 });
+    rerender({ paused: true });
     act(() => {
       vi.advanceTimersByTime(1000);
     });
     expect(onCarve).toHaveBeenCalledTimes(9);
-    expect(REPEAT_MS).toBeGreaterThanOrEqual(125);
+  });
+
+  it("shows the Apprentice with his strokes per second once he works", () => {
+    setup(benchView(makeState()));
+    expect(screen.queryByTestId("apprentice")).toBeNull();
+    document.body.innerHTML = "";
+    setup({ ...benchView(makeState()), apprenticeRate: 1.5 });
+    expect(screen.getByTestId("apprentice")).toHaveTextContent("+1.5 strokes/s");
+  });
+
+  it("sparks on a Perfect Cut and burns on fire", () => {
+    const { rerender } = setup();
+    expect(screen.queryByTestId("perfect-cut")).toBeNull();
+    expect(screen.queryByTestId("on-fire")).toBeNull();
+    rerender({ perfectCutKey: 1, perfectCutText: "+3", onFire: true });
+    expect(screen.getByTestId("perfect-cut")).toHaveTextContent("+3");
+    expect(screen.getByTestId("on-fire")).toHaveAttribute("data-variant", "bench");
+  });
+
+  it("shows fractional strokes (the Apprentice) and click power rounded", () => {
+    const view = benchView(atLeague(1));
+    setup({ ...view, strokes: 0.6930000000000001, strokesPerClick: 3.3000000000000003 });
+    expect(screen.getByTestId("bench-strokes")).toHaveTextContent(`Strokes 0 / ${view.value}`);
+    expect(screen.getByTestId("click-power")).toHaveTextContent("×3.3");
   });
 
   it("shows strokes and click power; locked pieces cannot be picked", () => {
-    const { onSelect } = setup(atLeague(1));
+    const { onSelect } = setup(benchView(atLeague(1)));
     expect(screen.getByTestId("bench-strokes")).toHaveTextContent(/Strokes/);
     expect(screen.getByTestId("click-power")).toHaveTextContent("×");
-    const knight = screen.getByRole("button", { name: /Knight/ , pressed: false });
+    const knight = screen.getByRole("button", { name: /Knight/, pressed: false });
     fireEvent.click(knight);
     expect(onSelect).toHaveBeenCalledWith("knight");
     expect(screen.getByRole("button", { name: /Bishop/ })).toBeDisabled();

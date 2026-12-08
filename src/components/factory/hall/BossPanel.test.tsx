@@ -94,4 +94,14 @@ describe("BossPanel: Hall of Fame", () => {
     expect(panel).toHaveTextContent(HALL_OF_FAME_LINE);
     expect(screen.queryByRole("button")).toBeNull();
   });
+
+  it("offers the next season when asked to", () => {
+    const onStartSeason = vi.fn();
+    render(<BossPanel state={atLeague(8)} compact={false} onChallenge={() => {}} onStartSeason={onStartSeason} />);
+    fireEvent.click(screen.getByRole("button", { name: /^Start season 2/ }));
+    expect(onStartSeason).toHaveBeenCalled();
+    document.body.innerHTML = "";
+    render(<BossPanel state={atLeague(8)} compact onChallenge={() => {}} onStartSeason={onStartSeason} />);
+    expect(screen.getByTestId("start-season")).toHaveTextContent("Start season 2");
+  });
 });

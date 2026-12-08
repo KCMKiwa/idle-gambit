@@ -35,10 +35,27 @@ describe("pacing simulation (long run)", () => {
     expect(early.length).toBeGreaterThanOrEqual(3);
   });
 
-  it("active player: the first season's million after 3–4 h", () => {
+  it("active player: at least 4 purchases a minute in leagues 0 and 1, 4 tree levels before Pete and 10 before Sir Knightley", () => {
+    const d = leagueDurations(active);
+    expect(active.purchasesByLeague[0] / (d[0] / MIN)).toBeGreaterThanOrEqual(4);
+    expect(active.purchasesByLeague[1] / (d[1] / MIN)).toBeGreaterThanOrEqual(4);
+    const treeLevelsBy = (t: number) => active.nodeBuys.filter((b) => b.t <= t && !nodeById(b.id).mastery).length;
+    expect(treeLevelsBy(active.bossWinAt[0]!)).toBeGreaterThanOrEqual(4);
+    expect(treeLevelsBy(active.bossWinAt[1]!)).toBeGreaterThanOrEqual(10);
+  });
+
+  it("active player: never more than 90 s without a purchase in leagues 0 and 1, never more than 3 min from league 2 to the million", () => {
+    for (let l = 0; l <= FINAL_LEAGUE; l++) {
+      expect(active.longestNoBuyByLeague[l], `league ${l}`).toBeLessThanOrEqual(l < 2 ? 90 : 3 * MIN);
+    }
+    expect(active.longestNoBuyS).toBeLessThanOrEqual(3 * MIN);
+  });
+
+  it("active player: the first season's million after 2 h 45 min – 3 h 45 min, the last league within 50 min", () => {
     expect(active.millionAt).not.toBeNull();
-    expect(active.millionAt!).toBeGreaterThanOrEqual(3 * HOUR);
-    expect(active.millionAt!).toBeLessThanOrEqual(4 * HOUR);
+    expect(active.millionAt!).toBeGreaterThanOrEqual(2.75 * HOUR);
+    expect(active.millionAt!).toBeLessThanOrEqual(3.75 * HOUR);
+    expect(leagueDurations(active)[FINAL_LEAGUE]).toBeLessThanOrEqual(50 * MIN);
     expect(active.final.mates).toBe(1_000_000);
     expect(Number.isFinite(active.final.gold)).toBe(true);
     expect(active.bossLosses).toBe(0);

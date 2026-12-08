@@ -14,10 +14,14 @@ vi.mock("@/components/factory/drama", () => {
   return { BossArena: stub("boss"), IncidentLayer: stub("incident"), FactoryCeremonies: stub("ceremonies") };
 });
 
-async function startNewGame() {
+async function startNewGame({ skipIntro = true } = {}) {
   render(<FactoryGame />);
   fireEvent.click(await screen.findByRole("button", { name: "New game" }));
   await waitFor(() => expect(screen.queryByRole("region", { name: "Title screen" })).toBeNull());
+  if (skipIntro) {
+    fireEvent.click(await screen.findByRole("button", { name: "Skip" }));
+    await waitFor(() => expect(screen.queryByTestId("factory-intro")).toBeNull());
+  }
 }
 
 const pawnStock = () => document.querySelector('[data-piece="pawn"] [data-testid="stock"]')?.textContent;
@@ -36,6 +40,18 @@ describe("FactoryGame", () => {
     expect(screen.getByTestId("drama-incident")).toBeInTheDocument();
     expect(screen.getByTestId("drama-ceremonies")).toBeInTheDocument();
     expect(dramaProps.last.get("boss")?.paused).toBe(true);
+  });
+
+  it("New game opens with the intro (the game waits), then the coach", async () => {
+    await startNewGame({ skipIntro: false });
+    expect(screen.getByTestId("factory-intro")).toHaveTextContent("park bench");
+    expect(screen.queryByTestId("factory-coach-text")).toBeNull();
+    expect(dramaProps.last.get("boss")?.paused).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await waitFor(() => expect(screen.queryByTestId("factory-intro")).toBeNull());
+    expect(screen.getByTestId("factory-coach-text")).toHaveTextContent("Click the workbench");
   });
 
   it("New game shows the factory and the first coach bubble", async () => {
@@ -92,8 +108,23 @@ describe("FactoryGame", () => {
     expect(bar()).toBeLessThan(100);
   });
 
+  it("T opens the Opening Tree over the running game; Esc closes it", async () => {
+    await startNewGame();
+    expect(screen.getByRole("button", { name: /^Opening Tree \(T\)/ })).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "t" });
+    const tree = await screen.findByRole("dialog", { name: /Opening Tree/ });
+    expect(tree).toBeInTheDocument();
+    expect(dramaProps.last.get("boss")?.paused).toBe(false);
+    fireEvent.keyDown(window, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: /Opening Tree/ })).toBeNull());
+    expect(screen.queryByText("Paused")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^Opening Tree \(T\)/ }));
+    expect(await screen.findByRole("dialog", { name: /Opening Tree/ })).toBeInTheDocument();
+  });
+
   it("the side tabs switch panels", async () => {
     await startNewGame();
+    expect(screen.getByRole("tab", { name: /Tree/ })).toHaveAttribute("aria-selected", "true");
     fireEvent.click(screen.getByRole("tab", { name: /Records/ }));
     expect(screen.getByRole("heading", { name: "League ladder" })).toBeInTheDocument();
   });

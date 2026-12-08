@@ -40,7 +40,7 @@ describe("upgradeEffect", () => {
     expect(upgradeEffect(s, "queue").next).toBe("3");
     expect(upgradeEffect(s, "coachTraining")).toEqual({ label: "Coached attack time", now: "100 %", next: "80 %" });
     expect(upgradeEffect(s, "nightShift")).toEqual({ label: "Production while away", now: "50 %", next: "60 %" });
-    expect(upgradeEffect(atLeague(1), "prize")).toEqual({ label: "Prize per checkmate", now: "4 gold", next: "5.6 gold" });
+    expect(upgradeEffect(atLeague(1), "prize")).toEqual({ label: "Prize per checkmate", now: "8 gold", next: "11 gold" });
     expect(upgradeEffect(s, "tools-pawn")).toEqual({ label: "Pawn Carver output", now: "×1", next: "×2" });
   });
 

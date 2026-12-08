@@ -16,6 +16,8 @@ export interface DailyGambitProps {
   quote: string;
   /** The beaten boss: his portrait in the photo frame. */
   boss: BossId;
+  /** His name for the caption and the quote (the game's own name for him; default: the character's). */
+  bossName?: string;
   /** The million: a gold masthead and "Special edition". */
   edition?: "special";
   /** Reduced motion or a replay: no spin, the page lies still. Default: the reduced-motion setting. */
@@ -36,11 +38,11 @@ const PRINT = [
  * paper, tilted a little, it spins in (lies still under reduced motion). The special edition (the
  * million) has a gold masthead. All text comes in as props except the paper's own name.
  */
-export function DailyGambit({ league, headline, quote, boss, edition, still, className = "", style }: DailyGambitProps) {
+export function DailyGambit({ league, headline, quote, boss, bossName, edition, still, className = "", style }: DailyGambitProps) {
   const reduced = useReducedMotion();
   const calm = still ?? reduced;
   const special = edition === "special";
-  const name = CHARACTERS[boss]?.name ?? "The boss";
+  const name = bossName ?? CHARACTERS[boss]?.name ?? "The boss";
   return (
     <article
       className={`ig-tr-paper ${calm ? "" : "ig-tr-paper-spin"} ${className}`}

@@ -202,7 +202,7 @@ describe("the Opening Tree (SPEC §14.3)", () => {
     const ring = TREE.filter((n) => gold(n) && n.league === 0 && n.levels[0].workshops === undefined);
     expect(ring.length).toBeGreaterThanOrEqual(6);
     expect(ring.length).toBeLessThanOrEqual(8);
-    for (const n of ring) expect(n.levels[0].cost).toBeLessThanOrEqual(5);
+    for (const n of ring) expect(n.levels[0].cost).toBeLessThanOrEqual(6);
     // Six of them hang straight off the king (shown from the start), the rest one step further.
     expect(ring.filter((n) => n.parents.includes(ROOT_ID)).length).toBeGreaterThanOrEqual(6);
     for (const n of ring) for (const p of n.parents) expect(p === ROOT_ID || ring.some((r) => r.id === p)).toBe(true);

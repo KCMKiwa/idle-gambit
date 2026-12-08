@@ -237,7 +237,7 @@ export interface NodeLevel {
 }
 
 /** Price scale of gold levels per league (tuning knob, see SPEC §14.7). */
-export const LEVEL_PRICE_SCALE: readonly number[] = [1, 3, 5, 8, 10, 15, 20, 30];
+export const LEVEL_PRICE_SCALE: readonly number[] = [1, 1, 5, 8, 10, 25, 75, 180];
 
 /** A gold level: `mates` checkmates' worth of the base prize of `league`, which it also needs. */
 function lv(mates: number, league: number): NodeLevel {
@@ -361,7 +361,7 @@ const PAWN = branch("pawn", [
     icon: "chisel",
     at: [2, 0],
     parents: ["king"],
-    levels: [lv(4, 0), lv(12, 1), lv(40, 2), lv(100, 3), lv(200, 4), lv(300, 5), lv(600, 6), lv(1_000, 7)],
+    levels: [lv(1, 0), lv(12, 1), lv(40, 2), lv(100, 3), lv(200, 4), lv(220, 5), lv(850, 6), lv(1_100, 7)],
     effect: fx("clickPower", [1, 2, 3, 5, 8, 12, 18, 25]),
   },
   {
@@ -371,7 +371,7 @@ const PAWN = branch("pawn", [
     icon: "hand",
     at: [4, 0],
     parents: ["chisel"],
-    levels: [lv(3, 0), lv(10, 1), lv(25, 2), lv(50, 3)],
+    levels: [lv(1.5, 0), lv(10, 1), lv(25, 2), lv(50, 3)],
     effect: fx("holdRate", [2, 2.5, 3, 4]),
   },
   {
@@ -381,7 +381,7 @@ const PAWN = branch("pawn", [
     icon: "spark",
     at: [6, 0],
     parents: ["touchMove"],
-    levels: [lv(8, 1), lv(25, 2), lv(60, 3), lv(120, 4), lv(250, 5)],
+    levels: [lv(8, 1), lv(25, 2), lv(60, 3), lv(120, 4), lv(170, 5)],
     effect: fx("perfectCutChance", [0.03, 0.06, 0.09, 0.12, 0.15]),
   },
   {
@@ -391,7 +391,7 @@ const PAWN = branch("pawn", [
     icon: "apprentice",
     at: [5, 1],
     parents: ["touchMove"],
-    levels: [lv(10, 1), lv(30, 2), lv(60, 3), lv(120, 4), lv(250, 5)],
+    levels: [lv(10, 1), lv(30, 2), lv(60, 3), lv(120, 4), lv(180, 5)],
     effect: fx("apprentice", [0.25, 0.5, 0.75, 1, 1.5]),
   },
   {
@@ -401,7 +401,7 @@ const PAWN = branch("pawn", [
     icon: "hand",
     at: [5, -1],
     parents: ["touchMove"],
-    levels: [lv(20, 1), lv(60, 2), lv(150, 4), lv(300, 6)],
+    levels: [lv(20, 1), lv(60, 2), lv(150, 4), lv(310, 6)],
     effect: fx("clickMult", [1.1, 1.2, 1.35, 1.5]),
   },
   {
@@ -411,7 +411,7 @@ const PAWN = branch("pawn", [
     icon: "spark",
     at: [8, 0],
     parents: ["doubledPawns"],
-    levels: [lv(40, 2), lv(150, 4), lv(400, 6)],
+    levels: [lv(40, 2), lv(150, 4), lv(340, 6)],
     effect: fx("perfectCutPieces", [1, 2, 3]),
   },
   {
@@ -421,7 +421,7 @@ const PAWN = branch("pawn", [
     icon: "apprentice",
     at: [7, 1],
     parents: ["second"],
-    levels: [lv(40, 2), lv(80, 3), lv(150, 4), lv(300, 5), lv(500, 6)],
+    levels: [lv(40, 2), lv(80, 3), lv(150, 4), lv(230, 5), lv(540, 6)],
     effect: fx("apprenticeMult", [1.1, 1.2, 1.35, 1.5, 1.75]),
   },
   {
@@ -431,7 +431,7 @@ const PAWN = branch("pawn", [
     icon: "chisel",
     at: [7, -1],
     parents: ["pawnStorm"],
-    levels: [lv(60, 2), lv(150, 3), lv(300, 5), lv(800, 7)],
+    levels: [lv(60, 2), lv(150, 3), lv(250, 5), lv(610, 7)],
     effect: fx("clickPower", [1, 2, 4, 6]),
   },
   {
@@ -441,7 +441,7 @@ const PAWN = branch("pawn", [
     icon: "spark",
     at: [10, 0],
     parents: ["tripledPawns"],
-    levels: [lv(100, 3), lv(200, 4), lv(400, 5), lv(800, 6)],
+    levels: [lv(100, 3), lv(200, 4), lv(420, 5), lv(1_100, 6)],
     effect: fx("perfectCutChance", [0.02, 0.04, 0.06, 0.08]),
   },
   {
@@ -451,7 +451,7 @@ const PAWN = branch("pawn", [
     icon: "apprentice",
     at: [9, 1],
     parents: ["bulletChess"],
-    levels: [lv(100, 3), lv(300, 5), lv(800, 7)],
+    levels: [lv(100, 3), lv(260, 5), lv(690, 7)],
     effect: fx("apprentice", [0.25, 0.5, 1]),
   },
   {
@@ -461,7 +461,7 @@ const PAWN = branch("pawn", [
     icon: "hand",
     at: [8, 2],
     parents: ["bulletChess"],
-    levels: [lv(150, 3), lv(400, 5), lv(1_000, 7)],
+    levels: [lv(150, 3), lv(440, 5), lv(1_300, 7)],
     effect: fx("clickMult", [1.1, 1.2, 1.3]),
   },
   {
@@ -471,7 +471,7 @@ const PAWN = branch("pawn", [
     icon: "chisel",
     at: [9, -1],
     parents: ["pawnMajority"],
-    levels: [lv(200, 4), lv(500, 6), lv(1_200, 7)],
+    levels: [lv(200, 4), lv(590, 6), lv(2_500, 7)],
     effect: fx("clickPower", [2, 4, 8]),
   },
   {
@@ -481,7 +481,7 @@ const PAWN = branch("pawn", [
     icon: "hand",
     at: [8, -2],
     parents: ["pawnMajority"],
-    levels: [lv(100, 3), lv(300, 5)],
+    levels: [lv(100, 3), lv(270, 5)],
     effect: fx("holdRate", [0.5, 1]),
   },
   {
@@ -524,7 +524,7 @@ const KNIGHT = branch("knight", [
     icon: "fork",
     at: [2, 0],
     parents: ["king"],
-    levels: [lv(3, 0), lv(15, 1), lv(40, 2), lv(100, 3), lv(200, 4)],
+    levels: [lv(1, 0), lv(15, 1), lv(40, 2), lv(100, 3), lv(200, 4)],
     effect: fx("brilliantChance", [0.02, 0.03, 0.04, 0.05, 0.06]),
   },
   {
@@ -534,7 +534,7 @@ const KNIGHT = branch("knight", [
     icon: "star",
     at: [4, 0],
     parents: ["fork"],
-    levels: [lv(12, 1), lv(40, 2), lv(100, 3), lv(250, 5), lv(600, 7)],
+    levels: [lv(12, 1), lv(40, 2), lv(100, 3), lv(1_100, 5), lv(3_300, 7)],
     effect: fx("brilliantPower", [0.25, 0.5, 0.75, 1, 1.5]),
   },
   {
@@ -544,7 +544,7 @@ const KNIGHT = branch("knight", [
     icon: "immortal",
     at: [6, 0],
     parents: ["sacrifice"],
-    levels: [lv(40, 2), lv(100, 3), lv(200, 4), lv(400, 5), lv(800, 6)],
+    levels: [lv(40, 2), lv(100, 3), lv(200, 4), lv(2_600, 5), lv(6_100, 6)],
     effect: fx("immortalShare", [0.01, 0.02, 0.03, 0.04, 0.05]),
   },
   {
@@ -554,7 +554,7 @@ const KNIGHT = branch("knight", [
     icon: "horseshoe",
     at: [5, 1],
     parents: ["sacrifice"],
-    levels: [lv(40, 2), lv(80, 3), lv(150, 4), lv(300, 5)],
+    levels: [lv(40, 2), lv(80, 3), lv(150, 4), lv(290, 5)],
     effect: fx("goldenKnight", [0.05, 0.1, 0.15, 0.2]),
   },
   {
@@ -574,7 +574,7 @@ const KNIGHT = branch("knight", [
     icon: "star",
     at: [8, 0],
     parents: ["immortalGame"],
-    levels: [lv(150, 3), lv(400, 5), lv(1_000, 7)],
+    levels: [lv(150, 3), lv(3_000, 5), lv(4_900, 7)],
     effect: fx("brilliantPower", [0.25, 0.5, 0.75]),
   },
   {
@@ -584,7 +584,7 @@ const KNIGHT = branch("knight", [
     icon: "hourglass",
     at: [7, 1],
     parents: ["knightErrant"],
-    levels: [lv(60, 2), lv(150, 3), lv(300, 4), lv(600, 5)],
+    levels: [lv(60, 2), lv(150, 3), lv(300, 4), lv(830, 5)],
     effect: fx("blitzTime", [2000, 4000, 6000, 8000]),
   },
   {
@@ -594,7 +594,7 @@ const KNIGHT = branch("knight", [
     icon: "clover",
     at: [9, 1],
     parents: ["timeScramble"],
-    levels: [lv(100, 3), lv(300, 5), lv(800, 6)],
+    levels: [lv(100, 3), lv(310, 5), lv(1_200, 6)],
     effect: fx("blitzPower", [0.25, 0.5, 1]),
   },
   {
@@ -604,7 +604,7 @@ const KNIGHT = branch("knight", [
     icon: "horseshoe",
     at: [8, 2],
     parents: ["timeScramble"],
-    levels: [lv(200, 4), lv(500, 6)],
+    levels: [lv(200, 4), lv(650, 6)],
     effect: fx("goldenKnight", [0.1, 0.2]),
   },
   {
@@ -614,7 +614,7 @@ const KNIGHT = branch("knight", [
     icon: "puzzle",
     at: [7, -1],
     parents: ["doubleCheck"],
-    levels: [lv(40, 2), lv(100, 3), lv(200, 4), lv(400, 5)],
+    levels: [lv(40, 2), lv(100, 3), lv(200, 4), lv(470, 5)],
     effect: fx("brilliancyReward", [1.5, 2, 2.5, 3]),
   },
   {
@@ -624,7 +624,7 @@ const KNIGHT = branch("knight", [
     icon: "puzzle",
     at: [9, -1],
     parents: ["brilliancyPrize"],
-    levels: [lv(60, 2), lv(150, 4), lv(400, 6)],
+    levels: [lv(60, 2), lv(150, 4), lv(380, 6)],
     effect: fx("brilliancyTime", [10_000, 20_000, 30_000]),
   },
   {
@@ -634,7 +634,7 @@ const KNIGHT = branch("knight", [
     icon: "thaw",
     at: [8, -2],
     parents: ["brilliancyPrize"],
-    levels: [lv(60, 2), lv(150, 3), lv(300, 5)],
+    levels: [lv(60, 2), lv(150, 3), lv(320, 5)],
     effect: fx("zugzwangThaw", [0.2, 0.35, 0.5]),
   },
   {
@@ -644,7 +644,7 @@ const KNIGHT = branch("knight", [
     icon: "clover",
     at: [10, 0],
     parents: ["windmill"],
-    levels: [lv(500, 5), lv(1_500, 7)],
+    levels: [lv(3_800, 5), lv(7_800, 7)],
     effect: fx("brilliantChance", [0.01, 0.02]),
   },
   {
@@ -688,7 +688,7 @@ const BISHOP = branch("bishop", [
     at: [2, 0],
     parents: ["king"],
     levels: [
-      lv(4, 0),
+      lv(1, 0),
       lv(25, 1),
       lv(60, 2),
       lv(100, 2),
@@ -696,13 +696,13 @@ const BISHOP = branch("bishop", [
       lv(200, 3),
       lv(150, 4),
       lv(300, 4),
-      lv(250, 5),
-      lv(500, 5),
-      lv(400, 6),
-      lv(800, 6),
-      lv(600, 7),
-      lv(1_200, 7),
-      lv(2_500, 7),
+      lv(1_200, 5),
+      lv(4_400, 5),
+      lv(2_000, 6),
+      lv(7_000, 6),
+      lv(3_500, 7),
+      lv(6_700, 7),
+      lv(16_000, 7),
     ],
     effect: fx("prizeMult", pow(1.4, 15)),
   },
@@ -713,7 +713,7 @@ const BISHOP = branch("bishop", [
     icon: "sponsor",
     at: [4, 0],
     parents: ["prize"],
-    levels: [lv(5, 0), lv(20, 1), lv(60, 2), lv(150, 3), lv(300, 5)],
+    levels: [lv(1.5, 0), lv(20, 1), lv(60, 2), lv(150, 3), lv(1_400, 5)],
     effect: fx("sponsors", [0.05, 0.1, 0.15, 0.2, 0.3]),
   },
   {
@@ -723,8 +723,8 @@ const BISHOP = branch("bishop", [
     icon: "coinStack",
     at: [6, 0],
     parents: ["sponsors"],
-    levels: [lv(50, 2), lv(150, 3), lv(300, 4), lv(600, 6)],
-    effect: fx("prizeMult", [1.1, 1.2, 1.3, 1.4]),
+    levels: [lv(50, 2), lv(150, 3), lv(300, 4), lv(4_000, 6), lv(8_500, 7), lv(20_000, 7)],
+    effect: fx("prizeMult", [1.1, 1.2, 1.3, 1.4, 1.55, 1.7]),
   },
   {
     id: "exchange",
@@ -743,7 +743,7 @@ const BISHOP = branch("bishop", [
     icon: "flame",
     at: [5, -1],
     parents: ["sponsors"],
-    levels: [lv(80, 2), lv(200, 4), lv(500, 6)],
+    levels: [lv(80, 2), lv(200, 4), lv(3_000, 6)],
     effect: fx("tempoPay", [0.25, 0.5, 0.75]),
   },
   {
@@ -753,7 +753,7 @@ const BISHOP = branch("bishop", [
     icon: "discount",
     at: [7, 1],
     parents: ["exchange"],
-    levels: [lv(40, 2), lv(150, 4), lv(500, 6)],
+    levels: [lv(40, 2), lv(150, 4), lv(710, 6)],
     effect: fx("boardDiscount", [0.1, 0.2, 0.3]),
   },
   {
@@ -763,7 +763,7 @@ const BISHOP = branch("bishop", [
     icon: "discount",
     at: [8, 0],
     parents: ["bishopPair"],
-    levels: [lv(150, 3), lv(300, 4), lv(600, 5)],
+    levels: [lv(150, 3), lv(300, 4), lv(880, 5)],
     effect: fx("coachDiscount", [0.1, 0.2, 0.3]),
   },
   {
@@ -773,7 +773,7 @@ const BISHOP = branch("bishop", [
     icon: "sponsor",
     at: [7, -1],
     parents: ["fianchetto"],
-    levels: [lv(100, 3), lv(300, 5), lv(800, 7)],
+    levels: [lv(100, 3), lv(1_600, 5), lv(3_800, 7)],
     effect: fx("sponsors", [0.1, 0.2, 0.3]),
   },
   {
@@ -783,7 +783,7 @@ const BISHOP = branch("bishop", [
     icon: "discount",
     at: [9, 1],
     parents: ["goodBishop"],
-    levels: [lv(300, 5), lv(800, 7)],
+    levels: [lv(340, 5), lv(780, 7)],
     effect: fx("workshopDiscount", [0.05, 0.1]),
   },
   {
@@ -793,8 +793,8 @@ const BISHOP = branch("bishop", [
     icon: "coin",
     at: [8, 2],
     parents: ["goodBishop"],
-    levels: [lv(200, 4), lv(500, 5), lv(1_200, 7)],
-    effect: fx("prizeMult", [1.1, 1.2, 1.3]),
+    levels: [lv(200, 4), lv(5_000, 5), lv(11_000, 6), lv(7_300, 7), lv(17_000, 7)],
+    effect: fx("prizeMult", [1.1, 1.2, 1.3, 1.45, 1.6]),
   },
   {
     id: "xray",
@@ -803,8 +803,8 @@ const BISHOP = branch("bishop", [
     icon: "coinStack",
     at: [10, 0],
     parents: ["badBishop"],
-    levels: [lv(800, 6), lv(2_000, 7)],
-    effect: fx("prizeMult", [1.1, 1.2]),
+    levels: [lv(8_000, 6), lv(14_000, 6), lv(12_000, 7), lv(22_000, 7), lv(30_000, 7)],
+    effect: fx("prizeMult", [1.1, 1.2, 1.3, 1.45, 1.6]),
   },
   {
     id: "pin",
@@ -813,8 +813,8 @@ const BISHOP = branch("bishop", [
     icon: "coin",
     at: [9, -1],
     parents: ["longDiagonal"],
-    levels: [lv(300, 5), lv(700, 6), lv(1_500, 7)],
-    effect: fx("prizeMult", [1.1, 1.2, 1.3]),
+    levels: [lv(1_800, 5), lv(5_300, 6), lv(12_000, 6), lv(9_200, 7), lv(24_000, 7)],
+    effect: fx("prizeMult", [1.1, 1.2, 1.3, 1.45, 1.6]),
   },
   {
     id: "skewer",
@@ -823,8 +823,8 @@ const BISHOP = branch("bishop", [
     icon: "sponsor",
     at: [8, -2],
     parents: ["longDiagonal"],
-    levels: [lv(400, 5), lv(1_000, 7)],
-    effect: fx("sponsors", [0.1, 0.2]),
+    levels: [lv(3_400, 5), lv(9_200, 6), lv(5_300, 7), lv(19_000, 7)],
+    effect: fx("sponsors", [0.1, 0.2, 0.3, 0.4]),
   },
   {
     id: "patronage",
@@ -866,7 +866,17 @@ const ROOK = branch("rook", [
     icon: "clock",
     at: [2, 0],
     parents: ["king"],
-    levels: [lv(3, 0), lv(12, 1), lv(30, 2), lv(100, 3), lv(150, 4), lv(250, 4), lv(250, 5), lv(400, 6), lv(800, 7)],
+    levels: [
+      lv(1, 0),
+      lv(12, 1),
+      lv(30, 2),
+      lv(100, 3),
+      lv(150, 4),
+      lv(250, 4),
+      lv(190, 5),
+      lv(410, 6),
+      lv(890, 7),
+    ],
     effect: fx("attackTime", [0.8, 0.625, 0.5, 0.4, 0.3125, 0.25, 0.2, 0.1625, 0.125]),
   },
   {
@@ -881,13 +891,13 @@ const ROOK = branch("rook", [
       lv(40, 2),
       lv(100, 3),
       lv(150, 4),
-      lv(250, 5),
-      lv(400, 5),
-      lv(400, 6),
-      lv(800, 6),
-      lv(600, 7),
-      lv(1_500, 7),
-      lv(4_000, 7),
+      lv(200, 5),
+      lv(490, 5),
+      lv(450, 6),
+      lv(1_300, 6),
+      lv(530, 7),
+      lv(2_800, 7),
+      lv(4_100, 7),
     ],
     effect: fx("tables", [1, 2, 4, 7, 11, 19, 29, 49, 79, 119, 199]),
   },
@@ -898,7 +908,7 @@ const ROOK = branch("rook", [
     icon: "queue",
     at: [6, 0],
     parents: ["tables"],
-    levels: [lv(10, 1), lv(40, 2), lv(100, 3), lv(200, 4), lv(400, 5)],
+    levels: [lv(10, 1), lv(40, 2), lv(100, 3), lv(200, 4), lv(520, 5)],
     effect: fx("queue", [1, 2, 3, 4, 6]),
   },
   {
@@ -918,7 +928,7 @@ const ROOK = branch("rook", [
     icon: "rook",
     at: [5, -1],
     parents: ["tables"],
-    levels: [lv(50, 2), lv(200, 4), lv(800, 6)],
+    levels: [lv(50, 2), lv(200, 4), lv(1_500, 6)],
     effect: fx("attackTime", [0.95, 0.9, 0.85]),
   },
   {
@@ -928,7 +938,7 @@ const ROOK = branch("rook", [
     icon: "flame",
     at: [7, 1],
     parents: ["tempo"],
-    levels: [lv(60, 2), lv(200, 4), lv(600, 6)],
+    levels: [lv(60, 2), lv(200, 4), lv(4_600, 6)],
     effect: fx("tempoCap", [0.25, 0.5, 0.75]),
   },
   {
@@ -938,7 +948,7 @@ const ROOK = branch("rook", [
     icon: "hourglass",
     at: [9, 1],
     parents: ["initiative"],
-    levels: [lv(80, 2), lv(250, 4), lv(700, 6)],
+    levels: [lv(80, 2), lv(250, 4), lv(1_000, 6)],
     effect: fx("tempoCool", [0.2, 0.4, 0.6]),
   },
   {
@@ -948,7 +958,7 @@ const ROOK = branch("rook", [
     icon: "flame",
     at: [8, 2],
     parents: ["initiative"],
-    levels: [lv(100, 3), lv(300, 5), lv(800, 7)],
+    levels: [lv(100, 3), lv(2_000, 5), lv(4_200, 7)],
     effect: fx("fireBrilliant", [0.01, 0.02, 0.03]),
   },
   {
@@ -958,7 +968,7 @@ const ROOK = branch("rook", [
     icon: "tables",
     at: [8, 0],
     parents: ["queue"],
-    levels: [lv(300, 5), lv(800, 6), lv(2_000, 7)],
+    levels: [lv(360, 5), lv(1_600, 6), lv(3_600, 7)],
     effect: fx("tables", [2, 5, 10]),
   },
   {
@@ -968,7 +978,7 @@ const ROOK = branch("rook", [
     icon: "rook",
     at: [7, -1],
     parents: ["openFile"],
-    levels: [lv(300, 5), lv(1_000, 7)],
+    levels: [lv(380, 5), lv(1_500, 7)],
     effect: fx("attackTime", [0.95, 0.9]),
   },
   {
@@ -978,7 +988,7 @@ const ROOK = branch("rook", [
     icon: "queue",
     at: [9, -1],
     parents: ["battery"],
-    levels: [lv(300, 5), lv(800, 7)],
+    levels: [lv(400, 5), lv(1_000, 7)],
     effect: fx("queue", [1, 2]),
   },
   {
@@ -988,7 +998,7 @@ const ROOK = branch("rook", [
     icon: "tables",
     at: [10, 0],
     parents: ["seventhRank"],
-    levels: [lv(1_500, 6), lv(4_000, 7)],
+    levels: [lv(2_300, 6), lv(4_700, 7)],
     effect: fx("tables", [10, 20]),
   },
   {
@@ -1031,7 +1041,7 @@ const QUEEN = branch("queen", [
     icon: "overtime",
     at: [2, 0],
     parents: ["king"],
-    levels: [lv(3, 0), lv(15, 1), lv(50, 2), lv(150, 4)],
+    levels: [lv(1.5, 0), lv(15, 1), lv(50, 2), lv(150, 4)],
     effect: fx("overtime", [0.05, 0.1, 0.15, 0.2], "pawn"),
   },
   {
@@ -1091,8 +1101,8 @@ const QUEEN = branch("queen", [
     icon: "overtime",
     at: [5, 1],
     parents: ["tools-pawn"],
-    levels: [lv(20, 1), lv(60, 2), lv(200, 4), lv(500, 6)],
-    effect: fx("overtime", [0.05, 0.1, 0.15, 0.2], "knight"),
+    levels: [lv(20, 1), lv(60, 2), lv(200, 4), lv(3_500, 6), lv(10_000, 7)],
+    effect: fx("overtime", [0.05, 0.1, 0.15, 0.2, 0.3], "knight"),
   },
   {
     id: "overtime-bishop",
@@ -1101,8 +1111,8 @@ const QUEEN = branch("queen", [
     icon: "overtime",
     at: [7, 1],
     parents: ["overtime-knight"],
-    levels: [lv(40, 2), lv(100, 3), lv(300, 5), lv(800, 7)],
-    effect: fx("overtime", [0.05, 0.1, 0.15, 0.2], "bishop"),
+    levels: [lv(40, 2), lv(100, 3), lv(2_300, 5), lv(4_500, 7), lv(13_000, 7)],
+    effect: fx("overtime", [0.05, 0.1, 0.15, 0.2, 0.3], "bishop"),
   },
   {
     id: "overtime-rook",
@@ -1111,8 +1121,8 @@ const QUEEN = branch("queen", [
     icon: "overtime",
     at: [9, 1],
     parents: ["overtime-bishop"],
-    levels: [lv(60, 3), lv(150, 4), lv(400, 6), lv(1_000, 7)],
-    effect: fx("overtime", [0.05, 0.1, 0.15, 0.2], "rook"),
+    levels: [lv(60, 3), lv(150, 4), lv(2_300, 6), lv(5_700, 7), lv(11_000, 7), lv(14_000, 7), lv(26_000, 7)],
+    effect: fx("overtime", [0.05, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5], "rook"),
   },
   {
     id: "overtime-queen",
@@ -1121,8 +1131,8 @@ const QUEEN = branch("queen", [
     icon: "overtime",
     at: [11, 1],
     parents: ["overtime-rook"],
-    levels: [lv(60, 4), lv(150, 5), lv(400, 6), lv(1_000, 7)],
-    effect: fx("overtime", [0.05, 0.1, 0.15, 0.2], "queen"),
+    levels: [lv(60, 4), lv(940, 5), lv(2_600, 6), lv(6_200, 7), lv(15_000, 7), lv(28_000, 7)],
+    effect: fx("overtime", [0.05, 0.1, 0.15, 0.2, 0.3, 0.4], "queen"),
   },
   {
     id: "nightShift",
@@ -1131,7 +1141,7 @@ const QUEEN = branch("queen", [
     icon: "moon",
     at: [5, -1],
     parents: ["tools-pawn"],
-    levels: [lv(50, 2), lv(100, 3), lv(200, 4), lv(400, 5), lv(800, 6)],
+    levels: [lv(50, 2), lv(100, 3), lv(200, 4), lv(550, 5), lv(1_700, 6)],
     effect: fx("offlineRate", [0.1, 0.2, 0.3, 0.4, 0.5]),
   },
   {
@@ -1141,7 +1151,7 @@ const QUEEN = branch("queen", [
     icon: "coach",
     at: [7, -1],
     parents: ["nightShift"],
-    levels: [lv(150, 3), lv(300, 4), lv(500, 5), lv(800, 6)],
+    levels: [lv(150, 3), lv(300, 4), lv(710, 5), lv(1_900, 6)],
     effect: fx("coachSpeed", [0.8, 0.64, 0.5, 0.4]),
   },
   {
@@ -1151,7 +1161,7 @@ const QUEEN = branch("queen", [
     icon: "hardHat",
     at: [9, -1],
     parents: ["coachTraining"],
-    levels: [lv(200, 5), lv(500, 6), lv(1_000, 7)],
+    levels: [lv(150, 5), lv(780, 6), lv(1_700, 7)],
     effect: fx("foremanBudget", [0.1, 0.2, 0.35]),
   },
   {
@@ -1161,7 +1171,7 @@ const QUEEN = branch("queen", [
     icon: "hourglass",
     at: [8, -2],
     parents: ["coachTraining"],
-    levels: [lv(100, 3), lv(200, 4), lv(400, 5), lv(800, 6)],
+    levels: [lv(100, 3), lv(200, 4), lv(580, 5), lv(2_100, 6)],
     effect: fx("offlineCap", [2 * HOUR, 4 * HOUR, 8 * HOUR, 16 * HOUR]),
   },
   {
@@ -1204,7 +1214,7 @@ const KING = branch("king", [
     icon: "swords",
     at: [2, 0],
     parents: ["king"],
-    levels: [lv(3, 0), lv(15, 1), lv(50, 2), lv(150, 3), lv(300, 4)],
+    levels: [lv(1, 0), lv(15, 1), lv(50, 2), lv(150, 3), lv(300, 4)],
     effect: fx("strikeDiscount", [0.04, 0.08, 0.12, 0.16, 0.2]),
   },
   {
@@ -1214,7 +1224,7 @@ const KING = branch("king", [
     icon: "shield",
     at: [4, 0],
     parents: ["gambit"],
-    levels: [lv(10, 1), lv(40, 2), lv(100, 3), lv(250, 5)],
+    levels: [lv(10, 1), lv(40, 2), lv(100, 3), lv(210, 5)],
     effect: fx("blockWindow", [250, 500, 750, 1_000]),
   },
   {
@@ -1224,7 +1234,7 @@ const KING = branch("king", [
     icon: "fuse",
     at: [6, 0],
     parents: ["prophylaxis"],
-    levels: [lv(10, 1), lv(40, 2), lv(150, 4), lv(400, 6)],
+    levels: [lv(10, 1), lv(40, 2), lv(150, 4), lv(490, 6)],
     effect: fx("fuseTime", [3_000, 6_000, 9_000, 12_000]),
   },
   {
@@ -1234,7 +1244,7 @@ const KING = branch("king", [
     icon: "heart",
     at: [5, 1],
     parents: ["prophylaxis"],
-    levels: [lv(15, 1), lv(60, 3), lv(200, 5)],
+    levels: [lv(15, 1), lv(60, 3), lv(160, 5)],
     effect: fx("missBurn", [1_000, 2_000, 3_000]),
   },
   {
@@ -1244,7 +1254,7 @@ const KING = branch("king", [
     icon: "castle",
     at: [5, -1],
     parents: ["prophylaxis"],
-    levels: [lv(50, 2), lv(500, 5)],
+    levels: [lv(50, 2), lv(750, 5)],
     effect: fx("castling", [1, 2]),
   },
   {
@@ -1254,7 +1264,7 @@ const KING = branch("king", [
     icon: "swords",
     at: [8, 0],
     parents: ["fortress"],
-    levels: [lv(150, 3), lv(400, 5), lv(1_000, 7)],
+    levels: [lv(150, 3), lv(610, 5), lv(1_900, 7)],
     effect: fx("strikeDiscount", [0.04, 0.08, 0.12]),
   },
   {
@@ -1274,7 +1284,7 @@ const KING = branch("king", [
     icon: "fuse",
     at: [7, -1],
     parents: ["castling"],
-    levels: [lv(200, 4), lv(600, 6)],
+    levels: [lv(200, 4), lv(930, 6)],
     effect: fx("fuseTime", [4_000, 8_000]),
   },
   {
@@ -1284,7 +1294,7 @@ const KING = branch("king", [
     icon: "shield",
     at: [9, 1],
     parents: ["rematch"],
-    levels: [lv(150, 3), lv(400, 5)],
+    levels: [lv(150, 3), lv(640, 5)],
     effect: fx("blockWindow", [250, 500]),
   },
   {
@@ -1294,7 +1304,7 @@ const KING = branch("king", [
     icon: "swords",
     at: [10, 0],
     parents: ["opposition"],
-    levels: [lv(500, 5), lv(1_500, 7)],
+    levels: [lv(790, 5), lv(3_200, 7)],
     effect: fx("strikeDiscount", [0.04, 0.08]),
   },
   {
@@ -1304,7 +1314,7 @@ const KING = branch("king", [
     icon: "shield",
     at: [9, -1],
     parents: ["kingWalk"],
-    levels: [lv(400, 5), lv(1_000, 7)],
+    levels: [lv(670, 5), lv(2_200, 7)],
     effect: fx("missBurn", [500, 1_000]),
   },
   {

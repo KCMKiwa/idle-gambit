@@ -150,8 +150,10 @@ export interface SimResult {
   longestNoBuyEndsAt: number;
   /** The same before the last league. */
   longestNoBuyBeforeLastS: number;
-  /** Longest stretch before the last league in which nothing useful was affordable (SPEC §14.7: at most 2 min). */
+  /** Longest stretch before the last league in which nothing useful was affordable. */
   longestUnaffordableS: number;
+  /** Longest stretch without a purchase while in each league (index = league, 0–7; a stretch that crosses into a league counts there with its full length). */
+  longestNoBuyByLeague: number[];
   purchases: number;
   /** Purchases made in each league (index = league, 0–7). */
   purchasesByLeague: number[];
@@ -276,6 +278,10 @@ export function simulate(profile: PlayerProfile = ACTIVE_PLAYER, options: SimOpt
   let longestEnd = 0;
   let longestBeforeLast = 0;
   let lastAffordable = 0;
+  const gapByLeague: number[] = Array(8).fill(0);
+  const trackGap = () => {
+    if (s.league <= FINAL_LEAGUE) gapByLeague[s.league] = Math.max(gapByLeague[s.league], t - lastBuy);
+  };
   let longestUnaffordable = 0;
   let purchases = 0;
   const purchasesByLeague: number[] = Array(8).fill(0);
@@ -307,6 +313,7 @@ export function simulate(profile: PlayerProfile = ACTIVE_PLAYER, options: SimOpt
       longestEnd = t;
     }
     if (league < FINAL_LEAGUE && gap > longestBeforeLast) longestBeforeLast = gap;
+    trackGap();
     lastBuy = t;
   };
   /** The piece the bench should carve: the one the stock is shortest of (boss strikes at the gate). */
@@ -358,6 +365,7 @@ export function simulate(profile: PlayerProfile = ACTIVE_PLAYER, options: SimOpt
   };
 
   while (t < maxS && s.league < HALL_OF_FAME) {
+    trackGap();
     if (options.stopAfterBoss !== undefined && bossWinAt[options.stopAfterBoss] !== null) break;
     const now = at(t);
     const allCoached = s.league >= COACH_LEAGUE && s.boards.every((b) => b.coach) && s.boards.length >= Math.min(8, s.league + 1);
@@ -512,6 +520,7 @@ export function simulate(profile: PlayerProfile = ACTIVE_PLAYER, options: SimOpt
     longestNoBuyEndsAt: longestEnd,
     longestNoBuyBeforeLastS: longestBeforeLast,
     longestUnaffordableS: longestUnaffordable,
+    longestNoBuyByLeague: gapByLeague,
     purchases,
     purchasesByLeague,
     nodeBuys,
@@ -542,7 +551,8 @@ export function formatTimeline(r: SimResult): string {
   r.bossWinAt.forEach((t, i) => {
     const league = t !== null ? t - prev : null;
     const perMin = league ? ` ${(r.purchasesByLeague[i] / (league / 60)).toFixed(1)} buys/min` : "";
-    lines.push(`  boss ${i} beaten ${mmss(t)}${league !== null ? ` (league ${mmss(league)},${perMin})` : ""}`);
+    const gap = league !== null ? `, longest gap ${mmss(r.longestNoBuyByLeague[i])}` : "";
+    lines.push(`  boss ${i} beaten ${mmss(t)}${league !== null ? ` (league ${mmss(league)},${perMin}${gap})` : ""}`);
     if (t !== null) prev = t;
   });
   lines.push(

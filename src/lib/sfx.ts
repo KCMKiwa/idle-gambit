@@ -19,7 +19,11 @@ export type SfxName =
   | "comboBreak"
   | "golden"
   | "heartBreak"
-  | "ceremony";
+  | "ceremony"
+  | "brilliantMate"
+  | "immortal"
+  | "perfectCut"
+  | "castled";
 
 export interface SfxSettings {
   /** 0..1 */
@@ -154,6 +158,37 @@ const SOUNDS: Record<SfxName, Note[]> = {
     { freq: 784, at: 0.5, dur: 0.55, type: "triangle", gain: 0.5 },
     { freq: 659.3, at: 0.5, dur: 0.55, type: "triangle", gain: 0.5 },
     { freq: 130.8, at: 0.5, dur: 0.55, type: "triangle", gain: 0.5 },
+  ],
+  // A Brilliant checkmate (version 3.1): the knock, a bell-like double hit and a high sparkle.
+  brilliantMate: [
+    { freq: 170, at: 0, dur: 0.08, type: "sine", gain: 0.8, to: 80 },
+    { freq: 1568, at: 0.05, dur: 0.09, type: "square", gain: 0.22 },
+    { freq: 2093, at: 0.12, dur: 0.09, type: "square", gain: 0.2 },
+    { freq: 2637, at: 0.19, dur: 0.12, type: "sine", gain: 0.6 },
+    { freq: 3136, at: 0.26, dur: 0.3, type: "sine", gain: 0.45 },
+  ],
+  // An Immortal: a long fanfare, a climb in two octaves and a held major chord over a bass.
+  immortal: [
+    { freq: 392, at: 0, dur: 0.1, type: "triangle" },
+    { freq: 523.3, at: 0.1, dur: 0.1, type: "triangle" },
+    { freq: 659.3, at: 0.2, dur: 0.1, type: "triangle" },
+    { freq: 784, at: 0.3, dur: 0.1, type: "triangle" },
+    { freq: 1046.5, at: 0.4, dur: 0.1, type: "triangle" },
+    { freq: 1318.5, at: 0.5, dur: 0.8, type: "triangle", gain: 0.8 },
+    { freq: 1046.5, at: 0.5, dur: 0.8, type: "triangle", gain: 0.6 },
+    { freq: 784, at: 0.5, dur: 0.8, type: "triangle", gain: 0.6 },
+    { freq: 98, at: 0.5, dur: 0.8, type: "triangle", gain: 0.7 },
+  ],
+  // A Perfect Cut: a clean high ping that slides up.
+  perfectCut: [
+    { freq: 1760, at: 0, dur: 0.05, type: "triangle", gain: 0.5, to: 2349.3 },
+    { freq: 2637, at: 0.05, dur: 0.14, type: "sine", gain: 0.45 },
+  ],
+  // Castling blocks a check: a low clang and a short rising answer.
+  castled: [
+    { freq: 220, at: 0, dur: 0.12, type: "square", gain: 0.25, to: 180 },
+    { freq: 440, at: 0.1, dur: 0.08, type: "triangle", gain: 0.7 },
+    { freq: 659.3, at: 0.17, dur: 0.16, type: "triangle", gain: 0.6 },
   ],
 };
 

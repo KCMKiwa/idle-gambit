@@ -3,11 +3,25 @@
 // One board of the hall (SPEC §13.4): the mini board with the enemy king and the attackers, the
 // recipe with what is missing, the attack bar, the `×tables` badge, the queue dots, and either the
 // Attack button or the coach at the board with his bench switch. A finished attack topples the
-// king (the art), sends coins to the gold counter and floats `+N`. Memoised on plain props.
+// king (the art), sends coins to the gold counter and floats `+N`. Version 3.1: a Brilliant
+// checkmate stamps BRILLIANT!!, shakes the card and sends a coin fountain twice the size (an
+// Immortal shakes it and sends the fountain; its stamp is the hall's); at 100 % Tempo the card is
+// on fire. Memoised on plain props.
 import { memo, useEffect, useMemo, useRef } from "react";
 import { PIECE_PLURAL, type PieceId, type Recipe, type Settings } from "@/lib/factory";
 import { Icon } from "@/components/art";
-import { BoardCoach, GOLD_COUNTER, MiniBoard, RecipeRow, flyGold, type MiniBoardSize } from "@/components/factory/art";
+import {
+  BoardCoach,
+  BrilliantStamp,
+  CardShake,
+  GOLD_COUNTER,
+  MiniBoard,
+  OnFireOverlay,
+  RecipeRow,
+  brilliantFountain,
+  flyGold,
+  type MiniBoardSize,
+} from "@/components/factory/art";
 import { useFx } from "@/components/fx";
 import { playThrottled, type CardVariant } from "../view";
 
@@ -35,6 +49,12 @@ export interface BoardCardProps {
   mateKey: number;
   /** Checkmates of the last finished attack. */
   lastMates: number;
+  /** +1 per Brilliant checkmate on this board. */
+  brilliantKey?: number;
+  /** +1 per Immortal checkmate on this board. */
+  immortalKey?: number;
+  /** Tempo at 100 %: the card burns. */
+  onFire?: boolean;
   /** A dialog covers the screen: finished attacks count but send no coins or `+N`. */
   quiet: boolean;
   settings: Settings;
@@ -65,11 +85,11 @@ function AttackBar({ progress, attackKey, running }: { progress: number; attackK
 
 export const BoardCard = memo(function BoardCard(props: BoardCardProps) {
   const { index, variant, league, recipe, missing, running, progress, attackKey, tables, queue, queueCap, canAttack, coach, benched, brilliancy, gate } = props;
-  const { mateKey, lastMates, quiet, settings, onAttack, onBrilliancy, onBench } = props;
+  const { mateKey, lastMates, quiet, settings, onAttack, onBrilliancy, onBench, brilliantKey = 0, immortalKey = 0, onFire = false } = props;
   const fx = useFx();
   const cardRef = useRef<HTMLElement>(null);
   const boardRef = useRef<HTMLButtonElement>(null);
-  const handled = useRef(mateKey);
+  const handled = useRef({ mate: mateKey, luck: brilliantKey + immortalKey });
   const settingsRef = useRef(settings);
   const quietRef = useRef(quiet);
   useEffect(() => {
@@ -77,21 +97,32 @@ export const BoardCard = memo(function BoardCard(props: BoardCardProps) {
     quietRef.current = quiet;
   });
 
-  // A finished attack: coins to the gold counter, `+N` over the board, the checkmate sound.
+  // A finished attack: coins to the gold counter, `+N` over the board, the checkmate sound. A
+  // Brilliant or Immortal one sends the fountain (twice the coins) instead, with its own sound
+  // (the Immortal's fanfare is the hall's).
+  const luck = brilliantKey + immortalKey;
   useEffect(() => {
-    if (handled.current === mateKey) return;
-    handled.current = mateKey;
+    const h = handled.current;
+    const mated = h.mate !== mateKey;
+    const lucky = h.luck !== luck;
+    handled.current = { mate: mateKey, luck };
+    if (!mated && !lucky) return;
     const from = boardRef.current;
     if (!from || quietRef.current) return;
+    const coins = Math.min(6, 1 + Math.floor(Math.log2(Math.max(1, lastMates))));
+    const onLand = (i: number) => {
+      // At most four coin blips a second: eight coached boards in Blitz land coins all the time.
+      if (i === 0) playThrottled("coin", settingsRef.current, 250);
+    };
     fx.floatText(from, `+${lastMates}`, "good");
-    flyGold(fx, from, GOLD_COUNTER, Math.min(6, 1 + Math.floor(Math.log2(Math.max(1, lastMates)))), {
-      onLand: (i) => {
-        // At most four coin blips a second: eight coached boards in Blitz land coins all the time.
-        if (i === 0) playThrottled("coin", settingsRef.current, 250);
-      },
-    });
+    if (lucky) {
+      brilliantFountain(fx, from, GOLD_COUNTER, coins, { onLand });
+      playThrottled("brilliantMate", settingsRef.current, 300);
+      return;
+    }
+    flyGold(fx, from, GOLD_COUNTER, coins, { onLand });
     playThrottled("mate", settingsRef.current, 500);
-  }, [mateKey, lastMates, fx]);
+  }, [mateKey, luck, lastMates, fx]);
 
   const missingList = useMemo(() => (missing ? (missing.split(",") as PieceId[]) : []), [missing]);
   const size = BOARD_SIZE[variant];
@@ -191,42 +222,46 @@ export const BoardCard = memo(function BoardCard(props: BoardCardProps) {
   const recipeRow = <RecipeRow recipe={recipe} missing={missingList} className={variant === "small" || variant === "wide" ? "ig-fx3-recipe-compact" : ""} />;
 
   return (
-    <article
-      ref={cardRef}
-      className={`ig-card ig-fx3-card ig-fx3-card-${variant}`}
-      data-board={index}
-      data-running={running || undefined}
-      aria-label={`Board ${number}`}
-    >
-      {variant === "large" || variant === "wide" ? (
-        <>
-          {board}
-          <div className="flex min-w-0 flex-1 flex-col justify-between gap-1.5">
-            <div className="flex flex-col gap-1.5">
-              <span className="flex items-center justify-between gap-1">
-                <span className="text-[15px] leading-none font-bold text-muted">Board {number}</span>
-              </span>
-              {recipeRow}
+    <CardShake shakeKey={luck} className="ig-fx3-cardwrap">
+      <article
+        ref={cardRef}
+        className={`ig-card ig-fx3-card ig-fx3-card-${variant}`}
+        data-board={index}
+        data-running={running || undefined}
+        aria-label={`Board ${number}`}
+      >
+        {variant === "large" || variant === "wide" ? (
+          <>
+            {board}
+            <div className="flex min-w-0 flex-1 flex-col justify-between gap-1.5">
+              <div className="flex flex-col gap-1.5">
+                <span className="flex items-center justify-between gap-1">
+                  <span className="text-[15px] leading-none font-bold text-muted">Board {number}</span>
+                </span>
+                {recipeRow}
+                {badges}
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <AttackBar progress={progress} attackKey={attackKey} running={running} />
+                {controls}
+              </div>
+            </div>
+          </>
+        ) : (
+          <>
+            <span className="flex w-full items-center justify-between gap-1">
+              <span className="text-[15px] leading-none font-bold text-muted">{number}</span>
               {badges}
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <AttackBar progress={progress} attackKey={attackKey} running={running} />
-              {controls}
-            </div>
-          </div>
-        </>
-      ) : (
-        <>
-          <span className="flex w-full items-center justify-between gap-1">
-            <span className="text-[15px] leading-none font-bold text-muted">{number}</span>
-            {badges}
-          </span>
-          {board}
-          {recipeRow}
-          <AttackBar progress={progress} attackKey={attackKey} running={running} />
-          {controls}
-        </>
-      )}
-    </article>
+            </span>
+            {board}
+            {recipeRow}
+            <AttackBar progress={progress} attackKey={attackKey} running={running} />
+            {controls}
+          </>
+        )}
+        <OnFireOverlay active={onFire && !gate} variant="card" />
+      </article>
+      {quiet ? null : <BrilliantStamp playKey={brilliantKey} size={size} />}
+    </CardShake>
   );
 });

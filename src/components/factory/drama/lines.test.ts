@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { LEAGUES } from "@/lib/factory";
-import { BOSS_LINES, bossLine, type BossMoment } from "./lines";
+import { BOSS_LINES, DAILY_GAMBIT, SPECIAL_EDITION, bossLine, frontPage, type BossMoment } from "./lines";
 import { mateCounterTarget, mateInOne, puzzleSeedOf, secondsLeft } from "./shared";
 
 const MAIN: BossMoment[] = ["start", "check", "hit", "nearly", "missed", "victory", "defeat", "freed"];
@@ -55,5 +55,22 @@ describe("mate counter target", () => {
     document.body.appendChild(el);
     expect(mateCounterTarget()).toBe('[data-testid="mates-value"]');
     el.remove();
+  });
+});
+
+describe("The Daily Gambit", () => {
+  it("has a short headline in capitals and a quote for every boss, and the special edition for the million", () => {
+    for (const league of LEAGUES) {
+      const page = frontPage(league.boss);
+      expect(page.headline, league.boss).toBe(page.headline.toUpperCase());
+      expect(page.headline.length).toBeLessThanOrEqual(48);
+      expect(page.quote.length).toBeGreaterThan(10);
+      expect(page.quote.length).toBeLessThanOrEqual(70);
+    }
+    expect(frontPage("million")).toBe(SPECIAL_EDITION);
+    expect(SPECIAL_EDITION.headline).toBe("ONE MILLION CHECKMATES! THE CROWN CHANGES HANDS");
+    expect(DAILY_GAMBIT.pete.headline).toBe("PARK BENCH CARVER TOPPLES PETE");
+    const headlines = Object.values(DAILY_GAMBIT).map((p) => p.headline);
+    expect(new Set(headlines).size).toBe(headlines.length);
   });
 });
