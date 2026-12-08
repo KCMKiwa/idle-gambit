@@ -124,6 +124,16 @@
     - `motion.ts` — `usePlayed`, `useReducedMotion`, `hashString`
     - `Gallery.tsx` — dev-only gallery of every sprite and state (not routed; mount it on a temporary page to look)
     - `factoryArt.test.tsx` — sprite data, every component state, key replay, reduced motion, FX helpers, the gallery
+    - version 3.1, the Opening Tree and its flair (SPEC §14.6; CSS in the "tree art" block of `globals.css`, `ig-tr-*`):
+      - `treeGeometry.ts` — the hex grid (`TREE_CELL` 96, `HEX_DIRECTIONS`, `cellToPx` axial pointy-top with the king at 0,0, `hexDistance`, `nodeBox`, `NODE_SIZE` 56 / `MASTERY_NODE_SIZE` 72) and pixel shapes (`pixelDisc`, `pixelLine`, `pixelPath` …)
+      - `NodeIcon.tsx` — one 16×16 node icon; `TreeNode.tsx` — the medallion (branch colours, locked / available / affordable / owned / maxed, focus, pips or `lvl/max`, cost, crest, `popKey`, `fadeIn`; `TREE_BRANCHES`, `BOSS_LEAGUE`)
+      - `TreeEdge.tsx` — `TreeEdge` (grey or lit, spark on `sparkKey`), `TreeGround` (the tiled ground, pan and zoom), `TREE_GROUND_TILE`
+      - `NodeCard.tsx` — the 300 px node card (name, branch, level, flavour, now → next, lock reason, cost, Buy / Buy max with reasons)
+      - `Tempo.tsx` — `TempoMeter` (260×14, `tempoLabel`, flames on fire), `TrophyChip`
+      - `Flair.tsx` — `BrilliantStamp`, `CardShake`, `ImmortalStamp`, `PerfectCutSpark`, `OnFireOverlay` (FX helpers `brilliantFountain`, `immortalFx`, `perfectCutFx` in `fx.ts`)
+      - `DailyGambit.tsx` — the newspaper after a boss win (league or special edition); `LeagueBackdrop.tsx` — the league's scene behind the hall (`SceneLayers`); `IntroPanel.tsx` — the three 560×300 intro scenes
+      - `pixelUri.ts` — a sprite as an SVG data URI for CSS backgrounds (`spriteSvg`, `spriteUrl`)
+      - `TreeGallery.tsx` — the version 3.1 sections of the gallery; `treeArt.test.tsx` — icons, geometry, every state, key replay, reduced motion, FX helpers, the gallery sections
   - `factory/` (root) — version 3 main screen, the Checkmate Factory (SPEC §13.4); CSS in the "Factory screen" block of `globals.css` (`ig-fx3-*`)
     - `FactoryGame.tsx` — the client root: `rootReduce` reducer, a pausable game clock (stopped while the title, pause, settings, credits or offline dialog is open), boot (`loadGameAsync` + offline), 100 ms tick, autosave every 30 s and on hide / pagehide / quit, keyboard (Space carves with repeat ≤ 8/s, `1`–`8` attack or open a Brilliancy, Esc pause; nothing while a dialog or a boss fight is up), title screen, layout (top bar; workshop 380 px · hall · side tabs 320 px), toasts, the drama layer (`BossArena`, `IncidentLayer`, `FactoryCeremonies`, above the screen and below the dialogs), the first-minutes coach, settings / credits / pause / offline dialogs, sounds per action, `FxProvider` and `CrtOverlay`
     - `root.ts` — `Root` (game + loaded + load status + screen event counters), `rootReduce` (boot / load, chisel strikes and finished pieces, finished attacks per board, the foreman's last purchase)
@@ -167,6 +177,9 @@
     - `characters.ts`, `Character.tsx` — pieces with faces: 24×24 bodies, faces per mood, accessories (incl. the foreman's `hardHat`), `RIVAL_CHARACTERS`, `STAFF_CHARACTERS` (student, coach, manager), the `Character` component (blinks through CSS)
     - `factory.ts` — version 3 sprites (SPEC §13.4): `FACTORY_PALETTE`, `FactoryPieceId`, the five 20×22 workshops with two working frames each (`WORKSHOP_ART`), `WORKBENCH`, `CLAMP`, `GOLD_HEAP`, tileable `CHAIN_TILE` / `ICICLES`, `STOOL`, the 8×8 `MINI_PIECE_SPRITES`, `frozenPalette` (ice colours, ink kept)
     - `crests.ts` — the eight 16×16 league crests (`LEAGUE_CRESTS`, `leagueCrest`)
+    - `nodeIcons.ts` — version 3.1 (SPEC §14.6): the 16×16 Opening Tree node icons (`NODE_ICON_KEYS`, `NodeIconKey`, `NODE_ICONS`, `NODE_ICON_PALETTE`, `isNodeIconKey`)
+    - `flair.ts` — the flame sprites of Tempo and the on-fire border (`FLAME_PALETTE`, `TEMPO_FLAMES`, `FIRE_EDGE`)
+    - `backdrops.ts` — the nine league backdrop scenes as tileable layers (`LEAGUE_BACKDROPS`, `leagueBackdrop`, `BackdropScene`, `BACKDROP_SCALE`, `BACKDROP_HEIGHT`) and the bright park of the intro (`PARK_INTRO_PALETTE`, `PARK_TILES`, `INTRO_BENCH`)
     - `art.test.tsx` — data is rectangular and inside its palette, outlines are closed, every piece / icon / character renders
   - `fx/` — the effects layer (SPEC §9a); public API in `index.ts`
     - `types.ts` — `FxApi` and its argument types (the contract for callers)

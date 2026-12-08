@@ -69,3 +69,23 @@ export {
   type WorkshopArt,
 } from "./factory";
 export { CREST_SIZE, LEAGUE_CRESTS, leagueCrest } from "./crests";
+export {
+  NODE_ICON_KEYS,
+  NODE_ICON_PALETTE,
+  NODE_ICON_SIZE,
+  NODE_ICONS,
+  isNodeIconKey,
+  type NodeIconKey,
+} from "./nodeIcons";
+export { FIRE_EDGE, FLAME_PALETTE, TEMPO_FLAMES } from "./flair";
+export {
+  BACKDROP_HEIGHT,
+  BACKDROP_SCALE,
+  INTRO_BENCH,
+  LEAGUE_BACKDROPS,
+  PARK_INTRO_PALETTE,
+  PARK_TILES,
+  leagueBackdrop,
+  type BackdropLayer,
+  type BackdropScene,
+} from "./backdrops";

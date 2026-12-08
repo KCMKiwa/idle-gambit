@@ -5,15 +5,12 @@ import {
   BOSSES,
   CHECK_BLOCK_MS,
   CHECK_MISS_FUSE_MS,
-  CLICK_POWER,
   MAX_TICK_MS,
-  QUEUE,
   STRIKE_FLIGHT_MS,
-  TABLES,
   TUTORIAL_STEPS,
 } from "./constants";
 import { reduce } from "./reducer";
-import { bulkCost, coachCost, prizeOf, recipeOf, workshopCost } from "./rules";
+import { bulkCost, clickPower, coachCost, prizeOf, queueCap, recipeOf, tablesOf, workshopCost } from "./rules";
 import { sanitizeState } from "./sanitize";
 import { serialize } from "./save";
 import { createInitialState } from "./state";
@@ -87,9 +84,10 @@ describe("the workbench", () => {
 
   it("Sharper Chisel adds strokes; Blitz multiplies them", () => {
     const s = makeState({ upgrades: { ...makeState().upgrades, chisel: 2 } });
-    expect(reduce(s, { type: "carve", now: 0 }).stock.pawn).toBe(CLICK_POWER[2]);
+    expect(reduce(s, { type: "carve", now: 0 }).stock.pawn).toBe(clickPower(s));
+    expect(clickPower(s)).toBe(3);
     const blitz = { ...s, incidents: { ...s.incidents, blitzUntil: 1000 } };
-    expect(reduce(blitz, { type: "carve", now: 500 }).stock.pawn).toBe(CLICK_POWER[2] * BLITZ_FACTOR);
+    expect(reduce(blitz, { type: "carve", now: 500 }).stock.pawn).toBe(clickPower(s) * BLITZ_FACTOR);
   });
 });
 
@@ -139,24 +137,24 @@ describe("boards and attacks", () => {
   it("a busy board queues attacks up to the queue size; queued attacks take their pieces when they start", () => {
     let s = makeState({ stock: stockOf({ pawn: 2 }) });
     s = reduce(s, { type: "attack", board: 0, now: 0 });
-    for (let i = 0; i < QUEUE[0]; i++) s = reduce(s, { type: "attack", board: 0, now: 0 });
-    expect(s.boards[0].queue).toBe(QUEUE[0]);
+    for (let i = 0; i < queueCap(s); i++) s = reduce(s, { type: "attack", board: 0, now: 0 });
+    expect(s.boards[0].queue).toBe(queueCap(s));
     expect(reduce(s, { type: "attack", board: 0, now: 0 })).toBe(s);
     expect(s.stock.pawn).toBe(0);
     // No pieces when the first attack ends: the queued one waits.
     s = reduce(s, { type: "tick", now: 4000 });
     expect(s.mates).toBe(1);
     expect(s.boards[0].attack).toBeNull();
-    expect(s.boards[0].queue).toBe(QUEUE[0]);
+    expect(s.boards[0].queue).toBe(queueCap(s));
     s = run(s, [{ type: "carve", now: 4000 }, { type: "carve", now: 4000 }, { type: "tick", now: 4100 }]);
     expect(s.boards[0].attack).not.toBeNull();
-    expect(s.boards[0].queue).toBe(QUEUE[0] - 1);
+    expect(s.boards[0].queue).toBe(queueCap(s) - 1);
     expect(s.stock.pawn).toBe(0);
   });
 
   it("Tables play several checkmates per attack, as many as the stock covers", () => {
     const base = makeState({ upgrades: { ...makeState().upgrades, tables: 2 }, stock: stockOf({ pawn: 5 }) });
-    expect(TABLES[2]).toBe(3);
+    expect(tablesOf(base)).toBe(3);
     const s = reduce(base, { type: "attack", board: 0, now: 0 });
     expect(s.boards[0].attack!.mates).toBe(2);
     expect(s.stock.pawn).toBe(1);

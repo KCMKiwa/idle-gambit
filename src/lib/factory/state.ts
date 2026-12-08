@@ -1,8 +1,10 @@
 // The initial state of a new factory and the defaults the sanitizer falls back to.
 import { defaultSettings } from "../game/state";
-import { PIECES, SAVE_VERSION, UPGRADE_IDS } from "./constants";
+import { PIECES, SAVE_VERSION } from "./constants";
 import { seedFrom } from "./rng";
-import type { BoardState, FactoryState, PieceId, Settings, Stats, UpgradeId } from "./types";
+import type { NodeId } from "./tree";
+import { emptyLevels } from "./treeRules";
+import type { BoardState, FactoryState, PieceId, SeasonState, Settings, Stats, TempoState } from "./types";
 
 export { defaultSettings };
 
@@ -12,10 +14,17 @@ export function pieceRecord(value: number): Record<PieceId, number> {
   return out;
 }
 
-export function defaultUpgrades(): Record<UpgradeId, number> {
-  const out = {} as Record<UpgradeId, number>;
-  for (const id of UPGRADE_IDS) out[id] = 0;
-  return out;
+/** Every tree node at level 0, the root (the king) at 1. */
+export function defaultUpgrades(): Record<NodeId, number> {
+  return emptyLevels();
+}
+
+export function defaultTempo(): TempoState {
+  return { value: 0, lastHandAt: 0 };
+}
+
+export function defaultSeason(): SeasonState {
+  return { number: 1, startedAtMs: 0, records: [] };
 }
 
 export function defaultBoard(): BoardState {
@@ -38,6 +47,10 @@ export function defaultStats(): Stats {
     brilliancyFailed: 0,
     goldenKnights: 0,
     workshopsBought: 0,
+    brilliants: 0,
+    immortals: 0,
+    perfectCuts: 0,
+    tempoFull: 0,
   };
 }
 
@@ -54,6 +67,12 @@ export function createInitialState(now: number, seed?: number, settings: Setting
     league: 0,
     boards: [defaultBoard()],
     upgrades: defaultUpgrades(),
+    trophies: 0,
+    tempo: defaultTempo(),
+    season: defaultSeason(),
+    introDone: false,
+    flashes: [],
+    nextFlashId: 1,
     foreman: false,
     boss: { fight: null, cooldownUntil: 0 },
     incidents: { nextAt: 0, active: null, blitzUntil: 0 },
@@ -74,7 +93,8 @@ export function createInitialState(now: number, seed?: number, settings: Setting
 
 /**
  * A deep copy for the reducer to work on (the input state is never touched). Everything in the
- * state is plain data, so a structural copy is enough.
+ * state is plain data, so a structural copy is enough. `upgrades` is shared: it is never changed
+ * in place, every new level replaces the object (the effect totals are cached per object).
  */
 export function cloneState(s: FactoryState): FactoryState {
   return {
@@ -83,7 +103,10 @@ export function cloneState(s: FactoryState): FactoryState {
     bench: { ...s.bench },
     workshops: { ...s.workshops },
     boards: s.boards.map((b) => ({ ...b, attack: b.attack ? { ...b.attack } : null })),
-    upgrades: { ...s.upgrades },
+    upgrades: s.upgrades,
+    tempo: { ...s.tempo },
+    season: { ...s.season, records: s.season.records.slice() },
+    flashes: s.flashes.slice(),
     boss: {
       ...s.boss,
       fight: s.boss.fight ? { ...s.boss.fight, checks: s.boss.fight.checks.slice(), check: s.boss.fight.check ? { ...s.boss.fight.check } : null } : null,

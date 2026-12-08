@@ -32,6 +32,31 @@
   --piece-white-stroke: #0f0a14;
   --piece-black: #2a1850;
   --piece-black-stroke: #d9c2ff;
+  /* Opening Tree branches (SPEC §14.6): main, dark, light and deep tone of each branch colour. */
+  --tree-pawn: #5fd36a;
+  --tree-pawn-dark: #2f9a45;
+  --tree-pawn-light: #a8f0ae;
+  --tree-pawn-deep: #1c3d26;
+  --tree-knight: #ffc94a;
+  --tree-knight-dark: #c98a1b;
+  --tree-knight-light: #ffe58a;
+  --tree-knight-deep: #45320f;
+  --tree-bishop: #b06cff;
+  --tree-bishop-dark: #7a3fd0;
+  --tree-bishop-light: #d9c2ff;
+  --tree-bishop-deep: #33205a;
+  --tree-rook: #5db7ff;
+  --tree-rook-dark: #2f7fd0;
+  --tree-rook-light: #a8dcff;
+  --tree-rook-deep: #16375a;
+  --tree-queen: #ff5d5d;
+  --tree-queen-dark: #c2343f;
+  --tree-queen-light: #ff9a9a;
+  --tree-queen-deep: #4a1820;
+  --tree-king: #fff4dc;
+  --tree-king-dark: #a89bbd;
+  --tree-king-light: #ffffff;
+  --tree-king-deep: #3a3448;
   color-scheme: dark;
 }
 
@@ -4377,6 +4402,1169 @@ html.reduced-motion .ig-fa-chips {
   display: none;
 }
 /* END factory art */
+
+/* ==========================================================================================
+   BEGIN tree art (src/components/factory/art/, version 3.1, SPEC §14.6): node medallions, edges,
+   the ground, the node card, the Tempo meter, the Trophy chip, BRILLIANT / IMMORTAL / Perfect
+   Cut, the "on fire" border, The Daily Gambit, the league backdrops and the intro panels. Class
+   names start with ig-tr-. Motion is transform and opacity only; the loops are listed in the
+   reduced-motion block at the end of this section.
+   ========================================================================================== */
+
+/* Branch colours: --tr-c main, --tr-d dark, --tr-l light, --tr-dd deep. */
+:where(.ig-tr-node, .ig-tr-edge, .ig-tr-card)[data-branch="pawn"] {
+  --tr-c: var(--tree-pawn);
+  --tr-d: var(--tree-pawn-dark);
+  --tr-l: var(--tree-pawn-light);
+  --tr-dd: var(--tree-pawn-deep);
+}
+:where(.ig-tr-node, .ig-tr-edge, .ig-tr-card)[data-branch="knight"] {
+  --tr-c: var(--tree-knight);
+  --tr-d: var(--tree-knight-dark);
+  --tr-l: var(--tree-knight-light);
+  --tr-dd: var(--tree-knight-deep);
+}
+:where(.ig-tr-node, .ig-tr-edge, .ig-tr-card)[data-branch="bishop"] {
+  --tr-c: var(--tree-bishop);
+  --tr-d: var(--tree-bishop-dark);
+  --tr-l: var(--tree-bishop-light);
+  --tr-dd: var(--tree-bishop-deep);
+}
+:where(.ig-tr-node, .ig-tr-edge, .ig-tr-card)[data-branch="rook"] {
+  --tr-c: var(--tree-rook);
+  --tr-d: var(--tree-rook-dark);
+  --tr-l: var(--tree-rook-light);
+  --tr-dd: var(--tree-rook-deep);
+}
+:where(.ig-tr-node, .ig-tr-edge, .ig-tr-card)[data-branch="queen"] {
+  --tr-c: var(--tree-queen);
+  --tr-d: var(--tree-queen-dark);
+  --tr-l: var(--tree-queen-light);
+  --tr-dd: var(--tree-queen-deep);
+}
+:where(.ig-tr-node, .ig-tr-edge, .ig-tr-card)[data-branch="king"] {
+  --tr-c: var(--tree-king);
+  --tr-d: var(--tree-king-dark);
+  --tr-l: var(--tree-king-light);
+  --tr-dd: var(--tree-king-deep);
+}
+
+/* --- Node medallion (TreeNode) ---------------------------------------------------------------- */
+.ig-tr-node {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  line-height: 0;
+  vertical-align: top;
+  /* Tones of the medallion's layers; the looks below set them. */
+  --tr-rim: var(--tr-d);
+  --tr-rim-hi: var(--tr-d);
+  --tr-face: var(--tr-dd);
+  --tr-face-hi: var(--tr-dd);
+  --tr-face-lo: var(--tr-dd);
+}
+.ig-tr-node[data-look="affordable"] {
+  --tr-rim: var(--brass);
+  --tr-rim-hi: var(--brass-strong);
+  --tr-face: var(--tr-d);
+  --tr-face-hi: var(--tr-c);
+  --tr-face-lo: var(--tr-dd);
+}
+.ig-tr-node[data-look="owned"] {
+  --tr-rim: var(--tr-c);
+  --tr-rim-hi: var(--tr-l);
+  --tr-face: var(--tr-d);
+  --tr-face-hi: var(--tr-c);
+  --tr-face-lo: var(--tr-dd);
+}
+.ig-tr-node[data-look="maxed"] {
+  --tr-rim: var(--tr-l);
+  --tr-rim-hi: #ffffff;
+  --tr-face: var(--tr-c);
+  --tr-face-hi: var(--tr-l);
+  --tr-face-lo: var(--tr-d);
+}
+.ig-tr-node[data-look="locked"] {
+  --tr-rim: var(--line);
+  --tr-rim-hi: var(--line);
+  --tr-face: var(--panel);
+  --tr-face-hi: var(--raised);
+  --tr-face-lo: var(--bg-checker);
+}
+.ig-tr-node[data-mastery="true"] {
+  --tr-rim: var(--brass);
+  --tr-rim-hi: var(--brass-strong);
+}
+.ig-tr-node[data-mastery="true"][data-look="locked"] {
+  --tr-rim: #6b4f1c;
+  --tr-rim-hi: #7d5e22;
+}
+.ig-tr-medal {
+  position: absolute;
+  inset: 0;
+}
+.ig-tr-disc {
+  position: absolute;
+  overflow: visible;
+}
+.ig-tr-shadow,
+.ig-tr-ink {
+  fill: var(--ink);
+}
+.ig-tr-rim {
+  fill: var(--tr-rim);
+}
+.ig-tr-rim-hi {
+  fill: var(--tr-rim-hi);
+}
+.ig-tr-stud {
+  fill: var(--brass-strong);
+}
+.ig-tr-node[data-look="locked"] .ig-tr-stud {
+  fill: #8a6a2a;
+}
+.ig-tr-face {
+  fill: var(--tr-face);
+}
+.ig-tr-face-hi {
+  fill: var(--tr-face-hi);
+}
+.ig-tr-face-lo {
+  fill: var(--tr-face-lo);
+}
+@keyframes ig-tr-pulse {
+  0%,
+  49.9% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0.2;
+  }
+}
+.ig-tr-halo {
+  fill: var(--brass-strong);
+  animation: ig-tr-pulse 900ms linear infinite;
+}
+.ig-tr-icon {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+.ig-tr-node[data-look="available"] .ig-tr-icon {
+  opacity: 0.5;
+}
+.ig-tr-node[data-look="locked"] .ig-tr-icon {
+  opacity: 0.35;
+  filter: grayscale(1);
+}
+.ig-tr-crest {
+  position: absolute;
+  left: -6px;
+  bottom: -6px;
+  padding: 2px;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  background-color: var(--panel);
+  line-height: 0;
+}
+.ig-tr-lock {
+  position: absolute;
+  right: -6px;
+  bottom: -4px;
+  line-height: 0;
+  filter: drop-shadow(0 2px 0 var(--ink));
+}
+.ig-tr-star {
+  position: absolute;
+  right: -8px;
+  top: -8px;
+  line-height: 0;
+  filter: drop-shadow(0 2px 0 var(--ink));
+}
+@keyframes ig-tr-pop {
+  0% {
+    transform: scale(1);
+  }
+  30% {
+    transform: scale(1.28);
+  }
+  65% {
+    transform: scale(0.94);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.ig-tr-pop {
+  animation: ig-tr-pop 320ms steps(4, end);
+}
+@keyframes ig-tr-fadein {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.ig-tr-fadein {
+  animation: ig-tr-fadein 450ms steps(5, end) both;
+}
+/* Focus: four brass brackets around the medallion. */
+.ig-tr-focus {
+  position: absolute;
+  inset: -8px;
+  pointer-events: none;
+}
+.ig-tr-focus > span {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border: 0 solid var(--brass-strong);
+}
+.ig-tr-focus > span:nth-child(1) {
+  left: 0;
+  top: 0;
+  border-left-width: 3px;
+  border-top-width: 3px;
+}
+.ig-tr-focus > span:nth-child(2) {
+  right: 0;
+  top: 0;
+  border-right-width: 3px;
+  border-top-width: 3px;
+}
+.ig-tr-focus > span:nth-child(3) {
+  left: 0;
+  bottom: 0;
+  border-left-width: 3px;
+  border-bottom-width: 3px;
+}
+.ig-tr-focus > span:nth-child(4) {
+  right: 0;
+  bottom: 0;
+  border-right-width: 3px;
+  border-bottom-width: 3px;
+}
+/* Under the medallion: the level and the price, outside the box. */
+.ig-tr-under {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 9px);
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.ig-tr-pips {
+  display: flex;
+  gap: 1px;
+  padding: 2px;
+  border-radius: 4px;
+  background-color: var(--ink);
+}
+.ig-tr-pip {
+  width: 8px;
+  height: 8px;
+  border-radius: 1px;
+  background-color: var(--line);
+}
+.ig-tr-pip-on {
+  background-color: var(--tr-c);
+}
+.ig-tr-level,
+.ig-tr-cost {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 5px 2px;
+  border-radius: 4px;
+  background-color: var(--ink);
+  color: var(--tr-l);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+.ig-tr-cost {
+  color: var(--muted);
+}
+.ig-tr-node[data-state="affordable"] .ig-tr-cost {
+  color: var(--brass);
+}
+
+/* --- Edges and the ground --------------------------------------------------------------------- */
+.ig-tr-edge {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.ig-tr-edge-line {
+  position: absolute;
+  overflow: visible;
+}
+.ig-tr-edge-ink {
+  fill: var(--ink);
+}
+.ig-tr-edge-core {
+  fill: #43375a;
+}
+.ig-tr-edge[data-lit="true"] .ig-tr-edge-core {
+  fill: var(--tr-c);
+}
+@keyframes ig-tr-travel {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1.4);
+  }
+  85% {
+    opacity: 1;
+    transform: translate(var(--dx), var(--dy)) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx), var(--dy)) scale(1.6);
+  }
+}
+.ig-tr-spark {
+  position: absolute;
+  z-index: 1;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  line-height: 0;
+  opacity: 0;
+  animation: ig-tr-travel 560ms steps(10, end) forwards;
+}
+.ig-tr-ground {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background-color: #17111f;
+  background-repeat: repeat;
+}
+
+/* --- Node card ---------------------------------------------------------------------------------- */
+.ig-tr-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  color: var(--text);
+}
+.ig-tr-card-mastery {
+  box-shadow:
+    inset 0 0 0 3px var(--brass-dark),
+    0 6px 0 var(--ink);
+}
+.ig-tr-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  min-height: 62px;
+  padding: 2px 0 0 2px;
+}
+.ig-tr-card-title {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+.ig-tr-card-name {
+  margin: 0;
+  color: var(--text);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.ig-tr-card-branch {
+  color: var(--tr-c);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.1;
+}
+.ig-tr-card-level {
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.1;
+}
+.ig-tr-card-flavour {
+  margin: 0;
+  color: var(--muted);
+  font-size: 15px;
+  font-style: italic;
+  line-height: 1.35;
+}
+.ig-tr-card-effect {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  margin: 0;
+  padding: 6px 10px 8px;
+  font-size: 15px;
+  line-height: 1.3;
+}
+.ig-tr-card-arrow {
+  color: var(--muted);
+}
+.ig-tr-card-next {
+  color: var(--good);
+}
+.ig-tr-card-lock {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--bad);
+  font-size: 15px;
+  line-height: 1.2;
+}
+.ig-tr-card-buy {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 4px;
+}
+.ig-tr-card-cost {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1;
+}
+.ig-tr-card-cost-ok {
+  color: var(--brass);
+}
+.ig-tr-card-buttons {
+  display: inline-flex;
+  gap: 8px;
+}
+
+/* --- Tempo meter and Trophy chip ----------------------------------------------------------------- */
+.ig-tr-tempo {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  line-height: 1;
+}
+.ig-tr-tempo-icon {
+  line-height: 0;
+}
+.ig-tr-tempo-bar {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  box-sizing: border-box;
+  border: 3px solid var(--ink);
+  border-radius: 5px;
+  background-color: var(--bg);
+  box-shadow: 0 2px 0 var(--ink);
+}
+.ig-tr-tempo-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: 2px;
+  background-color: #ff9a3c;
+  box-shadow: inset 0 2px 0 #ffc078;
+  transform-origin: left center;
+  transition: transform 200ms steps(4, end);
+}
+@keyframes ig-tr-flicker {
+  0%,
+  49.9% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0.78;
+  }
+}
+.ig-tr-tempo-fire .ig-tr-tempo-fill {
+  background-color: var(--brass-strong);
+  box-shadow: inset 0 2px 0 #ffffff;
+  animation: ig-tr-flicker 180ms steps(1, end) infinite;
+}
+.ig-tr-tempo-flames {
+  position: absolute;
+  left: -1px;
+  right: -1px;
+  bottom: calc(100% + 1px);
+  height: 12px;
+  pointer-events: none;
+}
+.ig-tr-tempo-flames > span,
+.ig-tr-fire-edge > span {
+  position: absolute;
+  inset: 0;
+  background-repeat: repeat-x;
+  background-position: left bottom;
+}
+@keyframes ig-tr-frame-a {
+  0%,
+  49.9% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes ig-tr-frame-b {
+  0%,
+  49.9% {
+    opacity: 0;
+  }
+  50%,
+  100% {
+    opacity: 1;
+  }
+}
+.ig-tr-flick-a {
+  animation: ig-tr-frame-a 300ms linear infinite;
+}
+.ig-tr-flick-b {
+  opacity: 0;
+  animation: ig-tr-frame-b 300ms linear infinite;
+}
+.ig-tr-tempo-label {
+  min-width: 88px;
+  color: var(--brass);
+  font-size: 17px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.ig-tr-tempo-fire .ig-tr-tempo-label {
+  color: var(--brass-strong);
+}
+.ig-tr-trophy {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px 2px 6px;
+  border: 3px solid var(--ink);
+  border-radius: 6px;
+  background-color: var(--raised);
+  box-shadow: inset 0 -3px 0 rgb(0 0 0 / 0.25);
+  color: var(--brass-strong);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+@keyframes ig-tr-bump {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.18);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.ig-tr-bump {
+  animation: ig-tr-bump 260ms steps(3, end);
+}
+
+/* --- BRILLIANT!! and the card shake ------------------------------------------------------------- */
+.ig-tr-brill {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  line-height: 1;
+}
+.ig-tr-brill-flash {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background-color: var(--brass-strong);
+  opacity: 0;
+  animation: ig-fa-flash 380ms steps(4, end) forwards;
+}
+@keyframes ig-tr-brill {
+  0% {
+    opacity: 0;
+    transform: rotate(-8deg) scale(2.6);
+  }
+  12% {
+    opacity: 1;
+    transform: rotate(-8deg) scale(0.88);
+  }
+  20% {
+    transform: rotate(-5deg) scale(1.08);
+  }
+  28%,
+  82% {
+    opacity: 1;
+    transform: rotate(-7deg) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(-7deg) translateY(-14px) scale(1);
+  }
+}
+.ig-tr-brill-stamp {
+  position: relative;
+  border: 3px solid var(--ink);
+  border-radius: 6px;
+  background-color: var(--brass);
+  color: var(--on-brass);
+  box-shadow:
+    inset 0 3px 0 var(--brass-strong),
+    inset 0 -3px 0 var(--brass-dark),
+    0 4px 0 var(--ink);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  opacity: 0;
+  animation: ig-tr-brill 1300ms ease-out forwards;
+}
+.ig-tr-brill[data-size="s"] .ig-tr-brill-stamp {
+  padding: 2px 6px 4px;
+  font-size: 15px;
+}
+.ig-tr-brill[data-size="m"] .ig-tr-brill-stamp {
+  padding: 4px 9px 6px;
+  font-size: 22px;
+}
+.ig-tr-brill[data-size="l"] .ig-tr-brill-stamp {
+  padding: 6px 14px 8px;
+  font-size: 32px;
+}
+.ig-tr-brill-star {
+  position: absolute;
+  line-height: 0;
+  animation: ig-tr-pulse 240ms linear infinite;
+}
+.ig-tr-brill-star-a {
+  left: -9px;
+  top: -10px;
+}
+.ig-tr-brill-star-b {
+  right: -9px;
+  bottom: -10px;
+}
+.ig-tr-still .ig-tr-brill-stamp {
+  transform: rotate(-7deg);
+  animation: ig-fa-hold 1300ms steps(1, end) forwards !important;
+}
+@keyframes ig-tr-shake {
+  0%,
+  100% {
+    transform: translate(0, 0) rotate(0);
+  }
+  17% {
+    transform: translate(-5px, 1px) rotate(-1deg);
+  }
+  34% {
+    transform: translate(5px, -1px) rotate(1deg);
+  }
+  51% {
+    transform: translate(-4px, 0) rotate(-0.5deg);
+  }
+  68% {
+    transform: translate(3px, 1px) rotate(0.5deg);
+  }
+  85% {
+    transform: translate(-1px, 0) rotate(0);
+  }
+}
+.ig-tr-shake {
+  animation: ig-tr-shake 360ms steps(6, end);
+}
+/* The same shake under a second name: switching names restarts it without a remount. */
+@keyframes ig-tr-shake-b {
+  0%,
+  100% {
+    transform: translate(0, 0) rotate(0);
+  }
+  17% {
+    transform: translate(-5px, 1px) rotate(-1deg);
+  }
+  34% {
+    transform: translate(5px, -1px) rotate(1deg);
+  }
+  51% {
+    transform: translate(-4px, 0) rotate(-0.5deg);
+  }
+  68% {
+    transform: translate(3px, 1px) rotate(0.5deg);
+  }
+  85% {
+    transform: translate(-1px, 0) rotate(0);
+  }
+}
+.ig-tr-shake-b {
+  animation: ig-tr-shake-b 360ms steps(6, end);
+}
+
+/* --- IMMORTAL!!! --------------------------------------------------------------------------------- */
+.ig-tr-immortal {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  line-height: 1;
+}
+@keyframes ig-tr-band {
+  0% {
+    opacity: 1;
+    transform: scaleY(0);
+  }
+  10% {
+    transform: scaleY(1.15);
+  }
+  16%,
+  84% {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleY(1);
+  }
+}
+.ig-tr-immortal-band {
+  display: flex;
+  width: 100%;
+  justify-content: center;
+  padding: 16px 0 20px;
+  border-top: 4px solid var(--brass);
+  border-bottom: 4px solid var(--brass);
+  background-color: var(--ink);
+  box-shadow:
+    0 -4px 0 var(--ink),
+    0 4px 0 var(--ink);
+  opacity: 0;
+  animation: ig-tr-band 1500ms steps(12, end) forwards;
+}
+.ig-tr-immortal-text {
+  display: inline-flex;
+  font-size: 60px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+@keyframes ig-tr-letter {
+  0% {
+    opacity: 0;
+    transform: translateY(-48px) scale(2);
+  }
+  14% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  30% {
+    transform: translateY(-8px);
+  }
+  44%,
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.ig-tr-immortal-letter {
+  display: inline-block;
+  text-shadow:
+    3px 0 0 var(--ink),
+    -3px 0 0 var(--ink),
+    0 3px 0 var(--ink),
+    0 -3px 0 var(--ink),
+    3px 3px 0 var(--ink),
+    -3px 3px 0 var(--ink),
+    0 6px 0 #2a1850;
+  animation: ig-tr-letter 1000ms ease-out both;
+}
+.ig-tr-still .ig-tr-immortal-band {
+  transform: none;
+  animation: ig-fa-hold 1500ms steps(1, end) forwards !important;
+}
+.ig-tr-still .ig-tr-immortal-letter {
+  animation: none !important;
+}
+
+/* --- Perfect Cut ---------------------------------------------------------------------------------- */
+.ig-tr-cut {
+  position: absolute;
+  z-index: 6;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  line-height: 1;
+}
+@keyframes ig-tr-burst {
+  0% {
+    opacity: 1;
+    transform: scale(0.2) rotate(0);
+  }
+  35% {
+    opacity: 1;
+    transform: scale(1.3) rotate(30deg);
+  }
+  75% {
+    opacity: 1;
+    transform: scale(1) rotate(45deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.6) rotate(60deg);
+  }
+}
+.ig-tr-cut-spark {
+  position: absolute;
+  left: -24px;
+  top: -24px;
+  line-height: 0;
+  opacity: 0;
+  animation: ig-tr-burst 620ms steps(6, end) forwards;
+}
+.ig-tr-cut-text {
+  position: absolute;
+  left: 0;
+  top: -30px;
+  color: var(--brass-strong);
+  font-size: 30px;
+  font-weight: 700;
+  white-space: nowrap;
+  opacity: 0;
+  animation: ig-fa-plus 900ms ease-out forwards;
+}
+.ig-tr-still .ig-tr-cut-spark {
+  animation: ig-fa-hold 700ms steps(1, end) forwards !important;
+}
+.ig-tr-still .ig-tr-cut-text {
+  transform: translate(-50%, -32px);
+  animation: ig-fa-hold 1200ms steps(1, end) forwards !important;
+}
+
+/* --- On fire --------------------------------------------------------------------------------------- */
+.ig-tr-fire {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.ig-tr-fire-rim {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow:
+    inset 0 0 0 3px #ff9a3c,
+    inset 0 0 0 5px rgb(255 93 93 / 0.55);
+  animation: ig-tr-flicker 260ms steps(1, end) infinite;
+}
+.ig-tr-fire-edge {
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  bottom: 3px;
+}
+
+/* --- The Daily Gambit ------------------------------------------------------------------------------ */
+.ig-tr-paper {
+  position: relative;
+  box-sizing: border-box;
+  padding: 14px 18px 18px;
+  border: 3px solid var(--ink);
+  border-radius: 4px;
+  background-color: #efe4c8;
+  box-shadow:
+    inset 0 0 0 5px #e2d3b0,
+    0 8px 0 var(--ink);
+  color: #2a1a05;
+  transform: rotate(-2deg);
+}
+@keyframes ig-tr-spin {
+  0% {
+    opacity: 0;
+    transform: rotate(-722deg) scale(0.05);
+  }
+  15% {
+    opacity: 1;
+  }
+  80% {
+    transform: rotate(-2deg) scale(1.06);
+  }
+  100% {
+    opacity: 1;
+    transform: rotate(-2deg) scale(1);
+  }
+}
+.ig-tr-paper-spin {
+  animation: ig-tr-spin 900ms ease-out both;
+}
+.ig-tr-paper-mast {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 2px 0 6px;
+  border-bottom: 4px solid #2a1a05;
+  line-height: 1;
+}
+.ig-tr-paper-mast-gold {
+  margin: -4px -6px 0;
+  padding: 6px 8px 10px;
+  border: 3px solid var(--ink);
+  border-radius: 4px;
+  background-color: var(--brass);
+  box-shadow:
+    inset 0 3px 0 var(--brass-strong),
+    inset 0 -4px 0 var(--brass-dark);
+  color: var(--on-brass);
+}
+.ig-tr-paper-title {
+  font-size: 40px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+.ig-tr-paper-issue {
+  display: flex;
+  justify-content: space-between;
+  padding: 4px 2px 5px;
+  border-bottom: 2px solid #2a1a05;
+  font-size: 15px;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+.ig-tr-paper-headline {
+  margin: 10px 0 12px;
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.05;
+  text-align: center;
+  text-transform: uppercase;
+}
+.ig-tr-paper-body {
+  display: grid;
+  grid-template-columns: 118px 1fr;
+  gap: 14px;
+}
+.ig-tr-paper-photo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  font-size: 15px;
+  font-style: italic;
+  line-height: 1.1;
+  text-align: center;
+}
+.ig-tr-paper-frame {
+  position: relative;
+  display: block;
+  width: 112px;
+  height: 108px;
+  overflow: hidden;
+  border: 3px solid #2a1a05;
+  background-color: #cdbf9e;
+}
+.ig-tr-paper-halftone {
+  position: absolute;
+  inset: 0;
+  background-image: conic-gradient(#bcae8b 25%, transparent 0 50%, #bcae8b 0 75%, transparent 0);
+  background-size: 4px 4px;
+}
+.ig-tr-paper-portrait {
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  line-height: 0;
+  transform: translateX(-50%);
+  filter: grayscale(0.85) sepia(0.35) contrast(1.15);
+}
+.ig-tr-paper-story {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ig-tr-paper-quote {
+  margin: 0;
+  font-size: 20px;
+  font-style: italic;
+  line-height: 1.25;
+}
+.ig-tr-paper-said {
+  color: #6a5434;
+  font-size: 15px;
+  font-style: normal;
+  white-space: nowrap;
+}
+.ig-tr-paper-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.ig-tr-paper-line {
+  display: block;
+  height: 5px;
+  margin-bottom: 6px;
+  background-color: #b9a988;
+}
+
+/* --- League backdrops and the intro panels -------------------------------------------------------- */
+.ig-tr-backdrop {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.ig-tr-layer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+}
+.ig-tr-intro {
+  position: relative;
+  box-sizing: content-box;
+  margin: 0;
+  overflow: hidden;
+  border: 3px solid var(--ink);
+  border-radius: 6px;
+  box-shadow: 0 6px 0 var(--ink);
+}
+.ig-tr-intro-scene {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background-color: #2a2550;
+}
+.ig-tr-intro-at {
+  position: absolute;
+  line-height: 0;
+}
+.ig-tr-intro-chisel {
+  transform: rotate(-20deg);
+}
+.ig-tr-intro-chip {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  box-shadow: 0 2px 0 var(--ink);
+}
+.ig-tr-intro-ha {
+  position: absolute;
+  color: var(--brass-strong);
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1;
+  text-shadow:
+    3px 0 0 var(--ink),
+    -3px 0 0 var(--ink),
+    0 3px 0 var(--ink),
+    0 -3px 0 var(--ink),
+    0 5px 0 var(--ink);
+}
+.ig-tr-intro-ha-a {
+  left: 312px;
+  top: 64px;
+  transform: rotate(-12deg);
+}
+.ig-tr-intro-ha-b {
+  left: 470px;
+  top: 40px;
+  transform: rotate(10deg);
+}
+@keyframes ig-tr-laugh {
+  0%,
+  49.9% {
+    transform: translateY(0);
+  }
+  50%,
+  100% {
+    transform: translateY(-4px);
+  }
+}
+.ig-tr-laugh {
+  animation: ig-tr-laugh 360ms linear infinite;
+}
+.ig-tr-intro-step {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 0;
+  filter: drop-shadow(0 3px 0 var(--ink));
+}
+.ig-tr-intro-plinth {
+  display: block;
+  width: 52px;
+  height: 10px;
+  margin-top: 2px;
+  box-sizing: border-box;
+  border: 3px solid var(--ink);
+  border-radius: 3px;
+  background-color: var(--wood);
+}
+.ig-tr-intro-crown {
+  filter: drop-shadow(0 4px 0 var(--ink));
+}
+.ig-tr-intro-caption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 8px 14px 10px;
+  background-color: rgb(15 10 20 / 0.84);
+  color: var(--text);
+  font-size: 17px;
+  line-height: 1.3;
+  text-align: center;
+}
+
+/* Reduced motion (OS preference or the in-game setting): the loops stop at their first frame and
+   the second flame frame is dropped; one-shot effects have their own still forms (ig-tr-still). */
+@media (prefers-reduced-motion: reduce) {
+  .ig-tr-halo,
+  .ig-tr-flick-a,
+  .ig-tr-tempo-fire .ig-tr-tempo-fill,
+  .ig-tr-fire-rim,
+  .ig-tr-brill-star,
+  .ig-tr-laugh {
+    animation: none !important;
+  }
+  .ig-tr-flick-b {
+    display: none;
+  }
+}
+html.reduced-motion .ig-tr-halo,
+html.reduced-motion .ig-tr-flick-a,
+html.reduced-motion .ig-tr-tempo-fire .ig-tr-tempo-fill,
+html.reduced-motion .ig-tr-fire-rim,
+html.reduced-motion .ig-tr-brill-star,
+html.reduced-motion .ig-tr-laugh {
+  animation: none !important;
+}
+html.reduced-motion .ig-tr-flick-b {
+  display: none;
+}
+/* END tree art */
 
 /* ==========================================================================================
    Factory drama (SPEC §13.3–13.5): the boss arena, the incidents and the version 3 ceremonies.

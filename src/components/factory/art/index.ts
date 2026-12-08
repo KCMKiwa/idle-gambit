@@ -36,9 +36,81 @@ export {
 export {
   FACTORY_CEREMONY_MS,
   GOLD_COUNTER,
+  brilliantFountain,
   burstWoodChips,
   celebrateFactory,
   flyGold,
+  immortalFx,
+  perfectCutFx,
   type FactoryCeremonyKind,
 } from "./fx";
 export { hashString, usePlayed, useReducedMotion, type ReplayKey } from "./motion";
+
+// Version 3.1, the Opening Tree and its flair (SPEC §14.6).
+export {
+  NODE_ICON_KEYS,
+  NODE_ICON_PALETTE,
+  NODE_ICON_SIZE,
+  NODE_ICONS,
+  isNodeIconKey,
+  type NodeIconKey,
+} from "@/components/art";
+export { NodeIcon, type NodeIconProps } from "./NodeIcon";
+export {
+  HEX_DIRECTIONS,
+  MASTERY_NODE_SIZE,
+  NODE_SIZE,
+  TREE_CELL,
+  TREE_UNIT,
+  cellToPx,
+  hexDistance,
+  nodeBox,
+} from "./treeGeometry";
+export {
+  BOSS_LEAGUE,
+  MAX_PIPS,
+  TREE_BRANCHES,
+  TREE_NODE_STATES,
+  TreeNode,
+  type BossId,
+  type TreeBranch,
+  type TreeNodeProps,
+  type TreeNodeState,
+} from "./TreeNode";
+export { TREE_GROUND_TILE, TreeEdge, TreeGround, type TreeCell, type TreeEdgeProps, type TreeGroundProps } from "./TreeEdge";
+export { BRANCH_LABELS, NODE_CARD_WIDTH, NodeCard, type NodeCardProps } from "./NodeCard";
+export {
+  TEMPO_BAR_HEIGHT,
+  TEMPO_BAR_WIDTH,
+  TempoMeter,
+  TrophyChip,
+  tempoLabel,
+  type TempoMeterProps,
+  type TrophyChipProps,
+} from "./Tempo";
+export {
+  BRILLIANT_MS,
+  BrilliantStamp,
+  CardShake,
+  IMMORTAL_MS,
+  ImmortalStamp,
+  OnFireOverlay,
+  PerfectCutSpark,
+  RAINBOW,
+  type BrilliantStampProps,
+  type CardShakeProps,
+  type ImmortalStampProps,
+  type OnFireOverlayProps,
+  type PerfectCutSparkProps,
+} from "./Flair";
+export { DAILY_GAMBIT_WIDTH, DailyGambit, type DailyGambitProps } from "./DailyGambit";
+export { LeagueBackdrop, SceneLayers, type LeagueBackdropProps } from "./LeagueBackdrop";
+export {
+  INTRO_PANEL_COUNT,
+  INTRO_PANEL_HEIGHT,
+  INTRO_PANEL_WIDTH,
+  IntroPanel,
+  YOU_CHARACTER,
+  type IntroPanelProps,
+} from "./IntroPanel";
+export { spriteSvg, spriteUrl } from "./pixelUri";
