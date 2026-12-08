@@ -163,3 +163,17 @@ Steam store text, the 25 achievements mirrored for Steam with a test, nine new s
 (`steam/scripts/screenshots.cjs` rewritten for version 3), the desktop smoke test for version 3,
 `site.ts`, and version 3.0.0. Still open: very large prices fall back to `e` notation past the Qi
 suffix (`9.51e24`), as in version 2.
+
+## Version 3.1: the Opening Tree (SPEC §14)
+
+| # | Task | Tier | After | State |
+| --- | --- | --- | --- | --- |
+| 29 | Tree economy and luck | heavy | – | open |
+| 30 | Tree and flair art | careful | – | open |
+| 31 | Tree screen and flair | careful | 29, 30 | open |
+| 32 | Version 3.1 polish and release material | careful | 31 | open |
+
+- **29 Tree economy and luck.** `src/lib/factory`: the tree data and rules (§14.3), Brilliant and Immortal checkmates, Perfect Cut, the Apprentice, Tempo, Sponsors, Trophies, seasons (§14.4–§14.5), selectors and actions for the UI, 3.0.0 save compatibility, new achievements mirrored into the Steam files, and the retuned economy measured with `simulate.ts` against §14.7. Verified by unit tests and the simulation numbers written into SPEC §14.7.
+- **30 Tree and flair art.** `src/components/factory/art` and the art kit: node medallions in all states, the node icons of §14.6, tree edges and ground, the node card frame, Tempo flame meter, Trophy icon, BRILLIANT / IMMORTAL / Perfect Cut effects, The Daily Gambit front page, eight league backdrops plus the Hall of Fame, the three intro panels. Verified in the dev gallery with screenshots.
+- **31 Tree screen and flair.** `src/components/factory`: the tree overlay, the Tree tab, Tempo meter, Trophy chip, feedback effects, backdrops, newspaper, intro, hold-to-carve, the season flow and records. Verified by component tests and a scripted play-through with screenshots.
+- **32 Version 3.1 polish and release material.** Play-through from a fresh start and late stages, fixes, version 3.1.0, README, Steam text, achievements, store screenshots, desktop smoke test.

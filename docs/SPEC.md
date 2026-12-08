@@ -921,3 +921,155 @@ the victory card with time played, clicks, pieces made, boss fights lost, Brilli
 
 Milestone ceremonies at 100, 1,000, 10,000 and 100,000 checkmates (short, like the title
 ceremonies of §9).
+
+## 14. Version 3.1: the Opening Tree
+
+### 14.1 Why
+
+Version 3 has the right skeleton (pieces → checkmates → leagues → bosses → one million) but too
+little to buy and too few moments that make a player grin. The popular short incrementals of
+2024–2026 (scratch-card, node-busting, digging and cleaning games) share a pattern, and 3.1 adopts
+it without copying any of them:
+
+1. **One hand action that feels good on its own**, and upgrades that visibly change it (bigger,
+   stronger, luckier).
+2. **One big visible upgrade tree**: something new to buy every minute, new branches coming into
+   view, dozens of nodes, most with several levels.
+3. **Luck**: crits and rare jackpots that interrupt the routine with a big stamp and a shower of
+   coins.
+4. **Automation that takes over the hand work bit by bit**, while playing by hand stays rewarded.
+5. **A permanent layer** that survives a restart and makes every new run faster.
+6. **Short and finite** (3–5 hours), with a clear end and a reason for a second run.
+7. **Personality**: a simple purpose anyone understands, jokes in the text, a world that changes
+   as you climb.
+
+Everything of §13 stays valid unless this section says otherwise.
+
+### 14.2 The story in three lines (the "sense")
+
+You carve chess pieces on a park bench. Pete the Pawn-Pusher laughs at your wooden toys. So you
+carve an army, climb eight leagues and deliver one million checkmates to take the Champion's
+crown. The game says this in a three-panel intro at the start of a new game (skippable, replayable
+from the settings), and after every boss the newspaper **The Daily Gambit** reports your rise
+(§14.6). Every league has its own place (§14.6), so the hall looks different each time.
+
+### 14.3 The Opening Tree (`src/lib/factory/tree.ts`)
+
+The upgrade list of §13 becomes one tree. The king sits in the middle (the root, owned from the
+start); six branches grow out of him, one per chess piece. Node names are chess terms, every node
+has one line of flavour text with a joke.
+
+| Branch | Theme | What its nodes do |
+| --- | --- | --- |
+| Pawn (green) | the hand | Sharper Chisel (strokes per click), Steady Hands (hold the mouse to carve), Perfect Cut (chance that a hand-carved piece comes out as several), its power, the Apprentice (carves the selected piece on his own, strokes per second), his speed |
+| Knight (gold) | tricks and luck | Fork (chance of a **Brilliant** checkmate), its power, the **Immortal** jackpot, Golden Knight (comes more often, Blitz lasts longer, Blitz is stronger), Brilliancy reward and puzzle time, Zugzwang thaws faster |
+| Bishop (purple) | gold | Prize Money, Sponsors (a share of the prize rate as steady income), cheaper workshops, cheaper boards, cheaper coaches, Tempo pays more |
+| Rook (blue) | the boards | Faster Clocks, More Tables (several checkmates per attack), Longer Queue, **Tempo** (unlock, cap, how slowly it cools) |
+| Queen (red) | workshops and staff | per piece: Carving Tools (output ×2 per level, as before) and Overtime (chance of a double batch); Coach Training, Night Shift, longer offline cap, the Foreman's budget |
+| King (white) | the fight | cheaper strikes, a longer fuse, a longer block window, a missed check burns less fuse, shorter rematch cooldown, Castling (the first CHECK! of a fight is blocked for you) |
+
+Rules:
+
+- A node has 1–10 levels. Costs are gold and grow per level. A node is **revealed** when one of
+  its parents has at least one level; unrevealed nodes are not shown at all. A revealed node can
+  carry a **league lock** ("Beat Bianca Bishop"): visible, not buyable.
+- **Mastery nodes** (gold rim, 2–3 at the tip of every branch plus a crown cluster next to the
+  king) cost **Trophies** and are permanent: they survive a new season (§14.5).
+- Size: **90–110 nodes, at least 350 levels in total**. The first ring (6–8 nodes) is buyable in
+  the Park Bench league within the first two minutes; "More Tables" has its first level in league
+  1 (after Pete), so "two checkmates at a time" comes early.
+- The twelve upgrade ids of §13 stay (same id, same meaning, levels may grow) and are nodes of the
+  tree, so a 3.0.0 save keeps what it bought. Every node has: `id`, `branch`, `name`, `flavour`,
+  `icon` (a key of §14.6), `x`/`y` on an integer grid (root at 0,0; the branch directions are
+  60° apart; no two nodes on the same cell, edges only between neighbours), `parents`, `levels`,
+  cost curve, `league` lock, `mastery` flag, and an `effect` (one of a closed list of effect kinds
+  with a per-level value).
+- Selectors give the UI everything: the tree view (nodes with state `hidden | locked | available
+  | affordable | owned | maxed`, level, cost, effect now → next as text, lock reason), the edges,
+  the "up next" list (the cheapest buyable levels, at most 7), and how many levels are affordable
+  (for the badge). Actions: `buyNode {id, amount: 1 | "max"}` (replaces `buyUpgrade`, which stays
+  as an alias for old tests).
+
+### 14.4 New mechanics
+
+- **Brilliant checkmate.** When an attack ends, a roll (seeded RNG) can make it Brilliant: its
+  checkmates and gold × the Brilliant power (2 at first, nodes raise it). One Brilliant in a few
+  (a fixed share, nodes raise it) is an **Immortal**: × 25. Chance 0 until the first Fork level.
+  The gate still caps the counter. Offline and coached boards use the expected value.
+- **Perfect Cut.** A piece finished by hand can come out as 2 (later more) pieces.
+- **The Apprentice.** Adds strokes per second to the workbench for the selected piece (it obeys
+  Zugzwang and the piece locks like the hand does). It makes the bench choice matter all game:
+  point it at the piece you are short of.
+- **Tempo.** A meter from 0 to 100 %, unlocked by a Rook node. Every hand action (a carve click
+  that lands, an attack started by hand, a boss strike or block, a caught Golden Knight, a solved
+  Brilliancy) adds to it; after 3 s without one it cools down. Gold from checkmates is multiplied
+  by 1 … Tempo cap (1.5 at first, nodes raise it to 3) in proportion to the meter. At 100 % the
+  bench and the boards are "on fire" (visual) and Brilliant chance gets a small bonus. Tempo does
+  not exist offline.
+- **Sponsors.** Steady gold per second: a share of the current league's prize times the boards
+  you own (not times checkmates), so gold keeps trickling at the gate.
+- **Trophies.** One per achievement (the 25 of §13 plus about 10 new ones for the tree, Tempo,
+  Brilliant/Immortal and seasons), paid at once for achievements a loaded save already has, plus
+  5 for every finished season. Spent on Mastery nodes.
+
+### 14.5 Seasons (the permanent layer)
+
+After checkmate 1,000,000 the Hall of Fame offers **"Start season 2"** (confirm dialog that lists
+what stays). A new season resets gold, stock, workshops, boards, coaches, the counter, the league
+and all gold nodes. It keeps Trophies, Mastery nodes, achievements, statistics, settings and the
+season records. Every season after the first runs faster: all workshop output and all prize money
+× (1 + 0.5 × seasons finished). The Records tab lists each season's time to the million and marks
+the best. Bosses and recipes are the same every season.
+
+### 14.6 Screens and art
+
+**Tree screen.** A full-stage overlay opened with `T` or the "Opening Tree" button; the game keeps
+running under it (it is not a pause); it cannot be opened during a boss fight, a ceremony or a
+puzzle. Top strip: gold (with +/s), Trophies, the checkmate counter small, close (`Esc` or `T`).
+The tree fills the rest on a dark board-pattern ground. Nodes are 56 px medallions (72 px for
+Mastery) in the branch colour with the node's icon; edges are 4 px pixel lines that light up in
+the branch colour once the child is owned. States: locked (grey, padlock, boss crest), available
+(dim, cost under it), affordable (bright, gold rim pulsing, cost in gold), owned (branch colour,
+level pips `3/6` under it), maxed (filled, star). Hover or keyboard focus opens the **node card**
+(right side, 300 px): name, branch, flavour in italics, level, "now → next" effect text, cost,
+the lock reason, and `Buy` (`Enter`) / `Buy max` (`Shift+Enter`, shift-click). A buy pops the
+medallion, sends a spark along the edge to newly revealed children (they fade in) and plays the
+buy sound. Drag pans, the wheel zooms in three steps (0.6 / 0.8 / 1), arrow keys move the focus to
+the nearest node in that direction and keep it in view, `Home` centres the king. Pan and zoom are
+remembered while the game is open. Opening the tree the first time centres the king at zoom 1.
+
+**Right column.** The Upgrades tab becomes **Tree**: the big button `Opening Tree [T]` with the
+number of affordable levels as a badge, Trophies, and under it "Up next": at most seven rows
+(icon, name, level, effect now → next, price button) that buy without opening the tree.
+
+**Top bar.** After Tempo is unlocked, a flame meter sits under the checkmate counter (fills left
+to right, flickers at 100 %, shows `×1.8 gold`). A Trophy chip next to the gold.
+
+**Feedback.** Brilliant: the board flashes, a `BRILLIANT!!` stamp in gold, a coin fountain twice
+the usual size, a short shake of the card. Immortal: the whole stage shakes once, a rainbow
+`IMMORTAL!!!` stamp over the hall for 1.5 s, a fanfare. Perfect Cut: a bright spark at the bench
+and `+2` in gold. All of it respects the reduced-motion setting (no shake, no flash).
+
+**The Daily Gambit.** The LEAGUE UP ceremony gains a newspaper front page: masthead, a headline
+for the league ("PARK BENCH CARVER TOPPLES PETE"), a one-line quote of the beaten boss, the photo
+frame with the boss's portrait, then the unlocks as before. The million gets a special edition.
+
+**League backdrops.** Behind the boards the hall shows the current league's place as a subdued
+pixel backdrop (low contrast, never fighting the boards): park trees and a bench; café shelves
+and cups; club room with trophy shelves; city skyline through windows; flags; spotlights; heavy
+curtains; a stage with cameras. The Hall of Fame gets gold drapes.
+
+**Intro.** Three panels (pixel scenes with one sentence each, §14.2), `Next` / `Skip`.
+
+**Icon keys for nodes** (art provides one 16×16 pixel icon each; the tree data uses only these):
+`king, pawn, knight, bishop, rook, queen, chisel, hand, spark, apprentice, fork, star, immortal,
+horseshoe, clover, puzzle, thaw, coin, coinStack, sponsor, discount, flame, clock, tables, queue,
+tools, overtime, coach, moon, hourglass, hardHat, swords, fuse, shield, heart, castle, trophy,
+crown`.
+
+### 14.7 Targets (measured with `simulate.ts`, written back into this section)
+
+- First season, active player: one million in 3–4 hours; a purchase is affordable at least once
+  a minute on average, and never more than 2 minutes pass without one before the last league.
+- Second season with a sensible Mastery pick: at most 70 % of the first season's time.
+- Saves stay `version: 3`; a 3.0.0 save loads with the new fields at their defaults.
