@@ -1,7 +1,27 @@
-# Idle Gambit
+<!-- Animated art in docs/readme/ is drawn from the game's own sprites and palette (src/components/art, src/app/globals.css). -->
+<p align="center">
+  <img src="docs/readme/hero.svg" width="100%" alt="Idle Gambit, the Checkmate Factory: a pixel-art chess incremental game">
+</p>
 
-A chess incremental game: carve chess pieces, spend them on checkmates, beat eight bosses and reach
-**1,000,000 checkmates**. No chess knowledge needed.
+<p align="center">
+  <a href="https://github.com/KCMKiwa/idle-gambit/releases"><img alt="Release" src="https://img.shields.io/github/v/release/KCMKiwa/idle-gambit?style=for-the-badge&labelColor=1a1423&color=ffc94a&label=release"></a> <a href="https://github.com/KCMKiwa/idle-gambit/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/KCMKiwa/idle-gambit/ci.yml?branch=main&style=for-the-badge&labelColor=1a1423&color=5fd36a&label=CI"></a> <img alt="platforms" src="https://img.shields.io/badge/platforms-Win%20%C2%B7%20macOS%20%C2%B7%20Linux%20%C2%B7%20Web-b06cff?style=for-the-badge&labelColor=1a1423"> <img alt="Steam" src="https://img.shields.io/badge/Steam-ready-5db7ff?style=for-the-badge&labelColor=1a1423&logo=steam&logoColor=fff4dc">
+</p>
+
+<p align="center">
+  <b>A chess incremental game:</b> carve chess pieces, spend them on checkmates, beat eight bosses<br>
+  and reach <b>1,000,000 checkmates</b>. No chess knowledge needed.
+</p>
+
+<p align="center">
+  <a href="#-download-and-run"><b>▶ Download</b></a> &nbsp;·&nbsp;
+  <a href="#-how-to-play"><b>♞ How to play</b></a> &nbsp;·&nbsp;
+  <a href="#-whats-new-in-30"><b>★ What's new</b></a> &nbsp;·&nbsp;
+  <a href="#-getting-started"><b>⚙ Build from source</b></a>
+</p>
+
+<p align="center"><img src="docs/readme/divider.svg" width="100%" alt=""></p>
+
+## ♟ The opening
 
 You start alone at a workbench, carving pawns by hand and mating one king at a time in the park.
 Every checkmate pays prize money; prize money buys workshops that carve for you, more boards, more
@@ -11,14 +31,37 @@ at the end of each league a boss blocks the gate. You end with a hall of eight b
 coaches, fed by five workshops and a foreman who buys more of them, and you play checkmate number
 1,000,000 yourself.
 
-The loop: **pieces → checkmates → gold → more pieces.**
+> [!TIP]
+> **The loop:** pieces → checkmates → gold → more pieces.
 
-It looks and plays like a pixel arcade game: pixel-art pieces, workshops and bosses on a dark
-stage, wood chips at the bench, attackers walking onto the mini boards, CHECKMATE! stamps and coins
-that fly to the gold counter, boss fights with a burning fuse, a LEAGUE UP ceremony for every boss
-beaten, and an optional CRT filter.
+<p align="center">
+  <img src="docs/readme/ladder.svg" width="100%" alt="The league ladder: Park Bench (10 checkmates, Pete the Pawn-Pusher) to the World Championship (1,000,000, The Champion)">
+</p>
 
-## How to play
+## ✨ Pixel arcade feel
+
+It looks and plays like a pixel arcade game: pixel-art pieces, workshops and bosses on a dark stage.
+
+| | |
+| --- | --- |
+| 🪵 **The workbench** | Wood chips fly as you carve; a knight takes three strokes, a queen nine |
+| ♟️ **Mini boards** | Attackers walk onto the boards, **CHECKMATE!** stamps, coins fly to the gold counter |
+| 🔥 **Boss fights** | Strike before the fuse burns down, block his <b>CHECK!</b>s, rematch after a loss |
+| 🏆 **LEAGUE UP** | A ceremony for every boss beaten, and ceremonies at 100, 1,000, 10,000, 100,000 and **ONE MILLION** |
+| 🐴 **Incidents** | The Golden Knight (Blitz ×5 for 30 s), the Brilliancy mate in one, Professor Zugzwang's frozen workshops |
+| 📺 **CRT filter** | Optional, for the full arcade glow |
+| 🔊 **Synth sound** | A tiny WebAudio synth, no audio files and no network at runtime |
+
+<table>
+  <tr><td width="50%" align="center"><img src="steam/store/screenshots/01-title.png" width="100%" alt="Title screen"><br><sub><b>Title screen</b></sub></td><td width="50%" align="center"><img src="steam/store/screenshots/02-first-checkmate.png" width="100%" alt="The first checkmate"><br><sub><b>The first checkmate</b></sub></td></tr>
+  <tr><td width="50%" align="center"><img src="steam/store/screenshots/04-eight-coached-boards.png" width="100%" alt="Eight coached boards"><br><sub><b>Eight coached boards</b></sub></td><td width="50%" align="center"><img src="steam/store/screenshots/05-boss-at-the-gate.png" width="100%" alt="A boss at the gate"><br><sub><b>A boss at the gate</b></sub></td></tr>
+  <tr><td width="50%" align="center"><img src="steam/store/screenshots/06-boss-fight-check.png" width="100%" alt="Boss fight: block the CHECK!"><br><sub><b>Boss fight: block the CHECK!</b></sub></td><td width="50%" align="center"><img src="steam/store/screenshots/07-league-up.png" width="100%" alt="LEAGUE UP"><br><sub><b>LEAGUE UP</b></sub></td></tr>
+  <tr><td width="50%" align="center"><img src="steam/store/screenshots/08-brilliancy.png" width="100%" alt="The Brilliancy"><br><sub><b>The Brilliancy</b></sub></td><td width="50%" align="center"><img src="steam/store/screenshots/09-one-million.png" width="100%" alt="ONE MILLION"><br><sub><b>ONE MILLION</b></sub></td></tr>
+</table>
+
+<p align="center"><img src="docs/readme/divider.svg" width="100%" alt=""></p>
+
+## ♞ How to play
 
 1. **Carve.** Click the workbench (or hold `Space`) to carve pawns. A knight takes three strokes,
    a queen nine.
@@ -35,11 +78,19 @@ beaten, and an optional CRT filter.
    the Hall of Fame opens: no more gates, the counter runs on.
 
 The banner above the boards always says what to do next; a coach bubble walks you through the
-first minutes. Keys: `Space` carve (and strike in a boss fight), `1`–`8` attack a board (or open a
-Brilliancy on it), `B` block a CHECK!, `Esc` pause. On the desktop `F11` or `Alt+Enter` toggles
-fullscreen.
+first minutes.
 
-## What's new in 3.0
+| Key | Action |
+| :-: | --- |
+| <kbd>Space</kbd> | Carve (and strike in a boss fight) |
+| <kbd>1</kbd>–<kbd>8</kbd> | Attack a board (or open a Brilliancy on it) |
+| <kbd>B</kbd> | Block a CHECK! |
+| <kbd>Esc</kbd> | Pause |
+| <kbd>F11</kbd> / <kbd>Alt</kbd>+<kbd>Enter</kbd> | Fullscreen (desktop) |
+
+<p align="center"><img src="docs/readme/divider.svg" width="100%" alt=""></p>
+
+## ★ What's new in 3.0
 
 Version 3 is a new game, **the Checkmate Factory**:
 
@@ -57,7 +108,8 @@ Version 3 is a new game, **the Checkmate Factory**:
 - Saves of versions 1 and 2 are not carried over: the old save is kept as a backup and a new game
   starts (the title screen says so).
 
-### What happened to the chess school
+<details>
+<summary><b>What happened to the chess school</b></summary>
 
 The learning game of versions 1 and 2 (lessons, Master Class, games against bots, the Road to
 1000, students and Promotion) is **parked**: its code is still in the repository and its tests
@@ -65,9 +117,11 @@ still run, but the game no longer shows it. [`docs/PARKED.md`](docs/PARKED.md) l
 parked, where it lives and how to mount it again. A later version may bring it back as an optional
 Chess Club inside the factory.
 
-Created with the [Software Factory](https://github.com/KCMKiwa/software-factory).
+</details>
 
-## Download and run
+<p align="center"><img src="docs/readme/divider.svg" width="100%" alt=""></p>
+
+## ▶ Download and run
 
 Every GitHub release lists ready-made files under *Assets*. Download the one for your system
 (`<version>` is the release number, for example `3.0.0`):
@@ -104,7 +158,9 @@ upload; the Intel app is built there but not started. Nobody has started the dow
 Windows PC or a Mac yet (unverified). Progress is saved on disk (see "Where the save lives"
 below), separately from the browser version.
 
-## Getting started
+<p align="center"><img src="docs/readme/divider.svg" width="100%" alt=""></p>
+
+## ⚙ Getting started
 
 ```bash
 npm install
@@ -114,7 +170,7 @@ npm run dev
 Then open <http://localhost:3000>. Progress is saved in the browser (`localStorage`); export and
 import a save string in Settings.
 
-## Commands
+### Commands
 
 | Command             | What it does                                 |
 | ------------------- | -------------------------------------------- |
@@ -125,7 +181,8 @@ import a save string in Settings.
 | `npm run build`     | Create a production build                    |
 | `npm run check`     | All of the above in order (like the CI pipeline) |
 
-## Desktop build
+<details>
+<summary><b>🖥 Desktop build (Electron)</b></summary>
 
 The Steam version is the same game in its own Electron window (`desktop/`, SPEC §11). The shell
 serves a static export of the game from `app://game/` and keeps saves as files on disk. The window
@@ -177,7 +234,10 @@ game closes. `save.bak.json` is the previous save and is used when `save.json` i
 fullscreen are kept in `window.json` one folder up. A browser save from `localStorage` is taken
 over once when there is no save on disk. Export/import in Settings works as in the browser.
 
-## Project structure
+</details>
+
+<details>
+<summary><b>🗂 Project structure</b></summary>
 
 ```
 desktop/            Electron shell: main process, preload bridge, Steamworks (steam.cjs), lib/ helpers, scripts/
@@ -203,7 +263,10 @@ filemap.md          Where everything lives
 Game logic in `src/lib` is pure and deterministic and has tests next to the code; components
 only call selectors and dispatch reducer actions.
 
-## Pipeline
+</details>
+
+<details>
+<summary><b>🚀 Pipeline</b></summary>
 
 - **CI** (`.github/workflows/ci.yml`): runs on every push and pull request. Lint, typecheck, tests and build.
 - **Deploy** (`.github/workflows/deploy.yml`): deploys to Vercel (production), but only when `main` is pushed to the `production` branch:
@@ -216,7 +279,12 @@ only call selectors and dispatch reducer actions.
 
 The results of both workflows are also stored as JSON in the `factory-status` branch.
 
-## Steam readiness
+</details>
+
+## ◆ Steam readiness
+
+<details>
+<summary><b>What is in this repo, and what the publisher still has to do</b></summary>
 
 What is in this repo:
 
@@ -252,6 +320,17 @@ What the publisher still has to do (not doable from this repo, see `steam/README
   (not testable here), submit for review and release.
 - Controller support is not implemented (relevant for a Steam Deck rating).
 
-## Stack
+</details>
+
+## 🧰 Stack
+
+<p>
+  <img alt="Next.js" src="https://img.shields.io/badge/Next.js-16-0f0a14?style=for-the-badge&labelColor=1a1423&logo=nextdotjs&logoColor=fff4dc"> <img alt="React" src="https://img.shields.io/badge/React-19-0f0a14?style=for-the-badge&labelColor=1a1423&logo=react&logoColor=fff4dc"> <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-strict-0f0a14?style=for-the-badge&labelColor=1a1423&logo=typescript&logoColor=fff4dc"> <img alt="Tailwind" src="https://img.shields.io/badge/Tailwind-4-0f0a14?style=for-the-badge&labelColor=1a1423&logo=tailwindcss&logoColor=fff4dc"> <img alt="Electron" src="https://img.shields.io/badge/Electron-desktop-0f0a14?style=for-the-badge&labelColor=1a1423&logo=electron&logoColor=fff4dc"> <img alt="Vitest" src="https://img.shields.io/badge/Vitest-tested-0f0a14?style=for-the-badge&labelColor=1a1423&logo=vitest&logoColor=fff4dc">
+</p>
 
 Next.js (App Router), React 19, TypeScript, Tailwind CSS, ESLint, Vitest + Testing Library, Dependabot.
+Created with the [Software Factory](https://github.com/KCMKiwa/software-factory).
+
+<p align="center">
+  <img src="docs/readme/footer.svg" width="100%" alt="Your move">
+</p>

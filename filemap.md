@@ -2,6 +2,7 @@
 
 - `docs/SPEC.md` — game design, rules, economy, visual design; the source of truth
 - `docs/PLAN.md` — task list and status
+- `docs/readme/` — animated SVG art for README.md (hero, league ladder, divider, footer), drawn from the game's piece sprites and palette
 - `docs/PARKED.md` — what of the version 2 chess school is parked (unmounted, still tested), what version 3 reuses, the shared save slot and how to mount it again
 - `next.config.ts` — Next config; `DESKTOP_BUILD=1` switches to the static export in `out/` (no Cache Components / Partial Prefetching there)
 - `desktop/` — Electron shell (SPEC §11), plain CommonJS without a build step; `npm run desktop:*`
