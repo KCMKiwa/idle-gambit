@@ -44,14 +44,14 @@ describe("pacing simulation (long run)", () => {
     expect(treeLevelsBy(active.bossWinAt[1]!)).toBeGreaterThanOrEqual(10);
   });
 
-  it("active player: never more than 90 s without a purchase in leagues 0 and 1, never more than 3 min from league 2 to the million", () => {
+  it("active player: guard rails around the measured stretches without a purchase (SPEC §14.7: 90 s and 3 min on this seed)", () => {
     for (let l = 0; l <= FINAL_LEAGUE; l++) {
       expect(active.longestNoBuyByLeague[l], `league ${l}`).toBeLessThanOrEqual(l < 2 ? 2 * MIN : 4 * MIN);
     }
     expect(active.longestNoBuyS).toBeLessThanOrEqual(4 * MIN);
   });
 
-  it("active player: the first season's million after 2 h 45 min – 3 h 45 min, the last league within 50 min", () => {
+  it("active player: the first season's million within the guard rails 2 h 30 min – 3 h 45 min, the last league within 50 min", () => {
     expect(active.millionAt).not.toBeNull();
     expect(active.millionAt!).toBeGreaterThanOrEqual(2.5 * HOUR);
     expect(active.millionAt!).toBeLessThanOrEqual(3.75 * HOUR);
