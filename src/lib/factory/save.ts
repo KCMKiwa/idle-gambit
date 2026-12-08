@@ -1,11 +1,12 @@
-// Persistence of version 3. The only module in src/lib/factory that touches storage; every access
-// is wrapped in try/catch. The live save uses the same slot as version 2 (localStorage key
-// `idle-gambit-save`, the desktop shell's `save.json` through the bridge), so the shell needs no
-// change. A save of version 1 or 2 is not migrated: it is kept as a backup (browser: a second
-// localStorage key; desktop: the bridge's `backupSave`) and a new game starts.
+// Persistence of version 4. The only module in src/lib/factory that touches storage; every access
+// is wrapped in try/catch. The live save uses the same slot as versions 2 and 3 (localStorage key
+// `idle-gambit-save`, the desktop shell's `save.json` through the bridge). A save of version 1, 2
+// or 3 is not converted (SPEC §15.10): it is kept as a backup (browser: a localStorage key per
+// version; desktop: the bridge's `backupSave`, which files a version 3 save as `save.v3.json`) and
+// a new game starts; the title screen says so once.
 import { getDesktop } from "../desktop";
-import { SAVE_BACKUP_KEY, SAVE_KEY, SAVE_V2_BACKUP_KEY } from "./constants";
-import { isLegacySave, sanitizeState } from "./sanitize";
+import { SAVE_BACKUP_KEY, SAVE_KEY, SAVE_V2_BACKUP_KEY, SAVE_V3_BACKUP_KEY } from "./constants";
+import { isLegacySave, isV3Save, sanitizeState } from "./sanitize";
 import { createInitialState } from "./state";
 import type { FactoryState } from "./types";
 
@@ -44,10 +45,12 @@ export function serialize(state: FactoryState): string {
 export type LoadStatus =
   /** No save found (or storage unavailable): new game. */
   | "new"
-  /** Version 3 save loaded (invalid fields repaired). */
+  /** Version 4 save loaded (invalid fields repaired). */
   | "loaded"
   /** A version 1 or 2 save was found: kept as a backup, new game. */
   | "legacy"
+  /** A version 3 save was found: kept as a backup, new game. */
+  | "v3"
   /** Unreadable or foreign save: kept as a backup, new game. */
   | "corrupt";
 
@@ -56,7 +59,7 @@ export interface LoadResult {
   status: LoadStatus;
 }
 
-type Parsed = { kind: "v3"; state: FactoryState } | { kind: "legacy" } | { kind: "corrupt" };
+type Parsed = { kind: "v4"; state: FactoryState } | { kind: "v3" } | { kind: "legacy" } | { kind: "corrupt" };
 
 function parse(raw: string, now: number): Parsed {
   let json: unknown = null;
@@ -66,7 +69,8 @@ function parse(raw: string, now: number): Parsed {
     return { kind: "corrupt" };
   }
   const state = sanitizeState(json, now);
-  if (state) return { kind: "v3", state };
+  if (state) return { kind: "v4", state };
+  if (isV3Save(json)) return { kind: "v3" };
   return isLegacySave(json) ? { kind: "legacy" } : { kind: "corrupt" };
 }
 
@@ -83,7 +87,11 @@ export function loadGame(now: number): LoadResult {
   const raw = readLocal(SAVE_KEY);
   if (raw === null) return { state: createInitialState(now), status: "new" };
   const parsed = parse(raw, now);
-  if (parsed.kind === "v3") return { state: parsed.state, status: "loaded" };
+  if (parsed.kind === "v4") return { state: parsed.state, status: "loaded" };
+  if (parsed.kind === "v3") {
+    writeLocal(SAVE_V3_BACKUP_KEY, raw);
+    return { state: createInitialState(now), status: "v3" };
+  }
   if (parsed.kind === "legacy") {
     writeLocal(SAVE_V2_BACKUP_KEY, raw);
     return { state: createInitialState(now), status: "legacy" };
@@ -108,13 +116,13 @@ export async function loadGameAsync(now: number): Promise<LoadResult> {
   }
   if (typeof raw !== "string") return { state: createInitialState(now), status: "new" };
   const parsed = parse(raw, now);
-  if (parsed.kind === "v3") return { state: parsed.state, status: "loaded" };
+  if (parsed.kind === "v4") return { state: parsed.state, status: "loaded" };
   try {
     await desktop.backupSave(raw);
   } catch {
     // Keeping the copy failed; the new game still starts.
   }
-  return { state: createInitialState(now), status: parsed.kind === "legacy" ? "legacy" : "corrupt" };
+  return { state: createInitialState(now), status: parsed.kind };
 }
 
 /** Autosave through the storage adapter: disk with the desktop bridge, else `localStorage`. */
@@ -149,9 +157,14 @@ export function clearSave(): boolean {
   }
 }
 
-/** The kept version 1/2 save of the browser, if any (for an export button). */
+/** The kept version 3 save of the browser, else the kept version 1/2 save, if any (for an export button). */
 export function legacyBackup(): string | null {
-  return readLocal(SAVE_V2_BACKUP_KEY);
+  return readLocal(SAVE_V3_BACKUP_KEY) ?? readLocal(SAVE_V2_BACKUP_KEY);
+}
+
+/** Whether the title screen should say once that an older save was kept as a backup. */
+export function keptOldSave(status: LoadStatus): boolean {
+  return status === "legacy" || status === "v3";
 }
 
 function toBase64(text: string): string {
@@ -173,7 +186,7 @@ export function exportSave(state: FactoryState): string {
   return toBase64(serialize(state));
 }
 
-/** Parses an export string (base64 or raw JSON); null when it is not a version 3 save. */
+/** Parses an export string (base64 or raw JSON); null when it is not a version 4 save. */
 export function importSave(text: string, now: number): FactoryState | null {
   try {
     const trimmed = text.trim().replace(/\s+/g, "");

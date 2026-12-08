@@ -1,7 +1,8 @@
-// Achievements of the Checkmate Factory: stable string ids (Steam-ready), checked by the reducer
-// after every state change; new ones are appended to `state.achievements` and queued as toasts.
-import { BOSS_NAME, LEAGUES } from "./constants";
-import { coachCount } from "./rules";
+// Achievements of version 4 (SPEC §15.10): 35 stable string ids (Steam-ready, the ids of version 3
+// where the meaning carried over), checked by the reducer after every state change; new ones are
+// appended to `state.achievements` and queued as toasts.
+import { ARMY_MAX, BOSS_NAME, LEAGUES, PIECES } from "./constants";
+import { armyCountOf, coachCountOf, simulOf } from "./rules";
 import { goldLevelsOwned, masteryLevelsOwned } from "./treeRules";
 import type { AchievementId, FactoryState } from "./types";
 
@@ -19,13 +20,15 @@ const bossAchievement = (league: number, id: AchievementId, name: string): Achie
   check: (s) => s.league > league,
 });
 
+const recruited = (s: FactoryState, kind: "knight" | "bishop" | "rook" | "queen") => armyCountOf(s, kind) >= 1;
+
 export const ACHIEVEMENTS: readonly AchievementDef[] = [
-  { id: "first-pawn", name: "Woodworker", description: "Carve your first pawn.", check: (s) => s.stats.made.pawn >= 1 },
+  { id: "first-capture", name: "First Blood", description: "Take your first black piece.", check: (s) => s.stats.handCaptures + s.stats.armyCaptures >= 1 },
   { id: "first-checkmate", name: "Checkmate!", description: "Deliver your first checkmate.", check: (s) => s.mates >= 1 },
-  { id: "first-knight", name: "Horsepower", description: "Make your first knight.", check: (s) => s.stats.made.knight >= 1 },
-  { id: "first-bishop", name: "Diagonal Thinking", description: "Make your first bishop.", check: (s) => s.stats.made.bishop >= 1 },
-  { id: "first-rook", name: "Castle Builder", description: "Make your first rook.", check: (s) => s.stats.made.rook >= 1 },
-  { id: "first-queen", name: "Long Live the Queen", description: "Make your first queen.", check: (s) => s.stats.made.queen >= 1 },
+  { id: "first-knight", name: "Horsepower", description: "Recruit your first knight.", check: (s) => recruited(s, "knight") },
+  { id: "first-bishop", name: "Diagonal Thinking", description: "Recruit your first bishop.", check: (s) => recruited(s, "bishop") },
+  { id: "first-rook", name: "Castle Builder", description: "Recruit your first rook.", check: (s) => recruited(s, "rook") },
+  { id: "first-queen", name: "Long Live the Queen", description: "Recruit the queen.", check: (s) => recruited(s, "queen") },
   bossAchievement(0, "beat-pete", "Off the Park Bench"),
   bossAchievement(1, "beat-knightley", "Unhorsed"),
   bossAchievement(2, "beat-bianca", "Club Favourite"),
@@ -33,11 +36,16 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   bossAchievement(4, "beat-queenie", "National Treasure"),
   bossAchievement(5, "beat-castellan", "Castle Stormed"),
   bossAchievement(6, "beat-zug", "No More Zugzwang"),
-  { id: "boards-4", name: "Simultaneous", description: "Own 4 boards.", check: (s) => s.boards.length >= 4 },
-  { id: "boards-8", name: "The Full Hall", description: "Own 8 boards.", check: (s) => s.boards.length >= 8 },
-  { id: "first-coach", name: "Delegation", description: "Hire your first coach.", check: (s) => coachCount(s) >= 1 },
-  { id: "foreman", name: "Middle Management", description: "Put the foreman to work.", check: (s) => s.foreman },
-  { id: "checks-blocked-25", name: "Iron Defence", description: "Block 25 CHECK!s in boss fights.", check: (s) => s.stats.checksBlocked >= 25 },
+  { id: "boards-4", name: "Simultaneous", description: "Play a Simul on 4 boards.", check: (s) => simulOf(s) >= 4 },
+  { id: "boards-8", name: "The Full Hall", description: "Play a Simul on 8 boards.", check: (s) => simulOf(s) >= 8 },
+  { id: "first-coach", name: "Delegation", description: "Hire your first coach.", check: (s) => coachCountOf(s) >= 1 },
+  {
+    id: "full-army",
+    name: "The Full Set",
+    description: "Recruit all fifteen pieces of your army.",
+    check: (s) => PIECES.every((p) => armyCountOf(s, p) >= ARMY_MAX[p]),
+  },
+  { id: "checks-blocked-25", name: "Iron Defence", description: "Parry 25 CHECK!s in boss fights.", check: (s) => s.stats.checksBlocked >= 25 },
   {
     id: "flawless-boss",
     name: "Untouchable",
@@ -55,14 +63,13 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
     description: "Play checkmate number 1,000,000 against The Champion.",
     check: (s) => s.wonAtMs !== null,
   },
-  // Version 3.1: the Opening Tree, Tempo, luck and seasons (SPEC §14). Each pays a Trophy.
   { id: "first-node", name: "Opening Theory", description: "Buy your first node of the Opening Tree.", check: (s) => goldLevelsOwned(s) >= 1 },
   { id: "nodes-100", name: "Deep Preparation", description: "Own 100 levels of the Opening Tree.", check: (s) => goldLevelsOwned(s) >= 100 },
   { id: "tempo-full", name: "On Fire", description: "Fill the Tempo bar.", check: (s) => s.stats.tempoFull >= 1 },
-  { id: "perfect-cut", name: "Clean Cut", description: "Carve a Perfect Cut.", check: (s) => s.stats.perfectCuts >= 1 },
-  { id: "first-brilliant", name: "Brilliant Move", description: "Play a Brilliant attack.", check: (s) => s.stats.brilliants >= 1 },
-  { id: "brilliants-100", name: "Brilliant Career", description: "Play 100 Brilliant attacks.", check: (s) => s.stats.brilliants >= 100 },
-  { id: "first-immortal", name: "The Immortal Game", description: "Play an Immortal attack.", check: (s) => s.stats.immortals >= 1 },
+  { id: "sweep-5", name: "Clean Sweep", description: "Take 5 pieces by hand within one second.", check: (s) => s.stats.bestSweep >= 5 },
+  { id: "first-brilliant", name: "Brilliant Move", description: "Play a Brilliant hit.", check: (s) => s.stats.brilliants >= 1 },
+  { id: "brilliants-100", name: "Brilliant Career", description: "Play 100 Brilliant hits.", check: (s) => s.stats.brilliants >= 100 },
+  { id: "first-immortal", name: "The Immortal Game", description: "Play an Immortal checkmate.", check: (s) => s.stats.immortals >= 1 },
   { id: "first-mastery", name: "Mastery", description: "Buy your first Mastery node.", check: (s) => masteryLevelsOwned(s) >= 1 },
   { id: "season-2", name: "Back to the Bench", description: "Start a second season.", check: (s) => s.season.number >= 2 },
   {

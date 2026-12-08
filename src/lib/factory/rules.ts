@@ -1,61 +1,64 @@
-// The rules as pure functions of the state: costs, rates, recipes, gates, and what the Opening
-// Tree's effects make of them (SPEC §13.3, §14). Shared by the reducer, the selectors, the
-// achievements and the simulation (no view text here).
+// The rules of version 4 as pure functions of the state (SPEC §15): gates, what the Opening Tree's
+// effects make of the hand, the army, the boards, the money and the fight. Shared by the engine,
+// the reducer, the selectors, the achievements and the simulation (no view text here).
+import { leagueArmy, valueOf } from "./board";
 import {
-  BLITZ_FACTOR,
+  ARMY_MAX,
+  ARMY_POWER_SCALE,
+  BLITZ_GOLD,
   BLITZ_MS,
-  BOARD_COST_MATES,
-  BOSS_COOLDOWN_MS,
+  BLITZ_SPEED,
   BOSSES,
-  BRILLIANCY_PUZZLE_MS,
-  BRILLIANCY_RATE_S,
-  BRILLIANCY_TABLES,
-  BRILLIANT_POWER,
-  CHECK_BLOCK_MS,
-  CHECK_MISS_FUSE_MS,
-  COACH_BASE_MATES,
-  COACH_COST_GROWTH,
+  BRILLIANT_LEAGUE,
+  CAPTURE_GOLD,
+  CHECK_MS,
   COACH_LEAGUE,
-  DISCOUNT_CAP,
+  COACH_MIN_GAME_MS,
   FINAL_LEAGUE,
   HALL_OF_FAME,
+  HP_GROWTH,
+  HP_SCALE,
+  IMMORTAL_LEAGUE,
   IMMORTAL_POWER,
-  INCIDENT_WEIGHTS,
   LEAGUES,
-  LEAGUE_FAME,
-  MAX_BOARDS,
+  MAX_COACHES,
   MILLION,
-  MIN_ATTACK_MS,
-  PIECE_UNLOCK_LEAGUE,
+  MIN_MOVE_MS,
+  MIN_REMATCH_MS,
+  MISS_BURN_MS,
+  MOVE_MS,
+  OFFLINE_CAP_MS,
   PIECES,
+  PIECE_UNLOCK_LEAGUE,
+  PIECE_VALUE,
   PRIZE,
   SEASON_BONUS,
   TEMPO_BASE_BONUS,
   TEMPO_COOL_PER_S,
+  TEMPO_FIRE_BRILLIANT,
   TEMPO_GRACE_MS,
   TEMPO_MAX_MULT,
-  TOOL_THRESHOLDS,
-  WORKSHOP_BASE_MATES,
-  WORKSHOP_BASE_RATE,
-  WORKSHOP_COST_GROWTH,
-  ZUGZWANG_CLICKS,
-  ZUGZWANG_MS,
   type LeagueDef,
 } from "./constants";
-import { nodeById, type NodeId } from "./tree";
-import { effectTotal, levelOf, nodeNext, workshopPiece } from "./treeRules";
-import type { BoardState, FactoryState, PieceId, Recipe, UpgradeId } from "./types";
+import { effectTotal } from "./treeRules";
+import type { BlackKind, FactoryState, PieceId } from "./types";
+
+type S = Pick<FactoryState, "upgrades" | "league"> & Partial<Pick<FactoryState, "season" | "mates">>;
+
+/** The league whose numbers apply (the Hall of Fame plays with league 7's). */
+export function tableLeague(league: number): number {
+  return Math.max(0, Math.min(FINAL_LEAGUE, Math.floor(Number.isFinite(league) ? league : 0)));
+}
 
 // ----- leagues and gates -------------------------------------------------------------------
 
-/** League table row whose recipe, prize and boss apply (the Hall of Fame uses league 7). */
 export function leagueDef(league: number): LeagueDef {
-  return LEAGUES[Math.max(0, Math.min(FINAL_LEAGUE, Math.floor(league)))];
+  return LEAGUES[tableLeague(league)];
 }
 
 /**
  * Where the counter stops in a league: the league's gate, except the World Championship, which
- * stops at 999,999 (checkmate 1,000,000 is the final move). No gate in the Hall of Fame.
+ * stops at 999,999 (beating the Champion is checkmate 1,000,000). No gate in the Hall of Fame.
  */
 export function gateOf(league: number): number {
   if (league >= HALL_OF_FAME) return Infinity;
@@ -63,482 +66,337 @@ export function gateOf(league: number): number {
   return leagueDef(league).gate;
 }
 
-export function isEnded(state: FactoryState): boolean {
+export function isEnded(state: Pick<FactoryState, "league">): boolean {
   return state.league >= HALL_OF_FAME;
 }
 
-/** The counter is at the gate: boards stop, the boss can be challenged. */
-export function atGate(state: FactoryState): boolean {
+/** The counter is at the gate: checkmates add nothing (gold still flows), the boss can be challenged. */
+export function atGate(state: Pick<FactoryState, "league" | "mates">): boolean {
   return state.league < HALL_OF_FAME && state.mates >= gateOf(state.league);
 }
 
-/** Checkmates already promised to running attacks. */
-export function matesInFlight(state: FactoryState): number {
-  let n = 0;
-  for (const b of state.boards) if (b.attack) n += b.attack.mates;
-  return n;
+/** Checkmates that still count before the gate. */
+export function gateRoom(state: Pick<FactoryState, "league" | "mates">): number {
+  return Math.max(0, gateOf(state.league) - state.mates);
 }
 
-/** Checkmates that may still be started before the gate. */
-export function gateRoom(state: FactoryState): number {
-  return Math.max(0, gateOf(state.league) - state.mates - matesInFlight(state));
-}
-
-export function recipeOf(league: number): Recipe {
-  return leagueDef(league).recipe;
-}
-
-/** A strike in the boss fight of `league` costs this before discounts (the league recipe × the boss factor). */
-export function bossRecipeOf(league: number): Recipe {
-  const r = recipeOf(league);
-  const f = BOSSES[Math.max(0, Math.min(FINAL_LEAGUE, league))].factor;
-  return { pawn: r.pawn * f, knight: r.knight * f, bishop: r.bishop * f, rook: r.rook * f, queen: r.queen * f };
-}
-
-/** How many times `recipe` fits in the stock (whole sets). */
-export function setsInStock(stock: Record<PieceId, number>, recipe: Recipe): number {
-  let sets = Infinity;
-  for (const p of PIECES) {
-    if (recipe[p] > 0) sets = Math.min(sets, Math.floor(stock[p] / recipe[p] + 1e-9));
-  }
-  return Number.isFinite(sets) ? Math.max(0, sets) : 0;
-}
-
-/** Strikes the boss fight would need: all hits, but the Champion's last one is the final move. */
-export function strikesNeeded(league: number): number {
-  const hits = BOSSES[Math.max(0, Math.min(FINAL_LEAGUE, league))].hits;
-  return league === FINAL_LEAGUE ? hits - 1 : hits;
+/** How far the counter is through the league (0 at its start, 1 at the gate). */
+export function leagueProgress(state: Pick<FactoryState, "league" | "mates">): number {
+  if (state.league >= HALL_OF_FAME) return 1;
+  const def = leagueDef(state.league);
+  const span = def.gate - def.start;
+  return span > 0 ? Math.max(0, Math.min(1, (state.mates - def.start) / span)) : 1;
 }
 
 // ----- the season --------------------------------------------------------------------------
 
-/** Workshop output and prize money × (1 + 0.5 (plus Coronation) × seasons before this one). */
-export function seasonMultiplier(state: FactoryState): number {
+/** All gold × (1 + 0.5 (plus Coronation) × seasons before this one). */
+export function seasonMultiplier(state: S): number {
   const before = Math.max(0, (state.season?.number ?? 1) - 1);
   return 1 + (SEASON_BONUS + effectTotal(state, "seasonBonus")) * before;
 }
 
-// ----- pieces and workshops ----------------------------------------------------------------
+// ----- the hand (Pawn branch) --------------------------------------------------------------
 
-export function isUnlocked(state: FactoryState, piece: PieceId): boolean {
-  return state.league >= PIECE_UNLOCK_LEAGUE[piece];
+/** Hand and army power × this (Divine Right). */
+export function allPowerOf(state: S): number {
+  return effectTotal(state, "allPower");
 }
 
-/** Gold worth `mates` checkmates at the base prize of `league` (how prices are set). */
-export function matesWorth(mates: number, league: number): number {
-  return mates * PRIZE[Math.max(0, Math.min(FINAL_LEAGUE, league))];
+/** Damage of one hand hit before luck and the boss bonus: power × strength + Master's Hand. */
+export function handPowerOf(state: S): number {
+  const base = effectTotal(state, "handPower") * effectTotal(state, "handMult");
+  const masters = effectTotal(state, "mastersHand");
+  return (base + (masters > 0 ? masters * armyDpsOf(state) : 0)) * allPowerOf(state);
 }
 
-/** Share of the price left after a discount kind (never below 1 − DISCOUNT_CAP). */
-function priceFactor(state: FactoryState, kind: "workshopDiscount" | "boardDiscount" | "coachDiscount" | "strikeDiscount"): number {
-  return 1 - Math.min(DISCOUNT_CAP, Math.max(0, effectTotal(state, kind)));
+/** Hits per second while the button rests on a piece (0 = holding does not repeat). */
+export function holdRateOf(state: S): number {
+  return Math.max(0, effectTotal(state, "holdRate"));
 }
 
-/** Workshop prices × this (Bishop branch discounts). */
-export function workshopPriceFactor(state: FactoryState): number {
-  return priceFactor(state, "workshopDiscount");
+/** Long Reach: share of a hit's damage the eight neighbours take. */
+export function reachOf(state: S): number {
+  return Math.max(0, Math.min(1, effectTotal(state, "reach")));
 }
 
-/** Price of the first workshop of a kind (before discounts). */
-export function workshopBaseCost(piece: PieceId): number {
-  return matesWorth(WORKSHOP_BASE_MATES[piece], PIECE_UNLOCK_LEAGUE[piece]);
+/** Ghost Hand hits per second. */
+export function ghostRateOf(state: S): number {
+  return Math.max(0, effectTotal(state, "ghostHand"));
 }
 
-/** Price of the next workshop when `owned` are owned (`factor`: the discount, see `workshopPriceFactor`). */
-export function workshopCost(piece: PieceId, owned: number, factor = 1): number {
-  return workshopBaseCost(piece) * Math.pow(WORKSHOP_COST_GROWTH, owned) * factor;
+// ----- tricks and luck (Knight branch) ------------------------------------------------------
+
+/** Fork: how many other pieces a knight's move away a hand hit also strikes. */
+export function forkOf(state: S): number {
+  return Math.max(0, Math.floor(effectTotal(state, "fork") + 1e-9));
 }
 
-/** Price of `count` more workshops when `owned` are owned (geometric sum; Infinity on overflow). */
-export function bulkCost(piece: PieceId, owned: number, count: number, factor = 1): number {
-  if (!(count > 0)) return 0;
-  const r = WORKSHOP_COST_GROWTH;
-  const cost = (workshopCost(piece, owned, factor) * (Math.pow(r, count) - 1)) / (r - 1);
-  return Number.isFinite(cost) ? cost : Infinity;
+/** Skewer: share of the damage the piece behind on the file takes. */
+export function skewerOf(state: S): number {
+  return Math.max(0, effectTotal(state, "skewer"));
 }
 
-/** How many workshops `budget` buys (closed form with a bounded correction). */
-export function maxAffordable(piece: PieceId, owned: number, budget: number, factor = 1): number {
-  const first = workshopCost(piece, owned, factor);
-  if (!Number.isFinite(first) || !(budget >= first)) return 0;
-  const r = WORKSHOP_COST_GROWTH;
-  let n = Math.floor(Math.log(1 + (budget * (r - 1)) / first) / Math.log(r));
-  if (!Number.isFinite(n) || n < 0) return 0;
-  for (let i = 0; i < 3 && n > 0 && !(bulkCost(piece, owned, n, factor) <= budget); i++) n -= 1;
-  for (let i = 0; i < 3 && bulkCost(piece, owned, n + 1, factor) <= budget; i++) n += 1;
-  return n;
+/** Discovered Attack: a hand capture hits another piece for this × the hand power. */
+export function discoveredOf(state: S): number {
+  return Math.max(0, effectTotal(state, "discovered"));
 }
 
-/** ×2 per tool tier bought (Queen branch). */
-export function toolMultiplier(state: FactoryState, piece: PieceId): number {
-  return effectTotal(state, "tools", piece);
+/** Zwischenzug: chance that a hit lands twice. */
+export function zwischenzugOf(state: S): number {
+  return Math.max(0, Math.min(1, effectTotal(state, "zwischenzug")));
 }
 
-/** Overtime: a share of batches comes out double, counted as its expected value (× 1 + share). */
-export function overtimeMultiplier(state: FactoryState, piece: PieceId): number {
-  return 1 + effectTotal(state, "overtime", piece);
+/** Chance that a hand hit is Brilliant (from league 2; a full Tempo meter adds a little). */
+export function brilliantChanceOf(state: S, onFire = false): number {
+  if (state.league < BRILLIANT_LEAGUE) return 0;
+  return Math.max(0, Math.min(1, effectTotal(state, "brilliantChance") + (onFire ? TEMPO_FIRE_BRILLIANT : 0)));
 }
 
-/** Blitz multiplies production, the bench and board speed by this (Knight branch raises it). */
-export function blitzFactorOf(state: FactoryState): number {
-  return BLITZ_FACTOR + effectTotal(state, "blitzPower");
+/** A Brilliant hit deals (and its capture pays) this many times as much. */
+export function brilliantPowerOf(state: S): number {
+  return Math.max(1, effectTotal(state, "brilliantPower"));
 }
 
-/** Length of a Blitz from one Golden Knight. */
-export function blitzMsOf(state: FactoryState): number {
-  return BLITZ_MS + effectTotal(state, "blitzTime");
+/** Chance that a checkmate is Immortal (× IMMORTAL_POWER checkmates and prize), from league 3. */
+export function immortalChanceOf(state: S): number {
+  if (state.league < IMMORTAL_LEAGUE) return 0;
+  return Math.max(0, Math.min(1, effectTotal(state, "immortalChance")));
 }
 
-export function blitzActive(state: FactoryState, now = state.lastSeen): boolean {
+/** Chance that a black piece (not the king) of a normal game is golden. */
+export function goldenChanceOf(state: S): number {
+  return Math.max(0, Math.min(1, effectTotal(state, "goldenChance")));
+}
+
+/** A golden piece pays this many times the gold. */
+export function goldenValueOf(state: S): number {
+  return Math.max(1, effectTotal(state, "goldenValue"));
+}
+
+/** Gaps between incidents × this (Knight Errant, Outpost). */
+export function incidentGapFactor(state: S): number {
+  return Math.max(0.2, 1 - effectTotal(state, "incidentRate"));
+}
+
+export function blitzMsOf(state: S): number {
+  return BLITZ_MS + Math.max(0, effectTotal(state, "blitzTime"));
+}
+
+export function blitzActive(state: Pick<FactoryState, "incidents" | "lastSeen">, now = state.lastSeen): boolean {
   return now < state.incidents.blitzUntil;
 }
 
-/** Current Blitz factor at a time (1 without Blitz). */
-export function blitzFactorAt(state: FactoryState, now = state.lastSeen): number {
-  return blitzActive(state, now) ? blitzFactorOf(state) : 1;
+/** Gold × this at `now` (Blitz). */
+export function blitzGoldAt(state: Pick<FactoryState, "incidents" | "lastSeen">, now = state.lastSeen): number {
+  return blitzActive(state, now) ? BLITZ_GOLD : 1;
 }
 
-/** Workshop the Zugzwang incident has frozen (at the game clock), or null. */
-export function frozenPiece(state: FactoryState): PieceId | null {
-  const a = state.incidents.active;
-  return a && a.kind === "zugzwang" ? a.piece : null;
+/** Army speed × this at `now` (Blitz). */
+export function blitzSpeedAt(state: Pick<FactoryState, "incidents" | "lastSeen">, now = state.lastSeen): number {
+  return blitzActive(state, now) ? BLITZ_SPEED : 1;
 }
 
-/** The hall's fame of the current league (the Hall of Fame keeps league 7's). */
-export function leagueFame(state: FactoryState): number {
-  return LEAGUE_FAME[Math.max(0, Math.min(state.league, FINAL_LEAGUE))];
+// ----- the army (Queen branch) ---------------------------------------------------------------
+
+/** Pieces of a kind in the army (the recruit node's level; 0 before the kind unlocks). */
+export function armyCountOf(state: S, kind: PieceId): number {
+  if (state.league < PIECE_UNLOCK_LEAGUE[kind]) return 0;
+  return Math.max(0, Math.min(ARMY_MAX[kind], Math.floor(effectTotal(state, "recruit", kind) + 1e-9)));
 }
 
-/** Output of every workshop × this: fame, Mastery production, the season. */
-export function productionMultiplier(state: FactoryState): number {
-  return leagueFame(state) * effectTotal(state, "production") * seasonMultiplier(state);
+export function armySizeOf(state: S): number {
+  let n = 0;
+  for (const k of PIECES) n += armyCountOf(state, k);
+  return n;
 }
 
-/** Steady production of a piece per second: count × base rate × tools × overtime × production (no Blitz, no freeze). */
-export function pieceRate(state: FactoryState, piece: PieceId): number {
-  if (!isUnlocked(state, piece)) return 0;
-  return (
-    state.workshops[piece] * WORKSHOP_BASE_RATE[piece] * toolMultiplier(state, piece) * overtimeMultiplier(state, piece) * productionMultiplier(state)
-  );
+/** Time between two actions of a white piece (never under MIN_MOVE_MS; Blitz divides it at play time). */
+export function moveMsOf(state: S, kind: PieceId): number {
+  return Math.max(MIN_MOVE_MS, MOVE_MS[kind] * effectTotal(state, "armySpeed", kind) * effectTotal(state, "armyHaste"));
 }
 
-/** Production right now: Blitz, a frozen workshop makes nothing. */
-export function livePieceRate(state: FactoryState, piece: PieceId, now = state.lastSeen): number {
-  if (frozenPiece(state) === piece) return 0;
-  return pieceRate(state, piece) * blitzFactorAt(state, now);
+/** Damage of one strike of a white piece: value × scale × nodes × Teamwork (per white piece). */
+export function armyPowerOf(state: S, kind: PieceId, armySize = armySizeOf(state)): number {
+  const teamwork = 1 + Math.max(0, effectTotal(state, "teamwork")) * armySize;
+  return PIECE_VALUE[kind] * ARMY_POWER_SCALE[tableLeague(state.league)] * effectTotal(state, "armyPower", kind) * effectTotal(state, "armyMult") * allPowerOf(state) * teamwork;
 }
 
-// ----- bench -------------------------------------------------------------------------------
-
-/** Strokes one click adds (before Blitz): Sharper Chisel and friends × click strength. */
-export function clickPower(state: FactoryState): number {
-  return effectTotal(state, "clickPower") * effectTotal(state, "clickMult");
+/** The army's damage per second: Σ strike power / move time (no Blitz, no luck). */
+export function armyDpsOf(state: S): number {
+  const size = armySizeOf(state);
+  if (size === 0) return 0;
+  let dps = 0;
+  for (const k of PIECES) {
+    const n = armyCountOf(state, k);
+    if (n > 0) dps += (n * armyPowerOf(state, k, size) * 1000) / moveMsOf(state, k);
+  }
+  return dps;
 }
 
-/** Carves per second while the bench is held down (Touch-Move); 0 = holding does not repeat. */
-export function holdRate(state: FactoryState): number {
-  return effectTotal(state, "holdRate");
+/** A pawn on the last rank plays as a queen for the rest of the game (the Promotion node). */
+export function promotionOn(state: S): boolean {
+  return effectTotal(state, "promotion") >= 1;
 }
 
-/** Strokes per second the Apprentice adds to the selected piece (his swings × your click power; no Blitz). */
-export function apprenticeStrokes(state: FactoryState): number {
-  const swings = effectTotal(state, "apprentice");
-  return swings > 0 ? swings * effectTotal(state, "apprenticeMult") * clickPower(state) : 0;
+// ----- the boards (Rook branch) --------------------------------------------------------------
+
+/** Simul: boards at once; every checkmate counts this many times (from league 2). */
+export function simulOf(state: S): number {
+  return Math.max(1, Math.floor(effectTotal(state, "simul") * effectTotal(state, "simulMult") + 1e-9));
 }
 
-/** Chance that a piece finished by hand comes out as a Perfect Cut. */
-export function perfectCutChance(state: FactoryState): number {
-  return Math.min(1, effectTotal(state, "perfectCutChance"));
+/** The pause between a checkmate and the next game. */
+export function rematchMsOf(state: S): number {
+  return Math.max(MIN_REMATCH_MS, effectTotal(state, "rematchTime"));
 }
 
-/** Pieces a Perfect Cut makes out of one. */
-export function perfectCutPieces(state: FactoryState): number {
-  return Math.max(1, Math.floor(effectTotal(state, "perfectCutPieces")));
+/** The king is exposed once no more than this many other black pieces stand. */
+export function exposeAtOf(state: S): number {
+  return Math.max(0, Math.floor(effectTotal(state, "exposeAt") + 1e-9));
 }
 
-// ----- boards ------------------------------------------------------------------------------
-
-/** Boards the league allows: one, plus one per boss beaten, at most eight. */
-export function boardCap(league: number): number {
-  return Math.min(MAX_BOARDS, Math.max(1, league + 1));
+/** Gambit: share of guard points black misses at the start of a normal game (never over 90 %). */
+export function gambitOf(state: S): number {
+  return Math.max(0, Math.min(0.9, effectTotal(state, "gambit")));
 }
 
-/** Price of board number `n` (2..8) before discounts. */
-export function boardCost(n: number, factor = 1): number {
-  return matesWorth(BOARD_COST_MATES[n - 2] ?? Infinity, n - 1) * factor;
+/** Coaches playing their own boards (from league 3, at most 7). */
+export function coachCountOf(state: S): number {
+  if (state.league < COACH_LEAGUE) return 0;
+  return Math.max(0, Math.min(MAX_COACHES, Math.floor(effectTotal(state, "coaches") + 1e-9)));
 }
 
-/** Price of the next board, null when eight are owned. */
-export function nextBoardCost(state: FactoryState): number | null {
-  const n = state.boards.length;
-  if (n >= MAX_BOARDS || n < 1) return null;
-  return boardCost(n + 1, priceFactor(state, "boardDiscount"));
+/** Share of the army's damage per second each coach plays with. */
+export function coachShareOf(state: S): number {
+  return Math.max(0, effectTotal(state, "coachShare"));
 }
 
-/** Checkmates per attack (More Tables and friends). */
-export function tablesOf(state: FactoryState): number {
-  return Math.max(1, Math.floor(effectTotal(state, "tables") * effectTotal(state, "tablesMult") + 1e-9));
+/** Guard points per point of piece value in `league` at `progress` (0 = first game, 1 = the gate and the boss). */
+export function hpScaleOf(league: number, progress: number): number {
+  const l = tableLeague(league);
+  const p = Number.isFinite(progress) ? Math.max(0, Math.min(1, progress)) : 1;
+  return HP_SCALE[l] * Math.pow(HP_GROWTH[l], p);
 }
 
-export function queueCap(state: FactoryState): number {
-  return Math.max(0, Math.floor(effectTotal(state, "queue")));
+/** Guard points of a typical position now (the coach boards and offline play use it). */
+export function positionHpOf(state: S): number {
+  const progress = leagueProgress({ league: state.league, mates: state.mates ?? 0 });
+  const counts = leagueArmy(state.league, progress);
+  let value = PIECE_VALUE.king;
+  for (const k of PIECES) value += counts[k] * PIECE_VALUE[k];
+  return value * hpScaleOf(state.league, progress) * (1 - gambitOf(state));
 }
 
-export function coachActive(board: BoardState): boolean {
-  return board.coach && !board.benched;
+/** Gold of capturing every piece of a typical position (before luck and Tempo). */
+export function positionGoldOf(state: S): number {
+  const counts = leagueArmy(state.league, leagueProgress({ league: state.league, mates: state.mates ?? 0 }));
+  let value = PIECE_VALUE.king;
+  for (const k of PIECES) value += counts[k] * PIECE_VALUE[k];
+  return value * CAPTURE_GOLD[tableLeague(state.league)] * effectTotal(state, "captureGold") * seasonMultiplier(state);
 }
 
-/** Attack length of a board: clocks and friends, coach training for coached boards, the floor; Blitz divides. */
-export function attackMsOf(state: FactoryState, board: BoardState, now = state.lastSeen): number {
-  let ms = effectTotal(state, "attackTime");
-  if (board.coach) ms *= effectTotal(state, "coachSpeed");
-  ms = Math.max(MIN_ATTACK_MS, ms);
-  return ms / blitzFactorAt(state, now);
+/** Wins per second of one coach board (never more than one a second). */
+export function coachWinRateOf(state: S): number {
+  const hp = positionHpOf(state);
+  const dps = armyDpsOf(state) * coachShareOf(state);
+  if (!(hp > 0) || !(dps > 0)) return 0;
+  return Math.min(1000 / COACH_MIN_GAME_MS, dps / hp);
 }
 
-export function coachCount(state: FactoryState): number {
-  return state.boards.filter((b) => b.coach).length;
+// ----- money (Bishop branch) -----------------------------------------------------------------
+
+/** Gold for capturing a black piece of `kind` (before golden, Brilliant, Tempo and Blitz). */
+export function captureGoldOf(state: S, kind: BlackKind): number {
+  return PIECE_VALUE[kind] * CAPTURE_GOLD[tableLeague(state.league)] * effectTotal(state, "captureGold") * seasonMultiplier(state);
 }
 
-export function coachCost(state: FactoryState): number {
-  return matesWorth(COACH_BASE_MATES, COACH_LEAGUE) * Math.pow(COACH_COST_GROWTH, coachCount(state)) * priceFactor(state, "coachDiscount");
+/** Prize money per checkmate (before Simul, Immortal, Tempo and Blitz). */
+export function prizeOf(state: S): number {
+  return PRIZE[tableLeague(state.league)] * effectTotal(state, "prizeMult") * seasonMultiplier(state);
 }
 
-/** The foreman buys while a workshop costs at most this share of the gold on hand. */
-export function foremanShare(state: FactoryState): number {
-  return Math.min(1, effectTotal(state, "foremanBudget"));
-}
-
-// ----- money -------------------------------------------------------------------------------
-
-/** Gold per checkmate right now (before Tempo and luck). */
-export function prizeOf(state: FactoryState): number {
-  return PRIZE[Math.min(state.league, FINAL_LEAGUE)] * effectTotal(state, "prizeMult") * seasonMultiplier(state);
-}
-
-/** Sponsor money per second: a share of the prize per board owned (paid at the gate too). */
-export function sponsorRate(state: FactoryState): number {
+/** Sponsor money per second: a share of a checkmate's prize per board you play (paid at the gate too). */
+export function sponsorRateOf(state: S): number {
   const share = effectTotal(state, "sponsors");
-  return share > 0 ? share * prizeOf(state) * state.boards.length : 0;
+  return share > 0 ? share * prizeOf(state) * (1 + coachCountOf(state)) : 0;
 }
 
-export function offlineEfficiency(state: FactoryState): number {
-  return Math.min(1, effectTotal(state, "offlineRate"));
+export function offlineEfficiencyOf(state: S): number {
+  return Math.max(0, Math.min(1, effectTotal(state, "offlineRate")));
 }
 
 /** At most this much time away counts. */
-export function offlineCapMs(state: FactoryState): number {
-  return effectTotal(state, "offlineCap");
+export function offlineCapMsOf(): number {
+  return OFFLINE_CAP_MS;
 }
 
-// ----- luck --------------------------------------------------------------------------------
-
-/** Chance that a finished attack is Brilliant (0 until Fork); a full Tempo meter adds a little. */
-export function brilliantChance(state: FactoryState, onFire = false): number {
-  const base = effectTotal(state, "brilliantChance");
-  if (!(base > 0)) return 0;
-  return Math.min(1, base + (onFire ? effectTotal(state, "fireBrilliant") : 0));
-}
-
-/** A Brilliant multiplies its attack's checkmates and gold by this. */
-export function brilliantPower(state: FactoryState): number {
-  return Math.max(BRILLIANT_POWER, effectTotal(state, "brilliantPower"));
-}
-
-/** Share of Brilliants that are Immortal (× IMMORTAL_POWER). */
-export function immortalShare(state: FactoryState): number {
-  return Math.min(1, effectTotal(state, "immortalShare"));
-}
-
-/** Expected multiplier of one attack's checkmates (offline: luck as its average). */
-export function luckExpectation(state: FactoryState, onFire = false): number {
-  const c = brilliantChance(state, onFire);
-  if (!(c > 0)) return 1;
-  const i = immortalShare(state);
-  return 1 - c + c * ((1 - i) * brilliantPower(state) + i * IMMORTAL_POWER);
+/** Expected checkmates per game won (Immortal as its average; offline play). */
+export function luckExpectation(state: S): number {
+  const c = immortalChanceOf(state);
+  return 1 + c * (IMMORTAL_POWER - 1);
 }
 
 // ----- Tempo -------------------------------------------------------------------------------
 
-export function tempoUnlocked(state: FactoryState): boolean {
-  return effectTotal(state, "tempo") >= 1;
+/** Tempo is part of the game from the first game (SPEC §15.3). */
+export function tempoUnlocked(state: S): boolean {
+  void state;
+  return true;
 }
 
-/** Gold multiplier of a full meter: 1.5 at first, Rook and Bishop nodes raise it to 3. */
-export function tempoMaxMult(state: FactoryState): number {
-  return Math.min(TEMPO_MAX_MULT, 1 + TEMPO_BASE_BONUS + effectTotal(state, "tempoCap") + effectTotal(state, "tempoPay"));
+/** Gold multiplier of a full meter: 1.5 at first, Bishop nodes raise it to 3. */
+export function tempoMaxMult(state: S): number {
+  return Math.min(TEMPO_MAX_MULT, 1 + TEMPO_BASE_BONUS + Math.max(0, effectTotal(state, "tempoCap")));
+}
+
+/** Share of the meter lost per second once it cools (Pin slows it). */
+export function tempoCoolPerS(state: S): number {
+  return TEMPO_COOL_PER_S * Math.max(0.05, 1 - effectTotal(state, "tempoCool"));
 }
 
 /** Meter value at `now`: the stored value, cooled after the grace time. */
-export function tempoValueAt(state: FactoryState, now: number): number {
+export function tempoValueAt(state: S & Pick<FactoryState, "tempo">, now: number): number {
   const t = state.tempo;
-  if (!tempoUnlocked(state) || !t || !(t.value > 0)) return 0;
+  if (!t || !(t.value > 0)) return 0;
   const coolFrom = t.lastHandAt + TEMPO_GRACE_MS;
   if (!(now > coolFrom)) return Math.min(1, t.value);
   return Math.max(0, Math.min(1, t.value) - (tempoCoolPerS(state) * (now - coolFrom)) / 1000);
 }
 
-/** Share of the meter lost per second once it cools (Increment, Tablebase slow it). */
-export function tempoCoolPerS(state: FactoryState): number {
-  return TEMPO_COOL_PER_S * Math.max(0.05, 1 - effectTotal(state, "tempoCool"));
-}
-
-/** Gold multiplier of checkmates at a meter value (1 … tempoMaxMult). */
-export function tempoGoldMult(state: FactoryState, value: number): number {
-  if (!tempoUnlocked(state)) return 1;
+/** Gold multiplier at a meter value (1 … tempoMaxMult). */
+export function tempoGoldMult(state: S, value: number): number {
   return 1 + (tempoMaxMult(state) - 1) * Math.max(0, Math.min(1, value));
 }
 
-// ----- the fight (King branch) -------------------------------------------------------------
+// ----- the fight (King branch) ---------------------------------------------------------------
 
-/** A strike against the boss of `league` costs this (King branch discounts; fractions allowed). */
-export function strikeCostOf(state: FactoryState, league: number): Recipe {
-  const r = bossRecipeOf(league);
-  const f = priceFactor(state, "strikeDiscount");
-  return { pawn: r.pawn * f, knight: r.knight * f, bishop: r.bishop * f, rook: r.rook * f, queen: r.queen * f };
+/** The chess clock of the boss of `league` (Fortress and friends lengthen it). */
+export function clockMsOf(state: S, league: number): number {
+  return BOSSES[tableLeague(league)].clockMs + Math.max(0, effectTotal(state, "clockTime"));
 }
 
-/** Fuse of the boss of `league` in ms (Fortress and friends lengthen it). */
-export function fuseMsOf(state: FactoryState, league: number): number {
-  return BOSSES[Math.max(0, Math.min(FINAL_LEAGUE, league))].fuseMs + effectTotal(state, "fuseTime");
+/** How long a CHECK! ring takes to close. */
+export function checkMsOf(state: S): number {
+  return CHECK_MS + Math.max(0, effectTotal(state, "checkWindow"));
 }
 
-/** How long the player has to block a CHECK!. */
-export function blockMsOf(state: FactoryState): number {
-  return CHECK_BLOCK_MS + effectTotal(state, "blockWindow");
+/** Clock a missed CHECK! burns (never under one second). */
+export function missBurnMsOf(state: S): number {
+  return Math.max(1_000, MISS_BURN_MS - Math.max(0, effectTotal(state, "missBurn")));
 }
 
-/** Fuse a missed CHECK! burns (never under one second). */
-export function missBurnMsOf(state: FactoryState): number {
-  return Math.max(1_000, CHECK_MISS_FUSE_MS - effectTotal(state, "missBurn"));
+/** CHECK!s of a fight that Castling parries by itself. */
+export function castlesOf(state: S): number {
+  return Math.max(0, Math.floor(effectTotal(state, "castling") + 1e-9));
 }
 
-/** Wait after a lost fight. */
-export function bossCooldownMsOf(state: FactoryState): number {
-  return BOSS_COOLDOWN_MS * Math.max(0, 1 - Math.min(0.9, effectTotal(state, "rematch")));
+/** Damage (hand and army) × this in a boss fight. */
+export function bossDamageOf(state: S): number {
+  return Math.max(1, effectTotal(state, "bossDamage"));
 }
 
-/** CHECK!s of a fight that Castling blocks for the player. */
-export function castlesOf(state: FactoryState): number {
-  return Math.max(0, Math.floor(effectTotal(state, "castling")));
-}
-
-// ----- incidents (Knight branch) -----------------------------------------------------------
-
-/** Relative weight of the Golden Knight among the incidents. */
-export function goldenKnightWeight(state: FactoryState): number {
-  return INCIDENT_WEIGHTS.goldenKnight * (1 + effectTotal(state, "goldenKnight"));
-}
-
-export function brilliancyPuzzleMsOf(state: FactoryState): number {
-  return BRILLIANCY_PUZZLE_MS + effectTotal(state, "brilliancyTime");
-}
-
-/** How long a Zugzwang freezes a workshop, and the clicks that break it. */
-export function zugzwangMsOf(state: FactoryState): number {
-  return ZUGZWANG_MS * Math.max(0.1, 1 - effectTotal(state, "zugzwangThaw"));
-}
-
-export function zugzwangClicksOf(state: FactoryState): number {
-  return Math.max(1, Math.ceil(ZUGZWANG_CLICKS * Math.max(0.1, 1 - effectTotal(state, "zugzwangThaw")) - 1e-9));
-}
-
-// ----- the upgrades of version 3.0 (tree nodes) --------------------------------------------
-
-export interface UpgradeLevel {
-  cost: number;
-  /** League needed to buy this level. */
-  league: number;
-}
-
-/** All levels of a node (the twelve upgrade ids of version 3.0 included). */
-export function upgradeLevels(id: UpgradeId | NodeId): readonly UpgradeLevel[] {
-  return nodeById(id).levels.map((l) => ({ cost: l.cost, league: l.league }));
-}
-
-export function toolPiece(id: UpgradeId | NodeId): PieceId | null {
-  return workshopPiece(nodeById(id));
-}
-
-export type UpgradeBlock = "league" | "workshops" | "parent" | null;
-
-export interface NextUpgrade {
-  /** Level that buying gives (1-based). */
-  level: number;
-  cost: number;
-  league: number;
-  /** Tools: workshops of the kind needed. */
-  workshops: number | null;
-  /** Why it cannot be bought yet regardless of gold (null = only gold matters). */
-  block: UpgradeBlock;
-}
-
-/** The next level of an upgrade (a tree node), or null when every level is owned. */
-export function nextUpgrade(state: FactoryState, id: UpgradeId | NodeId): NextUpgrade | null {
-  const next = nodeNext(state, id);
-  if (!next) return null;
-  const block: UpgradeBlock = next.block === "hidden" ? "parent" : next.block;
-  return { level: next.level, cost: next.cost, league: next.league, workshops: next.workshops, block };
-}
-
-export function canBuyUpgrade(state: FactoryState, id: UpgradeId | NodeId): boolean {
-  const next = nextUpgrade(state, id);
-  return next !== null && next.block === null && state.gold >= next.cost;
-}
-
-/** Level of a version 3.0 upgrade (a tree node). */
-export function upgradeLevel(state: FactoryState, id: UpgradeId): number {
-  return levelOf(state, id);
-}
-
-/** Tool tier thresholds (workshops of the kind per level). */
-export const TOOL_TIERS = TOOL_THRESHOLDS;
-
-// ----- rates -------------------------------------------------------------------------------
-
-/** Checkmates per second the workshops sustain. */
-export function pieceLimitedRate(state: FactoryState): number {
-  const r = recipeOf(state.league);
-  let rate = Infinity;
-  for (const p of PIECES) if (r[p] > 0) rate = Math.min(rate, pieceRate(state, p) / r[p]);
-  return Number.isFinite(rate) ? rate : 0;
-}
-
-/** Checkmates per second the boards can play when kept busy (all boards, coached or by hand). */
-export function boardCapacity(state: FactoryState): number {
-  const t = tablesOf(state);
-  let rate = 0;
-  for (const b of state.boards) rate += (t * 1000) / attackMsOf(state, b, Infinity);
-  return rate;
-}
-
-/** Checkmates per second the current setup sustains (workshops vs boards; no Blitz, no luck). */
-export function sustainedMateRate(state: FactoryState): number {
-  return Math.min(pieceLimitedRate(state), boardCapacity(state));
-}
-
-/** The piece that limits the checkmate rate the most (lowest rate per recipe need). */
-export function bottleneckPiece(state: FactoryState): PieceId {
-  const r = recipeOf(state.league);
-  let best: PieceId = "pawn";
-  let bestRate = Infinity;
-  for (const p of PIECES) {
-    if (r[p] <= 0) continue;
-    const rate = pieceRate(state, p) / r[p];
-    if (rate < bestRate) {
-      bestRate = rate;
-      best = p;
-    }
-  }
-  return best;
-}
-
-/**
- * Checkmates a solved Brilliancy pays: the larger of 5 × tables and 30 s of the sustained
- * checkmate rate, × the Brilliancy reward nodes, never past the gate.
- */
-export function brilliancyMates(state: FactoryState): number {
-  const base = Math.max(BRILLIANCY_TABLES * tablesOf(state), Math.floor(BRILLIANCY_RATE_S * sustainedMateRate(state)));
-  const want = Math.floor(base * effectTotal(state, "brilliancyReward") + 1e-9);
-  return Math.max(0, Math.min(want, gateRoom(state)));
+/** Guard points of the boss of `league` (his whole army). */
+export function bossHpOf(league: number, pieces: readonly { kind: BlackKind }[]): number {
+  return valueOf(pieces) * hpScaleOf(league, 1) * BOSSES[tableLeague(league)].factor;
 }

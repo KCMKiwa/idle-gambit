@@ -1,31 +1,16 @@
-// Test helpers for the drama layer (not used by the app): ready-made fight states and a mate in
+// Test helpers for the drama layer (not used by the app): a ready-made fight state and a mate in
 // one played through the real board.
 import { fireEvent, screen } from "@testing-library/react";
 import { reduce, type FactoryState } from "@/lib/factory";
-import { bossRecipeOf, gateOf } from "@/lib/factory/rules";
-import { atLeague, stockOf } from "@/lib/factory/testing";
+import { gateOf } from "@/lib/factory/rules";
+import { atLeague } from "@/lib/factory/testing";
 import { legalMoves, squareName } from "@/lib/chess";
 import { mateInOne } from "./shared";
 
-/** Stock for `n` strikes against the boss of `league`. */
-export function strikesStock(league: number, n: number) {
-  const r = bossRecipeOf(league);
-  return stockOf({ pawn: r.pawn * n, knight: r.knight * n, bishop: r.bishop * n, rook: r.rook * n, queen: r.queen * n });
-}
-
-/** A running fight of `league` started at clock 0, with the CHECK!s at `checks` (ms). */
-export function fightState(league: number, strikes = 10, checks: number[] = []): FactoryState {
-  let s = atLeague(league, { mates: gateOf(league), stock: strikesStock(league, strikes), lastSeen: 0 });
-  s = reduce(s, { type: "bossStart", now: 0 });
-  return { ...s, boss: { ...s.boss, fight: { ...s.boss.fight!, checks } } };
-}
-
-/** The Champion's fight in the final-move phase (one strike landed from two hits left). */
-export function finalMoveState(): FactoryState {
-  let s = fightState(7, 10);
-  s = { ...s, boss: { ...s.boss, fight: { ...s.boss.fight!, hitsLeft: 2 } } };
-  s = reduce(s, { type: "bossStrike", now: 100 });
-  return reduce(s, { type: "tick", now: 1400 });
+/** A running fight against the boss of `league`, started at clock 0. */
+export function fightState(league: number): FactoryState {
+  const s = atLeague(league, { mates: gateOf(league), lastSeen: 0 });
+  return reduce(s, { type: "challengeBoss", now: 0 });
 }
 
 function squareButton(name: string): HTMLElement {

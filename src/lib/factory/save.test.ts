@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { installFakeDesktop, uninstallFakeDesktop } from "../desktop.fake";
-import { SAVE_BACKUP_KEY, SAVE_KEY, SAVE_V2_BACKUP_KEY } from "./constants";
+import { SAVE_BACKUP_KEY, SAVE_KEY, SAVE_V2_BACKUP_KEY, SAVE_V3_BACKUP_KEY } from "./constants";
 import { reduce } from "./reducer";
 import {
   clearSave,
   exportSave,
   importSave,
+  keptOldSave,
   legacyBackup,
   loadGame,
   loadGameAsync,
@@ -14,15 +15,32 @@ import {
   saveGameOnExit,
   serialize,
 } from "./save";
-import { atLeague } from "./testing";
+import { atLeague, withBlack, withLevels } from "./testing";
 
 const NOW = 5_000_000;
 const V2_SAVE = JSON.stringify({ version: 2, insight: 5, lessons: { pawn: { unlocked: true } } });
+const V3_SAVE = JSON.stringify({ version: 3, gold: 50, mates: 120, league: 1, stock: { pawn: 3 }, workshops: { pawn: 4 }, boards: [] });
+
+/** What a load gives back: no transient fields, the income measured from the load. */
+const normal = (s: ReturnType<typeof played>) => ({
+  ...s,
+  toasts: [],
+  nextToastId: 1,
+  ceremonies: [],
+  nextCeremonyId: 1,
+  offline: null,
+  flashes: [],
+  recentCaptures: [],
+  income: { rate: s.income.rate, mark: s.stats.goldEarned },
+});
 
 function played() {
-  let s = atLeague(2, { gold: 777, lastSeen: NOW - 1000, workshops: { pawn: 12, knight: 4, bishop: 2, rook: 0, queen: 0 } });
-  s = reduce(s, { type: "carve", now: NOW - 1000 });
-  return s;
+  const s = withBlack(withLevels(atLeague(2, { gold: 777, lastSeen: NOW - 1000 }), { "recruit-pawn": 3, "recruit-knight": 1 }), [
+    ["king", 60, 50],
+    ["pawn", 52, 1],
+    ["knight", 62, 30],
+  ]);
+  return reduce(s, { type: "hit", square: 52, now: NOW - 1000 });
 }
 
 describe("browser saves", () => {
@@ -34,8 +52,10 @@ describe("browser saves", () => {
     expect(saveGame(s)).toBe(true);
     const { state, status } = loadGame(NOW);
     expect(status).toBe("loaded");
-    expect(state).toEqual({ ...s, toasts: [], nextToastId: 1, ceremonies: [], nextCeremonyId: 1, offline: null });
-    expect(JSON.parse(localStorage.getItem(SAVE_KEY)!).version).toBe(3);
+    expect(state).toEqual({ ...normal(s), army: state.army, nextPieceId: state.nextPieceId });
+    // The army comes back on its home squares.
+    expect(state.army.map((w) => [w.kind, w.square])).toEqual(s.army.map((w) => [w.kind, w.home]));
+    expect(JSON.parse(localStorage.getItem(SAVE_KEY)!).version).toBe(4);
   });
 
   it("no save: a new game", () => {
@@ -48,13 +68,30 @@ describe("browser saves", () => {
     localStorage.setItem(SAVE_KEY, V2_SAVE);
     const { state, status } = loadGame(NOW);
     expect(status).toBe("legacy");
+    expect(keptOldSave(status)).toBe(true);
     expect(state.mates).toBe(0);
     expect(localStorage.getItem(SAVE_V2_BACKUP_KEY)).toBe(V2_SAVE);
     expect(legacyBackup()).toBe(V2_SAVE);
-    // The live slot still holds the old save until version 3 writes over it.
+    // The live slot still holds the old save until version 4 writes over it.
     saveGame(state);
-    expect(JSON.parse(localStorage.getItem(SAVE_KEY)!).version).toBe(3);
+    expect(JSON.parse(localStorage.getItem(SAVE_KEY)!).version).toBe(4);
     expect(localStorage.getItem(SAVE_V2_BACKUP_KEY)).toBe(V2_SAVE);
+  });
+
+  it("a version 3 save is kept under its own key, a new game starts and the title says so once", () => {
+    localStorage.setItem(SAVE_KEY, V3_SAVE);
+    const { state, status } = loadGame(NOW);
+    expect(status).toBe("v3");
+    expect(keptOldSave(status)).toBe(true);
+    expect(keptOldSave("loaded")).toBe(false);
+    expect(keptOldSave("new")).toBe(false);
+    expect(state).toMatchObject({ mates: 0, league: 0, version: 4 });
+    expect(localStorage.getItem(SAVE_V3_BACKUP_KEY)).toBe(V3_SAVE);
+    expect(legacyBackup()).toBe(V3_SAVE);
+    saveGame(state);
+    // The next load is a version 4 save: the notice does not come again.
+    expect(loadGame(NOW).status).toBe("loaded");
+    expect(localStorage.getItem(SAVE_V3_BACKUP_KEY)).toBe(V3_SAVE);
   });
 
   it("an unreadable save is kept under the backup key", () => {
@@ -75,11 +112,13 @@ describe("browser saves", () => {
   it("export and import (base64 and raw JSON); junk is rejected", () => {
     const s = played();
     const text = exportSave(s);
-    expect(importSave(text, NOW)).toEqual(JSON.parse(serialize(s)));
-    expect(importSave(serialize(s), NOW)).toEqual(JSON.parse(serialize(s)));
+    const back = importSave(text, NOW)!;
+    expect(back).toEqual({ ...normal(s), army: back.army, nextPieceId: back.nextPieceId });
+    expect(importSave(serialize(s), NOW)).toEqual(back);
     expect(importSave("", NOW)).toBeNull();
     expect(importSave("!!!", NOW)).toBeNull();
     expect(importSave(btoa(V2_SAVE), NOW)).toBeNull();
+    expect(importSave(btoa(V3_SAVE), NOW)).toBeNull();
   });
 });
 
@@ -95,7 +134,7 @@ describe("desktop saves", () => {
     expect(localStorage.getItem(SAVE_KEY)).toBeNull();
     const { state, status } = await loadGameAsync(NOW);
     expect(status).toBe("loaded");
-    expect(state.gold).toBe(777);
+    expect(state.gold).toBe(s.gold);
     expect(saveGameOnExit(state)).toBe(true);
     expect(fake.writeSaveSync).toHaveBeenCalledTimes(1);
   });
@@ -106,6 +145,14 @@ describe("desktop saves", () => {
     expect(status).toBe("legacy");
     expect(state.mates).toBe(0);
     expect(fake.backupSave).toHaveBeenCalledWith(V2_SAVE);
+  });
+
+  it("a version 3 save on disk goes to the bridge's backup with status v3", async () => {
+    const fake = installFakeDesktop(V3_SAVE);
+    const { state, status } = await loadGameAsync(NOW);
+    expect(status).toBe("v3");
+    expect(state.mates).toBe(0);
+    expect(fake.backupSave).toHaveBeenCalledWith(V3_SAVE);
   });
 
   it("an unreadable disk save is backed up; a failing bridge never throws", async () => {

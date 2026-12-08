@@ -34,7 +34,7 @@ export function SeasonDialog({ state, onConfirm, onClose }: SeasonDialogProps) {
       }
     >
       <p className="text-[17px] text-muted">
-        The factory starts again from the park bench, faster: workshops and prize money{" "}
+        The game starts again from the park bench, faster: all gold{" "}
         <span className="font-bold text-crown">{formatMultiplier(view.nextMultiplier)}</span> all season.
       </p>
       <div className="mt-3 grid grid-cols-2 gap-3">

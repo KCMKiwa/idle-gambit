@@ -1,35 +1,32 @@
 // Validation of untrusted save data (storage, imports). Pure. Turns any JSON object that claims to
-// be a version 3 save into a valid state: wrong types, negative or non-finite numbers, too many
-// boards and impossible league/unlock combinations are repaired. An incident in progress ends; a
-// boss fight in progress is kept only as far as calling it off needs (its league and strikes) and
-// Blitz keeps its time left: the replay that always follows a load (`offline`) ends both.
+// be a version 4 save into a valid state: wrong types, negative or non-finite numbers, impossible
+// league/level combinations and broken positions are repaired. The army is rebuilt on its home
+// squares from the recruit levels; a position that does not hold up (no king, pieces off the
+// board or on one square, guard points out of range) is replaced by a fresh one. An incident in
+// progress ends; a boss fight in progress is kept only as far as calling it off needs (its league):
+// the replay that always follows a load (`offline`) ends it, and Blitz.
 import { looksLikeSave as looksLikeLegacySave } from "../game/sanitize";
 import { isAchievementId } from "./achievements";
-import { HINT_IDS, hintsFromProgress } from "./hints";
+import { isSquare, rankOf } from "./board";
 import {
-  BASE_ATTACK_MS,
   BOSS_COOLDOWN_MS,
-  BOSSES,
-  COACH_LEAGUE,
-  FOREMAN_LEAGUE,
   HALL_OF_FAME,
   LEAGUES,
+  MAX_COACHES,
   MAX_VALUE,
   MILLION,
-  PIECE_UNLOCK_LEAGUE,
-  PIECE_VALUE,
-  PIECES,
   SAVE_VERSION,
   SEASON_TROPHIES,
   TUTORIAL_STEPS,
-  isPieceId,
+  isBlackKind,
 } from "./constants";
+import { startFight, startGame, syncArmy } from "./engine";
+import { HINT_IDS, hintsFromProgress } from "./hints";
 import { seedFrom } from "./rng";
-import { blitzMsOf, blockMsOf, boardCap, gateOf, missBurnMsOf, queueCap, tablesOf } from "./rules";
-import { createInitialState, defaultBoard, defaultSettings, defaultStats } from "./state";
+import { blitzMsOf, coachCountOf, gateOf } from "./rules";
+import { createInitialState, defaultSettings, defaultStats } from "./state";
 import { ROOT_ID, TREE } from "./tree";
-import { workshopPiece } from "./treeRules";
-import type { AchievementId, Attack, BoardState, BossFight, FactoryState, PieceId, SeasonRecord, SeasonState, Settings, Stats } from "./types";
+import type { AchievementId, BlackPiece, CoachBoard, FactoryState, GameState, SeasonRecord, SeasonState, Settings, Stats } from "./types";
 
 type Obj = Record<string, unknown>;
 
@@ -51,9 +48,14 @@ function bool(v: unknown, fallback: boolean): boolean {
   return typeof v === "boolean" ? v : fallback;
 }
 
-/** Is this a version 3 save (an object with `version: 3`)? */
+/** Is this a version 4 save (an object with `version: 4`)? */
 export function isFactorySave(raw: unknown): raw is Obj {
   return isObj(raw) && raw.version === SAVE_VERSION;
+}
+
+/** A save of version 3 (the Checkmate Factory): kept as a backup, never converted (SPEC §15.10). */
+export function isV3Save(raw: unknown): boolean {
+  return isObj(raw) && raw.version === 3;
 }
 
 /** A save of version 1 or 2 (the parked learning game): kept as a backup, never migrated. */
@@ -76,70 +78,12 @@ function sanitizeSettings(raw: unknown): Settings {
 function sanitizeStats(raw: unknown): Stats {
   const d = defaultStats();
   if (!isObj(raw)) return d;
-  const made = { ...d.made };
-  if (isObj(raw.made)) for (const p of PIECES) made[p] = num(raw.made[p], 0);
-  return {
-    timePlayedMs: num(raw.timePlayedMs, 0),
-    clicks: int(raw.clicks, 0),
-    made,
-    attacks: int(raw.attacks, 0),
-    goldEarned: num(raw.goldEarned, 0),
-    bossesWon: int(raw.bossesWon, 0, 1e9),
-    bossesLost: int(raw.bossesLost, 0, 1e9),
-    checksBlocked: int(raw.checksBlocked, 0, 1e9),
-    checksMissed: int(raw.checksMissed, 0, 1e9),
-    flawlessWins: int(raw.flawlessWins, 0, 1e9),
-    brilliancySolved: int(raw.brilliancySolved, 0, 1e9),
-    brilliancyFailed: int(raw.brilliancyFailed, 0, 1e9),
-    goldenKnights: int(raw.goldenKnights, 0, 1e9),
-    workshopsBought: int(raw.workshopsBought, 0),
-    brilliants: int(raw.brilliants, 0),
-    immortals: int(raw.immortals, 0),
-    perfectCuts: int(raw.perfectCuts, 0),
-    tempoFull: int(raw.tempoFull, 0),
-  };
-}
-
-function sanitizeAttack(raw: unknown, now: number, maxMates: number): Attack | null {
-  if (!isObj(raw)) return null;
-  const durationMs = num(raw.durationMs, NaN, BASE_ATTACK_MS);
-  const mates = int(raw.mates, 0);
-  // More checkmates than the tables allow: not an attack this save could have started.
-  if (!(durationMs > 0) || mates < 1 || mates > maxMates || typeof raw.endsAt !== "number" || !Number.isFinite(raw.endsAt)) return null;
-  // A clock that went backwards must not leave an attack running for longer than its length.
-  const endsAt = Math.min(raw.endsAt, now + durationMs);
-  return { endsAt, durationMs, mates };
-}
-
-/**
- * A boss fight that was open when the game closed. Only its league (the current one) and its
- * strikes matter: the replay on load (`offline`) calls it off and gives the strikes' pieces back.
- * The rest is a fresh, harmless fight of that boss.
- */
-function sanitizeFight(raw: unknown, state: FactoryState, at: number): BossFight | null {
-  const league = state.league;
-  if (!isObj(raw) || league >= HALL_OF_FAME || raw.league !== league) return null;
-  const def = BOSSES[league];
-  return {
-    league,
-    phase: "fight",
-    startedAt: at,
-    hitsLeft: def.hits,
-    maxHits: def.hits,
-    fuseMs: def.fuseMs,
-    fuseEndsAt: at + def.fuseMs,
-    fuseLeftMs: def.fuseMs,
-    strikeLandsAt: null,
-    checks: [],
-    check: null,
-    strikes: int(raw.strikes, 0, 1_000),
-    blocked: 0,
-    missed: 0,
-    puzzleSeed: 0,
-    castles: 0,
-    blockMs: blockMsOf(state),
-    missBurnMs: missBurnMsOf(state),
-  };
+  const out = { ...d };
+  for (const key of Object.keys(d) as (keyof Stats)[]) {
+    const isCount = key !== "timePlayedMs" && key !== "goldEarned" && key !== "handDamage" && key !== "armyDamage" && key !== "ghostDamage";
+    out[key] = isCount ? int(raw[key], 0, 1e15) : num(raw[key], 0);
+  }
+  return out;
 }
 
 function sanitizeSeason(raw: unknown, timePlayedMs: number): SeasonState {
@@ -156,127 +100,143 @@ function sanitizeSeason(raw: unknown, timePlayedMs: number): SeasonState {
 }
 
 /**
- * The validated state of a version 3 save, or null when `raw` is not one. `now` replaces a
- * missing `lastSeen` and anchors running attacks.
+ * The black pieces of a saved position, or null when the position does not hold up: one king,
+ * at most 32 pieces, squares on ranks 3–8 and all different, 0 < hp ≤ maxHp, ids unique.
+ */
+function sanitizeBlack(raw: unknown): BlackPiece[] | null {
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length > 32) return null;
+  const out: BlackPiece[] = [];
+  const squares = new Set<number>();
+  const ids = new Set<number>();
+  for (const r of raw) {
+    if (!isObj(r) || !isBlackKind(r.kind) || !isSquare(r.square) || rankOf(r.square) < 2 || squares.has(r.square)) return null;
+    const maxHp = num(r.maxHp, NaN);
+    const hp = num(r.hp, NaN, maxHp);
+    const id = int(r.id, NaN, 1e12);
+    if (!(maxHp > 0) || !(hp > 0) || !Number.isFinite(id) || ids.has(id)) return null;
+    squares.add(r.square);
+    ids.add(id);
+    out.push({ id, kind: r.kind, square: r.square, hp, maxHp, golden: r.kind !== "king" && bool(r.golden, false) });
+  }
+  return out.filter((p) => p.kind === "king").length === 1 ? out : null;
+}
+
+function sanitizeGame(raw: unknown, clock: number): GameState | null {
+  if (!isObj(raw)) return null;
+  const black = sanitizeBlack(raw.black);
+  if (!black) return null;
+  const phase = raw.phase === "won" ? "won" : "play";
+  const rematchMs = Math.min(num(raw.rematchMs, 0, 10_000), 10_000);
+  return {
+    gameNo: Math.max(1, int(raw.gameNo, 1, 1e12)),
+    phase,
+    startedAt: Math.min(num(raw.startedAt, clock), clock),
+    black,
+    // A pause between games never runs longer than its length from now.
+    rematchAt: phase === "won" ? Math.min(num(raw.rematchAt, clock), clock + rematchMs) : 0,
+    rematchMs: phase === "won" ? rematchMs : 0,
+    endedAt: phase === "won" ? Math.min(num(raw.endedAt, clock), clock) : 0,
+    ghostAt: 0,
+  };
+}
+
+function sanitizeCoaches(raw: unknown, count: number): CoachBoard[] {
+  const out: CoachBoard[] = [];
+  const list = Array.isArray(raw) ? raw.slice(0, Math.min(MAX_COACHES, count)) : [];
+  for (const c of list) {
+    if (!isObj(c)) out.push({ progress: 0, wins: 0 });
+    else out.push({ progress: Math.min(0.999, num(c.progress, 0, 1)), wins: int(c.wins, 0, 1e15) });
+  }
+  while (out.length < count) out.push({ progress: 0, wins: 0 });
+  return out;
+}
+
+/**
+ * The validated state of a version 4 save, or null when `raw` is not one. `now` replaces a
+ * missing `lastSeen`.
  */
 export function sanitizeState(raw: unknown, now: number): FactoryState | null {
   if (!isFactorySave(raw)) return null;
   const clock = Number.isFinite(now) ? now : 0;
-  const base = createInitialState(clock);
   const league = int(raw.league, 0, HALL_OF_FAME);
-  const unlocked = (p: PieceId) => league >= PIECE_UNLOCK_LEAGUE[p];
+  const lastSeen = typeof raw.lastSeen === "number" && Number.isFinite(raw.lastSeen) && raw.lastSeen >= 0 ? Math.min(raw.lastSeen, clock) : clock;
+  const rng = typeof raw.rng === "number" && Number.isInteger(raw.rng) && raw.rng >= 0 && raw.rng <= 0xffffffff ? raw.rng : seedFrom(clock);
+  const base = createInitialState(lastSeen, rng);
 
   // Counter: inside the league (at least its start, never past its gate).
   const start = league >= HALL_OF_FAME ? MILLION : LEAGUES[league].start;
-  let mates = Math.max(start, num(raw.mates, 0));
-  mates = Math.min(mates, gateOf(league));
+  const mates = Math.min(Math.max(start, num(raw.mates, 0)), gateOf(league));
 
-  const stock = { ...base.stock };
-  const workshops = { ...base.workshops };
-  const rawStock = isObj(raw.stock) ? raw.stock : {};
-  const rawWorkshops = isObj(raw.workshops) ? raw.workshops : {};
-  for (const p of PIECES) {
-    stock[p] = unlocked(p) ? num(rawStock[p], 0) : 0;
-    workshops[p] = unlocked(p) ? int(rawWorkshops[p], 0, 100_000) : 0;
-  }
-
-  // Tree nodes (the twelve upgrades of 3.0.0 among them): never past the last level, a level's
-  // league or a tool tier's workshop count. Mastery levels have no league.
+  // Tree nodes: never past the last level or a level's league. Mastery levels have no league.
   const upgrades = { ...base.upgrades };
   const rawUpgrades = isObj(raw.upgrades) ? raw.upgrades : {};
   for (const node of TREE) {
     if (node.id === ROOT_ID) continue;
-    const levels = node.levels;
-    let level = int(rawUpgrades[node.id], 0, levels.length);
-    while (level > 0 && levels[level - 1].league > league) level -= 1;
-    const piece = workshopPiece(node);
-    if (piece) {
-      while (level > 0 && ((levels[level - 1].workshops ?? 0) > workshops[piece] || !unlocked(piece))) level -= 1;
-    }
+    let level = int(rawUpgrades[node.id], 0, node.levels.length);
+    while (level > 0 && node.levels[level - 1].league > league) level -= 1;
     upgrades[node.id] = level;
   }
-  const settings = sanitizeSettings(raw.settings);
   const stats = sanitizeStats(raw.stats);
 
-  const rawBench = isObj(raw.bench) ? raw.bench : {};
-  const benchPiece: PieceId = isPieceId(rawBench.piece) && unlocked(rawBench.piece) ? rawBench.piece : "pawn";
-  const strokes = int(rawBench.strokes, 0, PIECE_VALUE[benchPiece] - 1);
-
-  const draft: FactoryState = {
+  const d: FactoryState = {
     ...base,
     gold: num(raw.gold, 0),
-    stock,
-    bench: { piece: benchPiece, strokes },
-    workshops,
     mates,
     league,
     upgrades,
-    foreman: league >= FOREMAN_LEAGUE && bool(raw.foreman, false),
     stats,
-    settings,
-    lastSeen: typeof raw.lastSeen === "number" && Number.isFinite(raw.lastSeen) && raw.lastSeen >= 0 ? Math.min(raw.lastSeen, clock) : clock,
-    rng: typeof raw.rng === "number" && Number.isInteger(raw.rng) && raw.rng >= 0 && raw.rng <= 0xffffffff ? raw.rng : seedFrom(clock),
+    settings: sanitizeSettings(raw.settings),
+    lastSeen,
+    // The saved RNG goes on (the fresh base position above drew from a copy).
+    rng,
+    flashes: [],
+    nextFlashId: Math.max(1, int(raw.nextFlashId, 1, 1e15)),
   };
 
-  // Boards: one to the league's cap; coaches only from league 3 on; attacks never past the gate.
-  const rawBoards = Array.isArray(raw.boards) ? raw.boards.slice(0, boardCap(league)) : [];
-  const qCap = queueCap(draft);
-  const maxMates = tablesOf(draft);
-  const boards: BoardState[] = rawBoards.map((b) => {
-    if (!isObj(b)) return defaultBoard();
-    const coach = league >= COACH_LEAGUE && bool(b.coach, false);
-    return {
-      attack: sanitizeAttack(b.attack, clock, maxMates),
-      queue: int(b.queue, 0, qCap),
-      coach,
-      benched: coach && bool(b.benched, false),
-    };
-  });
-  if (boards.length === 0) boards.push(defaultBoard());
-  let room = Math.max(0, gateOf(league) - mates);
-  for (const b of boards) {
-    if (!b.attack) continue;
-    if (b.attack.mates > room) b.attack = null;
-    else room -= b.attack.mates;
+  // The board: the saved position when it holds up, else a fresh one; the army at home.
+  const game = sanitizeGame(raw.game, lastSeen);
+  const maxId = game ? Math.max(...game.black.map((b) => b.id)) : 0;
+  d.nextPieceId = Math.max(int(raw.nextPieceId, 1, 1e12), maxId + 1, d.nextPieceId);
+  if (game) d.game = game;
+  else {
+    d.game = { ...d.game, gameNo: Math.max(0, int(isObj(raw.game) ? raw.game.gameNo : 0, 0, 1e12) - 1) };
+    startGame(d, lastSeen);
   }
-  draft.boards = boards;
+  d.army = [];
+  syncArmy(d, lastSeen);
+  d.coaches = sanitizeCoaches(raw.coaches, coachCountOf(d));
 
-  // Transient play: an incident ends on load; a fight and Blitz are ended by the replay after the
-  // load (see `sanitizeFight`); the incident clock keeps its time.
+  // Transient play: an incident ends on load; a fight is set up afresh only so the replay after
+  // the load can call it off (no verdict); Blitz keeps at most its length.
   const rawBoss = isObj(raw.boss) ? raw.boss : {};
   const cooldown = num(rawBoss.cooldownUntil, 0);
-  draft.boss = { fight: sanitizeFight(rawBoss.fight, draft, draft.lastSeen), cooldownUntil: Math.min(cooldown, draft.lastSeen + BOSS_COOLDOWN_MS) };
+  d.boss = { fight: null, cooldownUntil: Math.min(cooldown, lastSeen + BOSS_COOLDOWN_MS), result: null };
+  if (isObj(rawBoss.fight) && rawBoss.fight.league === league && league < HALL_OF_FAME) startFight(d, lastSeen);
+  d.flashes = [];
   const rawIncidents = isObj(raw.incidents) ? raw.incidents : {};
-  draft.incidents = {
+  d.incidents = {
     nextAt: num(rawIncidents.nextAt, 0),
     active: null,
-    blitzUntil: Math.min(num(rawIncidents.blitzUntil, 0), draft.lastSeen + blitzMsOf(draft)),
+    blitzUntil: Math.min(num(rawIncidents.blitzUntil, 0), lastSeen + blitzMsOf(d)),
   };
 
   const rawAchievements = Array.isArray(raw.achievements) ? raw.achievements : [];
   const achievements: AchievementId[] = [];
   for (const a of rawAchievements) if (isAchievementId(a) && !achievements.includes(a)) achievements.push(a);
-  draft.achievements = achievements;
+  d.achievements = achievements;
 
-  // Version 3.1 fields. A 3.0.0 save has none: its Trophies are paid for the achievements it
-  // already has, its intro counts as seen, its season is the first.
-  draft.season = sanitizeSeason(raw.season, stats.timePlayedMs);
-  draft.trophies =
-    typeof raw.trophies === "number" ? num(raw.trophies, 0) : achievements.length + SEASON_TROPHIES * draft.season.records.length;
-  draft.introDone = bool(raw.introDone, true);
-  // A save without hints (3.0.0, or 3.1 before task 32) has seen every hint its progress passed.
-  draft.hints = Array.isArray(raw.hints) ? HINT_IDS.filter((id) => (raw.hints as unknown[]).includes(id)) : hintsFromProgress(draft);
-  draft.nextFlashId = Math.max(1, int(raw.nextFlashId, 1));
+  d.season = sanitizeSeason(raw.season, stats.timePlayedMs);
+  d.trophies = typeof raw.trophies === "number" ? num(raw.trophies, 0) : achievements.length + SEASON_TROPHIES * d.season.records.length;
+  d.introDone = bool(raw.introDone, true);
+  d.hints = Array.isArray(raw.hints) ? HINT_IDS.filter((id) => (raw.hints as unknown[]).includes(id)) : hintsFromProgress(d);
   const rawTempo = isObj(raw.tempo) ? raw.tempo : {};
-  draft.tempo = { value: Math.min(1, num(rawTempo.value, 0)), lastHandAt: Math.min(num(rawTempo.lastHandAt, 0), draft.lastSeen) };
+  d.tempo = { value: Math.min(1, num(rawTempo.value, 0)), lastHandAt: Math.min(num(rawTempo.lastHandAt, 0), lastSeen) };
+  const rawIncome = isObj(raw.income) ? raw.income : {};
+  d.income = { rate: num(rawIncome.rate, 0), mark: stats.goldEarned };
+  d.recentCaptures = [];
 
   const rawTutorial = isObj(raw.tutorial) ? raw.tutorial : {};
-  draft.tutorial = { step: int(rawTutorial.step, 0, TUTORIAL_STEPS.length - 1), skipped: bool(rawTutorial.skipped, false) };
-
-  if (league >= HALL_OF_FAME) {
-    draft.wonAtMs = num(raw.wonAtMs, stats.timePlayedMs);
-  } else {
-    draft.wonAtMs = null;
-  }
-  return draft;
+  d.tutorial = { step: int(rawTutorial.step, 0, TUTORIAL_STEPS.length - 1), skipped: bool(rawTutorial.skipped, false) };
+  d.wonAtMs = league >= HALL_OF_FAME ? num(raw.wonAtMs, stats.timePlayedMs) : null;
+  return d;
 }

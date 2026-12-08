@@ -1,16 +1,16 @@
-// One-time explanations of version 3.1 (task 32): the first Trophy, Tempo, the first Brilliant
-// checkmate, the Apprentice, hold-to-carve (Touch-Move) and the Opening Tree hint of the coach.
+// One-time explanations (versions 3.1 and 4): the first Trophy, Tempo, the first Brilliant hit, the
+// Ghost Hand, hold-to-hit (Touch-Move) and the Opening Tree hint of the coach.
 // Each is shown once per game: `state.hints` lists the ones already shown, saved with the game and
 // kept by a new season. The tips are toasts of kind "tip", pushed by the reducer the moment their
 // thing first happens; the tree hint is a coach bubble of the UI (`hintSeen { id: "tree" }` when it
 // is dismissed or the tree is opened; buying a gold node also ends it).
 import { TUTORIAL_STEPS } from "./constants";
-import { apprenticeStrokes, holdRate, tempoMaxMult, tempoUnlocked } from "./rules";
+import { ghostRateOf, holdRateOf, tempoMaxMult } from "./rules";
 import { goldLevelsOwned } from "./treeRules";
 import { formatMultiplier, formatNumber } from "../game/format";
 import type { FactoryState, HintId, Toast } from "./types";
 
-export const HINT_IDS: readonly HintId[] = ["tree", "trophies", "tempo", "brilliant", "apprentice", "hold"];
+export const HINT_IDS: readonly HintId[] = ["tree", "trophies", "tempo", "brilliant", "ghost", "hold"];
 
 export function isHintId(value: unknown): value is HintId {
   return typeof value === "string" && (HINT_IDS as readonly string[]).includes(value);
@@ -29,13 +29,13 @@ export function hintDue(state: FactoryState, id: HintId): boolean {
     case "trophies":
       return state.achievements.length > 0;
     case "tempo":
-      return tempoUnlocked(state);
+      return state.stats.hits >= 10;
     case "brilliant":
       return state.stats.brilliants > 0;
-    case "apprentice":
-      return apprenticeStrokes(state) > 0;
+    case "ghost":
+      return ghostRateOf(state) > 0;
     case "hold":
-      return holdRate(state) > 0;
+      return holdRateOf(state) > 0;
   }
 }
 
@@ -59,28 +59,28 @@ export function tipToast(state: FactoryState, id: HintId): Omit<Toast, "id"> | n
         kind: "tip",
         refId: id,
         text: "Tempo",
-        detail: `Carve, attack and fight by hand to fill the flame: checkmates pay up to ${formatMultiplier(tempoMaxMult(state))} gold. It cools after 3 s.`,
+        detail: `Keep hitting by hand to fill the flame: every capture and checkmate pays up to ${formatMultiplier(tempoMaxMult(state))} gold. It cools after 3 s.`,
       };
     case "brilliant":
       return {
         kind: "tip",
         refId: id,
-        text: "A Brilliant checkmate!",
-        detail: "A lucky attack pays its checkmates and gold several times over. The Knight branch makes them more likely.",
+        text: "A Brilliant move!",
+        detail: "A lucky hit deals its damage several times over, and its capture pays that much more. The Knight branch makes them more likely.",
       };
-    case "apprentice":
+    case "ghost":
       return {
         kind: "tip",
         refId: id,
-        text: "The Apprentice",
-        detail: `He carves the piece you pick at the bench, ${formatNumber(apprenticeStrokes(state))} strokes a second. Point him at what you are short of.`,
+        text: "The Ghost Hand",
+        detail: `It hits a black piece ${formatNumber(ghostRateOf(state))} times a second with your hand's power, even while you watch.`,
       };
     case "hold":
       return {
         kind: "tip",
         refId: id,
         text: "Touch-Move",
-        detail: "Hold the mouse button (or Space) on the workbench to keep carving.",
+        detail: "Hold the mouse button on a piece to keep hitting it, or sweep across the board with the button held.",
       };
     default:
       return null;

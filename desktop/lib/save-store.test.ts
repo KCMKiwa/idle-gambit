@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { readTextSync, writeFileAtomicSync } from "./atomic-file.cjs";
-import { MAX_SAVE_BYTES, createSaveStore, isJsonObject, isSaveText } from "./save-store.cjs";
+import { MAX_SAVE_BYTES, createSaveStore, isJsonObject, isSaveText, isVersion3 } from "./save-store.cjs";
 
 let tmp = "";
 
@@ -112,6 +112,19 @@ describe("createSaveStore", () => {
     expect(store.backupUnreadable("not a save")).toBe(true);
     expect(readTextSync(store.unreadableFile)).toBe("not a save");
     expect(store.backupUnreadable("")).toBe(false);
+    expect(fs.existsSync(store.v3File)).toBe(false);
+  });
+
+  it("files a version 3 save as save.v3.json, apart from other unreadable saves", () => {
+    const store = createSaveStore(tmp);
+    const v3 = JSON.stringify({ version: 3, gold: 12 });
+    expect(store.backupUnreadable(v3)).toBe(true);
+    expect(readTextSync(store.v3File)).toBe(v3);
+    expect(fs.existsSync(store.unreadableFile)).toBe(false);
+    // A later version 2 save goes to save.unreadable.json and leaves the version 3 copy alone.
+    expect(store.backupUnreadable(save(2))).toBe(true);
+    expect(readTextSync(store.unreadableFile)).toBe(save(2));
+    expect(readTextSync(store.v3File)).toBe(v3);
   });
 });
 
@@ -123,6 +136,14 @@ describe("validation helpers", () => {
     // Multi-byte characters count in bytes.
     expect(isSaveText("é".repeat(MAX_SAVE_BYTES / 2))).toBe(true);
     expect(isSaveText("é".repeat(MAX_SAVE_BYTES / 2 + 1))).toBe(false);
+  });
+
+  it("isVersion3", () => {
+    expect(isVersion3('{"version":3}')).toBe(true);
+    expect(isVersion3('{"version":4}')).toBe(false);
+    expect(isVersion3('{"version":"3"}')).toBe(false);
+    expect(isVersion3("[3]")).toBe(false);
+    expect(isVersion3("{")).toBe(false);
   });
 
   it("isJsonObject", () => {

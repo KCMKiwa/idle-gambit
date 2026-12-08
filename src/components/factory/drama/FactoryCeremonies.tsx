@@ -1,10 +1,10 @@
 "use client";
 
-// The ceremonies of version 3 (SPEC §13.4, §13.5): `state.ceremonies[0]`, one at a time, in the
+// The ceremonies (SPEC §13.4, §13.5; kept in version 4): `state.ceremonies[0]`, one at a time, in the
 // manner of the version 2 ceremony layer (`src/components/scene/CeremonyLayer.tsx`): dimmed stage,
 // a timer, a click or any key skips, sounds and confetti once per ceremony. Each one ends with
 // `ceremonyDone`. ONE MILLION is followed by the victory card, which ends it with "Keep playing".
-// Nothing plays over a running boss fight, the aftermath of a won one (the arena closes first),
+// Nothing plays over a running boss fight, the aftermath of a won one (the board shows it first),
 // an open Brilliancy puzzle or a paused game; the ceremony then waits. Version 3.1: LEAGUE UP and
 // ONE MILLION open with the front page of The Daily Gambit (`PAPER_MS` or a click / key), then
 // the card as before.
@@ -33,8 +33,8 @@ export function VictoryCard({ state, onKeepPlaying }: { state: DramaProps["state
   const e = ending(state);
   const rows: [string, string][] = [
     ["Time played", formatDuration(e.wonAtMs ?? e.timePlayedMs)],
-    ["Clicks", formatAmount(e.clicks)],
-    ["Pieces made", formatAmount(e.piecesMade)],
+    ["Hits", formatAmount(e.hits)],
+    ["Captures", formatAmount(e.captures)],
     ["Boss fights lost", formatAmount(e.bossesLost)],
     ["Checks blocked", formatAmount(e.checksBlocked)],
     ["Brilliancies solved", formatAmount(e.brilliancySolved)],
@@ -51,7 +51,7 @@ export function VictoryCard({ state, onKeepPlaying }: { state: DramaProps["state
     >
       <div className="flex flex-col gap-4" data-testid="victory-card">
         <p className="text-[17px] text-text">
-          You built the Checkmate Factory and played checkmate number {formatCount(e.target)} yourself.
+          You climbed from the park bench to the crown and played checkmate number {formatCount(e.target)} yourself.
         </p>
         <dl className="grid grid-cols-[auto_1fr] items-baseline gap-x-8 gap-y-2">
           {rows.map(([label, value]) => (
@@ -108,7 +108,7 @@ function CeremonyContent({ ceremony, still }: { ceremony: Ceremony; still: boole
 export const FactoryCeremonies = memo(function FactoryCeremonies({ state, dispatch, now, paused }: DramaProps) {
   const fx = useFx();
   const fightOn = state.boss.fight !== null;
-  // When the last fight ended: a won fight's arena stays a moment before LEAGUE UP plays.
+  // When the last fight ended: the board shows a won fight's end a moment before LEAGUE UP plays.
   const [fight, setFight] = useState<{ on: boolean; endedAt: number | null }>({ on: fightOn, endedAt: null });
   if (fight.on !== fightOn) setFight({ on: fightOn, endedAt: fightOn ? null : now });
   // The ceremony whose victory card is showing (ONE MILLION is over, "Keep playing" ends it).

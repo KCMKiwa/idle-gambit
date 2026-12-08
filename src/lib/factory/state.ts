@@ -1,18 +1,13 @@
-// The initial state of a new factory and the defaults the sanitizer falls back to.
+// The initial state of a new game of version 4 and the defaults the sanitizer falls back to.
 import { defaultSettings } from "../game/state";
-import { PIECES, SAVE_VERSION } from "./constants";
+import { SAVE_VERSION } from "./constants";
+import { startGame } from "./engine";
 import { seedFrom } from "./rng";
 import type { NodeId } from "./tree";
 import { emptyLevels } from "./treeRules";
-import type { BoardState, FactoryState, PieceId, SeasonState, Settings, Stats, TempoState } from "./types";
+import type { FactoryState, GameState, IncomeState, SeasonState, Settings, Stats, TempoState } from "./types";
 
 export { defaultSettings };
-
-export function pieceRecord(value: number): Record<PieceId, number> {
-  const out = {} as Record<PieceId, number>;
-  for (const p of PIECES) out[p] = value;
-  return out;
-}
 
 /** Every tree node at level 0, the root (the king) at 1. */
 export function defaultUpgrades(): Record<NodeId, number> {
@@ -27,57 +22,69 @@ export function defaultSeason(): SeasonState {
   return { number: 1, startedAtMs: 0, records: [] };
 }
 
-export function defaultBoard(): BoardState {
-  return { attack: null, queue: 0, coach: false, benched: false };
+export function defaultIncome(): IncomeState {
+  return { rate: 0, mark: 0 };
 }
 
 export function defaultStats(): Stats {
   return {
     timePlayedMs: 0,
-    clicks: 0,
-    made: pieceRecord(0),
-    attacks: 0,
+    hits: 0,
+    handCaptures: 0,
+    armyCaptures: 0,
+    games: 0,
+    coachGames: 0,
+    handDamage: 0,
+    armyDamage: 0,
+    ghostDamage: 0,
     goldEarned: 0,
     bossesWon: 0,
     bossesLost: 0,
     checksBlocked: 0,
     checksMissed: 0,
     flawlessWins: 0,
+    fastWins: 0,
     brilliancySolved: 0,
     brilliancyFailed: 0,
     goldenKnights: 0,
-    workshopsBought: 0,
+    blunders: 0,
     brilliants: 0,
     immortals: 0,
-    perfectCuts: 0,
     tempoFull: 0,
+    bestSweep: 0,
   };
+}
+
+/** A game record before the first position is set up (`startGame` fills it). */
+export function emptyGame(): GameState {
+  return { gameNo: 0, phase: "play", startedAt: 0, black: [], rematchAt: 0, rematchMs: 0, endedAt: 0, ghostAt: 0 };
 }
 
 /** A new game at the clock `now`; the RNG seed comes from `now` unless given. */
 export function createInitialState(now: number, seed?: number, settings: Settings = defaultSettings()): FactoryState {
   const clock = Number.isFinite(now) ? now : 0;
-  return {
+  const s: FactoryState = {
     version: SAVE_VERSION,
     gold: 0,
-    stock: pieceRecord(0),
-    bench: { piece: "pawn", strokes: 0 },
-    workshops: pieceRecord(0),
     mates: 0,
     league: 0,
-    boards: [defaultBoard()],
     upgrades: defaultUpgrades(),
     trophies: 0,
     tempo: defaultTempo(),
     season: defaultSeason(),
     introDone: false,
     hints: [],
+    game: emptyGame(),
+    army: [],
+    nextPieceId: 1,
+    coaches: [],
     flashes: [],
     nextFlashId: 1,
-    foreman: false,
-    boss: { fight: null, cooldownUntil: 0 },
+    boss: { fight: null, cooldownUntil: 0, result: null },
     incidents: { nextAt: 0, active: null, blitzUntil: 0 },
     stats: defaultStats(),
+    recentCaptures: [],
+    income: defaultIncome(),
     achievements: [],
     toasts: [],
     nextToastId: 1,
@@ -90,6 +97,10 @@ export function createInitialState(now: number, seed?: number, settings: Setting
     rng: (seed ?? seedFrom(clock)) >>> 0,
     offline: null,
   };
+  startGame(s, clock);
+  // The first position needs no "slide in".
+  s.flashes = [];
+  return s;
 }
 
 /**
@@ -100,26 +111,28 @@ export function createInitialState(now: number, seed?: number, settings: Setting
 export function cloneState(s: FactoryState): FactoryState {
   return {
     ...s,
-    stock: { ...s.stock },
-    bench: { ...s.bench },
-    workshops: { ...s.workshops },
-    boards: s.boards.map((b) => ({ ...b, attack: b.attack ? { ...b.attack } : null })),
     upgrades: s.upgrades,
     tempo: { ...s.tempo },
     season: { ...s.season, records: s.season.records.slice() },
+    game: { ...s.game, black: s.game.black.map((b) => ({ ...b })) },
+    army: s.army.map((w) => ({ ...w })),
+    coaches: s.coaches.map((c) => ({ ...c })),
     flashes: s.flashes.slice(),
     boss: {
       ...s.boss,
       fight: s.boss.fight ? { ...s.boss.fight, checks: s.boss.fight.checks.slice(), check: s.boss.fight.check ? { ...s.boss.fight.check } : null } : null,
+      result: s.boss.result ? { ...s.boss.result } : null,
     },
     incidents: { ...s.incidents, active: s.incidents.active ? { ...s.incidents.active } : null },
-    stats: { ...s.stats, made: { ...s.stats.made } },
+    stats: { ...s.stats },
+    recentCaptures: s.recentCaptures.slice(),
+    income: { ...s.income },
     achievements: s.achievements.slice(),
     hints: s.hints.slice(),
     toasts: s.toasts.slice(),
     ceremonies: s.ceremonies.slice(),
     tutorial: { ...s.tutorial },
     settings: { ...s.settings },
-    offline: s.offline ? { ...s.offline, made: { ...s.offline.made } } : null,
+    offline: s.offline ? { ...s.offline } : null,
   };
 }

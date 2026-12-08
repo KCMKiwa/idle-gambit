@@ -1,14 +1,13 @@
 "use client";
 
-// The right column's tabs (SPEC §13.4, §14.6): Tree · Coaches · Records, each with a brass dot while
-// something in it can be bought. Adapted from the version 2 `SidePanel`, whose tabs are fixed to
+// The right column's tabs (SPEC §13.4, §14.6): Tree · Records, each with a brass dot while
+// something in it can be bought (version 4 placeholder: the coaches show on the board screen). Adapted from the version 2 `SidePanel`, whose tabs are fixed to
 // the version 2 panels.
 import { memo, useId, type ReactNode } from "react";
 import { Icon, type IconName } from "@/components/art";
 
 export const FACTORY_TABS = [
   { id: "tree", label: "Tree", icon: "crown" },
-  { id: "coaches", label: "Coaches", icon: "whistle" },
   { id: "records", label: "Records", icon: "trophy" },
 ] as const satisfies readonly { id: string; label: string; icon: IconName }[];
 

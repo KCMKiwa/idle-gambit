@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { UPGRADE_IDS } from "./constants";
+import { PRIZE } from "./constants";
 import {
   BRANCHES,
   BRANCH_DIRECTION,
@@ -8,6 +8,7 @@ import {
   LEVEL_PRICE_SCALE,
   NODE_ICONS,
   NODE_IDS,
+  RECRUIT_NODE,
   ROOT_ID,
   TREE,
   childrenOf,
@@ -181,28 +182,61 @@ describe("the Opening Tree (SPEC §14.3)", () => {
     }
   });
 
-  it("keeps the twelve upgrades of version 3.0 as nodes; More Tables opens in the Chess Café", () => {
-    for (const id of UPGRADE_IDS) expect(isNodeId(id)).toBe(true);
-    expect(nodeById("tables").league).toBe(1);
-    expect(nodeById("tables").effect!.kind).toBe("tables");
-    expect(nodeById("chisel").effect!.kind).toBe("clickPower");
-    expect(nodeById("clocks").effect!.kind).toBe("attackTime");
-    expect(nodeById("prize").effect!.kind).toBe("prizeMult");
-    expect(nodeById("coachTraining").effect!.kind).toBe("coachSpeed");
-    expect(nodeById("nightShift").effect!.kind).toBe("offlineRate");
-    expect(nodeById("queue").effect!.kind).toBe("queue");
-    for (const p of ["pawn", "knight", "bishop", "rook", "queen"] as const) {
-      const tools = nodeById(`tools-${p}`);
-      expect(tools.effect).toMatchObject({ kind: "tools", piece: p });
-      expect(tools.levels.map((l) => l.workshops)).toEqual([10, 25, 50, 100, 150, 200]);
+  it("names the version 4 nodes of SPEC §15.8 in the right branches", () => {
+    const has = (id: string, branch: string, kind: string) => {
+      expect(isNodeId(id)).toBe(true);
+      const n = nodeById(id as never);
+      expect(n.branch).toBe(branch);
+      expect(n.effect!.kind).toBe(kind);
+    };
+    has("chisel", "pawn", "handPower");
+    has("touchMove", "pawn", "holdRate");
+    has("doubledPawns", "pawn", "reach");
+    has("passedPawn", "pawn", "mastersHand");
+    has("second", "pawn", "ghostHand");
+    has("fork", "knight", "fork");
+    has("skewer", "knight", "skewer");
+    has("discovered", "knight", "discovered");
+    has("zwischenzug", "knight", "zwischenzug");
+    has("immortalGame", "knight", "immortalChance");
+    has("goldenSet", "knight", "goldenChance");
+    has("bounty", "bishop", "captureGold");
+    has("bishopPair", "bishop", "prizeMult");
+    has("sponsors", "bishop", "sponsors");
+    has("oppositeBishops", "bishop", "offlineRate");
+    has("queue", "rook", "simul");
+    has("backRank", "rook", "exposeAt");
+    has("tables", "rook", "gambit");
+    has("coaches", "rook", "coaches");
+    has("headCoach", "rook", "coachShare");
+    has("promotion", "queen", "promotion");
+    has("teamwork", "queen", "teamwork");
+    has("castling", "king", "castling");
+    has("sharpAttack", "king", "bossDamage");
+    expect(nodeById("headCoach").league).toBe(5);
+    expect(nodeById("queue").league).toBe(2);
+    expect(nodeById("coaches").league).toBe(3);
+  });
+
+  it("one recruit node per piece kind: levels 8, 2, 2, 2, 1, unlocked league by league", () => {
+    const want = { pawn: [8, 0], knight: [2, 1], bishop: [2, 2], rook: [2, 3], queen: [1, 4] } as const;
+    for (const [piece, [levels, league]] of Object.entries(want)) {
+      const n = nodeById(`recruit-${piece}` as never);
+      expect(n.branch).toBe("queen");
+      expect(n.effect).toMatchObject({ kind: "recruit", piece });
+      expect(n.levels).toHaveLength(levels);
+      expect(n.league).toBe(league);
+      expect(n.effect!.values).toEqual(Array.from({ length: levels }, (_, i) => i + 1));
+      expect(RECRUIT_NODE[piece as keyof typeof RECRUIT_NODE]).toBe(n.id);
     }
   });
 
   it("the Park Bench offers a first ring of 6–8 cheap nodes", () => {
-    const ring = TREE.filter((n) => gold(n) && n.league === 0 && n.levels[0].workshops === undefined);
+    const cheap = 2 * PRIZE[0] * LEVEL_PRICE_SCALE[0];
+    const ring = TREE.filter((n) => gold(n) && n.league === 0);
     expect(ring.length).toBeGreaterThanOrEqual(6);
     expect(ring.length).toBeLessThanOrEqual(8);
-    for (const n of ring) expect(n.levels[0].cost).toBeLessThanOrEqual(6);
+    for (const n of ring) expect(n.levels[0].cost).toBeLessThanOrEqual(cheap);
     // Six of them hang straight off the king (shown from the start), the rest one step further.
     expect(ring.filter((n) => n.parents.includes(ROOT_ID)).length).toBeGreaterThanOrEqual(6);
     for (const n of ring) for (const p of n.parents) expect(p === ROOT_ID || ring.some((r) => r.id === p)).toBe(true);

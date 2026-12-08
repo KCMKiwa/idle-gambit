@@ -1,12 +1,13 @@
 "use client";
 
-// The first-minutes coach (SPEC §13.4): the knight mascot in a bubble, one line at a time from
-// `tutorialView`, and a brass ring around the thing to click (bench → bench again → the first
-// board's Attack button → the board → the Pawn Carver buy button → the goal banner). `Skip`
-// dispatches `tutorialSkip`. The bubble and ring reuse the version 2 coach's CSS (`ig-tut-*`) and
-// its placement (`placeBubble`): the bubble never covers what it points at. Only the bubble takes
-// pointer events; the ring lets every click through. Version 3.1 reuses the bubble for one hint
-// after the tutorial: the first affordable node of the Opening Tree (`treeHintView`).
+// The first-minutes coach (SPEC §13.4, §15.9): the knight mascot in a bubble, one line at a time
+// from `tutorialView`, and a brass ring around the thing to click (a black piece on the board →
+// the king → Up next). `Skip` dispatches `tutorialSkip`. The bubble and ring reuse the version 2
+// coach's CSS (`ig-tut-*`) and its placement (`placeBubble`): the bubble never covers what it
+// points at. Only the bubble takes pointer events; the ring lets every click through. Version 3.1
+// reuses the bubble for one hint after the tutorial: the first affordable node of the Opening Tree
+// (`treeHintView`). Anchors are `data-factory-tutorial` attributes: "board", "king", "up-next",
+// "tree-button", "tab-tree".
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { treeBadge, type FactoryState, type TutorialView } from "@/lib/factory";
 import { Character } from "@/components/art";
@@ -40,7 +41,8 @@ const FIRST_SIZE: BubbleSize = { width: 340, height: 120 };
 /** The `data-factory-tutorial` anchors to ring for a step, best first. */
 export function coachAnchors(view: TutorialView): string[] {
   if (!view.anchor) return [];
-  if (view.anchor === "board-0") return view.step === "attack" ? ["board-0-attack", "board-0"] : ["board-0"];
+  if (view.anchor === "king") return ["king", "board"];
+  if (view.anchor === "up-next") return ["up-next", "tab-tree"];
   if (view.anchor === "tree-button") return ["tree-button", "tab-tree"];
   return [view.anchor];
 }

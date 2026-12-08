@@ -1,569 +1,337 @@
-// Scripted players for the pacing test (SPEC §13.3, §14.7). Pure and deterministic: the clock is
-// a number, every chance comes from a seeded RNG. `simulate(profile)` plays from a new game (or
-// from `options.from`, e.g. the start of a new season) to checkmate 1,000,000 (or `maxHours`) and
-// returns the timeline.
+// Scripted players for the pacing check (SPEC §15.11). Pure and deterministic: the clock is a
+// number, every choice of the player comes from a seeded RNG, and the game itself runs through the
+// real reducer (ticks, hand hits, purchases, boss fights). `simulate(profile)` plays from a new game
+// (or from `options.from`) to checkmate 1,000,000 (or `maxHours`) and returns the timeline.
+//
+// Profiles: active (5 hand hits a second plus the Touch-Move hold rate, aimed sensibly), lazy (one
+// hit a second), idle (hits like the active player until Sir Knightley is beaten, then never
+// again). All of them buy the cheapest affordable level at once (Mastery levels with Trophies too),
+// challenge every boss as soon as they may and retry after a loss.
 import { mulberry32, type Rng } from "../puzzles/rng";
-import { COACH_LEAGUE, FINAL_LEAGUE, FOREMAN_LEAGUE, HALL_OF_FAME, PIECE_VALUE, PIECES } from "./constants";
+import { FINAL_LEAGUE, HALL_OF_FAME, MILLION, PIECE_VALUE } from "./constants";
+import { isGuarded } from "./engine";
 import { canStartBoss, reduce } from "./reducer";
-import {
-  apprenticeStrokes,
-  atGate,
-  attackMsOf,
-  clickPower,
-  coachCost,
-  holdRate,
-  isUnlocked,
-  luckExpectation,
-  nextBoardCost,
-  perfectCutChance,
-  perfectCutPieces,
-  pieceRate,
-  prizeOf,
-  recipeOf,
-  setsInStock,
-  sponsorRate,
-  strikeCostOf,
-  strikesNeeded,
-  tablesOf,
-  tempoMaxMult,
-  tempoUnlocked,
-  workshopCost,
-  workshopPriceFactor,
-} from "./rules";
+import { holdRateOf } from "./rules";
 import { createInitialState } from "./state";
-import { EFFECTS, TREE, type EffectKind, type NodeId } from "./tree";
+import { TREE, nodeById, type NodeId } from "./tree";
 import { canBuyNode, nodeNext } from "./treeRules";
-import type { FactoryAction, FactoryState, PieceId } from "./types";
+import type { BlackPiece, FactoryState } from "./types";
 
 export interface PlayerProfile {
   name: string;
-  /** Bench clicks per second while clicking still matters. */
-  clicksPerSecond: number;
-  /** Share of the Steady Hands hold rate the player uses (holds the bench down). */
-  hold: number;
-  /** Keeps carving once Tempo is unlocked, even when the bench adds little (keeps the meter full). */
-  tempo: boolean;
-  /** Seconds between decisions (attacks by hand, purchases, incidents). */
-  attentionS: number;
-  /** Seconds between decisions once every board has a coach (idle-heavy players). */
-  idleAttentionS: number;
-  /** Share of CHECK!s blocked. */
-  blockRate: number;
+  /** Hand hits per second (clicks and sweeps). */
+  hitsPerSecond: number;
+  /** Also holds the button on a piece (adds the Touch-Move hold rate). */
+  holds: boolean;
+  /** Stops hitting once this league is reached (Infinity: never stops). */
+  handUntilLeague: number;
+  /** Share of CHECK!s parried (while hitting). */
+  parry: number;
+  /** Chance to take a Golden Knight or a Blunder queen. */
+  incidents: number;
   /** Chance to open and solve an offered Brilliancy. */
   brilliancy: number;
-  /** Chance to catch a Golden Knight. */
-  goldenKnight: number;
-  /** Clicks the frozen workshop free. */
-  breakFreeze: boolean;
-  /** Chance that the Champion's final move is right. */
-  finalMove: number;
-  /** Challenges a boss once the stock pays for needed strikes × this (plus one). */
-  bossMargin: number;
-  /** Buys a node that does not raise the income model once it costs at most this share of the gold. */
-  utilityShare: number;
   seed: number;
 }
 
 export const ACTIVE_PLAYER: PlayerProfile = {
   name: "active",
-  clicksPerSecond: 3,
-  hold: 1,
-  tempo: true,
-  attentionS: 1,
-  idleAttentionS: 1,
-  blockRate: 0.8,
+  hitsPerSecond: 5,
+  holds: true,
+  handUntilLeague: Infinity,
+  parry: 0.9,
+  incidents: 0.8,
   brilliancy: 0.6,
-  goldenKnight: 0.6,
-  breakFreeze: true,
-  finalMove: 0.8,
-  bossMargin: 1.25,
-  utilityShare: 0.1,
   seed: 1,
 };
 
-/** Half the clicks, holds the bench half the time, lets Tempo cool, no Brilliancies. */
 export const LAZY_PLAYER: PlayerProfile = {
-  ...ACTIVE_PLAYER,
   name: "lazy",
-  clicksPerSecond: 1.5,
-  hold: 0.5,
-  tempo: false,
-  attentionS: 2,
-  idleAttentionS: 2,
+  hitsPerSecond: 1,
+  holds: false,
+  handUntilLeague: Infinity,
+  parry: 0.5,
+  incidents: 0.3,
   brilliancy: 0,
-  goldenKnight: 0.3,
   seed: 2,
 };
 
-/** Buys only every 5 minutes once every board has a coach (and stops feeding Tempo then). */
-export const IDLE_PLAYER: PlayerProfile = { ...ACTIVE_PLAYER, name: "idle", idleAttentionS: 300, brilliancy: 0, goldenKnight: 0, seed: 3 };
-
-/**
- * The "sensible Mastery pick" of the season test: production and the season bonus first, then the
- * head start, then the branch tips that pay gold, as the Trophies allow (cheapest level first).
- */
-export const MASTERY_PICK: readonly NodeId[] = [
-  "divineRight",
-  "coronation",
-  "royalTreasury",
-  "patronage",
-  "queensGambit",
-  "evergreen",
-  "simulMaster",
-  "promotion",
-];
+/** Plays like the active player through league 1, then only watches (and buys, and challenges). */
+export const IDLE_PLAYER: PlayerProfile = { ...ACTIVE_PLAYER, name: "idle", handUntilLeague: 2, seed: 3 };
 
 export interface SimOptions {
   maxHours?: number;
-  /** Simulation step outside boss fights (s). */
-  stepS?: number;
+  /** Simulation tick (ms). */
+  stepMs?: number;
+  /** Seconds between purchase checks. */
+  buyEveryS?: number;
+  /** Start from this state (a new season) instead of a new game; times count from it. */
+  from?: FactoryState;
   /** Called every `sampleS` seconds of play (tuning logs). */
   onSample?: (t: number, state: FactoryState) => void;
   sampleS?: number;
-  /** Stop once this boss (league index) is beaten (tuning runs). */
-  stopAfterBoss?: number;
-  /** Start from this state (a new season) instead of a new game; times count from it. */
-  from?: FactoryState;
-  /** Mastery nodes to buy with Trophies, in this order (default `MASTERY_PICK`). */
-  mastery?: readonly NodeId[];
 }
 
 export interface SimResult {
   profile: string;
-  /** Season played (1 = the first). */
-  season: number;
   /** Seconds of play at each event (null = never). */
+  firstCaptureAt: number | null;
   firstMateAt: number | null;
-  /** Time each boss was beaten (index = league). */
-  bossWinAt: (number | null)[];
-  bossLosses: number;
-  /** When the counter first reached each league's gate, and the checkmate rate the pieces sustained then. */
-  gateAt: (number | null)[];
-  gateRate: (number | null)[];
-  coachesUnlockedAt: number | null;
-  firstCoachAt: number | null;
-  allCoachedAt: number | null;
-  foremanAt: number | null;
-  millionAt: number | null;
-  /** Longest stretch without a purchase (s) and when it ended. */
-  longestNoBuyS: number;
-  longestNoBuyEndsAt: number;
-  /** The same before the last league. */
-  longestNoBuyBeforeLastS: number;
-  /** Longest stretch before the last league in which nothing useful was affordable. */
-  longestUnaffordableS: number;
-  /** Longest stretch without a purchase while in each league (index = league, 0–7; a stretch that crosses into a league counts there with its full length). */
-  longestNoBuyByLeague: number[];
-  purchases: number;
-  /** Purchases made in each league (index = league, 0–7). */
+  firstPurchaseAt: number | null;
+  firstRecruitAt: number | null;
+  firstChallengeAt: number | null;
+  /** When each league ended (its boss beaten), index = league. */
+  leagueEndAt: (number | null)[];
+  /** Boss fights started per league. */
+  bossTries: number[];
+  /** Clock left at the win, share of the clock (per league). */
+  bossClockLeft: (number | null)[];
   purchasesByLeague: number[];
-  /** Every tree level bought: node and time. */
+  purchasesPerMinute: number[];
+  /** Longest stretch with nothing affordable per league (s), and overall. */
+  longestUnaffordableByLeague: number[];
+  longestUnaffordableS: number;
+  /** Average length of a normal game per league (s, first checkmate excluded from nothing). */
+  avgGameS: (number | null)[];
+  /** Share of the damage dealt by the hand (and the Ghost Hand) per league. */
+  handShare: (number | null)[];
+  /** Gold earned and spent on levels per league (the economy task calibrates prices with these). */
+  goldByLeague: number[];
+  spentByLeague: number[];
+  millionAt: number | null;
+  purchases: number;
   nodeBuys: { id: NodeId; t: number }[];
   final: FactoryState;
 }
 
-/** Sustained-rate model of the scripted player: a soft minimum over pieces and boards. */
-const SOFT_K = 6;
+const leagues = () => Array.from({ length: FINAL_LEAGUE + 1 }, () => 0);
+const nulls = () => Array.from({ length: FINAL_LEAGUE + 1 }, (): number | null => null);
 
-function softRate(state: FactoryState, benchStrokes: number): number {
-  const recipe = recipeOf(state.league);
-  let strokesPerMate = 0;
-  for (const p of PIECES) strokesPerMate += recipe[p] * PIECE_VALUE[p];
-  let sum = 0;
-  for (const p of PIECES) {
-    if (recipe[p] <= 0) continue;
-    const rate = pieceRate(state, p) / recipe[p] + benchStrokes / strokesPerMate;
-    if (!(rate > 0)) return 0;
-    sum += Math.pow(1 / rate, SOFT_K);
+/** Where the player clicks: the CHECK! piece, an incident, the exposed king, the weakest piece. */
+function aim(state: FactoryState, rng: Rng, profile: PlayerProfile, memo: Map<string, boolean>): number | null {
+  const fight = state.boss.fight;
+  if (fight?.check) {
+    const key = `check:${fight.check.pieceId}:${fight.check.startedAt}`;
+    if (!memo.has(key)) memo.set(key, rng() < profile.parry);
+    if (memo.get(key)) {
+      const p = state.game.black.find((b) => b.id === fight.check!.pieceId);
+      if (p) return p.square;
+    }
   }
-  const t = tablesOf(state);
-  let boards = 0;
-  for (const b of state.boards) boards += (t * 1000) / attackMsOf(state, b, Infinity);
-  sum += Math.pow(1 / boards, SOFT_K);
-  return Math.pow(sum, -1 / SOFT_K);
+  const a = state.incidents.active;
+  if (a && a.kind !== "brilliancy") {
+    const key = `inc:${a.startedAt}`;
+    if (!memo.has(key)) memo.set(key, rng() < profile.incidents);
+    if (memo.get(key)) return a.square;
+  }
+  if (a && a.kind === "brilliancy" && a.phase === "offered") {
+    const key = `bri:${a.startedAt}`;
+    if (!memo.has(key)) memo.set(key, rng() < profile.brilliancy);
+    if (memo.get(key)) return a.square;
+  }
+  if (state.game.phase !== "play") return null;
+  let best: BlackPiece | null = null;
+  for (const b of state.game.black) {
+    if (isGuarded(state, b)) continue;
+    if (b.kind === "king") return b.square;
+    if (!best || b.hp < best.hp || (b.hp === best.hp && PIECE_VALUE[b.kind] > PIECE_VALUE[best.kind])) best = b;
+  }
+  return best ? best.square : null;
 }
 
-/** Checkmates per second the pieces sustain (workshops plus the bench), boards ignored. */
-function pieceMateRate(state: FactoryState, benchStrokes: number): number {
-  const recipe = recipeOf(state.league);
-  let strokesPerMate = 0;
-  for (const p of PIECES) strokesPerMate += recipe[p] * PIECE_VALUE[p];
-  let rate = Infinity;
-  for (const p of PIECES) if (recipe[p] > 0) rate = Math.min(rate, pieceRate(state, p) / recipe[p] + benchStrokes / strokesPerMate);
-  return Number.isFinite(rate) ? rate : 0;
+/** The cheapest level that can be bought now (gold or Trophies), or null. */
+function cheapest(state: FactoryState): NodeId | null {
+  let best: NodeId | null = null;
+  let bestCost = Infinity;
+  for (const n of TREE) {
+    if (!canBuyNode(state, n.id)) continue;
+    const next = nodeNext(state, n.id)!;
+    // Trophies and gold are separate wallets: compare Trophy prices as if tiny.
+    const cost = next.currency === "trophies" ? -1 / next.cost : next.cost;
+    if (cost < bestCost) {
+      bestCost = cost;
+      best = n.id;
+    }
+  }
+  return best;
 }
 
-/** Effect kinds the income model sees; other nodes are "utility" (bought when cheap). */
-const INCOME_KINDS: ReadonlySet<EffectKind> = new Set<EffectKind>([
-  "clickPower",
-  "clickMult",
-  "holdRate",
-  "perfectCutChance",
-  "perfectCutPieces",
-  "apprentice",
-  "apprenticeMult",
-  "brilliantChance",
-  "brilliantPower",
-  "immortalShare",
-  "fireBrilliant",
-  "prizeMult",
-  "sponsors",
-  "tempo",
-  "tempoCap",
-  "tempoPay",
-  "attackTime",
-  "tables",
-  "tablesMult",
-  "tools",
-  "overtime",
-  "production",
-  "coachSpeed",
-]);
-
-interface Candidate {
-  action: FactoryAction;
-  cost: number;
-  /** State after the purchase, for the income model (gold untouched). */
-  after: FactoryState;
+function anyGoldAffordable(state: FactoryState): boolean {
+  for (const n of TREE) if (n.levels[0]?.currency === "gold" && canBuyNode(state, n.id)) return true;
+  return false;
 }
 
-function withLevel(s: FactoryState, id: NodeId, level: number): FactoryState {
-  return { ...s, upgrades: { ...s.upgrades, [id]: level } };
+/** Whether any gold level is left to buy at all in this league (not maxed, not locked). */
+function anyGoldOpen(state: FactoryState): boolean {
+  for (const n of TREE) {
+    const next = nodeNext(state, n.id);
+    if (next && next.currency === "gold" && next.block === null) return true;
+  }
+  return false;
 }
 
-function candidates(s: FactoryState): { income: Candidate[]; utility: Candidate[] } {
-  const income: Candidate[] = [];
-  const utility: Candidate[] = [];
-  const factor = workshopPriceFactor(s);
-  for (const p of PIECES) {
-    if (!isUnlocked(s, p)) continue;
-    income.push({
-      action: { type: "buyWorkshop", piece: p, amount: 1 },
-      cost: workshopCost(p, s.workshops[p], factor),
-      after: { ...s, workshops: { ...s.workshops, [p]: s.workshops[p] + 1 } },
-    });
-  }
-  const boardCost = nextBoardCost(s);
-  if (boardCost !== null && s.boards.length < Math.min(8, s.league + 1)) {
-    income.push({
-      action: { type: "buyBoard" },
-      cost: boardCost,
-      after: { ...s, boards: [...s.boards, { attack: null, queue: 0, coach: false, benched: false }] },
-    });
-  }
-  for (const node of TREE) {
-    if (node.mastery || !node.effect) continue;
-    const next = nodeNext(s, node.id);
-    if (!next || next.block !== null || next.currency !== "gold") continue;
-    const c: Candidate = { action: { type: "buyNode", id: node.id, amount: 1 }, cost: next.cost, after: withLevel(s, node.id, next.level) };
-    (INCOME_KINDS.has(node.effect.kind) ? income : utility).push(c);
-  }
-  return { income, utility };
-}
-
-export function simulate(profile: PlayerProfile = ACTIVE_PLAYER, options: SimOptions = {}): SimResult {
-  const maxS = (options.maxHours ?? 8) * 3600;
-  const stepS = options.stepS ?? 1;
-  const sampleS = options.sampleS ?? 300;
-  const mastery = options.mastery ?? MASTERY_PICK;
-  const rng: Rng = mulberry32(profile.seed);
-  let s = options.from ?? reduce(createInitialState(0, profile.seed * 7919), { type: "tutorialSkip" });
-  if (!s.introDone) s = reduce(s, { type: "introDone" });
-  const baseMs = s.lastSeen;
-  const at = (t: number) => baseMs + t * 1000;
-  let t = 0;
-  let nextDecision = 0;
-  let lastBuy = 0;
-  let longest = 0;
-  let longestEnd = 0;
-  let longestBeforeLast = 0;
-  let lastAffordable = 0;
-  const gapByLeague: number[] = Array(8).fill(0);
-  const trackGap = () => {
-    if (s.league <= FINAL_LEAGUE) gapByLeague[s.league] = Math.max(gapByLeague[s.league], t - lastBuy);
-  };
-  let longestUnaffordable = 0;
-  let purchases = 0;
-  const purchasesByLeague: number[] = Array(8).fill(0);
-  const nodeBuys: { id: NodeId; t: number }[] = [];
-  const bossWinAt: (number | null)[] = Array(8).fill(null);
-  const gateAt: (number | null)[] = Array(8).fill(null);
-  const gateRate: (number | null)[] = Array(8).fill(null);
-  let firstMateAt: number | null = null;
-  let coachesUnlockedAt: number | null = null;
-  let firstCoachAt: number | null = null;
-  let allCoachedAt: number | null = null;
-  let foremanAt: number | null = null;
-  let millionAt: number | null = null;
-  let checkDecision: { deadline: number; block: boolean } | null = null;
-  let clickBudget = 0;
-
-  const dispatch = (a: FactoryAction): boolean => {
-    const next = reduce(s, a);
-    const changed = next !== s;
-    s = next;
-    return changed;
-  };
-  const bought = (league: number) => {
-    purchases += 1;
-    purchasesByLeague[Math.min(FINAL_LEAGUE, league)] += 1;
-    const gap = t - lastBuy;
-    if (gap > longest) {
-      longest = gap;
-      longestEnd = t;
-    }
-    if (league < FINAL_LEAGUE && gap > longestBeforeLast) longestBeforeLast = gap;
-    trackGap();
-    lastBuy = t;
-  };
-  /** The piece the bench should carve: the one the stock is shortest of (boss strikes at the gate). */
-  const benchPiece = (): PieceId => {
-    const recipe = atGate(s) ? strikeCostOf(s, s.league) : recipeOf(s.league);
-    let best: PieceId = "pawn";
-    let bestScore = Infinity;
-    for (const p of PIECES) {
-      if (recipe[p] <= 0 || !isUnlocked(s, p)) continue;
-      const score = s.stock[p] / recipe[p];
-      if (score < bestScore) {
-        bestScore = score;
-        best = p;
-      }
-    }
-    return best;
-  };
-  /** Carves per second by hand: clicks, or holding the bench down with Steady Hands. */
-  const carvesPerS = (state: FactoryState) => Math.max(profile.clicksPerSecond, profile.hold * holdRate(state));
-  /** Bench strokes per second of a state (hand with Perfect Cut, plus the Apprentice). */
-  const benchOf = (state: FactoryState, hand: boolean) => {
-    const cut = 1 + perfectCutChance(state) * (perfectCutPieces(state) - 1);
-    return (hand ? carvesPerS(state) * clickPower(state) * cut : 0) + apprenticeStrokes(state);
-  };
-  /** The hand carves while it adds a tenth of the piece's workshops (or to keep Tempo up). */
-  const handMatters = () => {
-    const p = benchPiece();
-    const strokes = carvesPerS(s) * clickPower(s);
-    return strokes / PIECE_VALUE[p] >= 0.1 * pieceRate(s, p);
-  };
-  /** Gold per second the player expects from a state (the purchase model). */
-  const incomeOf = (state: FactoryState, hand: boolean, tempo: boolean) => {
-    const mates = softRate(state, benchOf(state, hand));
-    const tempoMult = tempo && tempoUnlocked(state) ? tempoMaxMult(state) : 1;
-    return mates * prizeOf(state) * luckExpectation(state, tempo) * tempoMult + sponsorRate(state);
-  };
-  const buyMastery = () => {
-    for (let n = 0; n < 50; n++) {
-      let done = true;
-      for (const id of mastery) {
-        if (canBuyNode(s, id) && dispatch({ type: "buyNode", id, amount: 1 })) {
-          nodeBuys.push({ id, t });
-          done = false;
-          break;
-        }
-      }
-      if (done) return;
-    }
-  };
-
-  while (t < maxS && s.league < HALL_OF_FAME) {
-    trackGap();
-    if (options.stopAfterBoss !== undefined && bossWinAt[options.stopAfterBoss] !== null) break;
-    const now = at(t);
-    const allCoached = s.league >= COACH_LEAGUE && s.boards.every((b) => b.coach) && s.boards.length >= Math.min(8, s.league + 1);
-    const hand = handMatters();
-    const tempo = profile.tempo && tempoUnlocked(s) && !(allCoached && profile.idleAttentionS > profile.attentionS);
-    if (atGate(s) && gateAt[s.league] === null) {
-      gateAt[s.league] = t;
-      gateRate[s.league] = pieceMateRate(s, benchOf(s, hand));
-    }
-    const fight = s.boss.fight;
-    if (fight) {
-      if (fight.phase === "finalMove") {
-        dispatch({ type: "finalMove", correct: rng() < profile.finalMove, now });
-      } else {
-        if (fight.check) {
-          if (!checkDecision || checkDecision.deadline !== fight.check.deadline) {
-            checkDecision = { deadline: fight.check.deadline, block: rng() < profile.blockRate };
-          }
-          if (checkDecision.block && now >= fight.check.deadline - 1_900) dispatch({ type: "bossBlock", now });
-        } else if (fight.strikeLandsAt === null) {
-          if (!dispatch({ type: "bossStrike", now })) dispatch({ type: "bossLeave", now });
-        }
-      }
-      t += 0.2;
-      dispatch({ type: "tick", now: at(t) });
-      if (s.league > (fight.league ?? 0) && bossWinAt[fight.league] === null) bossWinAt[fight.league] = t;
-      continue;
-    }
-
-    // The player's clicks: attacks by hand come out of the same budget as the bench.
-    clickBudget = Math.min(clickBudget + carvesPerS(s) * stepS, carvesPerS(s) * 2);
-
-    if (t >= nextDecision) {
-      nextDecision = t + (allCoached ? profile.idleAttentionS : profile.attentionS);
-      // Incidents.
-      const inc = s.incidents.active;
-      if (inc?.kind === "goldenKnight" && rng() < profile.goldenKnight) dispatch({ type: "goldenKnightCatch", now });
-      if (inc?.kind === "brilliancy" && inc.phase === "offered" && profile.brilliancy > 0) {
-        if (dispatch({ type: "brilliancyOpen", now })) dispatch({ type: "brilliancyResult", solved: rng() < profile.brilliancy, now: now + 10_000 });
-      }
-      if (inc?.kind === "zugzwang" && profile.breakFreeze) for (let i = 0; i < 5; i++) dispatch({ type: "breakFreeze", now });
-      // Boards by hand.
-      for (let i = 0; i < s.boards.length; i++) {
-        if (s.boards[i].coach && !s.boards[i].benched) continue;
-        for (let k = 0; k < 10 && dispatch({ type: "attack", board: i, now }); k++) clickBudget -= 1;
-      }
-      // The boss.
-      if (canStartBoss(s, now)) {
-        const need = Math.ceil(strikesNeeded(s.league) * profile.bossMargin) + 1;
-        if (setsInStock(s.stock, strikeCostOf(s, s.league)) >= need) {
-          checkDecision = null;
-          dispatch({ type: "bossStart", now });
-          t += stepS;
-          continue;
-        }
-      }
-      if (s.league >= FOREMAN_LEAGUE && !s.foreman) {
-        dispatch({ type: "setForeman", on: true });
-        foremanAt ??= t;
-      }
-      buyMastery();
-      // Coaches first (the player saves for the next one when it costs at most 5 minutes of
-      // income), then the best payback, then cheap utility nodes.
-      const uncoached = s.league >= COACH_LEAGUE && s.boards.some((b) => !b.coach);
-      const income = Math.max(1e-9, incomeOf(s, hand, tempo));
-      const reserve = uncoached && coachCost(s) <= income * 300 ? coachCost(s) : 0;
-      for (let i = 0; i < s.boards.length; i++) {
-        if (s.league >= COACH_LEAGUE && !s.boards[i].coach && s.gold >= coachCost(s)) {
-          if (dispatch({ type: "hireCoach", board: i })) {
-            bought(s.league);
-            firstCoachAt ??= t;
-          }
-        }
-      }
-      for (let n = 0; n < 200; n++) {
-        const base = incomeOf(s, hand, tempo);
-        const goldRate = Math.max(1e-9, base);
-        const { income: inc2, utility } = candidates(s);
-        let best: Candidate | null = null;
-        let bestScore = Infinity;
-        for (const c of inc2) {
-          const gain = incomeOf(c.after, hand, tempo) - base;
-          if (!(gain > 0)) continue;
-          const score = c.cost / gain + Math.max(0, c.cost - s.gold) / goldRate;
-          if (score < bestScore) {
-            bestScore = score;
-            best = c;
-          }
-        }
-        if (best && s.gold - best.cost >= reserve && dispatch(best.action)) {
-          bought(s.league);
-          if (n === 0) lastAffordable = t;
-          if (best.action.type === "buyNode") nodeBuys.push({ id: best.action.id, t });
-          continue;
-        }
-        let cheapest: Candidate | null = null;
-        for (const c of utility) if (!cheapest || c.cost < cheapest.cost) cheapest = c;
-        if (n === 0) {
-          // Something useful the player could buy right now (even if he saves for better)?
-          const useful = inc2.some((c) => c.cost <= s.gold && incomeOf(c.after, hand, tempo) > base) || (cheapest !== null && cheapest.cost <= s.gold);
-          if (useful) {
-            if (s.league < FINAL_LEAGUE) longestUnaffordable = Math.max(longestUnaffordable, t - lastAffordable);
-            lastAffordable = t;
-          }
-        }
-        if (cheapest && cheapest.cost <= profile.utilityShare * s.gold && dispatch(cheapest.action)) {
-          bought(s.league);
-          if (cheapest.action.type === "buyNode") nodeBuys.push({ id: cheapest.action.id, t });
-          continue;
-        }
-        break;
-      }
-      if (s.mates >= 1) firstMateAt ??= t;
-    }
-    // The bench gets the clicks that are left (and one carve a second keeps Tempo up).
-    const carve = hand || tempo;
-    if (carve && clickBudget >= 1) {
-      dispatch({ type: "selectBench", piece: benchPiece() });
-      const clicks = hand ? Math.floor(clickBudget) : 1;
-      for (let i = 0; i < clicks; i++) dispatch({ type: "carve", now });
-      clickBudget -= clicks;
-    } else if (apprenticeStrokes(s) > 0) {
-      dispatch({ type: "selectBench", piece: benchPiece() });
-    }
-    if (s.league >= COACH_LEAGUE) coachesUnlockedAt ??= t;
-    if (allCoached) allCoachedAt ??= t;
-    t += stepS;
-    dispatch({ type: "tick", now: at(t) });
-    if (s.mates >= 1) firstMateAt ??= t;
-    if (options.onSample && Math.floor(t / sampleS) !== Math.floor((t - stepS) / sampleS)) options.onSample(t, s);
-  }
-  if (s.league >= HALL_OF_FAME) millionAt = t;
-  if (s.league >= FINAL_LEAGUE) {
-    // The gap still open when the last league began counts too.
-    const lastStart = bossWinAt[FINAL_LEAGUE - 1];
-    if (lastStart !== null && lastStart - lastBuy > longestBeforeLast && lastBuy < lastStart) longestBeforeLast = lastStart - lastBuy;
-  }
-  return {
+export function simulate(profile: PlayerProfile, options: SimOptions = {}): SimResult {
+  const maxMs = (options.maxHours ?? 8) * 3_600_000;
+  const stepMs = options.stepMs ?? 200;
+  const buyEveryMs = (options.buyEveryS ?? 1) * 1000;
+  const rng = mulberry32(profile.seed);
+  let state: FactoryState = options.from
+    ? options.from
+    : { ...createInitialState(0, profile.seed * 7919), introDone: true, tutorial: { step: 3, skipped: false } };
+  const t0 = state.lastSeen;
+  const memo = new Map<string, boolean>();
+  const r: SimResult = {
     profile: profile.name,
-    season: s.season.number,
-    firstMateAt,
-    bossWinAt,
-    bossLosses: s.stats.bossesLost,
-    gateAt,
-    gateRate,
-    coachesUnlockedAt,
-    firstCoachAt,
-    allCoachedAt,
-    foremanAt,
-    millionAt,
-    longestNoBuyS: longest,
-    longestNoBuyEndsAt: longestEnd,
-    longestNoBuyBeforeLastS: longestBeforeLast,
-    longestUnaffordableS: longestUnaffordable,
-    longestNoBuyByLeague: gapByLeague,
-    purchases,
-    purchasesByLeague,
-    nodeBuys,
-    final: s,
+    firstCaptureAt: null,
+    firstMateAt: null,
+    firstPurchaseAt: null,
+    firstRecruitAt: null,
+    firstChallengeAt: null,
+    leagueEndAt: nulls(),
+    bossTries: leagues(),
+    bossClockLeft: nulls(),
+    purchasesByLeague: leagues(),
+    purchasesPerMinute: leagues(),
+    longestUnaffordableByLeague: leagues(),
+    longestUnaffordableS: 0,
+    avgGameS: nulls(),
+    handShare: nulls(),
+    goldByLeague: leagues(),
+    spentByLeague: leagues(),
+    millionAt: null,
+    purchases: 0,
+    nodeBuys: [],
+    final: state,
   };
+  const gameTime = leagues();
+  const gameCount = leagues();
+  const dmgHand = leagues();
+  const dmgAll = leagues();
+  const leagueStart = leagues();
+  let unaffordableSince: number | null = null;
+  let hitCredit = 0;
+  let nextBuy = t0;
+  let nextSample = t0;
+  let pendingSolve: { at: number; solved: boolean } | null = null;
+  const sec = (t: number) => (t - t0) / 1000;
+
+  for (let now = t0 + stepMs; now - t0 <= maxMs; now += stepMs) {
+    const league = Math.min(FINAL_LEAGUE, state.league);
+    const before = state;
+    state = reduce(state, { type: "tick", now });
+    // Hand hits, spread evenly.
+    if (state.league < profile.handUntilLeague) {
+      const rate = profile.hitsPerSecond + (profile.holds ? holdRateOf(state) : 0);
+      hitCredit += (rate * stepMs) / 1000;
+      while (hitCredit >= 1) {
+        hitCredit -= 1;
+        const square = aim(state, rng, profile, memo);
+        if (square === null) break;
+        state = reduce(state, { type: "hit", square, now });
+      }
+    } else hitCredit = 0;
+    // The Brilliancy puzzle: a few seconds to think.
+    const a = state.incidents.active;
+    if (a && a.kind === "brilliancy" && a.phase === "open" && !pendingSolve) pendingSolve = { at: now + 6_000, solved: rng() < 0.85 };
+    if (pendingSolve && now >= pendingSolve.at) {
+      state = reduce(state, { type: "brilliancyResult", solved: pendingSolve.solved, now });
+      pendingSolve = null;
+    }
+    // Bosses: at once, again after a loss.
+    if (canStartBoss(state, now)) {
+      state = reduce(state, { type: "challengeBoss", now });
+      if (state.boss.fight) {
+        r.bossTries[Math.min(FINAL_LEAGUE, state.league)] += 1;
+        if (r.firstChallengeAt === null) r.firstChallengeAt = sec(now);
+      }
+    }
+    // Purchases: the cheapest affordable level, again and again.
+    if (now >= nextBuy) {
+      nextBuy = now + buyEveryMs;
+      for (let i = 0; i < 50; i++) {
+        const id = cheapest(state);
+        if (!id) break;
+        const next = reduce(state, { type: "buyNode", id, amount: 1 });
+        if (next === state) break;
+        r.spentByLeague[Math.min(FINAL_LEAGUE, state.league)] += Math.max(0, state.gold - next.gold);
+        state = next;
+        r.purchases += 1;
+        r.purchasesByLeague[Math.min(FINAL_LEAGUE, state.league)] += 1;
+        r.nodeBuys.push({ id, t: sec(now) });
+        if (r.firstPurchaseAt === null) r.firstPurchaseAt = sec(now);
+        if (r.firstRecruitAt === null && nodeById(id).effect?.kind === "recruit") r.firstRecruitAt = sec(now);
+      }
+      const stuck = !anyGoldAffordable(state) && anyGoldOpen(state) && state.league < HALL_OF_FAME;
+      if (stuck && unaffordableSince === null) unaffordableSince = now;
+      if (!stuck && unaffordableSince !== null) {
+        const s = (now - unaffordableSince) / 1000;
+        const l = Math.min(FINAL_LEAGUE, state.league);
+        r.longestUnaffordableByLeague[l] = Math.max(r.longestUnaffordableByLeague[l], s);
+        r.longestUnaffordableS = Math.max(r.longestUnaffordableS, s);
+        unaffordableSince = null;
+      }
+    }
+    // Bookkeeping.
+    if (r.firstCaptureAt === null && state.stats.handCaptures + state.stats.armyCaptures > 0) r.firstCaptureAt = sec(now);
+    if (r.firstMateAt === null && state.mates > 0) r.firstMateAt = sec(now);
+    if (state.stats.games > before.stats.games && state.game.endedAt > 0 && state.game.phase === "won" && !state.boss.result) {
+      gameTime[league] += (state.game.endedAt - state.game.startedAt) / 1000;
+      gameCount[league] += 1;
+    }
+    const s = state.stats;
+    const p = before.stats;
+    r.goldByLeague[league] += Math.max(0, s.goldEarned - p.goldEarned);
+    dmgHand[league] += s.handDamage + s.ghostDamage - p.handDamage - p.ghostDamage;
+    dmgAll[league] += s.handDamage + s.ghostDamage + s.armyDamage - p.handDamage - p.ghostDamage - p.armyDamage;
+    if (state.league > before.league) {
+      for (let l = before.league; l < Math.min(state.league, FINAL_LEAGUE + 1); l++) {
+        r.leagueEndAt[l] = sec(now);
+        const res = state.boss.result;
+        r.bossClockLeft[l] = res ? res.clockLeftMs / res.totalMs : null;
+        const span = (now - leagueStart[l]) / 60_000;
+        r.purchasesPerMinute[l] = span > 0 ? r.purchasesByLeague[l] / span : 0;
+      }
+      if (state.league <= FINAL_LEAGUE) leagueStart[state.league] = now;
+    }
+    if (options.onSample && now >= nextSample) {
+      nextSample = now + (options.sampleS ?? 60) * 1000;
+      options.onSample(sec(now), state);
+    }
+    if (state.mates >= MILLION && state.league >= HALL_OF_FAME) {
+      r.millionAt = sec(now);
+      break;
+    }
+  }
+  for (let l = 0; l <= FINAL_LEAGUE; l++) {
+    r.avgGameS[l] = gameCount[l] > 0 ? gameTime[l] / gameCount[l] : null;
+    r.handShare[l] = dmgAll[l] > 0 ? dmgHand[l] / dmgAll[l] : null;
+  }
+  r.final = state;
+  return r;
 }
 
-/** Plays season 1, starts season 2 at once, buys Mastery (`MASTERY_PICK`) and plays it too. */
-export function simulateTwoSeasons(profile: PlayerProfile = ACTIVE_PLAYER, options: SimOptions = {}): [SimResult, SimResult | null] {
-  const first = simulate(profile, options);
-  if (first.millionAt === null) return [first, null];
-  const next = reduce(first.final, { type: "startSeason", now: first.final.lastSeen });
-  return [first, simulate(profile, { ...options, from: next })];
-}
+const mmss = (s: number | null) => (s === null ? "never" : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`);
+const fixed = (v: number | null, d = 1) => (v === null ? "-" : v.toFixed(d));
 
-function mmss(s: number | null): string {
-  if (s === null) return "—";
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const sec = Math.floor(s % 60);
-  return h > 0 ? `${h}h${String(m).padStart(2, "0")}m` : `${m}m${String(sec).padStart(2, "0")}s`;
-}
-
-/** A readable timeline of a run (for the tuning log and SPEC §14.7). */
+/** The timeline of a run as text (tuning logs and the report). */
 export function formatTimeline(r: SimResult): string {
-  const lines = [`${r.profile} (season ${r.season}): first checkmate ${mmss(r.firstMateAt)}`];
-  let prev = 0;
-  r.bossWinAt.forEach((t, i) => {
-    const league = t !== null ? t - prev : null;
-    const perMin = league ? ` ${(r.purchasesByLeague[i] / (league / 60)).toFixed(1)} buys/min` : "";
-    const gap = league !== null ? `, longest gap ${mmss(r.longestNoBuyByLeague[i])}` : "";
-    lines.push(`  boss ${i} beaten ${mmss(t)}${league !== null ? ` (league ${mmss(league)},${perMin}${gap})` : ""}`);
-    if (t !== null) prev = t;
-  });
-  lines.push(
-    `  coaches unlocked ${mmss(r.coachesUnlockedAt)}, first coach ${mmss(r.firstCoachAt)}, all coached ${mmss(r.allCoachedAt)}, foreman ${mmss(r.foremanAt)}`,
-  );
-  lines.push(`  million ${mmss(r.millionAt)}, boss fights lost ${r.bossLosses}, purchases ${r.purchases}, tree levels ${r.nodeBuys.length}`);
-  lines.push(
-    `  longest stretch without a purchase ${mmss(r.longestNoBuyS)} (until ${mmss(r.longestNoBuyEndsAt)}), before the last league ${mmss(r.longestNoBuyBeforeLastS)}; nothing affordable at most ${mmss(r.longestUnaffordableS)}`,
-  );
+  const lines = [
+    `${r.profile}: million ${mmss(r.millionAt)}, first capture ${mmss(r.firstCaptureAt)}, first mate ${mmss(r.firstMateAt)}, first purchase ${mmss(r.firstPurchaseAt)}, first recruit ${mmss(r.firstRecruitAt)}, first challenge ${mmss(r.firstChallengeAt)}, purchases ${r.purchases}, longest with nothing affordable ${fixed(r.longestUnaffordableS, 0)} s`,
+    "league  ends    tries  clock-left  buys/min  stuck-s  game-s  hand-share",
+  ];
+  for (let l = 0; l <= FINAL_LEAGUE; l++) {
+    lines.push(
+      [
+        String(l).padEnd(7),
+        mmss(r.leagueEndAt[l]).padEnd(7),
+        String(r.bossTries[l]).padEnd(6),
+        (r.bossClockLeft[l] === null ? "-" : `${Math.round(r.bossClockLeft[l]! * 100)} %`).padEnd(11),
+        fixed(r.purchasesPerMinute[l]).padEnd(9),
+        fixed(r.longestUnaffordableByLeague[l], 0).padEnd(8),
+        fixed(r.avgGameS[l]).padEnd(7),
+        r.handShare[l] === null ? "-" : `${Math.round(r.handShare[l]! * 100)} %`,
+      ].join(" "),
+    );
+  }
   return lines.join("\n");
 }
-
-/** Keeps `EFFECTS` linked for readers of this file: every kind is either income or utility. */
-export const SIM_INCOME_KINDS: readonly EffectKind[] = (Object.keys(EFFECTS) as EffectKind[]).filter((k) => INCOME_KINDS.has(k));

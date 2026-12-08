@@ -1,95 +1,106 @@
 import { describe, expect, it } from "vitest";
 import { mulberry32 } from "../puzzles/rng";
-import { MAX_BOARDS, PIECES, TOOL_THRESHOLDS, TUTORIAL_STEPS, UPGRADE_IDS } from "./constants";
+import { ARMY_MAX, MAX_COACHES, PIECES, SAVE_VERSION, TUTORIAL_STEPS } from "./constants";
+import { rankOf } from "./board";
 import { reduce } from "./reducer";
-import { boardCap, gateOf, upgradeLevels } from "./rules";
-import { isFactorySave, isLegacySave, sanitizeState } from "./sanitize";
+import { armyCountOf, coachCountOf, gateOf } from "./rules";
+import { isFactorySave, isLegacySave, isV3Save, sanitizeState } from "./sanitize";
 import { serialize } from "./save";
 import { createInitialState } from "./state";
-import { atLeague } from "./testing";
+import { TREE } from "./tree";
+import { atLeague, withLevels } from "./testing";
 import type { FactoryState } from "./types";
 
 const NOW = 1_000_000;
 
-/** Every number in the state is finite and not negative (timestamps aside). */
+/** Every field of the state holds up, and the reducer runs on it. */
 function assertValid(s: FactoryState): void {
-  expect(s.version).toBe(3);
+  expect(s.version).toBe(SAVE_VERSION);
   expect(Number.isInteger(s.league) && s.league >= 0 && s.league <= 8).toBe(true);
   expect(Number.isFinite(s.gold) && s.gold >= 0).toBe(true);
   expect(s.mates).toBeLessThanOrEqual(gateOf(s.league));
-  expect(s.boards.length).toBeGreaterThanOrEqual(1);
-  expect(s.boards.length).toBeLessThanOrEqual(Math.min(MAX_BOARDS, boardCap(s.league)));
-  for (const p of PIECES) {
-    expect(Number.isFinite(s.stock[p]) && s.stock[p] >= 0).toBe(true);
-    expect(Number.isInteger(s.workshops[p]) && s.workshops[p] >= 0).toBe(true);
+  for (const n of TREE) {
+    expect(s.upgrades[n.id]).toBeGreaterThanOrEqual(0);
+    expect(s.upgrades[n.id]).toBeLessThanOrEqual(n.levels.length);
+    if (s.upgrades[n.id] > 0 && !n.mastery) expect(n.levels[s.upgrades[n.id] - 1].league).toBeLessThanOrEqual(s.league);
   }
-  for (const id of UPGRADE_IDS) {
-    expect(s.upgrades[id]).toBeGreaterThanOrEqual(0);
-    expect(s.upgrades[id]).toBeLessThanOrEqual(upgradeLevels(id).length);
+  // The board: one king, pieces on ranks 3–8 on different squares, guard points in range.
+  const black = s.game.black;
+  expect(black.filter((b) => b.kind === "king")).toHaveLength(1);
+  expect(new Set(black.map((b) => b.square)).size).toBe(black.length);
+  for (const b of black) {
+    expect(rankOf(b.square)).toBeGreaterThanOrEqual(2);
+    expect(b.hp).toBeGreaterThan(0);
+    expect(b.hp).toBeLessThanOrEqual(b.maxHp);
   }
-  let inFlight = 0;
-  for (const b of s.boards) {
-    expect(b.queue).toBeGreaterThanOrEqual(0);
-    if (b.benched) expect(b.coach).toBe(true);
-    if (b.coach) expect(s.league).toBeGreaterThanOrEqual(3);
-    if (b.attack) inFlight += b.attack.mates;
-  }
-  expect(s.mates + inFlight).toBeLessThanOrEqual(gateOf(s.league));
-  // A fight from the save is only kept for the replay to call it off (its league, its strikes).
-  if (s.boss.fight) {
-    expect(s.boss.fight.league).toBe(s.league);
-    expect(s.boss.fight.strikes).toBeGreaterThanOrEqual(0);
-  }
+  // The army matches the recruit levels, on squares of its own.
+  for (const k of PIECES) expect(s.army.filter((w) => w.kind === k)).toHaveLength(Math.min(ARMY_MAX[k], armyCountOf(s, k)));
+  expect(new Set(s.army.map((w) => w.square)).size).toBe(s.army.length);
+  expect(s.coaches.length).toBe(coachCountOf(s));
+  expect(s.coaches.length).toBeLessThanOrEqual(MAX_COACHES);
+  // A fight from the save is only kept for the replay to call it off.
+  if (s.boss.fight) expect(s.boss.fight.league).toBe(s.league);
   expect(s.incidents.active).toBeNull();
-  expect(s.incidents.blitzUntil).toBeLessThanOrEqual(s.lastSeen + 30_000);
+  expect(s.incidents.blitzUntil).toBeLessThanOrEqual(s.lastSeen + 60_000);
   expect(s.toasts).toEqual([]);
+  expect(s.flashes).toEqual([]);
   expect(s.offline).toBeNull();
   expect(s.tutorial.step).toBeLessThan(TUTORIAL_STEPS.length);
   expect(Number.isInteger(s.rng) && s.rng >= 0).toBe(true);
-  // And the reducer runs on it.
-  const t = reduce(s, { type: "tick", now: s.lastSeen + 1000 });
+  const t = reduce(reduce(s, { type: "offline", now: s.lastSeen + 120_000 }), { type: "tick", now: s.lastSeen + 125_000 });
   expect(Number.isFinite(t.gold)).toBe(true);
+  expect(t.boss.fight).toBeNull();
 }
 
 describe("sanitizeState", () => {
-  it("rejects anything that is not a version 3 save", () => {
-    for (const raw of [null, 1, "x", [], {}, { version: 2, lessons: {} }, { version: "3" }, { version: 4 }]) {
+  it("rejects anything that is not a version 4 save", () => {
+    for (const raw of [null, 1, "x", [], {}, { version: 2, lessons: {} }, { version: "4" }, { version: 3 }, { version: 5 }]) {
       expect(sanitizeState(raw, NOW)).toBeNull();
     }
-    expect(isFactorySave({ version: 3 })).toBe(true);
+    expect(isFactorySave({ version: 4 })).toBe(true);
+    expect(isV3Save({ version: 3 })).toBe(true);
+    expect(isV3Save({ version: 4 })).toBe(false);
     expect(isLegacySave({ version: 2, lessons: {} })).toBe(true);
     expect(isLegacySave({ version: 1, lessons: {} })).toBe(true);
     expect(isLegacySave({ version: 3 })).toBe(false);
   });
 
   it("a minimal save becomes a new game", () => {
-    const s = sanitizeState({ version: 3 }, NOW)!;
+    const s = sanitizeState({ version: 4 }, NOW)!;
     assertValid(s);
     expect(s.lastSeen).toBe(NOW);
-    expect(s.boards).toHaveLength(1);
+    expect(s.mates).toBe(0);
+    expect(s.game.black.length).toBeGreaterThan(1);
   });
 
-  it("round-trips a real state", () => {
-    let s = atLeague(4, { gold: 1234.5, workshops: { pawn: 30, knight: 12, bishop: 10, rook: 5, queen: 2 }, lastSeen: 500 });
-    s = { ...s, upgrades: { ...s.upgrades, "tools-pawn": 2, clocks: 3 }, achievements: ["first-pawn", "beat-pete"] };
-    const back = sanitizeState(JSON.parse(JSON.stringify(s)), NOW)!;
-    expect(back).toEqual(s);
+  it("round-trips a real state (the army back home)", () => {
+    const s = withLevels(atLeague(4, { gold: 1234.5, lastSeen: 500, achievements: ["first-capture", "beat-pete"] }), {
+      "recruit-pawn": 8,
+      "recruit-knight": 2,
+      clocks: 3,
+      coaches: 2,
+    });
+    const back = sanitizeState(JSON.parse(serialize(s)), NOW)!;
+    assertValid(back);
+    expect(back.game).toEqual({ ...s.game, ghostAt: 0 });
+    expect(back.upgrades).toEqual(s.upgrades);
+    expect(back).toMatchObject({ gold: 1234.5, league: 4, mates: s.mates, lastSeen: 500, rng: s.rng, achievements: ["first-capture", "beat-pete"] });
+    expect(back.army.map((w) => [w.kind, w.square])).toEqual(s.army.map((w) => [w.kind, w.home]));
   });
 
   it("repairs wrong types, negatives and non-finite numbers", () => {
     const s = sanitizeState(
       {
-        version: 3,
+        version: 4,
         gold: -5,
-        stock: { pawn: Infinity, knight: "9", queen: 50 },
-        workshops: { pawn: 3.7, knight: -1 },
         mates: NaN,
         league: 1.9,
-        upgrades: { clocks: 999, chisel: "2", "tools-pawn": 3 },
-        stats: { clicks: -3, made: { pawn: "x" } },
+        upgrades: { clocks: 999, chisel: "2", "recruit-knight": 2, "recruit-queen": 1 },
+        stats: { hits: -3, goldEarned: Infinity, handDamage: "x" },
         settings: { volume: 9, muted: "yes" },
-        achievements: ["first-pawn", "first-pawn", "nope", 3],
+        achievements: ["first-capture", "first-capture", "nope", 3],
         tutorial: { step: 99, skipped: 1 },
+        tempo: { value: 7, lastHandAt: -1 },
         rng: -1,
         lastSeen: NOW * 2,
       },
@@ -99,126 +110,102 @@ describe("sanitizeState", () => {
     expect(s.gold).toBe(0);
     expect(s.league).toBe(1);
     expect(s.mates).toBe(10);
-    expect(s.stock.pawn).toBe(0);
-    expect(s.stock.queen).toBe(0); // locked in league 1
-    expect(s.workshops.pawn).toBe(3);
-    expect(s.upgrades["tools-pawn"]).toBe(0); // 3 carvers are below the first tier
-    expect(s.upgrades.clocks).toBeLessThanOrEqual(upgradeLevels("clocks").filter((l) => l.league <= 1).length);
+    expect(s.upgrades.chisel).toBe(0);
+    expect(s.upgrades["recruit-knight"]).toBe(2);
+    expect(s.upgrades["recruit-queen"]).toBe(0); // league 4 levels in league 1
+    expect(s.army.filter((w) => w.kind === "knight")).toHaveLength(2);
+    expect(s.stats.hits).toBe(0);
+    expect(s.stats.goldEarned).toBe(0);
     expect(s.settings.volume).toBe(1);
     expect(s.settings.muted).toBe(false);
-    expect(s.achievements).toEqual(["first-pawn"]);
+    expect(s.achievements).toEqual(["first-capture"]);
     expect(s.tutorial.step).toBe(TUTORIAL_STEPS.length - 1);
+    expect(s.tempo.value).toBe(1);
     expect(s.lastSeen).toBe(NOW);
   });
 
-  it("fixes impossible league combinations: too many boards, coaches too early, counter outside the league", () => {
-    const boards = Array.from({ length: 12 }, () => ({ attack: null, queue: 1, coach: true, benched: true }));
-    const s = sanitizeState({ version: 3, league: 2, mates: 50_000, boards, foreman: true, workshops: { rook: 5, pawn: 200 }, upgrades: { "tools-pawn": 6 } }, NOW)!;
-    assertValid(s);
-    expect(s.boards).toHaveLength(3);
-    expect(s.boards.every((b) => !b.coach && !b.benched)).toBe(true);
-    expect(s.mates).toBe(1_000);
-    expect(s.foreman).toBe(false);
-    expect(s.workshops.rook).toBe(0);
-    expect(s.upgrades["tools-pawn"]).toBe(TOOL_THRESHOLDS.length);
-    const low = sanitizeState({ version: 3, league: 5, mates: 3 }, NOW)!;
-    expect(low.mates).toBe(25_000);
-    const end = sanitizeState({ version: 3, league: 8, mates: 5 }, NOW)!;
-    expect(end.mates).toBe(1_000_000);
-    expect(end.wonAtMs).toBe(0);
-    expect(sanitizeState({ version: 3, league: 7, mates: 1_000_000 }, NOW)!.mates).toBe(999_999);
+  it("a broken position is dealt again; a counter outside the league is clamped", () => {
+    const broken = [
+      [],
+      [{ id: 1, kind: "pawn", square: 50, hp: 1, maxHp: 1 }],
+      [
+        { id: 1, kind: "king", square: 60, hp: 1, maxHp: 1 },
+        { id: 2, kind: "king", square: 61, hp: 1, maxHp: 1 },
+      ],
+      [
+        { id: 1, kind: "king", square: 60, hp: 1, maxHp: 1 },
+        { id: 2, kind: "pawn", square: 60, hp: 1, maxHp: 1 },
+      ],
+      [{ id: 1, kind: "king", square: 3, hp: 1, maxHp: 1 }],
+      [{ id: 1, kind: "king", square: 60, hp: 5, maxHp: 1 }],
+      [{ id: 1, kind: "king", square: 60, hp: 0, maxHp: 1 }],
+      [{ id: 1, kind: "dragon", square: 60, hp: 1, maxHp: 1 }],
+    ];
+    for (const black of broken) {
+      const s = sanitizeState({ version: 4, league: 2, mates: 50_000, game: { gameNo: 7, phase: "play", black } }, NOW)!;
+      assertValid(s);
+      expect(s.mates).toBe(1_000);
+      expect(s.game.gameNo).toBe(7);
+    }
+    expect(sanitizeState({ version: 4, league: 3, mates: 3 }, NOW)!.mates).toBe(1_000);
+    expect(sanitizeState({ version: 4, league: 9 }, NOW)!.league).toBe(8);
   });
 
-  it("ends an incident; keeps a fight (league, strikes) and Blitz for the replay; drops attacks past the gate", () => {
+  it("an open fight is set up only to be called off; an incident ends; Blitz keeps at most its length", () => {
+    const f = reduce(atLeague(1, { mates: 100 }), { type: "challengeBoss", now: 0 });
     const s = sanitizeState(
-      {
-        version: 3,
-        league: 0,
-        mates: 9,
-        boss: { fight: { league: 0, hitsLeft: 2 }, cooldownUntil: NOW * 10 },
-        incidents: { nextAt: 5, active: { kind: "goldenKnight", startedAt: 0, endsAt: 9e15 }, blitzUntil: 9e15 },
-        boards: [{ attack: { endsAt: NOW + 1e9, durationMs: 4000, mates: 5 }, queue: 0 }],
-      },
+      { ...JSON.parse(serialize(f)), incidents: { nextAt: 5, active: { kind: "blunder", square: 30, startedAt: 0, endsAt: 4_000 }, blitzUntil: 1e12 } },
       NOW,
     )!;
+    expect(s.boss.fight).toMatchObject({ league: 1 });
+    expect(s.incidents.active).toBeNull();
+    expect(s.incidents.blitzUntil).toBeLessThanOrEqual(s.lastSeen + 30_000);
     assertValid(s);
-    expect(s.boss.cooldownUntil).toBeLessThanOrEqual(NOW + 20_000);
-    expect(s.boss.fight).toMatchObject({ league: 0, strikes: 0, phase: "fight" });
-    expect(s.incidents).toEqual({ nextAt: 5, active: null, blitzUntil: NOW + 30_000 });
-    // A fight of another league than the save's is dropped.
-    expect(sanitizeState({ version: 3, league: 1, mates: 100, boss: { fight: { league: 0 } } }, NOW)!.boss.fight).toBeNull();
-    expect(s.boards[0].attack).toBeNull();
-    const ok = sanitizeState({ version: 3, boards: [{ attack: { endsAt: NOW + 1e9, durationMs: 4000, mates: 1 } }] }, NOW)!;
-    expect(ok.boards[0].attack).toEqual({ endsAt: NOW + 4000, durationMs: 4000, mates: 1 });
+    // A fight of another league is dropped.
+    const other = sanitizeState({ ...JSON.parse(serialize(f)), league: 2, mates: 100 }, NOW)!;
+    expect(other.boss.fight).toBeNull();
   });
 
-  it("fuzz: any junk with version 3 becomes a valid, playable state", () => {
-    const rng = mulberry32(99);
+  it("coaches only from league 3, never more than the node gives", () => {
+    const coaches = Array.from({ length: 12 }, () => ({ progress: 5, wins: -3 }));
+    const early = sanitizeState({ version: 4, league: 2, mates: 100, coaches, upgrades: { coaches: 7 } }, NOW)!;
+    expect(early.coaches).toEqual([]);
+    const late = sanitizeState({ version: 4, league: 5, mates: 25_000, coaches, upgrades: { coaches: 3 } }, NOW)!;
+    assertValid(late);
+    expect(late.coaches).toHaveLength(3);
+    for (const c of late.coaches) {
+      expect(c.progress).toBeLessThan(1);
+      expect(c.wins).toBe(0);
+    }
+  });
+
+  it("fuzz: any junk with version 4 becomes a valid, playable state", () => {
+    const rand = mulberry32(99);
     const junk = (depth: number): unknown => {
-      const r = rng();
-      if (depth > 2 || r < 0.15) return [null, -1, 0, 1e308, -Infinity, NaN, "x", true, 3.5, 1e12][Math.floor(rng() * 10)];
-      if (r < 0.3) return Array.from({ length: Math.floor(rng() * 12) }, () => junk(depth + 1));
-      const keys = ["attack", "queue", "coach", "benched", "pawn", "knight", "queen", "endsAt", "durationMs", "mates", "piece", "strokes", "fight", "active", "made"];
+      const r = rand();
+      if (depth > 2 || r < 0.2) return [NaN, -1, 1e308, "x", null, true, 3.5, 60, 1e15][Math.floor(rand() * 9)];
+      if (r < 0.4) return Array.from({ length: Math.floor(rand() * 4) }, () => junk(depth + 1));
+      const keys = ["gold", "mates", "league", "upgrades", "game", "black", "army", "coaches", "boss", "fight", "incidents", "stats", "season", "kind", "square", "hp", "maxHp", "id", "chisel", "queue", "coaches", "tempo", "income", "tutorial", "phase"];
       const o: Record<string, unknown> = {};
-      for (const k of keys) if (rng() < 0.4) o[k] = junk(depth + 1);
+      for (let i = 0; i < 6; i++) o[keys[Math.floor(rand() * keys.length)]] = junk(depth + 1);
       return o;
     };
-    const fields = ["gold", "stock", "bench", "workshops", "mates", "league", "boards", "upgrades", "foreman", "boss", "incidents", "stats", "achievements", "tutorial", "settings", "wonAtMs", "lastSeen", "rng"];
-    for (let i = 0; i < 300; i++) {
-      const raw: Record<string, unknown> = { version: 3 };
-      for (const f of fields) if (rng() < 0.7) raw[f] = f === "league" ? Math.floor(rng() * 12) - 2 : junk(0);
+    for (let i = 0; i < 150; i++) {
+      const raw = { ...(junk(0) as object), version: 4 };
       const s = sanitizeState(raw, NOW);
       expect(s).not.toBeNull();
       assertValid(s!);
     }
   });
 
-  it("loads a 3.0.0 save: new fields at their defaults, upgrade levels kept (clamped), Trophies for its achievements", () => {
-    // A save as version 3.0.0 wrote it: the twelve upgrades only, no Trophies, Tempo, seasons,
-    // intro, flashes; stats and boss fights without the 3.1 fields.
-    const v30: Record<string, unknown> = JSON.parse(JSON.stringify(atLeague(3, { gold: 5_000, workshops: { pawn: 30, knight: 12, bishop: 10, rook: 0, queen: 0 } })));
-    for (const key of ["trophies", "tempo", "season", "introDone", "hints", "flashes", "nextFlashId"]) delete v30[key];
-    v30.upgrades = { chisel: 3, "tools-pawn": 2, "tools-knight": 9, tables: 3, clocks: 4, queue: 1, prize: 6, coachTraining: 1, nightShift: 0, "tools-bishop": 0, "tools-rook": 0, "tools-queen": 0 };
-    const stats = v30.stats as Record<string, unknown>;
-    for (const key of ["brilliants", "immortals", "perfectCuts", "tempoFull"]) delete stats[key];
-    v30.achievements = ["first-pawn", "first-checkmate", "beat-pete", "beat-knightley", "beat-bianca"];
-    const s = sanitizeState(v30, NOW)!;
-    assertValid(s);
-    expect(s.upgrades).toMatchObject({ chisel: 3, "tools-pawn": 2, tables: 3, clocks: 4, queue: 1, prize: 6, coachTraining: 1 });
-    // Tools need their workshops: 12 Knight Stables pay for one level only.
-    expect(s.upgrades["tools-knight"]).toBe(1);
-    expect(s.upgrades.fork).toBe(0);
-    expect(s.trophies).toBe(5);
-    expect(s.introDone).toBe(true);
-    expect(s.season).toEqual({ number: 1, startedAtMs: 0, records: [] });
-    expect(s.tempo.value).toBe(0);
-    expect(s.flashes).toEqual([]);
-    expect(s.stats).toMatchObject({ brilliants: 0, immortals: 0, perfectCuts: 0, tempoFull: 0 });
-    // No hints field: the ones its progress passed count as shown (the tree hint, the Trophy tip).
-    expect(s.hints).toEqual(["tree", "trophies"]);
-    // A level the league does not allow yet is dropped (More Tables 5 needs the National Open).
-    const early = sanitizeState({ ...v30, upgrades: { tables: 5 } }, NOW)!;
-    expect(early.upgrades.tables).toBeLessThan(5);
-  });
-
-  it("keeps the 3.1 fields of a 3.1 save", () => {
-    let s = atLeague(8, { trophies: 17, introDone: true, nextFlashId: 40, wonAtMs: 9_000, lastSeen: 500, hints: ["tempo"] });
-    s = { ...s, stats: { ...s.stats, timePlayedMs: 10_000 } };
-    s = {
-      ...s,
-      upgrades: { ...s.upgrades, divineRight: 2, fork: 3 },
-      tempo: { value: 0.5, lastHandAt: 400 },
-      season: { number: 3, startedAtMs: 100, records: [{ season: 1, timeMs: 9_000 }, { season: 2, timeMs: 7_000 }] },
-    };
+  it("keeps a fresh state as it is (the army aside)", () => {
+    const s = createInitialState(500, 3);
     const back = sanitizeState(JSON.parse(serialize(s)), NOW)!;
-    expect(back).toMatchObject({ trophies: 17, introDone: true, nextFlashId: 40, season: s.season, tempo: s.tempo, hints: ["tempo"] });
-    // Unknown and repeated hint ids are dropped.
-    expect(sanitizeState({ ...JSON.parse(serialize(s)), hints: ["hold", "nope", "hold", 3] }, NOW)!.hints).toEqual(["hold"]);
-    expect(back.upgrades).toMatchObject({ divineRight: 2, fork: 3 });
-  });
-
-  it("keeps a fresh state as it is", () => {
-    const s = createInitialState(NOW, 5);
-    expect(sanitizeState(JSON.parse(JSON.stringify(s)), NOW)).toEqual(s);
+    expect(back.game).toEqual({ ...s.game, ghostAt: 0 });
+    expect(back.rng).toBe(s.rng);
+    expect(back.upgrades).toEqual(s.upgrades);
+    expect(back.introDone).toBe(false);
+    // A save without the field counts as having seen the intro.
+    expect(sanitizeState({ version: 4 }, NOW)!.introDone).toBe(true);
   });
 });

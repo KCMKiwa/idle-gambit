@@ -1,50 +1,46 @@
 "use client";
 
-// Client root of version 3, the Checkmate Factory (SPEC §13): owns the game state (`reduce` from
-// @/lib/factory through `rootReduce`), the 100 ms tick, autosave, the keyboard (Space carves,
-// 1–8 attack, T opens the Opening Tree, Esc pauses), the title screen, the intro, the pause menu,
-// settings, credits, the season dialog, toasts, the offline report and the first-minutes coach.
-// Lays out the 1280×720 stage: top bar, the workshop (left), the hall (centre), the side tabs
-// (right). The drama layer (boss arena, incidents, ceremonies) is mounted at all times above the
-// screen and below the dialogs; the Opening Tree overlays the stage while the game runs on.
+// Client root of version 4, the Board (SPEC §15): owns the game state (`reduce` from
+// @/lib/factory through `rootReduce`), the 100 ms tick, autosave, the keyboard (Space parries a
+// CHECK! in a boss fight, T opens the Opening Tree, Esc pauses), the title screen, the intro, the
+// pause menu, settings, credits, the season dialog, toasts, the offline report and the
+// first-minutes coach. Lays out the 1280×720 stage: top bar, the board (a placeholder until task
+// 36: `board/BoardPlaceholder.tsx`) and the side tabs (Tree, Records). The drama layer (the
+// Brilliancy puzzle, ceremonies) is mounted at all times above the screen and below the dialogs;
+// the Opening Tree overlays the stage while the game runs on.
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import {
-  benchView,
+  BOSS_SHORT_NAME,
   blitzView,
   clearSave,
   counterView,
   createInitialState,
   formatDuration,
-  gateStatus,
   introView,
+  keptOldSave,
   leagueInfo,
   loadGameAsync,
   reduce,
   saveGameAsync,
   saveGameOnExit,
-  sideTabAlerts,
   tempoView,
+  toastView,
   treeBadge,
   trophyView,
   tutorialView,
-  workshopRows,
-  type BuyAmount,
   type FactoryAction,
   type FactoryState,
   type NodeId,
-  type PieceId,
-  type UpgradeId,
 } from "@/lib/factory";
 import { getDesktop } from "@/lib/desktop";
 import type { SfxName } from "@/lib/sfx";
 import { PieceSprite } from "@/components/art";
 import { CrtOverlay, FxProvider } from "@/components/fx";
 import { CreditsModal } from "@/components/shell/CreditsModal";
-import { BossArena, FactoryCeremonies, IncidentLayer } from "@/components/factory/drama";
+import { FactoryCeremonies, IncidentLayer } from "@/components/factory/drama";
+import { BoardPlaceholder } from "./board/BoardPlaceholder";
 import { FactoryCoach, treeHintView } from "./coach/FactoryCoach";
-import { Hall } from "./hall/Hall";
 import { SeasonDialog } from "./hall/SeasonDialog";
-import { CoachesTab } from "./panels/CoachesTab";
 import { RecordsTab } from "./panels/RecordsTab";
 import { TreeTab } from "./panels/TreeTab";
 import { initRoot, rootReduce, type RootAction } from "./root";
@@ -59,8 +55,6 @@ import { FactoryTopBar } from "./shell/FactoryTopBar";
 import { playThrottled, formatWhole } from "./view";
 import { TreeScreen } from "./tree/TreeScreen";
 import type { TreeCamera } from "./tree/treeLayout";
-import { BenchPanel, holdInterval } from "./workshop/BenchPanel";
-import { WorkshopRows } from "./workshop/WorkshopRows";
 
 export const TICK_MS = 100;
 export const AUTOSAVE_MS = 30_000;
@@ -68,7 +62,7 @@ export const AUTOSAVE_MS = 30_000;
 type ModalId = "settings" | "pause" | "credits" | "season";
 
 /** Purchases: "buy" when they go through, "wrong" when not. */
-const PURCHASES = new Set<FactoryAction["type"]>(["buyWorkshop", "buyBoard", "buyUpgrade", "buyNode", "hireCoach"]);
+const PURCHASES = new Set<FactoryAction["type"]>(["buyNode"]);
 
 /** Why the Opening Tree cannot open now (it closes when one of these starts), null when it can. */
 function treeBlockReason(state: FactoryState): string | null {
@@ -121,7 +115,7 @@ function LoadingShell() {
         <PieceSprite type="n" color="w" scale={2} />
         <span className="ig-heading text-2xl uppercase">Idle Gambit</span>
       </div>
-      <p className="text-[15px] text-muted">Opening the workshop…</p>
+      <p className="text-[15px] text-muted">Setting up the board…</p>
     </div>
   );
 }
@@ -129,20 +123,12 @@ function LoadingShell() {
 function soundFor(before: FactoryState, after: FactoryState, action: FactoryAction): SfxName | null {
   const changed = after !== before;
   if (PURCHASES.has(action.type)) return changed ? "buy" : "wrong";
-  switch (action.type) {
-    case "carve":
-    case "breakFreeze":
-      return changed ? "click" : null;
-    case "attack":
-      return changed ? "click" : "wrong";
-    default:
-      return null;
-  }
+  return action.type === "hit" && changed ? "click" : null;
 }
 
 export function FactoryGame() {
   const [root, dispatchRoot] = useReducer(rootReduce, undefined, makeRoot);
-  const { game: state, loaded, loadStatus, events } = root;
+  const { game: state, loaded, loadStatus } = root;
   const dispatch: (action: FactoryAction) => void = dispatchRoot;
   const [tab, setTab] = useState<FactoryTabId>("tree");
   const [modal, setModal] = useState<ModalId | null>(null);
@@ -230,16 +216,7 @@ export function FactoryGame() {
     dispatchRoot(action);
   }, []);
 
-  const carve = useCallback(() => act({ type: "carve", now: clock() }), [act, clock]);
-  const selectBench = useCallback((piece: PieceId) => act({ type: "selectBench", piece }), [act]);
-  const buyWorkshop = useCallback((piece: PieceId, amount: BuyAmount) => act({ type: "buyWorkshop", piece, amount }), [act]);
-  const breakFreeze = useCallback(() => act({ type: "breakFreeze", now: clock() }), [act, clock]);
-  const attack = useCallback((board: number) => act({ type: "attack", board, now: clock() }), [act, clock]);
-  const openBrilliancy = useCallback(() => act({ type: "brilliancyOpen", now: clock() }), [act, clock]);
-  const benchCoach = useCallback((board: number, benched: boolean) => act({ type: "setCoachBenched", board, benched }), [act]);
-  const challenge = useCallback(() => act({ type: "bossStart", now: clock() }), [act, clock]);
-  const buyBoard = useCallback(() => act({ type: "buyBoard" }), [act]);
-  const buyUpgrade = useCallback((id: UpgradeId) => act({ type: "buyUpgrade", id }), [act]);
+  const parry = useCallback(() => act({ type: "parry", now: clock() }), [act, clock]);
   const buyNode = useCallback((id: NodeId, amount: 1 | "max") => act({ type: "buyNode", id, amount }), [act]);
   const closeTree = useCallback(() => setTreeOpen(false), []);
   // Opening the tree (button or T) also retires the coach's one-time "New: the Opening Tree" hint.
@@ -248,8 +225,6 @@ export function FactoryGame() {
     if (!stateRef.current.hints.includes("tree")) dispatchRoot({ type: "hintSeen", id: "tree" });
   }, []);
   const dismissTreeHint = useCallback(() => dispatchRoot({ type: "hintSeen", id: "tree" }), []);
-  const hireCoach = useCallback((board: number) => act({ type: "hireCoach", board }), [act]);
-  const setForeman = useCallback((on: boolean) => act({ type: "setForeman", on }), [act]);
   const skipTutorial = useCallback(() => act({ type: "tutorialSkip" }), [act]);
 
   const toggleMute = useCallback(() => {
@@ -325,18 +300,14 @@ export function FactoryGame() {
   const offlineOpen = !titleOpen && state.offline !== null;
   const introOpen = !titleOpen && !offlineOpen && (introReplay || introView(state).show);
   const anyOverlay = titleOpen || modal !== null || offlineOpen || introOpen;
-  const fight = state.boss.fight !== null;
   // The Opening Tree: not over a fight, a ceremony or an open puzzle (one that starts closes it),
   // nor under a dialog. The game keeps running behind it.
   const treeBlocked = treeBlockReason(state);
   if (treeOpen && treeBlocked !== null) setTreeOpen(false);
   const treeShown = treeOpen && treeBlocked === null && !anyOverlay;
-  // The boards' "+N" and coins are drawn on the FX canvas above every layer: keep them back while
-  // something covers the hall (a fight, a ceremony or the victory card, an open Brilliancy, the tree).
-  const hallCovered = anyOverlay || treeBlocked !== null || treeShown;
   // The coach's bubble (first minutes, the tree hint) waits while anything covers the stage: a
   // dialog, the intro, a fight, a ceremony, an open Brilliancy puzzle or the tree.
-  const coachCovered = hallCovered || fight;
+  const coachCovered = anyOverlay || treeBlocked !== null || treeShown;
 
   // Pausing stops the game clock (and with it every timer of the game); resuming starts it again.
   useEffect(() => {
@@ -345,14 +316,11 @@ export function FactoryGame() {
 
   // ---------------------------------------------------------------- keyboard
   const blockRef = useRef(true);
-  const blockedByOverlay = useRef(true);
   const treeBlockRef = useRef<string | null>(null);
   useEffect(() => {
-    blockRef.current = anyOverlay || fight;
-    blockedByOverlay.current = anyOverlay;
+    blockRef.current = anyOverlay;
     treeBlockRef.current = treeBlocked;
-  }, [anyOverlay, fight, treeBlocked]);
-  const lastRepeat = useRef(0);
+  }, [anyOverlay, treeBlocked]);
 
   useEffect(() => {
     if (!loaded) return;
@@ -363,32 +331,13 @@ export function FactoryGame() {
       e.altKey ||
       isTyping(e.target) ||
       blockRef.current ||
-      stateRef.current.boss.fight !== null ||
       document.querySelector('[aria-modal="true"]') !== null;
     const onKey = (e: KeyboardEvent) => {
-      // Esc pauses during a boss fight too (the fuse stops), but not over another dialog.
-      if (
-        e.key === "Escape" &&
-        !e.defaultPrevented &&
-        !blockedByOverlay.current &&
-        stateRef.current.boss.fight !== null &&
-        document.querySelector('[aria-modal="true"]:not([data-testid="boss-arena"])') === null
-      ) {
-        setModalReturn(null);
-        setModal("pause");
-        return;
-      }
       if (blocked(e)) return;
       if (e.key === " " || e.code === "Space") {
+        // Space parries a CHECK! in a boss fight (and never clicks a focused button).
         e.preventDefault();
-        if (e.repeat) {
-          // Holding Space carves only with hold-to-carve (Steady Hands), at its rate.
-          const every = holdInterval(benchView(stateRef.current).holdRate);
-          const t = performance.now();
-          if (every === 0 || t - lastRepeat.current < every) return;
-          lastRepeat.current = t;
-        }
-        carve();
+        if (!e.repeat && stateRef.current.boss.fight !== null) parry();
         return;
       }
       if ((e.key === "t" || e.key === "T") && !e.repeat) {
@@ -398,18 +347,9 @@ export function FactoryGame() {
       if (e.key === "Escape") {
         setModalReturn(null);
         setModal("pause");
-        return;
-      }
-      const n = Number(e.key);
-      if (Number.isInteger(n) && n >= 1 && n <= 8 && !e.repeat) {
-        const s = stateRef.current;
-        if (n > s.boards.length) return;
-        const a = s.incidents.active;
-        if (a?.kind === "brilliancy" && a.phase === "offered" && a.board === n - 1) openBrilliancy();
-        else attack(n - 1);
       }
     };
-    // Space on a focused button would click it on key up: the bench owns Space.
+    // Space on a focused button would click it on key up: Space belongs to the parry.
     const onKeyUp = (e: KeyboardEvent) => {
       if ((e.key === " " || e.code === "Space") && !blocked(e)) e.preventDefault();
     };
@@ -419,19 +359,15 @@ export function FactoryGame() {
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("keyup", onKeyUp);
     };
-  }, [loaded, carve, attack, openBrilliancy, openTree]);
+  }, [loaded, parry, openTree]);
 
   // ---------------------------------------------------------------- derived view data
   const now = state.lastSeen;
   const counter = counterView(state);
   const info = leagueInfo(state);
-  const gate = gateStatus(state);
   const blitz = blitzView(state);
-  const bench = benchView(state);
-  const rows = workshopRows(state);
-  const alerts = sideTabAlerts(state);
   const treeAlert = treeBadge(state) > 0;
-  const tabAlerts = useMemo(() => ({ tree: treeAlert, coaches: alerts.coaches }), [treeAlert, alerts.coaches]);
+  const tabAlerts = useMemo(() => ({ tree: treeAlert }), [treeAlert]);
   const coach = tutorialView(state);
   const treeHint = treeHintView(state, coach.active);
   const tempo = tempoView(state, now);
@@ -447,9 +383,9 @@ export function FactoryGame() {
   const leagueLine = info.hallOfFame
     ? "No gates: play on"
     : info.atGate
-      ? `${gate.bossShortName ?? "The boss"} blocks the way`
+      ? `${info.bossId ? BOSS_SHORT_NAME[info.bossId] : "The boss"} blocks the way`
       : `Boss in ${formatWhole(info.matesToGate)}`;
-  const hasProgress = state.mates > 0 || state.stats.clicks > 0 || state.stats.timePlayedMs > 60_000;
+  const hasProgress = state.mates > 0 || state.stats.hits > 0 || state.stats.timePlayedMs > 60_000;
   const titleProgress: FactoryTitleProgress | null = hasProgress
     ? { mates: formatWhole(state.mates), leagueName: info.name, played: formatDuration(state.stats.timePlayedMs) }
     : null;
@@ -471,57 +407,18 @@ export function FactoryGame() {
             atGate={info.atGate}
             blitzMs={blitz.msLeft}
             blitzTotalMs={blitz.totalMs}
-            blitzFactor={blitz.factor}
+            blitzFactor={blitz.goldFactor}
             trophies={everHadTrophy ? trophies.trophies : null}
             tempo={tempo.unlocked ? { value: tempo.value, multiplier: tempo.goldMult, onFire: tempo.onFire } : null}
             muted={state.settings.muted}
             onToggleMute={toggleMute}
             onOpenSettings={openSettings}
           />
-          <main className="grid min-h-0 flex-1 grid-cols-[380px_minmax(0,1fr)_320px] gap-2 px-2 pt-2 pb-2">
-            <div className="flex min-h-0 min-w-0 flex-col gap-2" aria-label="Workshop">
-              <BenchPanel
-                bench={bench}
-                hitKey={events.benchHits}
-                finishedKey={events.benchFinished}
-                finishedText={events.finishedText}
-                perfectCutKey={events.perfectCut}
-                perfectCutText={events.perfectCutText}
-                onFire={tempo.unlocked && tempo.onFire}
-                paused={paused}
-                settings={state.settings}
-                onCarve={carve}
-                onSelect={selectBench}
-              />
-              <WorkshopRows rows={rows} onBuy={buyWorkshop} onBreakFreeze={breakFreeze} />
-            </div>
-            <Hall
-              state={state}
-              boardMates={events.boardMates}
-              boardLastMates={events.boardLastMates}
-              boardBrilliant={events.boardBrilliant}
-              boardImmortal={events.boardImmortal}
-              immortalKey={events.immortal}
-              onAttack={attack}
-              onBrilliancy={openBrilliancy}
-              onBench={benchCoach}
-              onChallenge={challenge}
-              onBuyBoard={buyBoard}
-              onStartSeason={askSeason}
-              quiet={hallCovered}
-            />
+          <main className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_320px] gap-2 px-2 pt-2 pb-2">
+            <BoardPlaceholder state={state} now={now} clock={clock} dispatch={act} paused={paused} onStartSeason={askSeason} />
             <FactorySidePanel active={tab} alerts={tabAlerts} onChange={setTab}>
               {tab === "tree" ? (
                 <TreeTab state={state} onBuy={buyNode} onOpenTree={openTree} treeBlocked={treeBlocked} />
-              ) : tab === "coaches" ? (
-                <CoachesTab
-                  state={state}
-                  foremanBuy={events.foreman}
-                  onHire={hireCoach}
-                  onBench={benchCoach}
-                  onForeman={setForeman}
-                  onBuyUpgrade={buyUpgrade}
-                />
               ) : (
                 <RecordsTab state={state} />
               )}
@@ -533,11 +430,10 @@ export function FactoryGame() {
           <TreeScreen state={state} goldRate={counter.goldRate} camera={treeCamera} onCamera={setTreeCamera} onBuy={buyNode} onClose={closeTree} />
         ) : null}
 
-        {titleOpen ? null : <FactoryToasts toasts={state.toasts} settings={state.settings} dispatch={dispatch} />}
+        {titleOpen ? null : <FactoryToasts toast={toastView(state)} settings={state.settings} dispatch={dispatch} />}
 
         {/* The drama layer: above the screen, below the dialogs. Each part decides from the state whether it shows. */}
         <IncidentLayer state={state} dispatch={dispatch} now={now} clock={clock} paused={paused} />
-        <BossArena state={state} dispatch={dispatch} now={now} clock={clock} paused={paused} />
         <FactoryCeremonies state={state} dispatch={dispatch} now={now} clock={clock} paused={paused} />
 
         {coach.active ? (
@@ -549,7 +445,7 @@ export function FactoryGame() {
         {titleOpen ? (
           <FactoryTitleScreen
             progress={titleProgress}
-            legacy={loadStatus === "legacy"}
+            legacy={loadStatus !== null && keptOldSave(loadStatus)}
             version={version}
             covered={modal !== null}
             reducedMotion={state.settings.reducedMotion}

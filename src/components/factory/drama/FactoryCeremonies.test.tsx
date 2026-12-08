@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FACTORY_CEREMONY_MS } from "../art";
 import { BOSS_NAME, leagueUpView, reduce, type Ceremony, type FactoryAction, type FactoryState } from "@/lib/factory";
-import { atLeague, makeState } from "@/lib/factory/testing";
+import { atLeague, makeState, withBlack } from "@/lib/factory/testing";
 import { FactoryCeremonies, PAPER_MS } from "./FactoryCeremonies";
 import { DAILY_GAMBIT, SPECIAL_EDITION } from "./lines";
 import { WIN_AFTERMATH_MS } from "./shared";
@@ -24,7 +24,7 @@ afterEach(() => {
 });
 
 describe("FactoryCeremonies", () => {
-  it("LEAGUE UP opens with the newspaper, then names the league and the unlocks with the fame; a click ends it", () => {
+  it("LEAGUE UP opens with the newspaper, then names the league and the unlocks; a click ends it", () => {
     const { dispatch } = setup(withCeremony({ id: 1, kind: "leagueUp", league: 4 }));
     const cer = screen.getByTestId("factory-ceremony");
     expect(cer).toHaveAttribute("data-kind", "leagueUp");
@@ -38,9 +38,7 @@ describe("FactoryCeremonies", () => {
     expect(dispatch).not.toHaveBeenCalled();
     expect(cer).not.toHaveAttribute("data-paper");
     expect(cer).toHaveTextContent("National Open");
-    expect(cer).toHaveTextContent("Queen");
-    expect(cer).toHaveTextContent("Board 5");
-    expect(cer).toHaveTextContent("Fame: all production ×1.1");
+    expect(cer).toHaveTextContent("The queen");
     fireEvent.click(cer);
     fireEvent.click(cer);
     expect(dispatch).toHaveBeenCalledTimes(1);
@@ -78,7 +76,7 @@ describe("FactoryCeremonies", () => {
   });
 
   it("ONE MILLION opens with the special edition, then the victory card; Keep playing ends it", () => {
-    const stats = { ...makeState().stats, clicks: 4321, bossesLost: 2, checksBlocked: 17, brilliancySolved: 6, made: { pawn: 900, knight: 100, bishop: 0, rook: 0, queen: 0 } };
+    const stats = { ...makeState().stats, hits: 4321, handCaptures: 900, armyCaptures: 100, bossesLost: 2, checksBlocked: 17, brilliancySolved: 6 };
     const s = withCeremony({ id: 1, kind: "million" }, { wonAtMs: 3_600_000 + 5 * 60_000, stats });
     const { dispatch } = setup(s);
     expect(screen.getByTestId("factory-ceremony")).toHaveAttribute("data-kind", "million");
@@ -91,8 +89,8 @@ describe("FactoryCeremonies", () => {
     const card = screen.getByTestId("victory-card");
     expect(card).toHaveTextContent("checkmate number 1,000,000");
     expect(screen.getByText("Time played").nextSibling).toHaveTextContent("1h 5m");
-    expect(screen.getByText("Clicks").nextSibling).toHaveTextContent("4,321");
-    expect(screen.getByText("Pieces made").nextSibling).toHaveTextContent("1,000");
+    expect(screen.getByText("Hits").nextSibling).toHaveTextContent("4,321");
+    expect(screen.getByText("Captures").nextSibling).toHaveTextContent("1,000");
     expect(screen.getByText("Boss fights lost").nextSibling).toHaveTextContent("2");
     expect(screen.getByText("Checks blocked").nextSibling).toHaveTextContent("17");
     expect(screen.getByText("Brilliancies solved").nextSibling).toHaveTextContent("6");
@@ -111,19 +109,18 @@ describe("FactoryCeremonies", () => {
     expect(screen.queryByTestId("factory-ceremony")).toBeNull();
     rerender(
       withCeremony(c, {
-        incidents: { nextAt: 0, blitzUntil: 0, active: { kind: "brilliancy", board: 0, phase: "open", startedAt: 900, endsAt: 30_900, puzzleSeed: 1 } },
+        incidents: { nextAt: 0, blitzUntil: 0, active: { kind: "brilliancy", square: 44, phase: "open", startedAt: 900, endsAt: 30_900, puzzleSeed: 1 } },
       }),
       false,
     );
     expect(screen.queryByTestId("factory-ceremony")).toBeNull();
   });
 
-  it("after a won fight, LEAGUE UP waits for the arena to close", () => {
-    let s = fightState(0, 12);
-    s = { ...s, boss: { ...s.boss, fight: { ...s.boss.fight!, hitsLeft: 1 } } };
-    s = reduce(s, { type: "bossStrike", now: 0 });
+  it("after a won fight, LEAGUE UP waits while the board shows the fight's end", () => {
+    let s = withBlack(fightState(0), [["king", 60, 1]]);
     const { rerender } = setup(s);
-    s = reduce(s, { type: "tick", now: 1300 });
+    s = reduce(s, { type: "hit", square: 60, now: 1300 });
+    expect(s.boss.fight).toBeNull();
     expect(s.ceremonies[0]?.kind).toBe("leagueUp");
     rerender(s);
     expect(screen.queryByTestId("factory-ceremony")).toBeNull();

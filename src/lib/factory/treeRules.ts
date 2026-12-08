@@ -1,8 +1,7 @@
-// Rules of the Opening Tree (SPEC §14.3) as pure functions of the state: node levels, effect
+// Rules of the Opening Tree (SPEC §14.3, §15.8) as pure functions of the state: node levels, effect
 // totals, what reveals and locks a node, what the next level costs, buying it. The data is in
 // `tree.ts`; the view models in `treeView.ts`.
-import { PIECE_UNLOCK_LEAGUE } from "./constants";
-import { EFFECTS, ROOT_ID, TREE, isNodeId, nodeById, type Currency, type EffectKind, type NodeDef, type NodeId } from "./tree";
+import { EFFECTS, ROOT_ID, TREE, isNodeId, nodeById, type Currency, type EffectKind, type NodeId } from "./tree";
 import type { FactoryState, PieceId } from "./types";
 
 // ----- levels ------------------------------------------------------------------------------
@@ -99,8 +98,8 @@ const revealedCache = new WeakMap<object, Set<NodeId>>();
 function computeRevealed(state: Pick<FactoryState, "upgrades">): Set<NodeId> {
   const owned = (id: NodeId) => levelOf(state, id) >= 1;
   const out = new Set<NodeId>();
-  // Owned nodes and their ancestors (a version 3.0 save may own a node whose parent it never
-  // bought: the path to it is shown), then the children of owned nodes.
+  // Owned nodes and their ancestors (a sanitised save may own a node whose parent it does not:
+  // the path to it is shown), then the children of owned nodes.
   const addPath = (id: NodeId) => {
     if (out.has(id)) return;
     out.add(id);
@@ -126,7 +125,7 @@ export function isRevealed(state: Pick<FactoryState, "upgrades">, id: NodeId): b
 }
 
 /** Why the next level cannot be bought, money aside (null: only the price matters). */
-export type NodeBlock = "hidden" | "league" | "workshops" | null;
+export type NodeBlock = "hidden" | "league" | null;
 
 export interface NodeNext {
   /** Level that buying gives (1-based). */
@@ -135,14 +134,7 @@ export interface NodeNext {
   currency: Currency;
   /** League this level needs. */
   league: number;
-  /** Tools: workshops of the node's piece this level needs, else null. */
-  workshops: number | null;
   block: NodeBlock;
-}
-
-/** The piece whose workshop count a node's levels need (the tools nodes), else null. */
-export function workshopPiece(node: NodeDef): PieceId | null {
-  return node.levels.some((l) => l.workshops !== undefined) ? (node.effect?.piece ?? null) : null;
 }
 
 /** The next level of a node, or null when it is maxed. */
@@ -151,12 +143,10 @@ export function nodeNext(state: FactoryState, id: NodeId): NodeNext | null {
   const level = levelOf(state, id);
   if (level >= node.levels.length) return null;
   const lvl = node.levels[level];
-  const piece = workshopPiece(node);
   let block: NodeBlock = null;
   if (!isRevealed(state, id)) block = "hidden";
-  else if (state.league < lvl.league || (piece !== null && state.league < PIECE_UNLOCK_LEAGUE[piece])) block = "league";
-  else if (piece !== null && state.workshops[piece] < (lvl.workshops ?? 0)) block = "workshops";
-  return { level: level + 1, cost: lvl.cost, currency: lvl.currency, league: lvl.league, workshops: lvl.workshops ?? null, block };
+  else if (state.league < lvl.league) block = "league";
+  return { level: level + 1, cost: lvl.cost, currency: lvl.currency, league: lvl.league, block };
 }
 
 /** Gold or Trophies on hand. */

@@ -1,119 +1,99 @@
 import { describe, expect, it } from "vitest";
-import { FINAL_LEAGUE } from "./constants";
-import { reduce } from "./reducer";
-import { ACTIVE_PLAYER, IDLE_PLAYER, LAZY_PLAYER, MASTERY_PICK, formatTimeline, simulate, simulateTwoSeasons, type SimResult } from "./simulate";
-import { createInitialState } from "./state";
-import { nodeById } from "./tree";
+import { FINAL_LEAGUE, MILLION } from "./constants";
+import { ACTIVE_PLAYER, IDLE_PLAYER, LAZY_PLAYER, formatTimeline, simulate, type SimResult } from "./simulate";
 
 const MIN = 60;
 const HOUR = 3600;
 
-// Pacing targets of SPEC §14.7 (and what is left of §13.3), checked with the scripted players
-// (coarse 1 s steps, 0.2 s in boss fights). Print the timelines with
+// Loose guard rails around the pacing of SPEC §15.11 (the numbers are provisional: task 35 tunes
+// them). Print the timelines with
 // `FACTORY_TIMELINE=1 npx vitest run src/lib/factory/simulate.test.ts --silent=false`.
-function log(r: SimResult | null): void {
-  if (r && process.env.FACTORY_TIMELINE) console.info(formatTimeline(r));
+function log(r: SimResult): void {
+  if (process.env.FACTORY_TIMELINE) console.info(formatTimeline(r));
 }
 
-/** League durations from the boss win times (league 0..7). */
+/** Seconds each league lasted (league 0..7). */
 function leagueDurations(r: SimResult): number[] {
-  const out: number[] = [];
-  for (let i = 0; i < 8; i++) out.push((r.bossWinAt[i] ?? Infinity) - (i > 0 ? (r.bossWinAt[i - 1] ?? 0) : 0));
-  return out;
+  return r.leagueEndAt.slice(0, FINAL_LEAGUE + 1).map((end, l) => (end ?? Infinity) - (l > 0 ? (r.leagueEndAt[l - 1] ?? 0) : 0));
 }
 
-describe("pacing simulation (long run)", () => {
-  const [active, season2] = simulateTwoSeasons(ACTIVE_PLAYER);
-  log(active);
-  log(season2);
+const started = performance.now();
+const active = simulate(ACTIVE_PLAYER, { maxHours: 8 });
+const activeWallMs = performance.now() - started;
+const lazy = simulate(LAZY_PLAYER, { maxHours: 10 });
+const idle = simulate(IDLE_PLAYER, { maxHours: 12 });
+for (const r of [active, lazy, idle]) log(r);
 
-  it("active player: first checkmate within 20 s, Pete after 1–3 min, the first tree nodes in the Park Bench", () => {
-    expect(active.firstMateAt!).toBeLessThanOrEqual(20);
-    expect(active.bossWinAt[0]!).toBeGreaterThanOrEqual(1 * MIN);
-    expect(active.bossWinAt[0]!).toBeLessThanOrEqual(3 * MIN);
-    const early = active.nodeBuys.filter((b) => b.t <= 2 * MIN && !nodeById(b.id).mastery);
-    expect(early.length).toBeGreaterThanOrEqual(3);
+describe("pacing simulation: the active player (5 hits/s, holds the button)", () => {
+  it("runs in under 20 seconds", () => {
+    expect(activeWallMs).toBeLessThan(20_000);
   });
 
-  it("active player: at least 4 purchases a minute in leagues 0 and 1, 4 tree levels before Pete and 10 before Sir Knightley", () => {
-    const d = leagueDurations(active);
-    expect(active.purchasesByLeague[0] / (d[0] / MIN)).toBeGreaterThanOrEqual(4);
-    expect(active.purchasesByLeague[1] / (d[1] / MIN)).toBeGreaterThanOrEqual(4);
-    const treeLevelsBy = (t: number) => active.nodeBuys.filter((b) => b.t <= t && !nodeById(b.id).mastery).length;
-    expect(treeLevelsBy(active.bossWinAt[0]!)).toBeGreaterThanOrEqual(4);
-    expect(treeLevelsBy(active.bossWinAt[1]!)).toBeGreaterThanOrEqual(10);
+  it("the first capture at once, the first checkmate and purchase within a minute", () => {
+    expect(active.firstCaptureAt!).toBeLessThanOrEqual(2);
+    expect(active.firstMateAt!).toBeLessThanOrEqual(30);
+    expect(active.firstPurchaseAt!).toBeLessThanOrEqual(MIN);
+    expect(active.firstRecruitAt!).toBeLessThanOrEqual(2 * MIN);
   });
 
-  it("active player: guard rails around the measured stretches without a purchase (SPEC §14.7: 90 s and 3 min on this seed)", () => {
-    for (let l = 0; l <= FINAL_LEAGUE; l++) {
-      expect(active.longestNoBuyByLeague[l], `league ${l}`).toBeLessThanOrEqual(l < 2 ? 2 * MIN : 4 * MIN);
-    }
-    expect(active.longestNoBuyS).toBeLessThanOrEqual(4 * MIN);
-  });
-
-  it("active player: the first season's million within the guard rails 2 h 30 min – 3 h 45 min, the last league within 50 min", () => {
+  it("reaches the million in 1.5–6 hours", () => {
     expect(active.millionAt).not.toBeNull();
-    expect(active.millionAt!).toBeGreaterThanOrEqual(2.5 * HOUR);
-    expect(active.millionAt!).toBeLessThanOrEqual(3.75 * HOUR);
-    expect(leagueDurations(active)[FINAL_LEAGUE]).toBeLessThanOrEqual(50 * MIN);
-    expect(active.final.mates).toBe(1_000_000);
-    expect(Number.isFinite(active.final.gold)).toBe(true);
-    expect(active.bossLosses).toBe(0);
+    expect(active.millionAt!).toBeGreaterThanOrEqual(1.5 * HOUR);
+    expect(active.millionAt!).toBeLessThanOrEqual(6 * HOUR);
+    expect(active.final.mates).toBeGreaterThanOrEqual(MILLION);
   });
 
-  it("active player: a purchase at least once a minute on average in every league, never 2 min with nothing affordable before the last", () => {
+  it("no league stalls; every boss falls within 3 tries", () => {
     const d = leagueDurations(active);
-    for (let l = 0; l <= FINAL_LEAGUE; l++) expect(active.purchasesByLeague[l] / (d[l] / MIN)).toBeGreaterThanOrEqual(1);
-    expect(active.purchases / (active.millionAt! / MIN)).toBeGreaterThanOrEqual(1);
-    expect(active.longestUnaffordableS).toBeLessThanOrEqual(2 * MIN);
+    for (let l = 0; l <= FINAL_LEAGUE; l++) {
+      expect(d[l], `league ${l}`).toBeLessThanOrEqual(1.5 * HOUR);
+      expect(active.bossTries[l], `league ${l}`).toBeGreaterThanOrEqual(1);
+      expect(active.bossTries[l], `league ${l}`).toBeLessThanOrEqual(3);
+      expect(active.purchasesByLeague[l], `league ${l}`).toBeGreaterThanOrEqual(1);
+    }
   });
 
-  it("active player: most of the tree gets bought, coaches come with Bianca", () => {
-    expect(active.nodeBuys.length).toBeGreaterThanOrEqual(150);
-    expect(active.firstCoachAt!).toBeGreaterThanOrEqual(active.coachesUnlockedAt!);
-    expect(active.firstCoachAt!).toBeLessThanOrEqual(active.coachesUnlockedAt! + 5 * MIN);
+  it("buys tree levels as it goes: recruits early, several purchases a minute in the Park Bench", () => {
+    const earlyRecruits = active.nodeBuys.filter((b) => b.t <= active.leagueEndAt[1]! && b.id.startsWith("recruit-"));
+    expect(earlyRecruits.length).toBeGreaterThanOrEqual(3);
+    expect(active.purchasesPerMinute[0]).toBeGreaterThanOrEqual(3);
   });
 
-  it("season 2 with the Mastery pick takes at most 70 % of the first season", () => {
-    expect(season2).not.toBeNull();
-    expect(season2!.season).toBe(2);
-    expect(season2!.millionAt).not.toBeNull();
-    expect(season2!.millionAt!).toBeLessThanOrEqual(0.7 * active.millionAt!);
-    expect(season2!.final.season.records.map((r) => r.season)).toEqual([1, 2]);
-    expect(MASTERY_PICK.some((id) => (season2!.final.upgrades[id] ?? 0) > 0)).toBe(true);
+  it("games stay short and the hand matters", () => {
+    for (let l = 0; l <= FINAL_LEAGUE; l++) {
+      expect(active.avgGameS[l]!, `league ${l}`).toBeLessThanOrEqual(30);
+      expect(active.handShare[l]!, `league ${l}`).toBeGreaterThan(0.2);
+    }
   });
+});
 
-  it("lazy player (half the clicks, Tempo left to cool, no Brilliancies): slower, the million within 5 h", () => {
-    const lazy = simulate(LAZY_PLAYER, { maxHours: 6 });
-    log(lazy);
+describe("pacing simulation: the lazy player (1 hit/s) and the idle player (no hand after league 1)", () => {
+  it("the lazy player beats every boss and reaches the million within 10 hours", () => {
     expect(lazy.millionAt).not.toBeNull();
-    expect(lazy.millionAt!).toBeGreaterThanOrEqual(active.millionAt!);
-    expect(lazy.millionAt!).toBeLessThanOrEqual(5 * HOUR);
+    expect(lazy.millionAt!).toBeGreaterThan(active.millionAt!);
+    for (let l = 0; l <= FINAL_LEAGUE; l++) expect(lazy.bossTries[l], `league ${l}`).toBeLessThanOrEqual(5);
   });
 
-  it("idle-heavy player (looks in every 5 min once coached) still beats every boss within 7 h", () => {
-    const idle = simulate(IDLE_PLAYER, { maxHours: 7 });
-    log(idle);
-    expect(idle.allCoachedAt).not.toBeNull();
-    expect(idle.bossWinAt.every((t) => t !== null)).toBe(true);
-    expect(idle.millionAt!).toBeGreaterThanOrEqual(active.millionAt!);
+  it("the idle player beats every boss too: the army and the coaches carry the game", () => {
+    expect(idle.millionAt).not.toBeNull();
+    for (let l = 0; l <= FINAL_LEAGUE; l++) expect(idle.bossTries[l], `league ${l}`).toBeLessThanOrEqual(8);
+    // After league 1 only the Ghost Hand clicks: the army does most of the damage.
+    for (let l = 3; l <= FINAL_LEAGUE; l++) expect(idle.handShare[l]!, `league ${l}`).toBeLessThan(0.6);
   });
-}, 120_000);
+});
 
-describe("simulate (short runs)", () => {
-  it("is deterministic and stops after a boss when asked", () => {
-    const a = simulate(ACTIVE_PLAYER, { stopAfterBoss: 0 });
-    const b = simulate(ACTIVE_PLAYER, { stopAfterBoss: 0 });
-    expect(a.bossWinAt[0]).not.toBeNull();
-    expect(a.bossWinAt[1]).toBeNull();
-    expect(b.final).toEqual(a.final);
-    expect(formatTimeline(a)).toContain("boss 0 beaten");
+describe("simulate", () => {
+  it("is deterministic for a profile and its seed", () => {
+    const a = simulate(LAZY_PLAYER, { maxHours: 0.05 });
+    const b = simulate(LAZY_PLAYER, { maxHours: 0.05 });
+    expect(a.final).toEqual(b.final);
+    expect(a.nodeBuys).toEqual(b.nodeBuys);
+    expect(formatTimeline(a)).toContain("lazy:");
   });
 
-  it("plays on from a given state and counts its time from there", () => {
-    const from = reduce(createInitialState(50_000, 9), { type: "introDone" });
-    const r = simulate(ACTIVE_PLAYER, { from, stopAfterBoss: 0 });
-    expect(r.bossWinAt[0]!).toBeLessThanOrEqual(3 * MIN);
-    expect(r.final.lastSeen).toBeGreaterThan(50_000);
+  it("goes on from a given state", () => {
+    const from = active.final;
+    const more = simulate(ACTIVE_PLAYER, { from, maxHours: 0.02 });
+    expect(more.final.stats.timePlayedMs).toBeGreaterThan(from.stats.timePlayedMs);
   });
 });

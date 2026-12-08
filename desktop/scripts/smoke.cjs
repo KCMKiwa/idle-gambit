@@ -18,18 +18,18 @@
 // screen) is logged and its no-scroll check skipped; the zoom rule is checked at whatever size the
 // window really has. Every failure says what was expected and what was found.
 //
-// What it does, with a fresh user-data folder (IDLE_GAMBIT_USER_DATA): check the version 3 title
-// screen (tagline, "New game"), start a new game, walk through the three-panel intro (version 3.1)
-// and reach the factory screen, carve pawns on the workbench and attack board 1 until the first
-// checkmate, buy one level of the Opening Tree from the Tree tab's "Up next" (its level goes up),
+// What it does, with a fresh user-data folder (IDLE_GAMBIT_USER_DATA): check the version 4 title
+// screen (tagline, "New game"), start a new game, walk through the three-panel intro and reach the
+// board, hit the black pieces until the first checkmate, buy one level of the Opening Tree from
+// the Tree tab's "Up next" (its level goes up),
 // open the tree with T and close it with T, check the bridge (platform, version,
 // steamAvailable() false, no Node in the page), check the virtual resolution (zoom factor follows
 // the window size, no page scroll), toggle fullscreen through the bridge and with F11, close the
-// window, check saves/save.json (version 3, written on close, the checkmates shown), relaunch, find
+// window, check saves/save.json (version 4, written on close, the checkmates shown), relaunch, find
 // the progress on the title screen and the same checkmates after Continue, then quit through the
 // bridge. Then a version 2 save file is put on disk in a second fresh folder: the title screen must
-// say that version 3 is a new game, the old save must be kept as saves/save.unreadable.json, and
-// New game must start the factory (the intro skipped this time) and write a version 3 save. Any console error or page error
+// say that version 4 is a new game, the old save must be kept as saves/save.unreadable.json, and
+// New game must start the board (the intro skipped this time) and write a version 4 save. Any console error or page error
 // fails the run. Exit code 0 = passed.
 const fs = require("node:fs");
 const os = require("node:os");
@@ -43,12 +43,12 @@ const FULLSCREEN_TIMEOUT_MS = 20_000;
 const MATES_TO_MAKE = 1;
 /** Below this content size the layout reflows (SPEC §11 window minimum); no-scroll is not promised. */
 const LAYOUT_MIN = [1024, 640];
-/** The title screen's tagline of version 3 (`site.tagline` in src/lib/site.ts). */
+/** The title screen's tagline (`site.tagline` in src/lib/site.ts). */
 const TAGLINE = "Carve the pieces. Checkmate the kings. Reach one million.";
-/** The title screen's line when a version 1 or 2 save was found. */
-const LEGACY_LINE = "Version 3 is a new game. Your old save is kept as a backup.";
+/** The title screen's line when a version 1, 2 or 3 save was found (`OLD_SAVE_NOTICE`). */
+const LEGACY_LINE = "Version 4 is a new game. Your old save is kept as a backup.";
 /** What the game writes into saves/save.json (FactoryState.version, src/lib/factory/types.ts). */
-const SAVE_VERSION = 3;
+const SAVE_VERSION = 4;
 /** A save as version 2 wrote it (enough of it to be recognised: a version and the lessons). */
 const V2_SAVE = {
   version: 2,
@@ -118,8 +118,8 @@ async function poll(fn, what, timeout = 10_000, describe = null) {
 
 /**
  * Starts the app and waits for the title screen. `onTitle(title)` runs there; then `enter` is
- * clicked ("New game" for a game without progress, "Continue" otherwise) and the factory screen
- * is awaited.
+ * clicked ("New game" for a game without progress, "Continue" otherwise) and the board is
+ * awaited.
  */
 async function launch(electron, userData, { enter, onTitle = null, intro = null }) {
   const app = await electron.launch({
@@ -143,7 +143,7 @@ async function launch(electron, userData, { enter, onTitle = null, intro = null 
     await button.click();
     await title.waitFor({ state: "detached" });
     if (intro) await passIntro(page, intro);
-    await workbench(page).waitFor();
+    await board(page).waitFor();
   } catch (err) {
     // A failed check must not leave the app running (main's cleanup only knows a returned session).
     await app.close().catch(() => {});
@@ -209,12 +209,12 @@ async function openAndCloseTree(page, bought) {
   checkEqual(await node.count(), 1, `${bought.name} in the tree at level ${bought.level} (it went up by one)`);
   await page.keyboard.press("t");
   await tree.waitFor({ state: "detached" });
-  check(await workbench(page).isVisible(), "T closes the Opening Tree again");
+  check(await board(page).isVisible(), "T closes the Opening Tree again");
 }
 
-/** The workbench, the click target of the factory screen. */
-function workbench(page) {
-  return page.getByRole("button", { name: /^Carve an? / });
+/** The board, the click target of the game screen (the placeholder of `BoardPlaceholder.tsx`). */
+function board(page) {
+  return page.getByRole("grid", { name: "Board" });
 }
 
 async function readCount(page, testId) {
@@ -234,27 +234,25 @@ async function readSettledMates(page) {
   }, "the checkmate counter to stop rolling").then((r) => r.value);
 }
 
-/** Carves pawns and attacks board 1 until `target` checkmates are on the counter. */
+/** Hits the black pieces (the guards first, then the king) until `target` checkmates are on the counter. */
 async function makeCheckmates(page, target) {
-  const pawns = page.locator('[data-piece="pawn"] [data-testid="stock"]');
-  let lastPawns = "?";
-  const board = page.locator('[data-board="0"]');
+  const black = page.locator('[data-testid="board-square"][data-tone="black"]');
+  const guards = page.locator('[data-testid="board-square"][data-tone="black"]:not([data-factory-tutorial="king"])');
+  let lastBlack = 0;
   await poll(
     async () => {
       if ((await readCount(page, "mates-value")) >= target) return true;
-      lastPawns = await pawns.innerText();
-      if ((await board.getAttribute("data-running")) !== "true") {
-        await workbench(page).click();
-        await page.keyboard.press("1");
-      }
-      await page.waitForTimeout(250);
+      lastBlack = await black.count();
+      if ((await guards.count()) > 0) await guards.first().click();
+      else if (lastBlack > 0) await black.first().click();
+      await page.waitForTimeout(120);
       return false;
     },
-    `${target} checkmate(s) from carving pawns and attacking board 1`,
+    `${target} checkmate(s) from hitting the black pieces`,
     60_000,
-    () => `pawns in stock: ${lastPawns}`,
+    () => `black pieces on the board: ${lastBlack}`,
   );
-  check(true, `carved pawns and attacked board 1: ${await readCount(page, "mates-value")} checkmate(s) on the counter`);
+  check(true, `hit the black pieces: ${await readCount(page, "mates-value")} checkmate(s) on the counter`);
 }
 
 async function closeWindowAndWait(app, exited) {
@@ -293,7 +291,7 @@ async function main() {
     let { page } = session;
     checkEqual(page.url(), "app://game/", "the game is served from");
     checkEqual(await page.title(), "Idle Gambit", "window title");
-    check(await page.getByTestId("goal-banner").isVisible(), `New game reaches the factory screen: "${(await page.getByTestId("goal-banner").innerText()).trim()}"`);
+    check(await page.getByTestId("boss-card").isVisible(), `New game reaches the board: "${(await page.getByTestId("boss-progress").innerText()).trim()}"`);
 
     await makeCheckmates(page, MATES_TO_MAKE);
     const bought = await buyFromTreeTab(page);

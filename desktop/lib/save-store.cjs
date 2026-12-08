@@ -1,8 +1,9 @@
 "use strict";
 // The save on disk (SPEC §11): `<userData>/saves/save.json`, written atomically, with a rolling
-// `save.bak.json` (the previous save) and `save.unreadable.json` (a save the game could not read,
-// kept by `backupSave`). The main process only checks that a file is a JSON object; the game
-// validates the contents (`sanitizeState`).
+// `save.bak.json` (the previous save), `save.v3.json` (a version 3 save, which version 4 cannot
+// convert: SPEC §15.10) and `save.unreadable.json` (any other save the game could not read). Both
+// are kept by `backupSave`. The main process only checks that a file is a JSON object (and reads
+// its `version` to file it); the game validates the contents (`sanitizeState`).
 const path = require("node:path");
 const { readTextSync, writeFileAtomicSync } = require("./atomic-file.cjs");
 
@@ -25,10 +26,17 @@ function isJsonObject(text) {
   }
 }
 
+/** True when the text is a JSON object with `version: 3` (a save of the Checkmate Factory). */
+function isVersion3(text) {
+  if (!isJsonObject(text)) return false;
+  return JSON.parse(text).version === 3;
+}
+
 function createSaveStore(dir) {
   const file = path.join(dir, "save.json");
   const backupFile = path.join(dir, "save.bak.json");
   const unreadableFile = path.join(dir, "save.unreadable.json");
+  const v3File = path.join(dir, "save.v3.json");
 
   /**
    * The save text: `save.json`, or `save.bak.json` when the main file is missing or not a JSON
@@ -56,18 +64,18 @@ function createSaveStore(dir) {
     }
   }
 
-  /** Keeps a copy of a save the game could not read next to the real one. */
+  /** Keeps a copy of a save the game could not read next to the real one (a version 3 save as `save.v3.json`). */
   function backupUnreadable(raw) {
     if (!isSaveText(raw)) return false;
     try {
-      writeFileAtomicSync(unreadableFile, raw);
+      writeFileAtomicSync(isVersion3(raw) ? v3File : unreadableFile, raw);
       return true;
     } catch {
       return false;
     }
   }
 
-  return { dir, file, backupFile, unreadableFile, read, write, backupUnreadable };
+  return { dir, file, backupFile, unreadableFile, v3File, read, write, backupUnreadable };
 }
 
-module.exports = { MAX_SAVE_BYTES, isSaveText, isJsonObject, createSaveStore };
+module.exports = { MAX_SAVE_BYTES, isSaveText, isJsonObject, isVersion3, createSaveStore };

@@ -1,74 +1,115 @@
-// Time stepping on a draft (a fresh copy made by the reducer; the caller's state is never
-// touched). One step [t0, t1] applies, in this order: workshops, the Apprentice and the sponsors
-// produce → the foreman buys → coached boards and queued attacks start → running attacks finish
-// (score, luck, pay, gate) → the boss fight's events → incidents. Live steps do everything;
-// offline steps only the first four, with coached boards (queued attacks by hand wait for the
-// player), and luck counted as its expected value.
+// The board engine of version 4 (SPEC §15.3–15.7), working on a draft (a fresh copy made by the
+// reducer; the caller's state is never touched).
+//
+// Time. `advance(d, now)` moves the game clock from `d.lastSeen` to `now` by stepping the board's
+// events in time order: white pieces acting (each on its own timer), Ghost Hand hits, the rematch
+// ending, the boss fight's CHECK!s, ring deadlines and flag, the incidents' hops, ends and spawns.
+// Between two events the continuous parts run (sponsor money, coach boards, Professor Zugzwang's
+// regeneration). A hard cap on the events per call keeps any tick bounded; time beyond it is
+// credited by the rate estimate (`creditByRate`). Hand hits are actions (`handHit`), applied at
+// the clock after advancing to them.
 import {
+  BLUNDER_INCOME_S,
+  BLUNDER_MS,
+  BOSS_COOLDOWN_MS,
+  BOSS_MOMENT_MS,
   BOSS_NAME,
+  BOSS_RESULT_MS,
+  BOSSES,
+  BRILLIANCY_MATES,
   BRILLIANCY_OFFER_MS,
-  CHECK_AFTER_HIT_MS,
+  BRILLIANCY_PUZZLE_MS,
+  BRILLIANCY_RATE_S,
+  CHECK_WINDOW,
   FINAL_LEAGUE,
-  FOREMAN_LEAGUE,
-  FOREMAN_MAX_BUYS,
+  GOLDEN_KNIGHT_HOP_MS,
   GOLDEN_KNIGHT_MS,
   HALL_OF_FAME,
+  HOME_SQUARES,
   IMMORTAL_POWER,
   INCIDENT_AFTER_FIGHT_MS,
   INCIDENT_GAP_MS,
   INCIDENT_LEAGUE,
   INCIDENT_WEIGHTS,
   LEAGUES,
-  MAX_ATTACKS_PER_STEP,
   MAX_FLASHES,
+  MAX_TICK_EVENTS,
   MAX_TOASTS,
   MAX_VALUE,
-  PIECE_NAME,
-  PIECE_PLURAL,
-  PIECE_VALUE,
   PIECES,
+  PIECE_VALUE,
   SEASON_TROPHIES,
+  SWEEP_WINDOW_MS,
   TEMPO_GAIN,
   type TempoAction,
 } from "./constants";
+import {
+  attackedBlack,
+  behindOnFile,
+  bossPosition,
+  bossWave,
+  isSquare,
+  knightSquares,
+  LAST_RANK,
+  neighbourSquares,
+  occupancy,
+  positionFor,
+  quietMoves,
+  rankOf,
+  type Occupancy,
+  type PlacedPiece,
+} from "./board";
 import { draw, drawInt, type RngCursor } from "./rng";
 import {
-  apprenticeStrokes,
-  attackMsOf,
-  blitzFactorOf,
-  bossCooldownMsOf,
-  bottleneckPiece,
-  brilliantChance,
-  brilliantPower,
-  coachActive,
-  foremanShare,
-  gateOf,
+  armyCountOf,
+  armyDpsOf,
+  armyPowerOf,
+  blitzGoldAt,
+  blitzMsOf,
+  blitzSpeedAt,
+  bossDamageOf,
+  brilliantChanceOf,
+  brilliantPowerOf,
+  captureGoldOf,
+  castlesOf,
+  checkMsOf,
+  clockMsOf,
+  coachCountOf,
+  coachWinRateOf,
+  discoveredOf,
+  exposeAtOf,
+  forkOf,
+  gambitOf,
   gateRoom,
-  goldenKnightWeight,
-  immortalShare,
-  isUnlocked,
+  ghostRateOf,
+  goldenChanceOf,
+  goldenValueOf,
+  handPowerOf,
+  hpScaleOf,
+  immortalChanceOf,
+  incidentGapFactor,
   leagueDef,
+  leagueProgress,
   luckExpectation,
-  matesInFlight,
-  pieceRate,
+  missBurnMsOf,
+  moveMsOf,
+  positionGoldOf,
+  positionHpOf,
   prizeOf,
-  recipeOf,
-  setsInStock,
-  sponsorRate,
-  tablesOf,
+  promotionOn,
+  reachOf,
+  rematchMsOf,
+  simulOf,
+  skewerOf,
+  sponsorRateOf,
+  tableLeague,
   tempoGoldMult,
-  tempoUnlocked,
   tempoValueAt,
-  workshopCost,
-  workshopPriceFactor,
-  zugzwangClicksOf,
-  zugzwangMsOf,
+  zwischenzugOf,
 } from "./rules";
-import type { Attack, FactoryState, Flash, Incident, PieceId, Recipe, Toast } from "./types";
+import type { Actor, BlackPiece, BossFight, BossMoment, FactoryState, Flash, Incident, PieceId, Toast, WhitePiece } from "./types";
 
-export type StepMode = "live" | "offline";
-
-function cap(v: number): number {
+export function cap(v: number): number {
   return Math.min(v, MAX_VALUE);
 }
 
@@ -84,200 +125,486 @@ type FlashInput = Flash extends infer F ? (F extends Flash ? Omit<F, "id"> : nev
 
 /** Queues a one-shot screen event (the list keeps the newest MAX_FLASHES). */
 export function pushFlash(d: FactoryState, flash: FlashInput): void {
-  d.flashes = [...d.flashes, { ...flash, id: d.nextFlashId } as Flash];
+  d.flashes.push({ ...flash, id: d.nextFlashId } as Flash);
   d.nextFlashId += 1;
-  if (d.flashes.length > MAX_FLASHES) d.flashes = d.flashes.slice(d.flashes.length - MAX_FLASHES);
+  if (d.flashes.length > MAX_FLASHES) d.flashes.splice(0, d.flashes.length - MAX_FLASHES);
 }
 
-// ----- Tempo -------------------------------------------------------------------------------
+export function bossName(league: number): string {
+  return BOSS_NAME[leagueDef(league).boss];
+}
 
-/** A hand action at `now` feeds the Tempo meter (once unlocked; never offline). */
+// ----- money and Tempo ---------------------------------------------------------------------
+
+export function addGold(d: FactoryState, gold: number): void {
+  if (!(gold > 0)) return;
+  d.gold = cap(d.gold + gold);
+  d.stats.goldEarned = cap(d.stats.goldEarned + gold);
+}
+
+/** A hand action at `now` feeds the Tempo meter. */
 export function feedTempo(d: FactoryState, action: TempoAction, now: number): void {
-  if (!tempoUnlocked(d) || !Number.isFinite(now)) return;
+  if (!Number.isFinite(now)) return;
   const before = tempoValueAt(d, now);
   const value = Math.min(1, before + TEMPO_GAIN[action]);
   if (value >= 1 && before < 1) d.stats.tempoFull += 1;
   d.tempo = { value, lastHandAt: Math.max(now, d.tempo.lastHandAt) };
 }
 
-/** Rounds a fractional checkmate count to a whole one without bias (the counter stays whole). */
-function wholeMates(x: number, rng: RngCursor): number {
-  if (!(x > 0)) return 0;
-  const whole = Math.floor(x + 1e-9);
-  const frac = x - whole;
-  return frac > 1e-9 && draw(rng) < frac ? whole + 1 : whole;
+/** Gold × Tempo × Blitz at `at` (everything paid on the big board). */
+function boardGoldMult(d: FactoryState, at: number): number {
+  return tempoGoldMult(d, tempoValueAt(d, at)) * blitzGoldAt(d, at);
 }
 
-// ----- stock -------------------------------------------------------------------------------
+// ----- the army ----------------------------------------------------------------------------
 
-export function addPieces(d: FactoryState, piece: PieceId, amount: number): void {
-  if (!(amount > 0)) return;
-  d.stock[piece] = cap(d.stock[piece] + amount);
-  d.stats.made[piece] = cap(d.stats.made[piece] + amount);
+/** The kind a white piece plays as (a promoted pawn plays as a queen). */
+export function playsAs(w: WhitePiece): PieceId {
+  return w.promoted ? "queen" : w.kind;
 }
 
-export function takeRecipe(d: FactoryState, recipe: Recipe, times: number): void {
-  for (const p of PIECES) {
-    if (recipe[p] > 0) d.stock[p] = Math.max(0, d.stock[p] - recipe[p] * times);
-  }
+function homeFree(d: FactoryState, w: WhitePiece): number {
+  const taken = new Set<number>();
+  for (const o of d.army) if (o.id !== w.id) taken.add(o.square);
+  for (const b of d.game.black) taken.add(b.square);
+  if (!taken.has(w.home)) return w.home;
+  for (let s = 0; s < 16; s++) if (!taken.has(s)) return s;
+  return w.square;
 }
 
-function addGold(d: FactoryState, gold: number): void {
-  if (!(gold > 0)) return;
-  d.gold = cap(d.gold + gold);
-  d.stats.goldEarned = cap(d.stats.goldEarned + gold);
+/** First action of each piece of a new game: staggered over its move time. */
+function staggeredStart(d: FactoryState, w: WhitePiece, i: number, at: number): number {
+  const frac = (i * 0.618_034) % 1;
+  return at + (moveMsOf(d, w.kind) * (0.15 + 0.35 * frac)) / blitzSpeedAt(d, at);
 }
 
-/** Scores checkmates and pays their prize money (× Tempo at `at`). */
-export function scoreMates(d: FactoryState, mates: number, at = d.lastSeen): void {
-  if (!(mates > 0)) return;
-  d.mates = cap(d.mates + mates);
-  addGold(d, mates * prizeOf(d) * tempoGoldMult(d, tempoValueAt(d, at)));
-}
-
-// ----- 1. production -----------------------------------------------------------------------
-
-function produce(d: FactoryState, t0: number, t1: number): void {
-  const dt = (t1 - t0) / 1000;
-  if (!(dt > 0)) return;
-  const blitzS = Math.max(0, Math.min(t1, d.incidents.blitzUntil) - t0) / 1000;
-  const factor = dt + blitzS * (blitzFactorOf(d) - 1);
-  const frozen = d.incidents.active?.kind === "zugzwang" ? d.incidents.active.piece : null;
-  for (const p of PIECES) {
-    if (p === frozen) continue;
-    addPieces(d, p, pieceRate(d, p) * factor);
-  }
-  // The Apprentice carves the bench's piece (he obeys Zugzwang like a workshop).
-  const piece = d.bench.piece;
-  const strokes = apprenticeStrokes(d);
-  if (strokes > 0 && piece !== frozen && isUnlocked(d, piece)) {
-    const total = d.bench.strokes + strokes * factor;
-    const value = PIECE_VALUE[piece];
-    const made = Math.floor(total / value + 1e-9);
-    d.bench.strokes = Math.max(0, total - made * value);
-    addPieces(d, piece, made);
-  }
-  addGold(d, sponsorRate(d) * dt);
-}
-
-// ----- 2. the foreman ----------------------------------------------------------------------
-
-/** Buys one workshop of a kind (gold permitting); returns whether it did. */
-export function buyOneWorkshop(d: FactoryState, piece: PieceId): boolean {
-  const cost = workshopCost(piece, d.workshops[piece], workshopPriceFactor(d));
-  if (!(d.gold >= cost) || !isUnlocked(d, piece)) return false;
-  d.gold -= cost;
-  d.workshops[piece] += 1;
-  d.stats.workshopsBought += 1;
-  return true;
-}
-
-export function foremanUnlocked(d: FactoryState): boolean {
-  return d.league >= FOREMAN_LEAGUE;
-}
-
-function foremanBuys(d: FactoryState): void {
-  if (!d.foreman || !foremanUnlocked(d)) return;
-  const share = foremanShare(d);
-  const factor = workshopPriceFactor(d);
-  for (let i = 0; i < FOREMAN_MAX_BUYS; i++) {
-    const piece = bottleneckPiece(d);
-    const cost = workshopCost(piece, d.workshops[piece], factor);
-    if (!(cost <= d.gold * share)) return;
-    if (!buyOneWorkshop(d, piece)) return;
-  }
-}
-
-// ----- 3./4. boards ------------------------------------------------------------------------
-
-/** Starts an attack on an idle board at time `at`; false when no pieces or the gate is full. */
-export function startAttack(d: FactoryState, index: number, at: number): boolean {
-  const board = d.boards[index];
-  if (!board || board.attack) return false;
-  const recipe = recipeOf(d.league);
-  const mates = Math.min(tablesOf(d), setsInStock(d.stock, recipe), Math.floor(gateRoom(d) + 1e-9));
-  if (!(mates >= 1)) return false;
-  takeRecipe(d, recipe, mates);
-  const durationMs = attackMsOf(d, board, at);
-  board.attack = { endsAt: at + durationMs, durationMs, mates };
-  d.stats.attacks += 1;
-  return true;
+/** Every white piece back on its home square (a new game). */
+export function armyHome(d: FactoryState, at: number): void {
+  d.army.forEach((w, i) => {
+    w.square = w.home;
+    w.promoted = false;
+    w.nextMoveAt = staggeredStart(d, w, i, at);
+  });
 }
 
 /**
- * An attack on board `index` ended at `at` (the board is already free): its checkmates score.
- * Live, a roll can make it Brilliant (× the Brilliant power) or Immortal (× 25); offline the luck
- * counts as its expected value. The counter never passes the gate (room is kept for the attacks
- * still running); the gold is paid in full.
+ * Makes the army match the recruit nodes: one piece per level, on the home squares in recruiting
+ * order (a newcomer lands on its home square, or the nearest free square on ranks 1 and 2).
  */
-function finishAttack(d: FactoryState, index: number, attack: Attack, at: number, mode: StepMode): void {
-  const rng: RngCursor = { seed: d.rng };
-  const base = attack.mates;
-  let mult = 1;
-  let kind: "brilliant" | "immortal" | null = null;
-  if (mode === "live") {
-    const chance = brilliantChance(d, tempoValueAt(d, at) >= 1);
-    if (chance > 0 && draw(rng) < chance) {
-      kind = draw(rng) < immortalShare(d) ? "immortal" : "brilliant";
-      mult = kind === "immortal" ? IMMORTAL_POWER : brilliantPower(d);
+export function syncArmy(d: FactoryState, at: number): void {
+  const keep: WhitePiece[] = [];
+  for (const kind of PIECES) {
+    const want = armyCountOf(d, kind);
+    const mine = d.army.filter((w) => w.kind === kind);
+    for (let i = 0; i < Math.min(want, mine.length); i++) keep.push(mine[i]);
+    for (let i = mine.length; i < want; i++) {
+      const home = HOME_SQUARES[kind][i];
+      const w: WhitePiece = { id: d.nextPieceId++, kind, square: home, home, nextMoveAt: at, promoted: false };
+      keep.push(w);
+      w.square = homeFree({ ...d, army: keep }, w);
+      w.nextMoveAt = staggeredStart(d, w, keep.length, at);
     }
-  } else {
-    mult = luckExpectation(d);
   }
-  const room = Math.max(0, gateOf(d.league) - d.mates - base - matesInFlight(d));
-  const extra = Math.min(room, mult > 1 ? wholeMates(base * (mult - 1), rng) : 0);
-  d.rng = rng.seed;
-  const mates = base + extra;
-  d.mates = cap(d.mates + mates);
-  const gold = base * mult * prizeOf(d) * tempoGoldMult(d, tempoValueAt(d, at));
-  addGold(d, gold);
-  if (kind) {
-    d.stats.brilliants += 1;
-    if (kind === "immortal") d.stats.immortals += 1;
-    pushFlash(d, { kind, board: index, mates, gold });
-  }
+  d.army = keep;
 }
 
-function runBoard(d: FactoryState, index: number, t0: number, t1: number, mode: StepMode): void {
-  let cursor = t0;
-  for (let n = 0; n < MAX_ATTACKS_PER_STEP * 2; n++) {
-    const board = d.boards[index];
-    if (board.attack) {
-      if (board.attack.endsAt > t1) return;
-      const attack = board.attack;
-      board.attack = null;
-      finishAttack(d, index, attack, attack.endsAt, mode);
-      cursor = Math.max(cursor, attack.endsAt);
-      continue;
-    }
-    const auto = coachActive(board);
-    if (board.queue > 0 && (mode === "live" || auto)) {
-      if (!startAttack(d, index, cursor)) return;
-      board.queue -= 1;
-      continue;
-    }
-    if (auto && startAttack(d, index, cursor)) continue;
+// ----- positions and games -----------------------------------------------------------------
+
+function makeBlack(d: FactoryState, placed: readonly PlacedPiece[], hpPerValue: number, rng: RngCursor, golden: number): BlackPiece[] {
+  return placed.map((p) => {
+    const maxHp = PIECE_VALUE[p.kind] * hpPerValue;
+    const isGolden = p.kind !== "king" && golden > 0 && draw(rng) < golden;
+    return { id: d.nextPieceId++, kind: p.kind, square: p.square, hp: maxHp, maxHp, golden: isGolden };
+  });
+}
+
+/** A new normal game at `at`: the next position of the league, the army back home. */
+export function startGame(d: FactoryState, at: number): void {
+  const rng: RngCursor = { seed: d.rng };
+  const progress = leagueProgress(d);
+  const placed = positionFor(d.league, progress, rng);
+  const black = makeBlack(d, placed, hpScaleOf(d.league, progress) * (1 - gambitOf(d)), rng, goldenChanceOf(d));
+  d.rng = rng.seed;
+  d.game = { gameNo: d.game ? d.game.gameNo + 1 : 1, phase: "play", startedAt: at, black, rematchAt: 0, rematchMs: 0, endedAt: 0, ghostAt: 0 };
+  d.boss.result = null;
+  armyHome(d, at);
+  scheduleGhost(d, at);
+  pushFlash(d, { kind: "newGame", gameNo: d.game.gameNo, boss: false });
+}
+
+/** The next Ghost Hand hit (none without the node). */
+export function scheduleGhost(d: FactoryState, at: number): void {
+  const rate = ghostRateOf(d);
+  d.game.ghostAt = rate > 0 ? at + 1000 / rate : 0;
+}
+
+/** Whether a black piece is the guarded king (a guarded king takes no damage). */
+function guardedKing(d: FactoryState, p: BlackPiece): boolean {
+  if (p.kind !== "king") return false;
+  if (d.boss.fight && d.boss.fight.wavesLeft > 0) return true;
+  return d.game.black.length - 1 > exposeAtOf(d);
+}
+
+export function isGuarded(d: FactoryState, p: BlackPiece): boolean {
+  return guardedKing(d, p);
+}
+
+function pieceOn(d: FactoryState, square: number): BlackPiece | null {
+  for (const b of d.game.black) if (b.square === square) return b;
+  return null;
+}
+
+function pieceById(d: FactoryState, id: number): BlackPiece | null {
+  for (const b of d.game.black) if (b.id === id) return b;
+  return null;
+}
+
+/** The game is being played (not between games, not showing a fight's result). */
+function playing(d: FactoryState): boolean {
+  return d.game.phase === "play";
+}
+
+/**
+ * Deals `damage` to a black piece (nothing to a guarded king). Takes it at 0 guard points: pays,
+ * removes it, and mates when it is the king. Returns whether it was captured.
+ */
+function damagePiece(d: FactoryState, p: BlackPiece, damage: number, actor: Actor, at: number, brilliant: boolean): boolean {
+  if (!(damage > 0) || !playing(d) || guardedKing(d, p)) return false;
+  const dealt = Math.min(p.hp, damage);
+  if (actor === "hand") d.stats.handDamage = cap(d.stats.handDamage + dealt);
+  else if (actor === "army") d.stats.armyDamage = cap(d.stats.armyDamage + dealt);
+  else d.stats.ghostDamage = cap(d.stats.ghostDamage + dealt);
+  p.hp -= damage;
+  if (p.hp > 1e-9 * p.maxHp) return false;
+  capture(d, p, actor, at, brilliant);
+  return true;
+}
+
+function capture(d: FactoryState, p: BlackPiece, actor: Actor, at: number, brilliant: boolean): void {
+  d.game.black = d.game.black.filter((b) => b.id !== p.id);
+  const gold = captureGoldOf(d, p.kind) * (p.golden ? goldenValueOf(d) : 1) * (brilliant ? brilliantPowerOf(d) : 1) * boardGoldMult(d, at);
+  addGold(d, gold);
+  pushFlash(d, { kind: "capture", square: p.square, piece: p.kind, gold, golden: p.golden, brilliant, by: actor });
+  if (actor === "hand") {
+    d.stats.handCaptures += 1;
+    feedTempo(d, "capture", at);
+    d.recentCaptures = [...d.recentCaptures.filter((t) => t > at - SWEEP_WINDOW_MS), at];
+    d.stats.bestSweep = Math.max(d.stats.bestSweep, d.recentCaptures.length);
+  } else if (actor === "army") {
+    d.stats.armyCaptures += 1;
+  }
+  const fight = d.boss.fight;
+  if (fight?.check && fight.check.pieceId === p.id) parried(d, fight, p, false, at);
+  if (p.kind === "king") {
+    checkmate(d, actor, at);
     return;
   }
+  if (fight) {
+    if (fight.wavesLeft > 0 && d.game.black.every((b) => b.kind === "king")) spawnWave(d, fight, at);
+    else if (fight.moment !== "nearly" && !d.game.black.some((b) => guardedKing(d, b)) && d.game.black.length > 0) setMoment(d, fight, "nearly", at);
+    else if (actor === "hand" && at - fight.momentAt >= BOSS_MOMENT_MS) setMoment(d, fight, "hit", at);
+  }
 }
 
-// ----- boss fight --------------------------------------------------------------------------
-
-export function bossName(league: number): string {
-  return BOSS_NAME[leagueDef(league).boss];
+/** The king fell: a checkmate (a normal game) or the boss beaten. */
+function checkmate(d: FactoryState, actor: Actor, at: number): void {
+  if (d.boss.fight) {
+    winFight(d, actor, at);
+    return;
+  }
+  const rng: RngCursor = { seed: d.rng };
+  const chance = immortalChanceOf(d);
+  const immortal = chance > 0 && draw(rng) < chance;
+  d.rng = rng.seed;
+  const times = simulOf(d) * (immortal ? IMMORTAL_POWER : 1);
+  const mates = Math.min(times, gateRoom(d));
+  d.mates = cap(d.mates + mates);
+  const gold = prizeOf(d) * times * boardGoldMult(d, at);
+  addGold(d, gold);
+  d.stats.games += 1;
+  if (immortal) d.stats.immortals += 1;
+  pushFlash(d, { kind: "checkmate", mates, gold, immortal, by: actor, boss: false });
+  endGame(d, at, rematchMsOf(d));
 }
 
-/** The boss is beaten at `at`: league up, unlocks, ceremony; the Champion ends the season. */
-export function winFight(d: FactoryState, at: number): void {
+function endGame(d: FactoryState, at: number, pauseMs: number): void {
+  d.game.phase = "won";
+  d.game.endedAt = at;
+  d.game.rematchMs = pauseMs;
+  d.game.rematchAt = at + pauseMs;
+  d.game.ghostAt = 0;
+}
+
+// ----- the army's actions (SPEC §15.4) -------------------------------------------------------
+
+function strikeable(d: FactoryState, occ: Occupancy, squares: number[]): BlackPiece[] {
+  const out: BlackPiece[] = [];
+  for (const s of squares) {
+    if (occ[s] >= 0) continue;
+    const p = pieceOn(d, s);
+    if (p && !guardedKing(d, p)) out.push(p);
+  }
+  return out;
+}
+
+/** Target order: a piece this strike captures (the king first), then the exposed king, then the most valuable. */
+function chooseTarget(targets: BlackPiece[], power: number): BlackPiece {
+  const byValue = (a: BlackPiece, b: BlackPiece) => PIECE_VALUE[b.kind] - PIECE_VALUE[a.kind] || a.hp - b.hp || a.square - b.square;
+  const captures = targets.filter((p) => p.hp <= power * (1 + 1e-9));
+  if (captures.length > 0) {
+    const king = captures.find((p) => p.kind === "king");
+    return king ?? captures.slice().sort(byValue)[0];
+  }
+  const king = targets.find((p) => p.kind === "king");
+  return king ?? targets.slice().sort(byValue)[0];
+}
+
+function armyAct(d: FactoryState, w: WhitePiece, at: number): void {
+  const kind = playsAs(w);
+  w.nextMoveAt = at + moveMsOf(d, kind) / blitzSpeedAt(d, at);
+  if (!playing(d)) return;
+  const occ = occupancy(d.game.black, d.army);
+  const targets = strikeable(d, occ, attackedBlack(kind, w.square, occ));
+  if (targets.length > 0) {
+    const power = armyPowerOf(d, kind) * (d.boss.fight ? bossDamageOf(d) : 1);
+    const target = chooseTarget(targets, power);
+    const from = w.square;
+    const to = target.square;
+    const captured = damagePiece(d, target, power, "army", at, false);
+    if (captured) w.square = to;
+    pushFlash(d, { kind: "strike", whiteId: w.id, from, to, damage: power, captured });
+    if (captured) arrive(d, w, at);
+    return;
+  }
+  const moves = quietMoves(kind, w.square, occ);
+  if (moves.length > 0) {
+    const from = w.square;
+    occ[from] = 0;
+    const attacking = moves.filter((s) => {
+      occ[s] = 1;
+      const hits = strikeable(d, occ, attackedBlack(kind, s, occ)).length;
+      occ[s] = 0;
+      return hits > 0;
+    });
+    const rng: RngCursor = { seed: d.rng };
+    let to: number;
+    if (attacking.length > 0) to = attacking[Math.floor(draw(rng) * attacking.length)];
+    else if (kind === "pawn") to = moves[0];
+    else to = moves[Math.floor(draw(rng) * moves.length)];
+    d.rng = rng.seed;
+    w.square = to;
+    pushFlash(d, { kind: "move", whiteId: w.id, from, to, promoted: false });
+    arrive(d, w, at);
+    return;
+  }
+  if (w.kind === "pawn" && !w.promoted && rankOf(w.square) === LAST_RANK) {
+    // A pawn on the last rank goes back to its home square.
+    const from = w.square;
+    w.square = homeFree(d, w);
+    if (w.square !== from) pushFlash(d, { kind: "move", whiteId: w.id, from, to: w.square, promoted: false });
+  }
+}
+
+/** A pawn that reached the last rank promotes (the Promotion node) and plays as a queen. */
+function arrive(d: FactoryState, w: WhitePiece, at: number): void {
+  void at;
+  if (w.kind !== "pawn" || w.promoted || rankOf(w.square) !== LAST_RANK || !promotionOn(d)) return;
+  w.promoted = true;
+  pushFlash(d, { kind: "move", whiteId: w.id, from: w.square, to: w.square, promoted: true });
+}
+
+// ----- the hand ----------------------------------------------------------------------------
+
+/** One hit of the Ghost Hand on a seeded black piece (no tricks, no luck, no Tempo). */
+function ghostAct(d: FactoryState, at: number): void {
+  const rate = ghostRateOf(d);
+  d.game.ghostAt = rate > 0 ? at + 1000 / rate : 0;
+  if (!playing(d)) return;
+  const targets = d.game.black.filter((b) => !guardedKing(d, b));
+  if (targets.length === 0) return;
+  const rng: RngCursor = { seed: d.rng };
+  const target = targets[Math.floor(draw(rng) * targets.length)];
+  d.rng = rng.seed;
+  const damage = handPowerOf(d) * (d.boss.fight ? bossDamageOf(d) : 1);
+  pushFlash(d, { kind: "hit", square: target.square, damage, brilliant: false, blocked: false, by: "ghost", trick: null, twice: false });
+  damagePiece(d, target, damage, "ghost", at, false);
+}
+
+/**
+ * A hand hit on `square` at `at` (the clock is already there). Catches an incident on the square;
+ * otherwise damages the black piece there (a guarded king only shows the shield), rolls Brilliant
+ * and Zwischenzug, parries a CHECK! on the checking piece, and carries the tricks of the tree:
+ * Discovered Attack (after a capture), Fork, Skewer and Long Reach. Returns whether anything
+ * happened.
+ */
+export function handHit(d: FactoryState, square: number, at: number): boolean {
+  if (!isSquare(square)) return false;
+  if (incidentHit(d, square, at)) return true;
+  if (!playing(d)) return false;
+  const piece = pieceOn(d, square);
+  if (!piece) return false;
+  if (guardedKing(d, piece)) {
+    pushFlash(d, { kind: "hit", square, damage: 0, brilliant: false, blocked: true, by: "hand", trick: null, twice: false });
+    return true;
+  }
   const fight = d.boss.fight;
-  if (!fight) return;
+  const isParry = !!fight?.check && fight.check.pieceId === piece.id;
+  const base = handPowerOf(d) * (fight ? bossDamageOf(d) : 1);
+  const rng: RngCursor = { seed: d.rng };
+  const onFire = tempoValueAt(d, at) >= 1;
+  const chance = brilliantChanceOf(d, onFire);
+  const brilliant = isParry || (chance > 0 && draw(rng) < chance);
+  const z = zwischenzugOf(d);
+  const twice = z > 0 && draw(rng) < z;
+  d.rng = rng.seed;
+  const damage = base * (brilliant ? brilliantPowerOf(d) : 1) * (twice ? 2 : 1);
+  d.stats.hits += 1;
+  if (brilliant) d.stats.brilliants += 1;
+  feedTempo(d, "hit", at);
+  if (isParry && fight) parried(d, fight, piece, true, at);
+  pushFlash(d, { kind: "hit", square, damage, brilliant, blocked: false, by: "hand", trick: null, twice });
+  const captured = damagePiece(d, piece, damage, "hand", at, brilliant);
+  // Tricks: each strikes with the plain hand power (no luck), and stop once the game is over.
+  if (captured && playing(d)) {
+    const share = discoveredOf(d);
+    const others = d.game.black.filter((b) => !guardedKing(d, b));
+    if (share > 0 && others.length > 0) {
+      const c: RngCursor = { seed: d.rng };
+      const target = others[Math.floor(draw(c) * others.length)];
+      d.rng = c.seed;
+      trickHit(d, target, base * share, "discovered", at);
+    }
+  }
+  const forks = forkOf(d);
+  if (forks > 0 && playing(d)) {
+    const occ = occupancy(d.game.black, d.army);
+    const targets = strikeable(d, occ, knightSquares(square)).sort(
+      (a, b) => PIECE_VALUE[b.kind] - PIECE_VALUE[a.kind] || a.square - b.square,
+    );
+    for (const t of targets.slice(0, forks)) {
+      if (!playing(d)) break;
+      trickHit(d, t, base, "fork", at);
+    }
+  }
+  const skewer = skewerOf(d);
+  if (skewer > 0 && playing(d)) {
+    const behind = pieceOn(d, behindOnFile(square, occupancy(d.game.black, [])));
+    if (behind && !guardedKing(d, behind)) trickHit(d, behind, base * skewer, "skewer", at);
+  }
+  const reach = reachOf(d);
+  if (reach > 0 && playing(d)) {
+    for (const s of neighbourSquares(square)) {
+      if (!playing(d)) break;
+      const p = pieceOn(d, s);
+      if (p && !guardedKing(d, p)) trickHit(d, p, base * reach, "reach", at);
+    }
+  }
+  return true;
+}
+
+function trickHit(d: FactoryState, p: BlackPiece, damage: number, trick: "fork" | "skewer" | "reach" | "discovered", at: number): void {
+  pushFlash(d, { kind: "hit", square: p.square, damage, brilliant: false, blocked: false, by: "hand", trick, twice: false });
+  damagePiece(d, p, damage, "hand", at, false);
+}
+
+/** The keyboard parry: a hand hit on the piece that gives CHECK!. */
+export function parryHit(d: FactoryState, at: number): boolean {
+  const check = d.boss.fight?.check;
+  if (!check) return false;
+  const p = pieceById(d, check.pieceId);
+  return p ? handHit(d, p.square, at) : false;
+}
+
+// ----- boss fights (SPEC §15.6) --------------------------------------------------------------
+
+function setMoment(d: FactoryState, fight: BossFight, moment: BossMoment, at: number): void {
+  fight.moment = moment;
+  fight.momentAt = at;
+  fight.momentN += 1;
+}
+
+function parried(d: FactoryState, fight: BossFight, p: BlackPiece, byHand: boolean, at: number): void {
+  fight.check = null;
+  fight.parried += 1;
+  d.stats.checksBlocked += 1;
+  pushFlash(d, { kind: "parried", pieceId: p.id, square: p.square, byHand });
+  if (byHand) feedTempo(d, "parry", at);
+  setMoment(d, fight, "blocked", at);
+}
+
+/** Starts the fight against the boss of the current league at `at` (the caller checked it may). */
+export function startFight(d: FactoryState, at: number): void {
+  const league = d.league;
+  const def = BOSSES[tableLeague(league)];
+  const totalMs = clockMsOf(d, league);
+  const checkMs = checkMsOf(d);
+  const rng: RngCursor = { seed: d.rng };
+  const count = drawInt(rng, def.checks[0], def.checks[1]);
+  const from = totalMs * CHECK_WINDOW[0];
+  const span = (totalMs * (CHECK_WINDOW[1] - CHECK_WINDOW[0])) / count;
+  const checks: number[] = [];
+  for (let i = 0; i < count; i++) {
+    const room = Math.max(0, span - checkMs - 500);
+    checks.push(Math.round(at + from + i * span + draw(rng) * room));
+  }
+  d.rng = rng.seed;
+  d.boss.fight = {
+    league,
+    startedAt: at,
+    totalMs,
+    endsAt: at + totalMs,
+    checks,
+    checksTotal: count,
+    check: null,
+    parried: 0,
+    castled: 0,
+    missed: 0,
+    castles: castlesOf(d),
+    checkMs,
+    missBurnMs: missBurnMsOf(d),
+    wavesLeft: def.wave && def.wave.length > 0 ? 1 : 0,
+    regenPerS: def.regenPerS ?? 0,
+    moment: "start",
+    momentAt: at,
+    momentN: 0,
+  };
+  d.boss.result = null;
+  d.incidents.active = null;
+  const black = makeBlack(d, bossPosition(league), hpScaleOf(league, 1) * def.factor, rng, 0);
+  d.game = { ...d.game, phase: "play", startedAt: at, black, rematchAt: 0, rematchMs: 0, endedAt: 0, ghostAt: 0 };
+  armyHome(d, at);
+  scheduleGhost(d, at);
+  pushFlash(d, { kind: "newGame", gameNo: d.game.gameNo, boss: true });
+}
+
+function spawnWave(d: FactoryState, fight: BossFight, at: number): void {
+  fight.wavesLeft -= 1;
+  const occ = occupancy(d.game.black, d.army);
+  const placed = bossWave(fight.league).filter((p) => occ[p.square] === 0);
+  const rng: RngCursor = { seed: d.rng };
+  d.game.black = [...d.game.black, ...makeBlack(d, placed, hpScaleOf(fight.league, 1) * BOSSES[tableLeague(fight.league)].factor, rng, 0)];
+  d.rng = rng.seed;
+  pushFlash(d, { kind: "wave" });
+  setMoment(d, fight, "start", at);
+}
+
+/** The boss king fell at `at`: league up, unlocks, ceremony; the Champion is checkmate 1,000,000. */
+function winFight(d: FactoryState, actor: Actor, at: number): void {
+  const fight = d.boss.fight!;
   const league = fight.league;
+  const clockLeftMs = Math.max(0, fight.endsAt - at);
   d.boss.fight = null;
+  d.boss.result = { league, won: true, at, clockLeftMs, totalMs: fight.totalMs };
   d.stats.bossesWon += 1;
   if (fight.missed === 0) d.stats.flawlessWins += 1;
+  if (clockLeftMs * 2 >= fight.totalMs) d.stats.fastWins += 1;
+  const gold = prizeOf(d) * simulOf(d) * boardGoldMult(d, at);
+  addGold(d, gold);
   const def = LEAGUES[league];
+  let mates = 0;
   if (league === FINAL_LEAGUE) {
-    scoreMates(d, 1, at);
+    mates = 1;
+    d.mates = cap(d.mates + 1);
     d.league = HALL_OF_FAME;
     d.wonAtMs = d.stats.timePlayedMs;
     d.season = {
@@ -290,178 +617,416 @@ export function winFight(d: FactoryState, at: number): void {
     d.league = league + 1;
     d.ceremonies.push({ id: d.nextCeremonyId++, kind: "leagueUp", league: d.league });
   }
+  pushFlash(d, { kind: "checkmate", mates, gold, immortal: false, by: actor, boss: true });
   pushToast(d, { kind: "boss", refId: def.boss, text: `${BOSS_NAME[def.boss]} beaten!`, detail: `Unlocked: ${def.unlocks}` });
+  endGame(d, at, BOSS_RESULT_MS);
   scheduleIncidentAfterFight(d, at);
 }
 
-/** The fight is lost at `at` (fuse burnt or left): the pieces are gone, a cooldown starts. */
-export function loseFight(d: FactoryState, at: number): void {
-  if (!d.boss.fight) return;
+/** The flag fell at `at`: "Flag fell." Nothing is lost; CHALLENGE is back after the cooldown. */
+function loseFight(d: FactoryState, at: number): void {
+  const fight = d.boss.fight!;
   d.boss.fight = null;
-  d.boss.cooldownUntil = at + bossCooldownMsOf(d);
+  d.boss.result = { league: fight.league, won: false, at, clockLeftMs: 0, totalMs: fight.totalMs };
+  d.boss.cooldownUntil = at + BOSS_COOLDOWN_MS;
   d.stats.bossesLost += 1;
+  pushFlash(d, { kind: "flag" });
+  endGame(d, at, BOSS_RESULT_MS);
   scheduleIncidentAfterFight(d, at);
 }
 
-/** Processes the boss fight's timed events up to `t` in time order. */
-export function bossEvents(d: FactoryState, t: number): void {
-  for (let n = 0; n < 64; n++) {
-    const fight = d.boss.fight;
-    if (!fight || fight.phase !== "fight") return;
-    const strike = fight.strikeLandsAt ?? Infinity;
-    const deadline = fight.check ? fight.check.deadline : Infinity;
-    const nextCheck = fight.checks.length > 0 ? fight.checks[0] : Infinity;
-    const fuse = fight.fuseEndsAt;
-    const first = Math.min(strike, deadline, nextCheck, fuse);
-    if (first > t) return;
-    if (strike === first && strike <= fuse) {
-      fight.strikeLandsAt = null;
-      fight.hitsLeft -= 1;
-      if (fight.hitsLeft <= 0) {
-        winFight(d, strike);
-        return;
-      }
-      if (fight.league === FINAL_LEAGUE && fight.hitsLeft === 1) {
-        // The Champion's last hit is the final move: the fuse stops, no more checks.
-        fight.phase = "finalMove";
-        fight.fuseLeftMs = Math.max(0, fuse - strike);
-        fight.checks = [];
-        fight.check = null;
-        return;
-      }
-      // A quick fight still sees every CHECK!: when the hits left before the end (the Champion's
-      // final move excluded) are no more than the CHECK!s to come, the next one comes right away.
-      const hitsBeforeEnd = fight.hitsLeft - (fight.league === FINAL_LEAGUE ? 1 : 0);
-      const soon = strike + CHECK_AFTER_HIT_MS;
-      if (!fight.check && fight.checks.length > 0 && hitsBeforeEnd <= fight.checks.length && fight.checks[0] > soon) fight.checks[0] = soon;
-    } else if (deadline === first && deadline <= fuse) {
-      fight.check = null;
-      fight.missed += 1;
-      d.stats.checksMissed += 1;
-      fight.fuseEndsAt -= fight.missBurnMs;
-      fight.hitsLeft = Math.min(fight.maxHits, fight.hitsLeft + 1);
-    } else if (nextCheck === first && nextCheck < fuse) {
-      fight.checks.shift();
-      if (fight.check) continue;
-      if (fight.castles > 0) {
-        // Castling: this CHECK! bounces off the rook, blocked for the player.
-        fight.castles -= 1;
-        fight.blocked += 1;
-        d.stats.checksBlocked += 1;
-        pushFlash(d, { kind: "castled" });
-      } else {
-        fight.check = { deadline: nextCheck + fight.blockMs };
-      }
-    } else {
-      loseFight(d, fuse);
+/**
+ * Ends a fight without a verdict (a save loaded mid-fight, offline time): no statistics, no
+ * cooldown; a normal game starts. Returns the boss's name, or null when no fight was open.
+ */
+export function callOffFight(d: FactoryState, at: number): string | null {
+  const fight = d.boss.fight;
+  if (!fight) return null;
+  d.boss.fight = null;
+  d.boss.result = null;
+  startGame(d, at);
+  return bossName(fight.league);
+}
+
+function nextFightEvent(fight: BossFight): number {
+  const deadline = fight.check ? fight.check.deadline : Infinity;
+  const nextCheck = fight.checks.length > 0 ? fight.checks[0] : Infinity;
+  return Math.min(deadline, nextCheck, fight.endsAt);
+}
+
+function fightEvent(d: FactoryState, fight: BossFight, at: number): void {
+  if (fight.check && fight.check.deadline <= at && fight.check.deadline <= fight.endsAt) {
+    const p = pieceById(d, fight.check.pieceId);
+    fight.check = null;
+    fight.missed += 1;
+    d.stats.checksMissed += 1;
+    fight.endsAt -= fight.missBurnMs;
+    pushFlash(d, { kind: "missed", pieceId: p?.id ?? -1, square: p?.square ?? -1, burnedMs: fight.missBurnMs });
+    setMoment(d, fight, "missed", at);
+    return;
+  }
+  if (fight.checks.length > 0 && fight.checks[0] <= at && fight.checks[0] < fight.endsAt) {
+    const t = fight.checks.shift()!;
+    if (fight.check) {
+      // One ring at a time: this CHECK! comes right after the open one closes.
+      fight.checks.unshift(fight.check.deadline + 300);
+      fight.checks.sort((a, b) => a - b);
       return;
     }
+    if (fight.castles > 0) {
+      fight.castles -= 1;
+      fight.castled += 1;
+      d.stats.checksBlocked += 1;
+      pushFlash(d, { kind: "castled" });
+      setMoment(d, fight, "blocked", t);
+      return;
+    }
+    const candidates = d.game.black.filter((b) => b.kind !== "king");
+    const pool = candidates.length > 0 ? candidates : d.game.black;
+    if (pool.length === 0) return;
+    const rng: RngCursor = { seed: d.rng };
+    const p = pool[Math.floor(draw(rng) * pool.length)];
+    d.rng = rng.seed;
+    fight.check = { pieceId: p.id, startedAt: t, deadline: t + fight.checkMs };
+    pushFlash(d, { kind: "check", pieceId: p.id, square: p.square, ms: fight.checkMs });
+    setMoment(d, fight, "check", t);
+    return;
   }
+  if (fight.endsAt <= at) loseFight(d, fight.endsAt);
 }
 
-/** Ends a fight without a verdict (a save loaded mid-fight, offline time): no stats, no cooldown. */
-export function abandonFight(d: FactoryState): void {
-  d.boss.fight = null;
-}
+// ----- incidents (SPEC §15.7) ----------------------------------------------------------------
 
-// ----- incidents ---------------------------------------------------------------------------
-
-function incidentGap(rng: RngCursor): number {
-  return drawInt(rng, INCIDENT_GAP_MS[0], INCIDENT_GAP_MS[1]);
+function incidentGap(d: FactoryState, rng: RngCursor): number {
+  return Math.round(drawInt(rng, INCIDENT_GAP_MS[0], INCIDENT_GAP_MS[1]) * incidentGapFactor(d));
 }
 
 export function scheduleIncidentAfterFight(d: FactoryState, at: number): void {
   if (d.league < INCIDENT_LEAGUE) return;
   const rng: RngCursor = { seed: d.rng };
-  if (d.incidents.nextAt <= 0) d.incidents.nextAt = at + incidentGap(rng);
+  if (d.incidents.nextAt <= 0) d.incidents.nextAt = at + incidentGap(d, rng);
   d.incidents.nextAt = Math.max(d.incidents.nextAt, at + INCIDENT_AFTER_FIGHT_MS);
   d.rng = rng.seed;
 }
 
-function zugzwangPiece(d: FactoryState, rng: RngCursor): PieceId | null {
-  const options = PIECES.filter((p) => isUnlocked(d, p) && d.workshops[p] > 0);
-  if (options.length === 0) return null;
-  return options[Math.floor(draw(rng) * options.length)];
+function freeSquares(d: FactoryState): number[] {
+  const occ = occupancy(d.game.black, d.army);
+  const out: number[] = [];
+  // Ranks 3 to 6: in the middle of the action, never on a home rank.
+  for (let s = 16; s < 48; s++) if (occ[s] === 0) out.push(s);
+  return out;
 }
 
 function spawnIncident(d: FactoryState, at: number, rng: RngCursor): Incident | null {
-  const canZug = d.league < HALL_OF_FAME;
-  const weights: [Incident["kind"], number][] = [
-    ["goldenKnight", goldenKnightWeight(d)],
-    ["brilliancy", d.boards.length > 0 ? INCIDENT_WEIGHTS.brilliancy : 0],
-    ["zugzwang", canZug ? INCIDENT_WEIGHTS.zugzwang : 0],
-  ];
-  const total = weights.reduce((s, [, w]) => s + w, 0);
+  const free = freeSquares(d);
+  if (free.length === 0) return null;
+  const square = free[Math.floor(draw(rng) * free.length)];
+  const total = INCIDENT_WEIGHTS.goldenKnight + INCIDENT_WEIGHTS.blunder + INCIDENT_WEIGHTS.brilliancy;
   let roll = draw(rng) * total;
-  let kind: Incident["kind"] = "goldenKnight";
-  for (const [k, w] of weights) {
-    if (roll < w) {
-      kind = k;
-      break;
-    }
-    roll -= w;
+  if ((roll -= INCIDENT_WEIGHTS.goldenKnight) < 0) {
+    return { kind: "goldenKnight", square, startedAt: at, endsAt: at + GOLDEN_KNIGHT_MS, nextHopAt: at + GOLDEN_KNIGHT_HOP_MS };
   }
-  if (kind === "brilliancy") {
-    const board = Math.floor(draw(rng) * d.boards.length);
-    const puzzleSeed = Math.floor(draw(rng) * 4294967296) >>> 0;
-    return { kind, board, phase: "offered", startedAt: at, endsAt: at + BRILLIANCY_OFFER_MS, puzzleSeed };
-  }
-  if (kind === "zugzwang") {
-    const piece = zugzwangPiece(d, rng);
-    if (piece) {
-      const boss = leagueDef(d.league).boss;
-      return { kind, piece, boss, startedAt: at, endsAt: at + zugzwangMsOf(d), clicksLeft: zugzwangClicksOf(d) };
-    }
-  }
-  return { kind: "goldenKnight", startedAt: at, endsAt: at + GOLDEN_KNIGHT_MS };
+  if ((roll -= INCIDENT_WEIGHTS.blunder) < 0) return { kind: "blunder", square, startedAt: at, endsAt: at + BLUNDER_MS };
+  const puzzleSeed = Math.floor(draw(rng) * 4294967296) >>> 0;
+  return { kind: "brilliancy", square, phase: "offered", startedAt: at, endsAt: at + BRILLIANCY_OFFER_MS, puzzleSeed };
 }
 
-/** The line a Zugzwang shows ("Your knights are going nowhere."). */
-export function zugzwangLine(piece: PieceId): string {
-  return `Your ${PIECE_PLURAL[piece]} are going nowhere.`;
+/** When the incidents need attention next (-Infinity: right away, to plan the first one). */
+function nextIncidentEvent(d: FactoryState): number {
+  const a = d.incidents.active;
+  if (a) return a.kind === "goldenKnight" ? Math.min(a.endsAt, a.nextHopAt) : a.endsAt;
+  if (d.boss.fight || d.league < INCIDENT_LEAGUE) return Infinity;
+  return d.incidents.nextAt <= 0 ? -Infinity : d.incidents.nextAt;
 }
 
-function incidentEvents(d: FactoryState, t: number): void {
-  const active = d.incidents.active;
-  if (active && t >= active.endsAt) {
-    if (active.kind === "brilliancy" && active.phase === "open") d.stats.brilliancyFailed += 1;
-    d.incidents.active = null;
-  }
-  if (d.incidents.active || d.boss.fight || d.league < INCIDENT_LEAGUE) return;
+function incidentEvent(d: FactoryState, at: number): void {
+  const a = d.incidents.active;
   const rng: RngCursor = { seed: d.rng };
-  if (d.incidents.nextAt <= 0) {
-    d.incidents.nextAt = t + incidentGap(rng);
+  if (a) {
+    if (at >= a.endsAt) {
+      if (a.kind === "brilliancy" && a.phase === "open") d.stats.brilliancyFailed += 1;
+      d.incidents.active = null;
+    } else if (a.kind === "goldenKnight" && at >= a.nextHopAt) {
+      const occ = occupancy(d.game.black, d.army);
+      const hops = knightSquares(a.square).filter((s) => occ[s] === 0);
+      const square = hops.length > 0 ? hops[Math.floor(draw(rng) * hops.length)] : a.square;
+      d.incidents.active = { ...a, square, nextHopAt: at + GOLDEN_KNIGHT_HOP_MS };
+    }
     d.rng = rng.seed;
     return;
   }
-  if (t < d.incidents.nextAt) return;
-  const incident = spawnIncident(d, t, rng);
-  d.incidents.active = incident;
-  d.incidents.nextAt = t + incidentGap(rng);
+  if (d.incidents.nextAt <= 0) {
+    d.incidents.nextAt = at + incidentGap(d, rng);
+    d.rng = rng.seed;
+    return;
+  }
+  if (playing(d)) d.incidents.active = spawnIncident(d, at, rng);
+  d.incidents.nextAt = at + incidentGap(d, rng);
   d.rng = rng.seed;
-  if (incident?.kind === "zugzwang") {
-    pushToast(d, {
-      kind: "incident",
-      refId: "zugzwang",
-      text: zugzwangLine(incident.piece),
-      detail: `${BOSS_NAME[incident.boss]} froze your ${PIECE_NAME[incident.piece]} workshops.`,
-    });
+}
+
+/** Income the jackpot is measured in: the larger of the measured average and the automation's estimate. */
+export function incomeRateOf(d: FactoryState): number {
+  return Math.max(d.income.rate, autoGoldRate(d));
+}
+
+function incidentHit(d: FactoryState, square: number, at: number): boolean {
+  const a = d.incidents.active;
+  if (!a || a.square !== square || at >= a.endsAt) return false;
+  if (a.kind === "goldenKnight") {
+    d.incidents.active = null;
+    const blitzMs = blitzMsOf(d);
+    d.incidents.blitzUntil = Math.max(d.incidents.blitzUntil, at) + blitzMs;
+    d.stats.goldenKnights += 1;
+    feedTempo(d, "goldenKnight", at);
+    pushFlash(d, { kind: "goldenKnight", square, blitzMs });
+    // The army speeds up at once.
+    for (const w of d.army) w.nextMoveAt = Math.min(w.nextMoveAt, at + moveMsOf(d, playsAs(w)) / blitzSpeedAt(d, at));
+    return true;
+  }
+  if (a.kind === "blunder") {
+    d.incidents.active = null;
+    const gold = BLUNDER_INCOME_S * incomeRateOf(d);
+    addGold(d, gold);
+    d.stats.blunders += 1;
+    feedTempo(d, "blunder", at);
+    pushFlash(d, { kind: "blunder", square, gold });
+    return true;
+  }
+  if (a.phase === "offered") {
+    openBrilliancy(d, at);
+    return true;
+  }
+  return false;
+}
+
+export function openBrilliancy(d: FactoryState, at: number): boolean {
+  const a = d.incidents.active;
+  if (!a || a.kind !== "brilliancy" || a.phase !== "offered" || !(at < a.endsAt)) return false;
+  d.incidents.active = { ...a, phase: "open", startedAt: at, endsAt: at + BRILLIANCY_PUZZLE_MS };
+  return true;
+}
+
+/** Checkmates a solved Brilliancy pays: max(5 × Simul, 30 s of the checkmate rate), never past the gate. */
+export function brilliancyMates(d: FactoryState): number {
+  const want = Math.max(BRILLIANCY_MATES * simulOf(d), Math.floor(BRILLIANCY_RATE_S * autoMateRate(d)));
+  return Math.max(0, Math.min(want, gateRoom(d)));
+}
+
+export function solveBrilliancy(d: FactoryState, solved: boolean, at: number): boolean {
+  const a = d.incidents.active;
+  if (!a || a.kind !== "brilliancy" || a.phase !== "open" || !(at <= a.endsAt)) return false;
+  d.incidents.active = null;
+  if (!solved) {
+    d.stats.brilliancyFailed += 1;
+    return true;
+  }
+  feedTempo(d, "brilliancy", at);
+  const mates = brilliancyMates(d);
+  d.mates = cap(d.mates + mates);
+  addGold(d, Math.max(mates, BRILLIANCY_MATES) * prizeOf(d) * boardGoldMult(d, at));
+  d.stats.brilliancySolved += 1;
+  return true;
+}
+
+// ----- rates (offline, coaches, estimates) ---------------------------------------------------
+
+/** Games per second the army wins on the big board by itself (no hand, no luck). */
+export function autoGameRate(d: FactoryState): number {
+  const dps = armyDpsOf(d);
+  if (!(dps > 0)) return 0;
+  const hp = positionHpOf(d);
+  return 1000 / ((hp / dps) * 1000 + rematchMsOf(d));
+}
+
+/** Gold of one game won (prize for every Simul board, Immortal as its average, the captures). */
+export function goldPerGame(d: FactoryState): number {
+  const golden = 1 + goldenChanceOf(d) * (goldenValueOf(d) - 1);
+  return prizeOf(d) * simulOf(d) * luckExpectation(d) + positionGoldOf(d) * golden;
+}
+
+/** Checkmates per second the army and the coaches make by themselves. */
+export function autoMateRate(d: FactoryState): number {
+  const games = autoGameRate(d) + coachCountOf(d) * coachWinRateOf(d);
+  return games * simulOf(d) * luckExpectation(d);
+}
+
+/** Gold per second of the automation: the army's games, the coaches, the sponsors. */
+export function autoGoldRate(d: FactoryState): number {
+  const games = autoGameRate(d) + coachCountOf(d) * coachWinRateOf(d);
+  return games * goldPerGame(d) + sponsorRateOf(d);
+}
+
+/**
+ * Credits `ms` of play by the rate estimate (offline play, or a tick past its event cap): the
+ * army's and the coaches' games, the sponsors. The counter stops at the gate; gold keeps flowing.
+ */
+export function creditByRate(d: FactoryState, ms: number): { mates: number; games: number; gold: number } {
+  if (!(ms > 0)) return { mates: 0, games: 0, gold: 0 };
+  const s = ms / 1000;
+  const own = autoGameRate(d) * s;
+  const coached = coachCountOf(d) * coachWinRateOf(d) * s;
+  const games = own + coached;
+  const mates = Math.min(Math.floor(games * simulOf(d) * luckExpectation(d) + 1e-9), gateRoom(d));
+  const gold = games * goldPerGame(d) + sponsorRateOf(d) * s;
+  d.mates = cap(d.mates + mates);
+  addGold(d, gold);
+  d.stats.games += Math.floor(own);
+  d.stats.coachGames += Math.floor(coached);
+  return { mates, games: Math.floor(games), gold };
+}
+
+// ----- coaches, sponsors, regeneration (continuous) ------------------------------------------
+
+function coachWin(d: FactoryState, index: number, times: number, at: number): void {
+  const board = d.coaches[index];
+  board.wins += times;
+  d.stats.coachGames += times;
+  let mult = times;
+  if (times === 1) {
+    const rng: RngCursor = { seed: d.rng };
+    const chance = immortalChanceOf(d);
+    if (chance > 0 && draw(rng) < chance) {
+      mult = IMMORTAL_POWER;
+      d.stats.immortals += 1;
+    }
+    d.rng = rng.seed;
+  } else {
+    mult = times * luckExpectation(d);
+  }
+  const mates = Math.min(Math.floor(simulOf(d) * mult + 1e-9), gateRoom(d));
+  d.mates = cap(d.mates + mates);
+  const golden = 1 + goldenChanceOf(d) * (goldenValueOf(d) - 1);
+  addGold(d, prizeOf(d) * simulOf(d) * mult + positionGoldOf(d) * golden * times);
+  void at;
+}
+
+function continuous(d: FactoryState, t0: number, t1: number): void {
+  const dt = t1 - t0;
+  if (!(dt > 0)) return;
+  const s = dt / 1000;
+  addGold(d, sponsorRateOf(d) * s);
+  const coaches = coachCountOf(d);
+  while (d.coaches.length < coaches) d.coaches.push({ progress: 0, wins: 0 });
+  if (coaches > 0) {
+    const rate = coachWinRateOf(d);
+    for (let i = 0; i < coaches; i++) {
+      const c = d.coaches[i];
+      c.progress += rate * s;
+      if (c.progress >= 1) {
+        const wins = Math.floor(c.progress + 1e-9);
+        c.progress -= wins;
+        if (wins <= 2) for (let k = 0; k < wins; k++) coachWin(d, i, 1, t1);
+        else coachWin(d, i, wins, t1);
+      }
+    }
+  }
+  const fight = d.boss.fight;
+  if (fight && fight.regenPerS > 0 && playing(d)) {
+    for (const b of d.game.black) b.hp = Math.min(b.maxHp, b.hp + b.maxHp * fight.regenPerS * s);
   }
 }
 
-// ----- one step ----------------------------------------------------------------------------
+// ----- the event loop ------------------------------------------------------------------------
 
-export function step(d: FactoryState, t0: number, t1: number, mode: StepMode): void {
-  produce(d, t0, t1);
-  foremanBuys(d);
-  for (let i = 0; i < d.boards.length; i++) runBoard(d, i, t0, t1, mode);
-  if (mode === "live") {
-    bossEvents(d, t1);
-    incidentEvents(d, t1);
+/** All absolute timers of the board moved by `ms` (time that was not played). */
+export function shiftTimers(d: FactoryState, ms: number): void {
+  if (!(ms !== 0) || !Number.isFinite(ms)) return;
+  for (const w of d.army) w.nextMoveAt += ms;
+  if (d.game.rematchAt > 0) d.game.rematchAt += ms;
+  if (d.game.ghostAt > 0) d.game.ghostAt += ms;
+  if (d.game.endedAt > 0) d.game.endedAt += ms;
+  d.game.startedAt += ms;
+  const fight = d.boss.fight;
+  if (fight) {
+    fight.startedAt += ms;
+    fight.endsAt += ms;
+    fight.momentAt += ms;
+    fight.checks = fight.checks.map((t) => t + ms);
+    if (fight.check) fight.check = { ...fight.check, startedAt: fight.check.startedAt + ms, deadline: fight.check.deadline + ms };
   }
+  if (d.boss.cooldownUntil > 0) d.boss.cooldownUntil += ms;
+  if (d.boss.result) d.boss.result = { ...d.boss.result, at: d.boss.result.at + ms };
+  const a = d.incidents.active;
+  if (a) {
+    a.startedAt += ms;
+    a.endsAt += ms;
+    if (a.kind === "goldenKnight") a.nextHopAt += ms;
+  }
+  if (d.incidents.nextAt > 0) d.incidents.nextAt += ms;
+  if (d.incidents.blitzUntil > 0) d.incidents.blitzUntil += ms;
+  d.tempo = { ...d.tempo, lastHandAt: d.tempo.lastHandAt + ms };
 }
 
-/** Current Blitz factor at a time (for the bench). */
-export function blitzFactor(d: FactoryState, now: number): number {
-  return now < d.incidents.blitzUntil ? blitzFactorOf(d) : 1;
+/**
+ * Plays the board from `d.lastSeen` to `now`, events in time order (see the top of this file).
+ * Does not touch `lastSeen` or the statistics of time; the reducer does.
+ */
+export function advance(d: FactoryState, now: number): void {
+  let t = d.lastSeen;
+  let events = 0;
+  while (events < MAX_TICK_EVENTS) {
+    let next = Infinity;
+    let kind = 0;
+    if (d.game.phase === "won") {
+      next = d.game.rematchAt;
+      kind = 1;
+    } else {
+      for (const w of d.army) {
+        if (w.nextMoveAt < next) {
+          next = w.nextMoveAt;
+          kind = 2;
+        }
+      }
+      if (d.game.ghostAt > 0 && d.game.ghostAt < next) {
+        next = d.game.ghostAt;
+        kind = 3;
+      }
+    }
+    const fight = d.boss.fight;
+    if (fight) {
+      const f = nextFightEvent(fight);
+      if (f < next) {
+        next = f;
+        kind = 4;
+      }
+    }
+    const inc = nextIncidentEvent(d);
+    if (inc < next) {
+      next = Math.max(t, inc);
+      kind = 5;
+    }
+    if (!(next <= now)) break;
+    if (next < t) next = t;
+    continuous(d, t, next);
+    t = next;
+    events += 1;
+    switch (kind) {
+      case 1:
+        startGame(d, t);
+        break;
+      case 2: {
+        // The piece whose timer is due (the first one in army order on a tie).
+        let first: WhitePiece | null = null;
+        for (const w of d.army) if (!first || w.nextMoveAt < first.nextMoveAt) first = w;
+        if (first) armyAct(d, first, t);
+        break;
+      }
+      case 3:
+        ghostAct(d, t);
+        break;
+      case 4:
+        fightEvent(d, fight!, t);
+        break;
+      default:
+        incidentEvent(d, t);
+    }
+  }
+  if (events >= MAX_TICK_EVENTS && t < now) {
+    // Past the cap: the rest of the time by the rate estimate, the board's timers moved on.
+    creditByRate(d, now - t);
+    shiftTimers(d, now - t);
+    return;
+  }
+  continuous(d, t, now);
 }

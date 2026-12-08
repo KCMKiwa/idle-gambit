@@ -70,7 +70,7 @@ const UpNextRow = memo(function UpNextRow({ node, flash, onBuy }: RowProps) {
   );
 });
 
-/** A level that waits (a boss to beat, workshops to own): greyed, its reason and its price, no button. */
+/** A level that waits (a boss to beat): greyed, its reason and its price, no button. */
 const LockedRow = memo(function LockedRow({ node }: { node: TreeNodeView }) {
   const price = nodeCostText(node) ?? "–";
   return (
@@ -102,7 +102,7 @@ export function TreeTab({ state, onBuy, onOpenTree, treeBlocked = null }: TreeTa
   const badge = treeBadge(state);
   const trophies = trophyView(state);
   const rows = upNext(state);
-  // Nothing to buy with gold: what the next boss (or more workshops) opens, greyed.
+  // Nothing to buy with gold: what the next boss opens, greyed.
   const locked = rows.some((r) => r.currency === "gold") ? [] : lockedNext(state);
   const [flash, setFlash] = useState<{ id: NodeId | null; n: number }>({ id: null, n: 0 });
   const everHadTrophy = trophies.trophies > 0 || trophies.earned > 0;
@@ -143,7 +143,7 @@ export function TreeTab({ state, onBuy, onOpenTree, treeBlocked = null }: TreeTa
 
       <h2 className="ig-heading mt-1 text-[20px] leading-none">Up next</h2>
       {rows.length > 0 ? (
-        <ul className="flex flex-col gap-1.5" aria-label="Up next">
+        <ul className="flex flex-col gap-1.5" aria-label="Up next" data-factory-tutorial="up-next">
           {rows.map((node) => (
             <UpNextRow key={node.id} node={node} flash={flash.id === node.id ? flash.n : 0} onBuy={buyRow} />
           ))}

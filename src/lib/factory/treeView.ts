@@ -1,7 +1,8 @@
-// View models of version 3.1 for the screen (SPEC §14): the Opening Tree, "Up next", Tempo,
-// Trophies, seasons, the intro and the one-shot flashes. Pure functions of the state.
+// View models for the screen (SPEC §14, §15.8): the Opening Tree, "Up next", Tempo, Trophies,
+// seasons, the intro and the one-shot flashes. Pure functions of the state. The Board's own view
+// models are in `boardView.ts`.
 //
-// ## UI contract (task 31 builds on these; nothing else is needed from the lib)
+// ## UI contract (unchanged since task 31; version 4 changed only the effects and their texts)
 //
 // Tree
 // - `treeView(state): TreeView` — `nodes: TreeNodeView[]` (every node, hidden ones included so the
@@ -10,8 +11,8 @@
 //   grid cells and in node spacings, `gold`, `trophies`, `badge`.
 //   A node's `state`:
 //     "hidden"     level 0 and no parent owned: not shown at all;
-//     "locked"     level 0, shown, the first level waits for a league ("Beat Bianca Bishop") or a
-//                  workshop count ("Needs 10 Pawn Carvers"): `lockReason` says which;
+//     "locked"     level 0, shown, the first level waits for a league ("Beat Bianca Bishop"):
+//                  `lockReason` says which;
 //     "available"  level 0, buyable but the gold (or Trophies) is short;
 //     "affordable" level 0, buyable now;
 //     "owned"      level ≥ 1 and below the maximum (`canBuy` says whether the next level is
@@ -20,40 +21,43 @@
 //   Position: `x`/`y` are the hex grid cells of `tree.ts`; draw at (`cx`, `cy`) × the node spacing
 //   (neighbours are one spacing apart). `cost`/`currency` are the next level's price ("gold" or
 //   "trophies"; null when maxed). `effect` is { label, now, next } and `effectLine` the one-line
-//   text: "Strokes per click: 2 → 3" ("Strokes per click: 50" when maxed).
+//   text: "Hand power: 2 → 3" ("Hand power: 50" when maxed).
 // - `upNext(state): TreeNodeView[]` — at most 7 levels to buy without opening the tree: buyable
 //   now first, then the ones only short of gold, cheapest first (Mastery only when affordable).
 // - `treeBadge(state): number` — nodes whose next level can be bought right now.
-// - Actions: `{ type: "buyNode", id, amount: 1 | "max" }` (`buyUpgrade { id }` still works).
+// - Actions: `{ type: "buyNode", id, amount: 1 | "max" }`. A recruit level puts the new white
+//   piece on the board at once.
 //
 // Tempo, Trophies, seasons, intro
 // - `tempoView(state, now): TempoView` — `unlocked`, `value` 0..1 (cooled to `now`), `goldMult`
 //   (×1 … `maxMult`), `onFire` at 100 %, `cooling` once the 3 s grace is over. Hand actions feed
-//   it inside the reducer (`carve`, `attack`, `bossStrike`, `bossBlock`, `goldenKnightCatch`, a
-//   solved `brilliancyResult`); nothing else to dispatch.
+//   it inside the reducer (`hit`, `parry`, a solved `brilliancyResult`); nothing else to dispatch.
 // - `trophyView(state): TrophyView`; `seasonView(state): SeasonView` with the "keeps" / "resets"
 //   lines of the confirm dialog and the records; action `{ type: "startSeason", now }` (Hall of
 //   Fame only; `canStart` says when).
 // - `introView(state): IntroView` — show the three panels while `show`; dispatch
 //   `{ type: "introDone" }` on Next past the last panel or Skip. A replay from the settings just
-//   shows the panels again (no action needed). A loaded 3.0.0 save counts as having seen it.
+//   shows the panels again (no action needed). A loaded save without the flag counts as having seen it.
 //
 // One-shot events (stamps, sparks)
-// - `state.flashes: Flash[]` with a rising `id`, like `mateKey`: remember the last id shown and play
-//   every newer one; `flashesSince(state, lastId)` returns them. Kinds: "brilliant" / "immortal"
-//   { board, mates, gold }, "perfectCut" { piece, pieces, base }, "castled" (a CHECK! blocked by
-//   Castling). The lib keeps the newest 12, holds no timers and never needs a dismiss.
-// - `benchView` also gives `holdRate` (carves per second while held; 0 = no hold),
-//   `apprenticeRate` (strokes per second) and `perfectCutChance`; `blitzView` gives `factor` and
-//   `totalMs`; `bossView` gives `blockMs` and `missBurnMs`; `incidentView` gives `totalMs`.
+// - `state.flashes: Flash[]` with a rising `id`: remember the last id shown and play every newer
+//   one; `flashesSince(state, lastId)` returns them (kinds: see `boardView.ts`). The lib keeps the
+//   newest 32, holds no timers and never needs a dismiss.
 import { formatMultiplier, formatNumber } from "../game/format";
-import { BOSS_NAME, FINAL_LEAGUE, HALL_OF_FAME, LEAGUES, PIECE_UNLOCK_LEAGUE, PRIZE, SEASON_BONUS, SEASON_TROPHIES, WORKSHOP_NAME } from "./constants";
+import { BOSS_NAME, FINAL_LEAGUE, HALL_OF_FAME, LEAGUES, PIECE_NAME, PIECE_PLURAL, SEASON_BONUS, SEASON_TROPHIES, TEMPO_GRACE_MS } from "./constants";
 import {
-  apprenticeStrokes,
-  attackMsOf,
-  clickPower,
+  armyCountOf,
+  armyDpsOf,
+  armyPowerOf,
+  captureGoldOf,
+  coachWinRateOf,
+  ghostRateOf,
+  handPowerOf,
+  moveMsOf,
+  prizeOf,
+  rematchMsOf,
   seasonMultiplier,
-  tablesOf,
+  simulOf,
   tempoCoolPerS,
   tempoGoldMult,
   tempoMaxMult,
@@ -61,7 +65,7 @@ import {
   tempoValueAt,
 } from "./rules";
 import { BRANCH_NAME, EFFECTS, TREE, nodeById, nodeCentre, type Branch, type Currency, type NodeIcon, type NodeId } from "./tree";
-import { canBuyNode, effectTotal, effectTotalAt, isRevealed, levelOf, masteryLevelsOwned, nodeNext, wallet, workshopPiece } from "./treeRules";
+import { canBuyNode, effectTotal, effectTotalAt, isRevealed, levelOf, masteryLevelsOwned, nodeNext, wallet } from "./treeRules";
 import type { BossId, FactoryState, Flash } from "./types";
 
 // ----- effect text -------------------------------------------------------------------------
@@ -82,77 +86,113 @@ const secs = (ms: number) =>
 /** Effective value of a node's effect if the node had `level` levels (base and other nodes included). */
 function effectiveAt(state: FactoryState, id: NodeId, level: number): number {
   const node = nodeById(id);
-  const kind = node.effect!.kind;
+  const effect = node.effect!;
   const s: FactoryState = level === levelOf(state, id) ? state : { ...state, upgrades: { ...state.upgrades, [id]: level } };
-  switch (kind) {
-    case "clickPower":
-    case "clickMult":
-      return clickPower(s);
-    case "tables":
-    case "tablesMult":
-      return tablesOf(s);
-    case "attackTime":
-      return attackMsOf(s, { attack: null, queue: 0, coach: false, benched: false }, Infinity);
-    case "apprentice":
-    case "apprenticeMult":
-      return apprenticeStrokes(s);
+  switch (effect.kind) {
+    case "handPower":
+    case "handMult":
+    case "mastersHand":
+    case "allPower":
+      return handPowerOf(s);
+    case "ghostHand":
+      return ghostRateOf(s);
+    case "simul":
+    case "simulMult":
+      return simulOf(s);
+    case "rematchTime":
+      return rematchMsOf(s);
     case "prizeMult":
-      return PRIZE[Math.min(s.league, FINAL_LEAGUE)] * effectTotal(s, "prizeMult") * seasonMultiplier(s);
+      return prizeOf(s);
+    case "captureGold":
+      return captureGoldOf(s, "pawn");
     case "tempoCap":
-    case "tempoPay":
       return tempoMaxMult(s);
+    case "recruit":
+      return armyCountOf({ ...s, league: Math.max(s.league, node.levels[Math.max(0, level - 1)]?.league ?? 0) }, effect.piece!);
+    case "armyPower":
+      return armyPowerOf(s, effect.piece!);
+    case "armySpeed":
+      return moveMsOf(s, effect.piece!);
+    case "armyHaste":
+    case "teamwork":
+    case "armyMult":
+      return armyDpsOf(s);
+    case "coachShare":
+      return coachWinRateOf(s) * 60;
     default:
-      return level === levelOf(state, id) ? effectTotal(state, kind, node.effect!.piece) : effectTotalAt(state, id, level);
+      return level === levelOf(state, id) ? effectTotal(state, effect.kind, effect.piece) : effectTotalAt(state, id, level);
   }
 }
 
 function labelOf(id: NodeId): string {
   const effect = nodeById(id).effect!;
   switch (effect.kind) {
-    case "clickPower":
-    case "clickMult":
-      return "Strokes per click";
-    case "tables":
-    case "tablesMult":
-      return "Checkmates per attack";
-    case "apprentice":
-    case "apprenticeMult":
-      return "Apprentice strokes per second";
+    case "handPower":
+    case "handMult":
+    case "mastersHand":
+    case "allPower":
+      return "Hand power";
+    case "simul":
+    case "simulMult":
+      return "Boards at once";
     case "prizeMult":
       return "Prize per checkmate";
+    case "captureGold":
+      return "Gold per pawn taken";
     case "tempoCap":
-    case "tempoPay":
       return "Gold at full Tempo";
-    case "tools":
-      return `${WORKSHOP_NAME[effect.piece!]} output`;
-    case "overtime":
-      return `${WORKSHOP_NAME[effect.piece!]} double batches`;
+    case "recruit":
+      return `${PIECE_PLURAL[effect.piece!][0].toUpperCase()}${PIECE_PLURAL[effect.piece!].slice(1)} in your army`;
+    case "armyPower":
+      return `${PIECE_NAME[effect.piece!]} strike`;
+    case "armySpeed":
+      return `${PIECE_NAME[effect.piece!]} move time`;
+    case "armyHaste":
+    case "teamwork":
+    case "armyMult":
+      return "Army damage per second";
+    case "coachShare":
+      return "Wins per coach per minute";
     default:
       return EFFECTS[effect.kind].label;
   }
 }
 
+/** A number for an effect line: whole numbers plain, small ones with up to two decimals. */
+const amount = (v: number) => (v > 0 && v < 100 && Math.abs(v - Math.round(v)) > 1e-9 ? `${Math.round(v * 100) / 100}` : formatNumber(v));
+
 function formatValue(id: NodeId, value: number): string {
   const effect = nodeById(id).effect!;
   switch (effect.kind) {
-    case "clickPower":
-    case "clickMult":
-    case "tables":
-    case "tablesMult":
+    case "handPower":
+    case "handMult":
+    case "mastersHand":
+    case "allPower":
+    case "armyPower":
+    case "simul":
+    case "simulMult":
+    case "recruit":
+    case "fork":
     case "castling":
-    case "queue":
-    case "perfectCutPieces":
-      return formatNumber(value);
+    case "coaches":
+    case "exposeAt":
+      return amount(value);
     case "prizeMult":
-      return `${formatNumber(value)} gold`;
-    case "tempoCap":
-    case "tempoPay":
-      return formatMultiplier(value);
-    case "apprentice":
-    case "apprenticeMult":
+    case "captureGold":
+      return `${amount(value)} gold`;
+    case "armyHaste":
+    case "teamwork":
+    case "armyMult":
+      return `${amount(value)} /s`;
+    case "coachShare":
+      return amount(value);
+    case "armySpeed":
+    case "rematchTime":
+      return secs(value);
+    case "ghostHand":
       return value > 0 ? `${formatNumber(value)} /s` : "none";
-    case "blitzPower":
-      return `+${formatNumber(value)}`;
+    case "discovered":
+      return `${amount(value)}× hand`;
     default:
       break;
   }
@@ -165,8 +205,6 @@ function formatValue(id: NodeId, value: number): string {
       return EFFECTS[effect.kind].base === 0 ? `+${secs(value)}` : secs(value);
     case "perSecond":
       return value > 0 ? `${formatNumber(value)} /s` : "off";
-    case "hours":
-      return `${formatNumber(value / 3_600_000)} h`;
     case "gold":
       return `${formatNumber(value)} gold`;
     case "onOff":
@@ -189,10 +227,10 @@ export function effectText(state: FactoryState, id: NodeId): EffectText {
   };
 }
 
-/** "Strokes per click: 2 → 3"; maxed: "Strokes per click: 50". */
 /** A value with its unit glued on (no-break space), so a narrow row never wraps "9 %" or "4.5 /s". */
 const glued = (v: string) => v.replace(/ (?=%|\/s|s$|h$|gold$)/g, "\u00a0");
 
+/** "Hand power: 2 → 3"; maxed: "Hand power: 50". */
 export function effectLine(e: EffectText): string {
   if (!e.label) return "";
   // "now → next" stays on one line; a narrow row wraps after the label.
@@ -228,7 +266,7 @@ export interface TreeNodeView {
   currency: Currency;
   effect: EffectText;
   effectLine: string;
-  /** Why the next level waits ("Beat Bianca Bishop", "Needs 25 Pawn Carvers"), null when it does not. */
+  /** Why the next level waits ("Beat Bianca Bishop"), null when it does not. */
   lockReason: string | null;
   /** A league lock: the league the next level needs (1–8) and the boss to beat for it; null otherwise. */
   lockLeague: number | null;
@@ -284,17 +322,14 @@ export function treeNodeView(state: FactoryState, id: NodeId): TreeNodeView {
   let lockReason: string | null = null;
   let lockLeague: number | null = null;
   if (next?.block === "league") {
-    // A tool or overtime level also waits for its piece's workshops to unlock.
-    const piece = workshopPiece(node);
-    lockLeague = Math.max(next.league, piece !== null ? PIECE_UNLOCK_LEAGUE[piece] : 0);
+    lockLeague = next.league;
     lockReason = beat(lockLeague);
   }
-  else if (next?.block === "workshops" && node.effect?.piece) lockReason = `Needs ${next.workshops} ${WORKSHOP_NAME[node.effect.piece]}s`;
   let st: TreeNodeState;
   if (level >= maxLevel) st = "maxed";
   else if (level >= 1) st = "owned";
   else if (!isRevealed(state, id)) st = "hidden";
-  else if (next?.block === "league" || next?.block === "workshops") st = "locked";
+  else if (next?.block === "league") st = "locked";
   else st = canBuy ? "affordable" : "available";
   const effect = effectText(state, id);
   const { cx, cy } = nodeCentre(node);
@@ -368,15 +403,15 @@ export function upNext(state: FactoryState): TreeNodeView[] {
 export const LOCKED_NEXT_MAX = 4;
 
 /**
- * The next levels that wait for something (for the Tree tab when "Up next" is empty): shown nodes
- * whose next gold level needs a workshop count or a boss beaten, the nearest first (workshop
- * counts, then by the league they need), cheapest first within; at most `max`.
+ * The next levels that wait for a boss (for the Tree tab when "Up next" is empty): shown nodes whose
+ * next gold level needs a boss beaten, the nearest league first, cheapest first within; at most
+ * `max`.
  */
 export function lockedNext(state: FactoryState, max = LOCKED_NEXT_MAX): TreeNodeView[] {
   const rows: TreeNodeView[] = [];
   for (const n of TREE) {
     const next = nodeNext(state, n.id);
-    if (!next || next.currency !== "gold" || (next.block !== "league" && next.block !== "workshops")) continue;
+    if (!next || next.currency !== "gold" || next.block !== "league") continue;
     rows.push(treeNodeView(state, n.id));
   }
   const rank = (r: TreeNodeView) => r.lockLeague ?? state.league;
@@ -397,10 +432,10 @@ export interface TempoView {
   unlocked: boolean;
   /** Meter 0..1 at `now`. */
   value: number;
-  /** Gold multiplier of checkmates now (×1 … maxMult). */
+  /** Gold multiplier on the board now (×1 … maxMult). */
   goldMult: number;
   maxMult: number;
-  /** The meter is full: bench and boards "on fire", Brilliant chance a little higher. */
+  /** The meter is full: the board is "on fire", Brilliant chance a little higher. */
   onFire: boolean;
   /** More than 3 s since the last hand action: the meter is going down. */
   cooling: boolean;
@@ -417,7 +452,7 @@ export function tempoView(state: FactoryState, now: number = state.lastSeen): Te
     goldMult: tempoGoldMult(state, value),
     maxMult: unlocked ? tempoMaxMult(state) : 1,
     onFire: unlocked && value >= 1,
-    cooling: unlocked && value > 0 && now > state.tempo.lastHandAt + 3_000,
+    cooling: unlocked && value > 0 && now > state.tempo.lastHandAt + TEMPO_GRACE_MS,
     coolPerS: tempoCoolPerS(state),
   };
 }
@@ -469,7 +504,7 @@ export interface SeasonView {
   /** The season being played (1 = the first). */
   season: number;
   seasonsFinished: number;
-  /** Workshop output and prize money × this season. */
+  /** All gold × this season. */
   multiplier: number;
   /** "Start season N" works now (Hall of Fame, no fight). */
   canStart: boolean;
@@ -500,10 +535,10 @@ export function seasonView(state: FactoryState): SeasonView {
       "Settings and the season records",
     ],
     resets: [
-      "Gold, pieces, workshops, boards and coaches",
+      "Gold, your army, Simul and the coaches",
       "The checkmate counter and the league: back to the Park Bench",
       "Every node of the Opening Tree bought with gold",
-      `In return: workshops and prize money ${formatMultiplier(nextMultiplier)} all season`,
+      `In return: all gold ${formatMultiplier(nextMultiplier)} all season`,
     ],
     currentTimeMs: Math.max(0, state.stats.timePlayedMs - state.season.startedAtMs),
     records: records.map((r) => ({ season: r.season, timeMs: r.timeMs, best: r.timeMs === best })),
@@ -515,14 +550,14 @@ export function seasonView(state: FactoryState): SeasonView {
 export interface IntroView {
   /** Show the three panels now (a new game that has not seen them). */
   show: boolean;
-  /** One sentence per panel (SPEC §14.2). */
+  /** One sentence per panel (SPEC §15.9). */
   panels: readonly string[];
 }
 
 export const INTRO_PANELS: readonly string[] = [
-  "You carve chess pieces on a park bench.",
-  "Pete the Pawn-Pusher laughs at your wooden toys.",
-  "So you carve an army, climb eight leagues and deliver one million checkmates to take the Champion's crown.",
+  "A cheap plastic chess set on a park bench. It is all you have.",
+  "Pete the Pawn-Pusher laughs at you and your plastic pieces.",
+  "So you take on all comers, climb eight leagues and deliver one million checkmates to take the Champion's crown.",
 ];
 
 export function introView(state: FactoryState): IntroView {

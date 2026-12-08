@@ -22,7 +22,7 @@ describe("toSteamApiName", () => {
 });
 
 describe("STEAM_API_NAMES", () => {
-  it("lists exactly the achievements of src/lib/factory/achievements.ts (version 3), in order", () => {
+  it("lists exactly the achievements of src/lib/factory/achievements.ts (version 4), in order", () => {
     expect([...GAME_ACHIEVEMENT_IDS]).toEqual([...ACHIEVEMENT_IDS]);
     expect(GAME_ACHIEVEMENT_IDS).toHaveLength(35);
   });

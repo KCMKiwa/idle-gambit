@@ -9,10 +9,12 @@ import { coachAnchors, FactoryCoach, TREE_HINT_TEXT, treeHintView } from "./Fact
 const fresh = () => tutorialView(createInitialState(0, 1));
 
 describe("FactoryCoach", () => {
-  it("rings the attack button first on the attack step", () => {
-    const v: TutorialView = { ...fresh(), step: "attack", anchor: "board-0" };
-    expect(coachAnchors(v)).toEqual(["board-0-attack", "board-0"]);
-    expect(coachAnchors({ ...v, step: "checkmate" })).toEqual(["board-0"]);
+  it("rings the board, then the king, then Up next", () => {
+    const v: TutorialView = fresh();
+    expect(v).toMatchObject({ step: "hit", anchor: "board" });
+    expect(coachAnchors(v)).toEqual(["board"]);
+    expect(coachAnchors({ ...v, step: "mate", anchor: "king" })).toEqual(["king", "board"]);
+    expect(coachAnchors({ ...v, step: "buy", anchor: "up-next" })).toEqual(["up-next", "tab-tree"]);
     expect(coachAnchors({ ...v, anchor: null })).toEqual([]);
   });
 
@@ -20,14 +22,12 @@ describe("FactoryCoach", () => {
     const onSkip = vi.fn();
     render(
       <>
-        <button type="button" data-factory-tutorial="bench">
-          bench
-        </button>
+        <div data-factory-tutorial="board">board</div>
         <FactoryCoach view={fresh()} hidden={false} onSkip={onSkip} />
       </>,
     );
-    expect(screen.getByTestId("factory-coach-text")).toHaveTextContent("Click the workbench to carve a pawn.");
-    expect(screen.getByTestId("factory-coach-count")).toHaveTextContent("1 / 6");
+    expect(screen.getByTestId("factory-coach-text")).toHaveTextContent("Click a black piece to take it.");
+    expect(screen.getByTestId("factory-coach-count")).toHaveTextContent("1 / 3");
     fireEvent.click(screen.getByRole("button", { name: "Skip" }));
     expect(onSkip).toHaveBeenCalled();
   });

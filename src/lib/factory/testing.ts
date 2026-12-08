@@ -1,28 +1,47 @@
 // Test helpers for the factory (not used by the app): ready-made states and a deep freeze that
 // makes any mutation of an input state throw.
-import { LEAGUES, MILLION, PIECES, TUTORIAL_STEPS } from "./constants";
+import { LEAGUES, MILLION, TUTORIAL_STEPS } from "./constants";
+import { startGame, syncArmy } from "./engine";
 import { reduce } from "./reducer";
-import { boardCap } from "./rules";
-import { createInitialState, defaultBoard } from "./state";
-import type { FactoryAction, FactoryState, PieceId } from "./types";
+import { cloneState, createInitialState } from "./state";
+import type { NodeId } from "./tree";
+import type { BlackKind, BlackPiece, FactoryAction, FactoryState } from "./types";
 
-/** A new game at clock 0 with a fixed seed and the tutorial finished. */
+/** A new game at clock 0 with a fixed seed, the intro seen and the tutorial finished. */
 export function makeState(patch: Partial<FactoryState> = {}): FactoryState {
   const s = createInitialState(0, 42);
-  return { ...s, tutorial: { step: TUTORIAL_STEPS.length - 1, skipped: false }, ...patch };
+  return { ...s, introDone: true, tutorial: { step: TUTORIAL_STEPS.length - 1, skipped: false }, ...patch };
 }
 
-/** A game at the start of `league` with all its boards and the given stock / gold. */
+/** A game at the start of `league` (a fresh position of that league, the army of `upgrades`). */
 export function atLeague(league: number, patch: Partial<FactoryState> = {}): FactoryState {
   const start = league >= 8 ? MILLION : LEAGUES[league].start;
-  const boards = Array.from({ length: boardCap(league) }, () => defaultBoard());
-  return makeState({ league, mates: start, boards, ...patch });
+  const d = cloneState(makeState({ league, mates: start, ...patch }));
+  d.game = { ...d.game, gameNo: 0 };
+  startGame(d, d.lastSeen);
+  syncArmy(d, d.lastSeen);
+  d.flashes = [];
+  return d;
 }
 
-export function stockOf(amounts: Partial<Record<PieceId, number>>): Record<PieceId, number> {
-  const out = {} as Record<PieceId, number>;
-  for (const p of PIECES) out[p] = amounts[p] ?? 0;
-  return out;
+/** The state with these node levels (and the army they recruit). */
+export function withLevels(state: FactoryState, levels: Partial<Record<NodeId, number>>): FactoryState {
+  const d = cloneState(state);
+  d.upgrades = { ...d.upgrades, ...levels };
+  syncArmy(d, d.lastSeen);
+  return d;
+}
+
+/** The state with this black position (ids from 1000 on; hp = maxHp = `hp`). */
+export function withBlack(state: FactoryState, pieces: readonly (readonly [BlackKind, number, number?])[], hp = 1): FactoryState {
+  const d = cloneState(state);
+  d.game = {
+    ...d.game,
+    phase: "play",
+    black: pieces.map(([kind, square, h], i): BlackPiece => ({ id: 1000 + i, kind, square, hp: h ?? hp, maxHp: h ?? hp, golden: false })),
+  };
+  d.nextPieceId = Math.max(d.nextPieceId, 1000 + pieces.length);
+  return d;
 }
 
 export function run(state: FactoryState, actions: FactoryAction[]): FactoryState {
