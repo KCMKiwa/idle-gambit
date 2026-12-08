@@ -9,6 +9,7 @@
 // credited by the rate estimate (`creditByRate`). Hand hits are actions (`handHit`), applied at
 // the clock after advancing to them.
 import {
+  ARMY_BOSS_POWER,
   BLUNDER_INCOME_S,
   BLUNDER_MS,
   BOSS_COOLDOWN_MS,
@@ -48,19 +49,22 @@ import {
   behindOnFile,
   bossPosition,
   bossWave,
+  fileOf,
   isSquare,
   knightSquares,
   LAST_RANK,
-  neighbourSquares,
+  leagueArmy,
   occupancy,
   positionFor,
   quietMoves,
   rankOf,
+  reachSquares,
   type Occupancy,
   type PlacedPiece,
 } from "./board";
 import { draw, drawInt, type RngCursor } from "./rng";
 import {
+  approachMsOf,
   armyCountOf,
   armyDpsOf,
   armyPowerOf,
@@ -68,10 +72,12 @@ import {
   blitzMsOf,
   blitzSpeedAt,
   bossDamageOf,
+  bossWearOf,
   brilliantChanceOf,
   brilliantPowerOf,
   captureGoldOf,
   castlesOf,
+  chainOf,
   checkMsOf,
   clockMsOf,
   coachCountOf,
@@ -97,7 +103,9 @@ import {
   positionHpOf,
   prizeOf,
   promotionOn,
+  quietMsOf,
   reachOf,
+  reachRadiusOf,
   rematchMsOf,
   simulOf,
   skewerOf,
@@ -210,11 +218,13 @@ export function syncArmy(d: FactoryState, at: number): void {
 
 // ----- positions and games -----------------------------------------------------------------
 
+/** The black pieces of a new game; with chance `golden` one of them (never the king) is golden. */
 function makeBlack(d: FactoryState, placed: readonly PlacedPiece[], hpPerValue: number, rng: RngCursor, golden: number): BlackPiece[] {
+  const others = placed.filter((p) => p.kind !== "king");
+  const pick = golden > 0 && others.length > 0 && draw(rng) < golden ? others[Math.floor(draw(rng) * others.length)] : null;
   return placed.map((p) => {
     const maxHp = PIECE_VALUE[p.kind] * hpPerValue;
-    const isGolden = p.kind !== "king" && golden > 0 && draw(rng) < golden;
-    return { id: d.nextPieceId++, kind: p.kind, square: p.square, hp: maxHp, maxHp, golden: isGolden };
+    return { id: d.nextPieceId++, kind: p.kind, square: p.square, hp: maxHp, maxHp, golden: p === pick };
   });
 }
 
@@ -361,12 +371,14 @@ function chooseTarget(targets: BlackPiece[], power: number): BlackPiece {
 
 function armyAct(d: FactoryState, w: WhitePiece, at: number): void {
   const kind = playsAs(w);
-  w.nextMoveAt = at + moveMsOf(d, kind) / blitzSpeedAt(d, at);
+  const blitz = blitzSpeedAt(d, at);
+  // A strike (or a wait) takes the whole move time; a quiet move only a share of it.
+  w.nextMoveAt = at + moveMsOf(d, kind) / blitz;
   if (!playing(d)) return;
   const occ = occupancy(d.game.black, d.army);
   const targets = strikeable(d, occ, attackedBlack(kind, w.square, occ));
   if (targets.length > 0) {
-    const power = armyPowerOf(d, kind) * (d.boss.fight ? bossDamageOf(d) : 1);
+    const power = armyPowerOf(d, kind) * (d.boss.fight ? bossDamageOf(d) * ARMY_BOSS_POWER : 1);
     const target = chooseTarget(targets, power);
     const from = w.square;
     const to = target.square;
@@ -389,20 +401,47 @@ function armyAct(d: FactoryState, w: WhitePiece, at: number): void {
     const rng: RngCursor = { seed: d.rng };
     let to: number;
     if (attacking.length > 0) to = attacking[Math.floor(draw(rng) * attacking.length)];
-    else if (kind === "pawn") to = moves[0];
+    else if (kind === "pawn") to = moves[moves.length - 1]; // the double step from the home rank
     else to = moves[Math.floor(draw(rng) * moves.length)];
     d.rng = rng.seed;
     w.square = to;
+    w.nextMoveAt = at + quietMsOf(d, kind) / blitz;
     pushFlash(d, { kind: "move", whiteId: w.id, from, to, promoted: false });
     arrive(d, w, at);
     return;
   }
-  if (w.kind === "pawn" && !w.promoted && rankOf(w.square) === LAST_RANK) {
-    // A pawn on the last rank goes back to its home square.
+  if (w.kind === "pawn" && !w.promoted && (rankOf(w.square) === LAST_RANK || occ[w.square + 8] < 0)) {
+    // A pawn on the last rank, or stuck behind a black piece, goes back to the second rank, on a
+    // file next to a piece it can still take (else to its home square).
     const from = w.square;
-    w.square = homeFree(d, w);
+    w.square = pawnReturn(d, w);
     if (w.square !== from) pushFlash(d, { kind: "move", whiteId: w.id, from, to: w.square, promoted: false });
   }
+}
+
+/**
+ * Where a stuck pawn goes back to: a free second-rank square from which it can march up to a black
+ * piece on a neighbouring file (no black piece in the way), or else its home square.
+ */
+function pawnReturn(d: FactoryState, w: WhitePiece): number {
+  const taken = new Set<number>();
+  const blackOn = new Set<number>();
+  for (const o of d.army) if (o.id !== w.id) taken.add(o.square);
+  for (const b of d.game.black) {
+    taken.add(b.square);
+    blackOn.add(b.square);
+  }
+  const open = (file: number, toRank: number): boolean => {
+    for (let r = 2; r < toRank; r++) if (blackOn.has(r * 8 + file)) return false;
+    return true;
+  };
+  const prey = (s: number): boolean =>
+    d.game.black.some(
+      (b) => !guardedKing(d, b) && Math.abs(fileOf(b.square) - fileOf(s)) === 1 && rankOf(b.square) > 1 && open(fileOf(s), rankOf(b.square)),
+    );
+  const order = [w.home, 8, 9, 10, 11, 12, 13, 14, 15];
+  for (const s of order) if (rankOf(s) === 1 && !taken.has(s) && prey(s)) return s;
+  return homeFree(d, w);
 }
 
 /** A pawn that reached the last rank promotes (the Promotion node) and plays as a queen. */
@@ -465,14 +504,18 @@ export function handHit(d: FactoryState, square: number, at: number): boolean {
   pushFlash(d, { kind: "hit", square, damage, brilliant, blocked: false, by: "hand", trick: null, twice });
   const captured = damagePiece(d, piece, damage, "hand", at, brilliant);
   // Tricks: each strikes with the plain hand power (no luck), and stop once the game is over.
-  if (captured && playing(d)) {
-    const share = discoveredOf(d);
-    const others = d.game.black.filter((b) => !guardedKing(d, b));
-    if (share > 0 && others.length > 0) {
+  // Discovered Attack after a capture; with the Windmill a capture by it opens the next one.
+  const share = discoveredOf(d);
+  if (captured && share > 0) {
+    let left = 1 + chainOf(d);
+    while (left > 0 && playing(d)) {
+      left -= 1;
+      const others = d.game.black.filter((b) => !guardedKing(d, b));
+      if (others.length === 0) break;
       const c: RngCursor = { seed: d.rng };
       const target = others[Math.floor(draw(c) * others.length)];
       d.rng = c.seed;
-      trickHit(d, target, base * share, "discovered", at);
+      if (!trickHit(d, target, base * share, "discovered", at)) break;
     }
   }
   const forks = forkOf(d);
@@ -493,7 +536,7 @@ export function handHit(d: FactoryState, square: number, at: number): boolean {
   }
   const reach = reachOf(d);
   if (reach > 0 && playing(d)) {
-    for (const s of neighbourSquares(square)) {
+    for (const s of reachSquares(square, reachRadiusOf(d))) {
       if (!playing(d)) break;
       const p = pieceOn(d, s);
       if (p && !guardedKing(d, p)) trickHit(d, p, base * reach, "reach", at);
@@ -502,9 +545,10 @@ export function handHit(d: FactoryState, square: number, at: number): boolean {
   return true;
 }
 
-function trickHit(d: FactoryState, p: BlackPiece, damage: number, trick: "fork" | "skewer" | "reach" | "discovered", at: number): void {
+/** A trick's hit on another piece; returns whether it captured. */
+function trickHit(d: FactoryState, p: BlackPiece, damage: number, trick: "fork" | "skewer" | "reach" | "discovered", at: number): boolean {
   pushFlash(d, { kind: "hit", square: p.square, damage, brilliant: false, blocked: false, by: "hand", trick, twice: false });
-  damagePiece(d, p, damage, "hand", at, false);
+  return damagePiece(d, p, damage, "hand", at, false);
 }
 
 /** The keyboard parry: a hand hit on the piece that gives CHECK!. */
@@ -570,7 +614,7 @@ export function startFight(d: FactoryState, at: number): void {
   };
   d.boss.result = null;
   d.incidents.active = null;
-  const black = makeBlack(d, bossPosition(league), hpScaleOf(league, 1) * def.factor, rng, 0);
+  const black = makeBlack(d, bossPosition(league), hpScaleOf(league, 1) * def.factor * bossWearOf(d), rng, 0);
   d.game = { ...d.game, phase: "play", startedAt: at, black, rematchAt: 0, rematchMs: 0, endedAt: 0, ghostAt: 0 };
   armyHome(d, at);
   scheduleGhost(d, at);
@@ -582,7 +626,7 @@ function spawnWave(d: FactoryState, fight: BossFight, at: number): void {
   const occ = occupancy(d.game.black, d.army);
   const placed = bossWave(fight.league).filter((p) => occ[p.square] === 0);
   const rng: RngCursor = { seed: d.rng };
-  d.game.black = [...d.game.black, ...makeBlack(d, placed, hpScaleOf(fight.league, 1) * BOSSES[tableLeague(fight.league)].factor, rng, 0)];
+  d.game.black = [...d.game.black, ...makeBlack(d, placed, hpScaleOf(fight.league, 1) * BOSSES[tableLeague(fight.league)].factor * bossWearOf(d), rng, 0)];
   d.rng = rng.seed;
   pushFlash(d, { kind: "wave" });
   setMoment(d, fight, "start", at);
@@ -595,6 +639,7 @@ function winFight(d: FactoryState, actor: Actor, at: number): void {
   const clockLeftMs = Math.max(0, fight.endsAt - at);
   d.boss.fight = null;
   d.boss.result = { league, won: true, at, clockLeftMs, totalMs: fight.totalMs };
+  d.boss.losses = 0;
   d.stats.bossesWon += 1;
   if (fight.missed === 0) d.stats.flawlessWins += 1;
   if (clockLeftMs * 2 >= fight.totalMs) d.stats.fastWins += 1;
@@ -629,6 +674,7 @@ function loseFight(d: FactoryState, at: number): void {
   d.boss.fight = null;
   d.boss.result = { league: fight.league, won: false, at, clockLeftMs: 0, totalMs: fight.totalMs };
   d.boss.cooldownUntil = at + BOSS_COOLDOWN_MS;
+  d.boss.losses += 1;
   d.stats.bossesLost += 1;
   pushFlash(d, { kind: "flag" });
   endGame(d, at, BOSS_RESULT_MS);
@@ -836,13 +882,20 @@ export function autoGameRate(d: FactoryState): number {
   const dps = armyDpsOf(d);
   if (!(dps > 0)) return 0;
   const hp = positionHpOf(d);
-  return 1000 / ((hp / dps) * 1000 + rematchMsOf(d));
+  return 1000 / ((hp / dps) * 1000 + approachMsOf(d) + rematchMsOf(d));
+}
+
+/** Capture gold of a game with the golden piece as its average (one piece of the position, by chance). */
+function goldenExpectation(d: FactoryState): number {
+  const counts = leagueArmy(d.league, leagueProgress(d));
+  let pieces = 0;
+  for (const k of PIECES) pieces += counts[k];
+  return pieces > 0 ? 1 + (goldenChanceOf(d) * (goldenValueOf(d) - 1)) / (pieces + 1) : 1;
 }
 
 /** Gold of one game won (prize for every Simul board, Immortal as its average, the captures). */
 export function goldPerGame(d: FactoryState): number {
-  const golden = 1 + goldenChanceOf(d) * (goldenValueOf(d) - 1);
-  return prizeOf(d) * simulOf(d) * luckExpectation(d) + positionGoldOf(d) * golden;
+  return prizeOf(d) * simulOf(d) * luckExpectation(d) + positionGoldOf(d) * goldenExpectation(d);
 }
 
 /** Checkmates per second the army and the coaches make by themselves. */
@@ -878,26 +931,18 @@ export function creditByRate(d: FactoryState, ms: number): { mates: number; game
 
 // ----- coaches, sponsors, regeneration (continuous) ------------------------------------------
 
+/**
+ * A coach board won `times` games. Coach boards score like your own checkmates with the Immortal
+ * chance as its average (the big Immortal stamp belongs to the big board).
+ */
 function coachWin(d: FactoryState, index: number, times: number, at: number): void {
   const board = d.coaches[index];
   board.wins += times;
   d.stats.coachGames += times;
-  let mult = times;
-  if (times === 1) {
-    const rng: RngCursor = { seed: d.rng };
-    const chance = immortalChanceOf(d);
-    if (chance > 0 && draw(rng) < chance) {
-      mult = IMMORTAL_POWER;
-      d.stats.immortals += 1;
-    }
-    d.rng = rng.seed;
-  } else {
-    mult = times * luckExpectation(d);
-  }
+  const mult = times * luckExpectation(d);
   const mates = Math.min(Math.floor(simulOf(d) * mult + 1e-9), gateRoom(d));
   d.mates = cap(d.mates + mates);
-  const golden = 1 + goldenChanceOf(d) * (goldenValueOf(d) - 1);
-  addGold(d, prizeOf(d) * simulOf(d) * mult + positionGoldOf(d) * golden * times);
+  addGold(d, prizeOf(d) * simulOf(d) * mult + positionGoldOf(d) * goldenExpectation(d) * times);
   void at;
 }
 
@@ -916,8 +961,7 @@ function continuous(d: FactoryState, t0: number, t1: number): void {
       if (c.progress >= 1) {
         const wins = Math.floor(c.progress + 1e-9);
         c.progress -= wins;
-        if (wins <= 2) for (let k = 0; k < wins; k++) coachWin(d, i, 1, t1);
-        else coachWin(d, i, wins, t1);
+        coachWin(d, i, wins, t1);
       }
     }
   }

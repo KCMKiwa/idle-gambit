@@ -15,8 +15,8 @@ export type BlackKind = PieceId | "king";
 export type BossId = RivalId;
 
 export type AchievementId =
-  | "first-capture"
-  | "first-checkmate"
+  | "captures-1000"
+  | "mates-100"
   | "first-knight"
   | "first-bishop"
   | "first-rook"
@@ -40,10 +40,10 @@ export type AchievementId =
   | "mates-1000"
   | "mates-100000"
   | "one-million"
-  | "first-node"
+  | "nodes-10"
   | "nodes-100"
   | "tempo-full"
-  | "sweep-5"
+  | "sweep-10"
   | "first-brilliant"
   | "brilliants-100"
   | "first-immortal"
@@ -161,6 +161,8 @@ export interface BossState {
   /** A lost fight blocks a new challenge until this time. */
   cooldownUntil: number;
   result: BossResult | null;
+  /** Lost tries against the current boss since the last win (each wears him down, rules `bossWearOf`). */
+  losses: number;
 }
 
 // ----- incidents --------------------------------------------------------------------------------
@@ -270,7 +272,7 @@ export type Flash =
   | { id: number; kind: "hit"; square: number; damage: number; brilliant: boolean; blocked: boolean; by: "hand" | "ghost"; trick: Trick | null; twice: boolean }
   /** A white piece struck from `from` at `to` (it moved there when `captured`). */
   | { id: number; kind: "strike"; whiteId: number; from: number; to: number; damage: number; captured: boolean }
-  /** A white piece made a quiet move (or went home from the last rank, or promoted). */
+  /** A white piece made a quiet move (or a stuck pawn went back to the second rank, or promoted). */
   | { id: number; kind: "move"; whiteId: number; from: number; to: number; promoted: boolean }
   | { id: number; kind: "capture"; square: number; piece: BlackKind; gold: number; golden: boolean; brilliant: boolean; by: Actor }
   | { id: number; kind: "checkmate"; mates: number; gold: number; immortal: boolean; by: Actor; boss: boolean }

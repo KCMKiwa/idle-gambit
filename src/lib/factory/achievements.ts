@@ -23,8 +23,13 @@ const bossAchievement = (league: number, id: AchievementId, name: string): Achie
 const recruited = (s: FactoryState, kind: "knight" | "bishop" | "rook" | "queen") => armyCountOf(s, kind) >= 1;
 
 export const ACHIEVEMENTS: readonly AchievementDef[] = [
-  { id: "first-capture", name: "First Blood", description: "Take your first black piece.", check: (s) => s.stats.handCaptures + s.stats.armyCaptures >= 1 },
-  { id: "first-checkmate", name: "Checkmate!", description: "Deliver your first checkmate.", check: (s) => s.mates >= 1 },
+  {
+    id: "captures-1000",
+    name: "Material Advantage",
+    description: "Take 1,000 black pieces.",
+    check: (s) => s.stats.handCaptures + s.stats.armyCaptures >= 1_000,
+  },
+  { id: "mates-100", name: "Century", description: "Deliver 100 checkmates.", check: (s) => s.mates >= 100 },
   { id: "first-knight", name: "Horsepower", description: "Recruit your first knight.", check: (s) => recruited(s, "knight") },
   { id: "first-bishop", name: "Diagonal Thinking", description: "Recruit your first bishop.", check: (s) => recruited(s, "bishop") },
   { id: "first-rook", name: "Castle Builder", description: "Recruit your first rook.", check: (s) => recruited(s, "rook") },
@@ -63,10 +68,10 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
     description: "Play checkmate number 1,000,000 against The Champion.",
     check: (s) => s.wonAtMs !== null,
   },
-  { id: "first-node", name: "Opening Theory", description: "Buy your first node of the Opening Tree.", check: (s) => goldLevelsOwned(s) >= 1 },
+  { id: "nodes-10", name: "Opening Theory", description: "Own 10 levels of the Opening Tree.", check: (s) => goldLevelsOwned(s) >= 10 },
   { id: "nodes-100", name: "Deep Preparation", description: "Own 100 levels of the Opening Tree.", check: (s) => goldLevelsOwned(s) >= 100 },
   { id: "tempo-full", name: "On Fire", description: "Fill the Tempo bar.", check: (s) => s.stats.tempoFull >= 1 },
-  { id: "sweep-5", name: "Clean Sweep", description: "Take 5 pieces by hand within one second.", check: (s) => s.stats.bestSweep >= 5 },
+  { id: "sweep-10", name: "Clean Sweep", description: "Take 10 pieces by hand within one second.", check: (s) => s.stats.bestSweep >= 10 },
   { id: "first-brilliant", name: "Brilliant Move", description: "Play a Brilliant hit.", check: (s) => s.stats.brilliants >= 1 },
   { id: "brilliants-100", name: "Brilliant Career", description: "Play 100 Brilliant hits.", check: (s) => s.stats.brilliants >= 100 },
   { id: "first-immortal", name: "The Immortal Game", description: "Play an Immortal checkmate.", check: (s) => s.stats.immortals >= 1 },

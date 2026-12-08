@@ -12,8 +12,8 @@ Each achievement also needs two icons (achieved and unachieved); see
 
 | # | API name | Display name | Description | Hidden | Game id |
 | --- | --- | --- | --- | --- | --- |
-| 1 | `FIRST_CAPTURE` | First Blood | Take your first black piece. | no | `first-capture` |
-| 2 | `FIRST_CHECKMATE` | Checkmate! | Deliver your first checkmate. | no | `first-checkmate` |
+| 1 | `CAPTURES_1000` | Material Advantage | Take 1,000 black pieces. | no | `captures-1000` |
+| 2 | `MATES_100` | Century | Deliver 100 checkmates. | no | `mates-100` |
 | 3 | `FIRST_KNIGHT` | Horsepower | Recruit your first knight. | no | `first-knight` |
 | 4 | `FIRST_BISHOP` | Diagonal Thinking | Recruit your first bishop. | no | `first-bishop` |
 | 5 | `FIRST_ROOK` | Castle Builder | Recruit your first rook. | no | `first-rook` |
@@ -37,10 +37,10 @@ Each achievement also needs two icons (achieved and unachieved); see
 | 23 | `MATES_1000` | Mating Net | Deliver 1,000 checkmates. | no | `mates-1000` |
 | 24 | `MATES_100000` | Mass Production | Deliver 100,000 checkmates. | no | `mates-100000` |
 | 25 | `ONE_MILLION` | One Million | Play checkmate number 1,000,000 against The Champion. | no | `one-million` |
-| 26 | `FIRST_NODE` | Opening Theory | Buy your first node of the Opening Tree. | no | `first-node` |
+| 26 | `NODES_10` | Opening Theory | Own 10 levels of the Opening Tree. | no | `nodes-10` |
 | 27 | `NODES_100` | Deep Preparation | Own 100 levels of the Opening Tree. | no | `nodes-100` |
 | 28 | `TEMPO_FULL` | On Fire | Fill the Tempo bar. | no | `tempo-full` |
-| 29 | `SWEEP_5` | Clean Sweep | Take 5 pieces by hand within one second. | no | `sweep-5` |
+| 29 | `SWEEP_10` | Clean Sweep | Take 10 pieces by hand within one second. | no | `sweep-10` |
 | 30 | `FIRST_BRILLIANT` | Brilliant Move | Play a Brilliant hit. | no | `first-brilliant` |
 | 31 | `BRILLIANTS_100` | Brilliant Career | Play 100 Brilliant hits. | no | `brilliants-100` |
 | 32 | `FIRST_IMMORTAL` | The Immortal Game | Play an Immortal checkmate. | no | `first-immortal` |

@@ -1,13 +1,33 @@
 import { describe, expect, it } from "vitest";
-import { BLITZ_MS, BLUNDER_INCOME_S, GOLDEN_KNIGHT_HOP_MS, HOME_SQUARES, PRIZE, TEMPO_GAIN, squareOf } from "./constants";
+import {
+  APPROACH_MOVES,
+  BLITZ_MS,
+  BLUNDER_INCOME_S,
+  COACH_MIN_GAME_MS,
+  GOLDEN_KNIGHT_HOP_MS,
+  HOME_SQUARES,
+  PRIZE,
+  QUIET_MOVE_MIN_MS,
+  QUIET_MOVE_SHARE,
+  TEMPO_GAIN,
+  squareOf,
+} from "./constants";
 import { knightSquares } from "./board";
 import { reduce } from "./reducer";
+import { autoGameRate } from "./engine";
 import {
+  approachMsOf,
+  armyDpsOf,
   armyPowerOf,
   captureGoldOf,
+  coachShareOf,
   coachWinRateOf,
+  ghostRateOf,
   handPowerOf,
+  moveMsOf,
+  positionHpOf,
   prizeOf,
+  quietMsOf,
   rematchMsOf,
   simulOf,
   tempoGoldMult,
@@ -83,11 +103,11 @@ describe("the hand (SPEC §15.3)", () => {
   });
 
   it("a checkmate counts Simul times and pays Simul prizes; the counter stops at the gate", () => {
-    const s = black(withLevels(atLeague(2, { mates: 998, gold: 0 }), { queue: 1 }), [["king", "e8", 1]]);
-    expect(simulOf(s)).toBe(4);
+    const s = black(withLevels(atLeague(2, { mates: 999, gold: 0 }), { queue: 1 }), [["king", "e8", 1]]);
+    expect(simulOf(s)).toBe(2);
     const t = hit(s, "e8");
     expect(t.mates).toBe(1_000);
-    expect(t.gold).toBeGreaterThanOrEqual(4 * PRIZE[2]);
+    expect(t.gold).toBeGreaterThanOrEqual(2 * PRIZE[2]);
     // At the gate games go on and pay gold.
     const u = hit(black(t, [["king", "e8", 1]]), "e8");
     expect(u.mates).toBe(1_000);
@@ -131,8 +151,9 @@ describe("the hand (SPEC §15.3)", () => {
     ]);
     for (let i = 0; i < 1_000; i++) t = hit(t, "e7");
     const twice = 1e12 - on(t, "e7")!.hp - 1_000;
-    expect(twice).toBeGreaterThan(100);
-    expect(twice).toBeLessThan(200);
+    // three levels: 6 % of hits
+    expect(twice).toBeGreaterThan(30);
+    expect(twice).toBeLessThan(100);
   });
 
   it("Fork strikes the most valuable pieces a knight's move away", () => {
@@ -156,10 +177,10 @@ describe("the hand (SPEC §15.3)", () => {
       ["pawn", "a4", 10],
     ]);
     const skewer = hit(withLevels(s, { skewer: 2 }), "e4");
-    expect(on(skewer, "e6")!.hp).toBeCloseTo(9.5);
+    expect(on(skewer, "e6")!.hp).toBeCloseTo(9.75);
     expect(on(skewer, "d5")!.hp).toBe(10);
     const reach = hit(withLevels(s, { doubledPawns: 2 }), "e4");
-    expect(on(reach, "d5")!.hp).toBeCloseTo(9.9);
+    expect(on(reach, "d5")!.hp).toBeCloseTo(9.976);
     expect(on(reach, "e6")!.hp).toBe(10);
     expect(on(reach, "a4")!.hp).toBe(10);
   });
@@ -171,7 +192,7 @@ describe("the hand (SPEC §15.3)", () => {
       ["pawn", "a6", 10],
     ]);
     const t = hit(s, "e4");
-    expect(on(t, "a6")!.hp).toBe(9);
+    expect(on(t, "a6")!.hp).toBeCloseTo(9.75);
   });
 
   it("a golden piece pays ten times the gold", () => {
@@ -235,7 +256,7 @@ describe("the army (SPEC §15.4)", () => {
     expect(on(king, "f5")!.hp).toBe(100 - power);
   });
 
-  it("with nothing to strike a piece moves where it attacks; a pawn steps forward", () => {
+  it("with nothing to strike a piece moves where it attacks; a pawn steps forward (two from home)", () => {
     const s = placeArmy(
       black(pawns(makeState()), [
         ["king", "a8", 99],
@@ -245,7 +266,9 @@ describe("the army (SPEC §15.4)", () => {
     );
     expect(reduce(s, { type: "tick", now: 100 }).army[0].square).toBe(sq("e3"));
     const lonely = placeArmy(black(pawns(makeState()), [["king", "a8", 99], ["pawn", "h6", 99]]), ["e2"]);
-    expect(reduce(lonely, { type: "tick", now: 100 }).army[0].square).toBe(sq("e3"));
+    expect(reduce(lonely, { type: "tick", now: 100 }).army[0].square).toBe(sq("e4"));
+    const later = placeArmy(black(pawns(makeState()), [["king", "a8", 99], ["pawn", "h6", 99]]), ["e3"]);
+    expect(reduce(later, { type: "tick", now: 100 }).army[0].square).toBe(sq("e4"));
     const knight = placeArmy(
       black(withLevels(atLeague(1), { "recruit-knight": 1 }), [
         ["king", "a8", 99],
@@ -260,7 +283,7 @@ describe("the army (SPEC §15.4)", () => {
     expect(reduce(k, { type: "tick", now: 100 }).army.find((p) => p.kind === "knight")!.square).toBe(sq("f3"));
   });
 
-  it("a pawn on the last rank goes home; with Promotion it plays as a queen", () => {
+  it("a stuck pawn goes back to the second rank, next to a piece it can take; with Promotion it plays as a queen", () => {
     const s = placeArmy(
       black(pawns(makeState()), [
         ["king", "a8", 99],
@@ -270,11 +293,62 @@ describe("the army (SPEC §15.4)", () => {
     );
     const up = reduce(s, { type: "tick", now: 100 });
     expect(up.army[0].square).toBe(sq("e8"));
-    const home = reduce(up, { type: "tick", now: 2_200 });
-    expect(home.army[0].square).toBe(HOME_SQUARES.pawn[0]);
+    const back = reduce(up, { type: "tick", now: 2_200 });
+    expect(back.army[0].square).toBe(sq("g2")); // the g-pawn can take on h3
+    const blocked = placeArmy(
+      black(pawns(makeState()), [
+        ["king", "a8", 99],
+        ["pawn", "e6", 99],
+        ["pawn", "c5", 99],
+      ]),
+      ["e5"],
+    );
+    const unblocked = reduce(blocked, { type: "tick", now: 100 });
+    expect([sq("b2"), sq("d2")]).toContain(unblocked.army[0].square);
+    const nowhere = placeArmy(
+      black(pawns(makeState()), [
+        ["king", "a8", 99],
+        ["pawn", "a2", 99],
+        ["pawn", "h2", 99],
+      ]),
+      ["e8"],
+    );
+    expect(reduce(nowhere, { type: "tick", now: 100 }).army[0].square).toBe(HOME_SQUARES.pawn[0]);
     const queen = reduce(withLevels(s, { promotion: 1 }), { type: "tick", now: 100 });
     expect(queen.army[0]).toMatchObject({ square: sq("e8"), promoted: true });
     expect(queen.flashes.some((f) => f.kind === "move" && f.promoted)).toBe(true);
+  });
+
+  it("a quiet move takes a share of the move time, a strike all of it; the rates count the approach", () => {
+    const quiet = placeArmy(black(pawns(makeState()), [["king", "a8", 99], ["pawn", "h6", 99]]), ["e3"]);
+    const q = reduce(quiet, { type: "tick", now: 100 });
+    expect(q.army[0].square).toBe(sq("e4"));
+    expect(quietMsOf(q, "pawn")).toBeCloseTo(Math.max(QUIET_MOVE_MIN_MS, QUIET_MOVE_SHARE * moveMsOf(q, "pawn")));
+    expect(q.army[0].nextMoveAt).toBeCloseTo(100 + quietMsOf(q, "pawn"));
+    const strike = placeArmy(black(pawns(makeState()), [["king", "a8", 99], ["pawn", "d3", 99]]), ["e2"]);
+    const t = reduce(strike, { type: "tick", now: 100 });
+    expect(t.army[0].nextMoveAt).toBeCloseTo(100 + moveMsOf(t, "pawn"));
+    // Offline and coach rates add the approach to every game.
+    const s = withLevels(atLeague(3), { coaches: 1, "recruit-pawn": 8, "recruit-knight": 2 });
+    const approach = approachMsOf(s);
+    expect(approach).toBeCloseTo(APPROACH_MOVES * Math.max(quietMsOf(s, "pawn"), quietMsOf(s, "knight")));
+    const fight = (positionHpOf(s) / (armyDpsOf(s) * coachShareOf(s))) * 1000;
+    expect(coachWinRateOf(s)).toBeCloseTo(Math.min(1000 / COACH_MIN_GAME_MS, 1000 / (approach + fight)));
+    expect(1000 / autoGameRate(s)).toBeCloseTo((positionHpOf(s) / armyDpsOf(s)) * 1000 + approach + rematchMsOf(s));
+  });
+
+  it("a new Park Bench game: the first pawn strike lands within about 2.5 s", () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      let s = withLevels(atLeague(0, { rng: seed * 7_919 }), { "recruit-pawn": 3 });
+      s = { ...s, game: { ...s.game, black: s.game.black.map((b) => ({ ...b, hp: 1e12, maxHp: 1e12 })) } };
+      const t0 = s.lastSeen;
+      let first = Infinity;
+      for (let t = t0 + 50; t <= t0 + 5_000 && first === Infinity; t += 50) {
+        s = reduce(s, { type: "tick", now: t });
+        if (s.flashes.some((f) => f.kind === "strike")) first = t - t0;
+      }
+      expect(first).toBeLessThanOrEqual(2_500);
+    }
   });
 
   it("the army mates an exposed king by itself", () => {
@@ -290,8 +364,9 @@ describe("the army (SPEC §15.4)", () => {
       ["pawn", "e7", 1e6],
     ]);
     const bought = reduce(s, { type: "buyNode", id: "second", amount: 1 });
-    expect(bought.game.ghostAt).toBe(2_000);
-    const t = tickTo(bought, 4_100, 1_000);
+    const period = 1000 / ghostRateOf(bought);
+    expect(bought.game.ghostAt).toBe(period);
+    const t = tickTo(bought, 2 * period + 100, 1_000);
     expect(t.stats.ghostDamage).toBeCloseTo(2 * handPowerOf(t));
     expect(t.flashes.some((f) => f.kind === "hit" && f.by === "ghost")).toBe(true);
   });
@@ -301,11 +376,11 @@ describe("coaches and sponsors (SPEC §15.5)", () => {
   it("a coach board wins at its rate and scores like a checkmate", () => {
     const s = withLevels(atLeague(3), { coaches: 1, "recruit-pawn": 8, "power-pawn": 7 });
     const rate = coachWinRateOf(s);
-    expect(rate).toBeGreaterThan(0.05);
-    const t = tickTo(s, 60_000, 1_000);
+    expect(rate).toBeGreaterThan(0.01);
+    const t = tickTo(s, 300_000, 1_000);
     expect(t.coaches).toHaveLength(1);
-    expect(t.coaches[0].wins).toBeGreaterThanOrEqual(Math.floor(60 * rate) - 2);
-    expect(t.coaches[0].wins).toBeLessThanOrEqual(Math.ceil(60 * rate) + 1);
+    expect(t.coaches[0].wins).toBeGreaterThanOrEqual(Math.floor(300 * rate) - 2);
+    expect(t.coaches[0].wins).toBeLessThanOrEqual(Math.ceil(300 * rate) + 1);
     expect(t.stats.coachGames).toBe(t.coaches[0].wins);
     expect(t.mates - s.mates).toBeGreaterThanOrEqual(t.coaches[0].wins);
   });

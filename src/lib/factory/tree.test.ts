@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { PRIZE } from "./constants";
 import {
   BRANCHES,
   BRANCH_DIRECTION,
   EFFECTS,
   EFFECT_KINDS,
-  LEVEL_PRICE_SCALE,
+  PRICE_END,
+  PRICE_START,
   NODE_ICONS,
   NODE_IDS,
   RECRUIT_NODE,
@@ -125,11 +125,11 @@ describe("the Opening Tree (SPEC §14.3)", () => {
     expect(new Set(TREE.map((n) => n.name)).size).toBe(TREE.length);
   });
 
-  it("levels: 1–15 per node, one effect value per level, prices growing, league locks never going back", () => {
+  it("levels: 1–20 per node, one effect value per level, prices growing, league locks never going back", () => {
     for (const n of TREE) {
       if (n.id === ROOT_ID) continue;
       expect(n.levels.length).toBeGreaterThanOrEqual(1);
-      expect(n.levels.length).toBeLessThanOrEqual(15);
+      expect(n.levels.length).toBeLessThanOrEqual(20);
       expect(n.effect).not.toBeNull();
       expect(n.effect!.values).toHaveLength(n.levels.length);
       expect(n.league).toBe(n.levels[0].league);
@@ -151,7 +151,8 @@ describe("the Opening Tree (SPEC §14.3)", () => {
       if (spec.perPiece) expect(n.effect!.piece).toBeDefined();
       else expect(n.effect!.piece).toBeUndefined();
     }
-    expect(LEVEL_PRICE_SCALE).toHaveLength(8);
+    expect(PRICE_START).toHaveLength(8);
+    expect(PRICE_END).toHaveLength(8);
   });
 
   it("no orphan effect kinds: every kind of the closed list is used by a node", () => {
@@ -231,12 +232,14 @@ describe("the Opening Tree (SPEC §14.3)", () => {
     }
   });
 
-  it("the Park Bench offers a first ring of 6–8 cheap nodes", () => {
-    const cheap = 2 * PRIZE[0] * LEVEL_PRICE_SCALE[0];
+  it("the Park Bench offers a first ring of 6–8 cheap nodes (4–8 gold)", () => {
     const ring = TREE.filter((n) => gold(n) && n.league === 0);
     expect(ring.length).toBeGreaterThanOrEqual(6);
     expect(ring.length).toBeLessThanOrEqual(8);
-    for (const n of ring) expect(n.levels[0].cost).toBeLessThanOrEqual(cheap);
+    for (const n of ring) {
+      expect(n.levels[0].cost).toBeGreaterThanOrEqual(4);
+      expect(n.levels[0].cost).toBeLessThanOrEqual(8);
+    }
     // Six of them hang straight off the king (shown from the start), the rest one step further.
     expect(ring.filter((n) => n.parents.includes(ROOT_ID)).length).toBeGreaterThanOrEqual(6);
     for (const n of ring) for (const p of n.parents) expect(p === ROOT_ID || ring.some((r) => r.id === p)).toBe(true);

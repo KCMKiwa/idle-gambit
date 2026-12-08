@@ -74,7 +74,7 @@ describe("sanitizeState", () => {
   });
 
   it("round-trips a real state (the army back home)", () => {
-    const s = withLevels(atLeague(4, { gold: 1234.5, lastSeen: 500, achievements: ["first-capture", "beat-pete"] }), {
+    const s = withLevels(atLeague(4, { gold: 1234.5, lastSeen: 500, achievements: ["captures-1000", "beat-pete"] }), {
       "recruit-pawn": 8,
       "recruit-knight": 2,
       clocks: 3,
@@ -84,7 +84,7 @@ describe("sanitizeState", () => {
     assertValid(back);
     expect(back.game).toEqual({ ...s.game, ghostAt: 0 });
     expect(back.upgrades).toEqual(s.upgrades);
-    expect(back).toMatchObject({ gold: 1234.5, league: 4, mates: s.mates, lastSeen: 500, rng: s.rng, achievements: ["first-capture", "beat-pete"] });
+    expect(back).toMatchObject({ gold: 1234.5, league: 4, mates: s.mates, lastSeen: 500, rng: s.rng, achievements: ["captures-1000", "beat-pete"] });
     expect(back.army.map((w) => [w.kind, w.square])).toEqual(s.army.map((w) => [w.kind, w.home]));
   });
 
@@ -98,9 +98,10 @@ describe("sanitizeState", () => {
         upgrades: { clocks: 999, chisel: "2", "recruit-knight": 2, "recruit-queen": 1 },
         stats: { hits: -3, goldEarned: Infinity, handDamage: "x" },
         settings: { volume: 9, muted: "yes" },
-        achievements: ["first-capture", "first-capture", "nope", 3],
+        achievements: ["captures-1000", "captures-1000", "nope", 3],
         tutorial: { step: 99, skipped: 1 },
         tempo: { value: 7, lastHandAt: -1 },
+        boss: { losses: -4 },
         rng: -1,
         lastSeen: NOW * 2,
       },
@@ -118,10 +119,13 @@ describe("sanitizeState", () => {
     expect(s.stats.goldEarned).toBe(0);
     expect(s.settings.volume).toBe(1);
     expect(s.settings.muted).toBe(false);
-    expect(s.achievements).toEqual(["first-capture"]);
+    expect(s.achievements).toEqual(["captures-1000"]);
     expect(s.tutorial.step).toBe(TUTORIAL_STEPS.length - 1);
     expect(s.tempo.value).toBe(1);
+    expect(s.boss.losses).toBe(0);
     expect(s.lastSeen).toBe(NOW);
+    const worn = sanitizeState({ version: 4, mates: 10, boss: { losses: 3.7 } }, NOW)!;
+    expect(worn.boss.losses).toBe(3);
   });
 
   it("a broken position is dealt again; a counter outside the league is clamped", () => {

@@ -69,6 +69,25 @@ export function neighbourSquares(square: number): number[] {
   return out;
 }
 
+/** The squares up to `radius` squares away from `square` in every direction (Long Reach, Wide Reach), nearest first. */
+export function reachSquares(square: number, radius: number): number[] {
+  const r = Math.max(1, Math.floor(radius));
+  if (r === 1) return neighbourSquares(square);
+  const f = fileOf(square);
+  const rk = rankOf(square);
+  const out: number[] = [];
+  for (let d = 1; d <= r; d++) {
+    for (let dr = -d; dr <= d; dr++) {
+      for (let df = -d; df <= d; df++) {
+        if (Math.max(Math.abs(df), Math.abs(dr)) !== d) continue;
+        const s = at(f + df, rk + dr);
+        if (s >= 0) out.push(s);
+      }
+    }
+  }
+  return out;
+}
+
 /** What stands on a square: 0 empty, > 0 a white piece, < 0 a black piece. */
 export type Occupancy = Int8Array;
 
