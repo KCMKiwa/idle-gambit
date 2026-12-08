@@ -38,7 +38,7 @@ function writeLocal(key: string, value: string): boolean {
 
 /** The persisted form: transient UI fields (toasts, ceremonies, offline report) are not stored. */
 export function serialize(state: FactoryState): string {
-  return JSON.stringify({ ...state, toasts: [], nextToastId: 1, ceremonies: [], nextCeremonyId: 1, offline: null });
+  return JSON.stringify({ ...state, toasts: [], nextToastId: 1, ceremonies: [], nextCeremonyId: 1, offline: null, flashes: [] });
 }
 
 export type LoadStatus =

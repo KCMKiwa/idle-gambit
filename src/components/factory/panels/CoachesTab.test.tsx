@@ -39,7 +39,8 @@ describe("CoachesTab", () => {
   });
 
   it("buys Coach Training from the tab", () => {
-    const h = setup(atLeague(3, { gold: 1e9 }));
+    // Coach Training sits behind Night Shift in the Opening Tree.
+    const h = setup(atLeague(3, { gold: 1e9, upgrades: { ...makeState().upgrades, nightShift: 1 } }));
     const training = screen.getByRole("list", { name: "Coach Training" });
     fireEvent.click(within(training).getByRole("button"));
     expect(h.onBuyUpgrade).toHaveBeenCalledWith("coachTraining");

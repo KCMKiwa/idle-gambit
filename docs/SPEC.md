@@ -679,7 +679,8 @@ The stock of each piece is a number (fractions allowed internally, shown rounded
 **Workbench (by hand).** The player picks an unlocked piece and clicks. Each click adds
 `clickPower` strokes; a piece is finished after as many strokes as its value (pawn 1, knight 3,
 bishop 3, rook 5, queen 9). `clickPower` starts at 1 and grows with upgrades. Holding the button
-or the Space key repeats at 8 clicks per second at most.
+or the Space key repeats at 8 clicks per second at most (changed in 3.1, see §14.7: holding
+repeats only with the Touch-Move node, 2–5 carves per second).
 
 **Workshops.** One kind per piece: Pawn Carver, Knight Stable, Bishop Chapel, Rook Masonry,
 Queen's Court. A workshop makes its piece on its own. Rate of piece p =
@@ -705,7 +706,8 @@ Prize money per checkmate starts at 1 gold in league 0 and is multiplied by 4 pe
 
 **Boards.** The player owns 1 to 8 boards (bought with gold; the league caps how many). One
 attack on a board: the recipe × `tables` is taken from the stock at the start, the attack runs
-for `attackMs` (starts at 4 s, upgrades bring it down to 0.5 s at best), then `tables`
+for `attackMs` (starts at 4 s, upgrades bring it down to 0.5 s at best; changed in 3.1, see §14.7:
+the floor is 0.25 s), then `tables`
 checkmates are scored and paid. `tables` ("checkmates per attack": 1, 2, 3, 5, 8, 12, 20, 30,
 50, …) is an upgrade line: *first one checkmate at a time, then two, and so on.* A board without
 a coach is started by hand (click, or key 1–8); clicking a busy board queues one more attack (the
@@ -775,30 +777,35 @@ toast (and the offline modal) says so.
 backup copy (the desktop bridge already has a backup call; in the browser under a second
 localStorage key) and a new game starts. Same single save slot and bridge as before.
 
-**Achievements.** About 20, own list (`src/lib/factory/achievements.ts`), mirrored in
-`desktop/lib/steam-achievements.cjs` and `steam/achievements.md` with a test that the ids agree.
+**Achievements.** About 20 (changed in 3.1: 35, see §14.4), own list
+(`src/lib/factory/achievements.ts`), mirrored in `desktop/lib/steam-achievements.cjs` and
+`steam/achievements.md` with a test that the ids agree.
 
 **Pacing (tuned by simulation, `src/lib/factory/simulate.ts`, a scripted active player).**
 Targets: first checkmate within 20 s; Pete beaten after 2–4 min; coaches after 30–45 min; every
 league 15–45 min; no stretch longer than 5 min in which nothing useful can be bought; the million
-after 3.5–5 h. The constants in this section's table (recipes, gates, unlock order) are fixed;
-rates, costs, prize money, boss factors and upgrade prices are tuned to hit the targets and the
-measured times are written back into this section.
+after 3.5–5 h (changed in 3.1: the targets and measurements of §14.7 replace these). The
+constants in this section's table (recipes, gates, unlock order) are fixed; rates, costs, prize
+money, boss factors and upgrade prices are tuned to hit the targets and the measured times are
+written back into this section.
 
 *Tuned numbers* (`src/lib/factory/constants.ts`; prices are set in "checkmates' worth" at a
 league's prize money, the gold figures below are the result):
 
 | Piece | Base rate /s | First workshop | Unlocked in |
 | --- | --- | --- | --- |
-| Pawn | 0.25 | 5 gold | L0 |
-| Knight | 0.15 | 120 gold | L1 |
-| Bishop | 0.15 | 4,800 gold | L2 |
-| Rook | 0.12 | 40,960 gold | L3 |
-| Queen | 0.10 | 102,400 gold | L4 |
+| Pawn | 0.25 (3.1: 0.15) | 5 gold | L0 |
+| Knight | 0.15 (3.1: 0.08) | 120 gold | L1 |
+| Bishop | 0.15 (3.1: 0.08) | 4,800 gold | L2 |
+| Rook | 0.12 (3.1: 0.06) | 40,960 gold | L3 |
+| Queen | 0.10 (3.1: 0.05) | 102,400 gold | L4 |
+
+The base rates changed in 3.1 (see §14.7): the Opening Tree adds production of its own.
 
 - `globalMultiplier` = league fame × Blitz. Fame per league 0–7: 1, 1, 1, 1, 1.3, 1.3, 2.2, 4.4
-  (the Hall of Fame keeps 4.4); Blitz ×5. Tools ×2 per level; a tool costs 3 × the price of the
-  workshop that triggers it (offered at 10/25/50/100/150/200 workshops).
+  (the Hall of Fame keeps 4.4; changed in 3.1, see §14.7: 1, 1, 1, 1, 1.1, 1.1, 1.15, 1.3);
+  Blitz ×5. Tools ×2 per level; a tool costs 3 × the price of the workshop that triggers it
+  (offered at 10/25/50/100/150/200 workshops).
 - Boards 2–8: 60; 3,200; 9,600; 153,600; 2.04 M; 20.4 M; 245 M gold. The league allows league + 1
   boards.
 - Coaches: 44,800 gold for the first, ×2 for each next one.
@@ -806,6 +813,8 @@ league's prize money, the gold figures below are the result):
   7 / 50 s / 17 / 2–3; Bianca 9 / 55 s / 18 / 2–3; Rosa 11 / 60 s / 30 / 3; Queenie
   13 / 60 s / 140 / 3–4; Castellan 15 / 65 s / 430 / 3–4; Zugzwang 17 / 70 s / 670 / 3–4;
   the Champion 20 / 75 s / 1,500 / 4.
+- Upgrade lines below: changed in 3.1, they are nodes of the Opening Tree now (levels, prices and
+  leagues in §14.7).
 - Attack time 4 s, 3.2, 2.5, 2, 1.6, 1.25, 1, 0.8, 0.65, 0.5 s (Faster Clocks, 9 levels from L3:
   512 gold to 24.5 M). Tables 1, 2, 3, 5, 8, 12, 20, 30, 50, 80, 120, 200 (11 levels from L3:
   3,840 gold to 131 M). Queue 2, 3, 4, 5, 6, 8 (5 levels from L1: 40 gold to 409,600).
@@ -817,7 +826,8 @@ league's prize money, the gold figures below are the result):
   per second. Incidents every 90–180 s (and not before 30 s after a fight), weights Golden Knight
   4, Brilliancy 4, Zugzwang 2.
 
-*Measured* (`npx vitest run src/lib/factory/simulate.test.ts`; the scripted players share their
+*Measured for version 3.0* (changed in 3.1, see §14.7 for the current numbers;
+`npx vitest run src/lib/factory/simulate.test.ts`; the scripted players share their
 clicks between the bench and the boards, buy the best payback, save up for a coach when it costs
 at most 5 min of income, and fight once the stock pays for the fight with a margin):
 
@@ -1073,3 +1083,71 @@ crown`.
   a minute on average, and never more than 2 minutes pass without one before the last league.
 - Second season with a sensible Mastery pick: at most 70 % of the first season's time.
 - Saves stay `version: 3`; a 3.0.0 save loads with the new fields at their defaults.
+
+*Tuned for 3.1* (`src/lib/factory/constants.ts`, `src/lib/factory/tree.ts`):
+
+- Workshop base rates per second: pawn 0.15, knight 0.08, bishop 0.08, rook 0.06, queen 0.05
+  (first prices, growth ×1.15, boards, coaches and bosses as in §13.3). Fame per league 0–7: 1, 1,
+  1, 1, 1.1, 1.1, 1.15, 1.3. Attack time floor 0.25 s. Discounts (workshops, boards, coaches,
+  strikes) never pass 60 %.
+- Gold levels cost `mates × base prize of their league × scale`, scale per league 1, 3, 5, 8, 10,
+  15, 20, 30; the league is also the level's lock. Mastery levels cost 2–16 Trophies.
+- Luck: Fork 2–6 % (Double Check, Swindle, Morphy add up to 8 % more; +2 % on fire, Zeitnot +3 %),
+  Brilliant ×2 (Sacrifice, Windmill: up to ×4.25), Immortal ×25 for 5 % of the Brilliants
+  (Immortal Game +5 %, Evergreen +6 %). Tempo gains: carve 2 %, attack 4 %, strike 10 %, block
+  15 %, Golden Knight 30 %, Brilliancy 50 %; cools 10 %/s after 3 s; gold ×1.5 at 100 %, up to ×3
+  with Initiative and Fianchetto. Perfect Cut up to 15 % + 8 % (2 pieces, Tripled Pawns up to 5).
+
+| Branch | Nodes (gold + Mastery) | Levels (gold) | Gold prices | Mastery, all levels | First ring (Park Bench) |
+| --- | --- | --- | --- | --- | --- |
+| Pawn | 16 (13 + 3) | 62 (53) | 3 gold – 590 M | 53 Trophies | Sharper Chisel 4, Touch-Move 3 |
+| Knight | 16 (13 + 3) | 55 (46) | 3 gold – 737 M | 53 Trophies | Fork 3 |
+| Bishop | 16 (13 + 3) | 61 (52) | 4 gold – 1.23 B | 49 Trophies | Prize Money 4, Sponsors 5 |
+| Rook | 15 (12 + 3) | 55 (47) | 3 gold – 1.97 B | 41 Trophies | Faster Clocks 3 |
+| Queen | 17 (14 + 3) | 76 (66) | 3 gold – tools as in 3.0 | 61 Trophies | Overtime: Pawns 3 |
+| King | 14 (11 + 3) | 39 (32) | 3 gold – 737 M | 40 Trophies | Gambit 3 |
+| Crown | 3 Mastery | 14 | – | 103 Trophies | (Trophies) |
+
+98 nodes with the king, 362 levels. Cost curves of the main lines (gold, league lock):
+Sharper Chisel 4 (L0), 144, 3,200, 51,200, 512,000, 4.61 M, 49.2 M, 492 M (L7) for +1 … +25
+strokes; Faster Clocks 3 (L0) … 393 M (L7) for 4 s → 0.5 s; More Tables 180 (L1), 3,200 … 1.97 B
+(L7) for 2 … 200 checkmates per attack; Prize Money 4 (L0), 300, 4,800 … 1.23 B (L7), ×1.4 per
+level; Fork 3 (L0) … 512,000 (L4); Tempo 240 (L1); Sponsors 5 (L0) … 4.61 M (L5); Gambit 3 (L0) …
+768,000 (L4).
+
+*Measured* (`FACTORY_TIMELINE=1 npx vitest run src/lib/factory/simulate.test.ts --silent=false`).
+The scripted players buy by payback over an income model (checkmate rate × prize × luck × Tempo +
+Sponsors), buy nodes the model does not see (fight, incidents, offline, discounts) once they cost
+at most 10 % of the gold, spend Trophies on Mastery as soon as they can (order: Divine Right,
+Coronation, Royal Treasury, then branch tips), and the active one keeps carving to hold Tempo at
+100 %.
+
+| Event | Active (3 clicks/s, Tempo) | Lazy (1.5 clicks/s, no Tempo, no Brilliancies) | Idle-heavy (looks in every 5 min once coached) |
+| --- | --- | --- | --- |
+| First checkmate | 5 s | 6 s | 5 s |
+| Pete | 2 min 27 s | 3 min 41 s | 2 min 27 s |
+| Sir Knightley | 5 min 54 s | 9 min 33 s | 5 min 54 s |
+| Bianca (coaches unlock) | 15 min 03 s | 26 min 29 s | 17 min 02 s |
+| First coach hired | 16 min 53 s | 30 min 25 s | 19 min 45 s |
+| Rosa | 40 min 16 s | 57 min 08 s | 50 min 39 s |
+| All boards coached | 31 min 25 s | 50 min 42 s | 35 min 23 s |
+| Queenie (foreman) | 1 h 08 min | 1 h 33 min | 1 h 36 min |
+| The Castellan | 1 h 28 min | 2 h 02 min | 2 h 16 min |
+| Professor Zugzwang | 2 h 10 min | 2 h 52 min | 3 h 36 min |
+| The Champion: the million | **3 h 18 min** | 4 h 28 min | 5 h 51 min |
+| Purchases (tree levels among them) | 823 (216) | 820 (213) | 745 (212) |
+| Longest stretch with nothing useful affordable, before the last league | **43 s** | 44 s | 5 min (looks in every 5 min) |
+| Longest stretch without a purchase, before the last league | 4 min 06 s | 6 min 18 s | 10 min |
+
+Purchases per minute for the active player, league 0 to 7: 2.0, 2.0, 5.5, 2.7, 7.7, 9.4, 3.3, 2.2
+(4.2 on average). Other seeds of the active player (4, 5, 6, 7): the million after 3.28–3.64 h.
+
+Second season (the active player starts it at once, with the Trophies of season 1 already spent
+on Divine Right 3, Coronation 2, Royal Treasury 2, Patronage 1, Queen's Gambit 1, Evergreen 1):
+Pete 40 s, Bianca 9 min 31 s, Rosa 20 min 53 s, Zugzwang 1 h 14 min, the million after
+**1 h 51 min = 56 %** of the first season (47–57 % over the seeds above).
+
+Notes: "a purchase is affordable" is measured at each decision of the scripted player: something
+that raises the income model, or a utility node, costs no more than the gold on hand (the player
+may still save for a better one, so actual purchases leave longer gaps). Mastery levels bought in
+the first season count for it too (Trophies arrive with the first achievements).

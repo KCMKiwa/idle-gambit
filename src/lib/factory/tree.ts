@@ -236,9 +236,12 @@ export interface NodeLevel {
   workshops?: number;
 }
 
+/** Price scale of gold levels per league (tuning knob, see SPEC §14.7). */
+export const LEVEL_PRICE_SCALE: readonly number[] = [1, 3, 5, 8, 10, 15, 20, 30];
+
 /** A gold level: `mates` checkmates' worth of the base prize of `league`, which it also needs. */
 function lv(mates: number, league: number): NodeLevel {
-  return { cost: mates * PRIZE[Math.min(league, FINAL_LEAGUE)], currency: "gold", league };
+  return { cost: mates * PRIZE[Math.min(league, FINAL_LEAGUE)] * LEVEL_PRICE_SCALE[Math.min(league, FINAL_LEAGUE)], currency: "gold", league };
 }
 
 /** A Mastery level: `n` Trophies. */
@@ -359,7 +362,7 @@ const PAWN = branch("pawn", [
     at: [2, 0],
     parents: ["king"],
     levels: [lv(4, 0), lv(12, 1), lv(40, 2), lv(100, 3), lv(200, 4), lv(300, 5), lv(600, 6), lv(1_000, 7)],
-    effect: fx("clickPower", [1, 2, 4, 7, 11, 19, 29, 49]),
+    effect: fx("clickPower", [1, 2, 3, 5, 8, 12, 18, 25]),
   },
   {
     id: "touchMove",
@@ -369,7 +372,7 @@ const PAWN = branch("pawn", [
     at: [4, 0],
     parents: ["chisel"],
     levels: [lv(3, 0), lv(10, 1), lv(25, 2), lv(50, 3)],
-    effect: fx("holdRate", [4, 5, 6, 8]),
+    effect: fx("holdRate", [2, 2.5, 3, 4]),
   },
   {
     id: "doubledPawns",
@@ -379,7 +382,7 @@ const PAWN = branch("pawn", [
     at: [6, 0],
     parents: ["touchMove"],
     levels: [lv(8, 1), lv(25, 2), lv(60, 3), lv(120, 4), lv(250, 5)],
-    effect: fx("perfectCutChance", [0.04, 0.08, 0.12, 0.16, 0.2]),
+    effect: fx("perfectCutChance", [0.03, 0.06, 0.09, 0.12, 0.15]),
   },
   {
     id: "second",
@@ -389,7 +392,7 @@ const PAWN = branch("pawn", [
     at: [5, 1],
     parents: ["touchMove"],
     levels: [lv(10, 1), lv(30, 2), lv(60, 3), lv(120, 4), lv(250, 5)],
-    effect: fx("apprentice", [0.5, 1, 1.5, 2, 3]),
+    effect: fx("apprentice", [0.25, 0.5, 0.75, 1, 1.5]),
   },
   {
     id: "pawnStorm",
@@ -399,7 +402,7 @@ const PAWN = branch("pawn", [
     at: [5, -1],
     parents: ["touchMove"],
     levels: [lv(20, 1), lv(60, 2), lv(150, 4), lv(300, 6)],
-    effect: fx("clickMult", [1.25, 1.5, 1.75, 2]),
+    effect: fx("clickMult", [1.1, 1.2, 1.35, 1.5]),
   },
   {
     id: "tripledPawns",
@@ -419,7 +422,7 @@ const PAWN = branch("pawn", [
     at: [7, 1],
     parents: ["second"],
     levels: [lv(40, 2), lv(80, 3), lv(150, 4), lv(300, 5), lv(500, 6)],
-    effect: fx("apprenticeMult", [1.25, 1.5, 1.75, 2, 2.5]),
+    effect: fx("apprenticeMult", [1.1, 1.2, 1.35, 1.5, 1.75]),
   },
   {
     id: "pawnMajority",
@@ -429,7 +432,7 @@ const PAWN = branch("pawn", [
     at: [7, -1],
     parents: ["pawnStorm"],
     levels: [lv(60, 2), lv(150, 3), lv(300, 5), lv(800, 7)],
-    effect: fx("clickPower", [2, 4, 8, 15]),
+    effect: fx("clickPower", [1, 2, 4, 6]),
   },
   {
     id: "passedPawn",
@@ -439,7 +442,7 @@ const PAWN = branch("pawn", [
     at: [10, 0],
     parents: ["tripledPawns"],
     levels: [lv(100, 3), lv(200, 4), lv(400, 5), lv(800, 6)],
-    effect: fx("perfectCutChance", [0.03, 0.06, 0.09, 0.12]),
+    effect: fx("perfectCutChance", [0.02, 0.04, 0.06, 0.08]),
   },
   {
     id: "kibitzer",
@@ -449,7 +452,7 @@ const PAWN = branch("pawn", [
     at: [9, 1],
     parents: ["bulletChess"],
     levels: [lv(100, 3), lv(300, 5), lv(800, 7)],
-    effect: fx("apprentice", [0.5, 1, 2]),
+    effect: fx("apprentice", [0.25, 0.5, 1]),
   },
   {
     id: "hangingPawns",
@@ -459,7 +462,7 @@ const PAWN = branch("pawn", [
     at: [8, 2],
     parents: ["bulletChess"],
     levels: [lv(150, 3), lv(400, 5), lv(1_000, 7)],
-    effect: fx("clickMult", [1.2, 1.4, 1.6]),
+    effect: fx("clickMult", [1.1, 1.2, 1.3]),
   },
   {
     id: "isolani",
@@ -469,7 +472,7 @@ const PAWN = branch("pawn", [
     at: [9, -1],
     parents: ["pawnMajority"],
     levels: [lv(200, 4), lv(500, 6), lv(1_200, 7)],
-    effect: fx("clickPower", [5, 10, 20]),
+    effect: fx("clickPower", [2, 4, 8]),
   },
   {
     id: "backwardPawn",
@@ -479,7 +482,7 @@ const PAWN = branch("pawn", [
     at: [8, -2],
     parents: ["pawnMajority"],
     levels: [lv(100, 3), lv(300, 5)],
-    effect: fx("holdRate", [1, 2]),
+    effect: fx("holdRate", [0.5, 1]),
   },
   {
     id: "promotion",
@@ -489,7 +492,7 @@ const PAWN = branch("pawn", [
     at: [12, 0],
     parents: ["passedPawn"],
     levels: [tr(3), tr(6), tr(10)],
-    effect: fx("clickMult", [1.5, 2, 3]),
+    effect: fx("clickMult", [1.25, 1.5, 2]),
   },
   {
     id: "prodigy",
@@ -499,7 +502,7 @@ const PAWN = branch("pawn", [
     at: [11, 1],
     parents: ["kibitzer"],
     levels: [tr(3), tr(6), tr(10)],
-    effect: fx("apprenticeMult", [1.5, 2, 3]),
+    effect: fx("apprenticeMult", [1.25, 1.5, 2]),
   },
   {
     id: "underpromotion",
@@ -522,7 +525,7 @@ const KNIGHT = branch("knight", [
     at: [2, 0],
     parents: ["king"],
     levels: [lv(3, 0), lv(15, 1), lv(40, 2), lv(100, 3), lv(200, 4)],
-    effect: fx("brilliantChance", [0.03, 0.05, 0.07, 0.09, 0.12]),
+    effect: fx("brilliantChance", [0.02, 0.03, 0.04, 0.05, 0.06]),
   },
   {
     id: "sacrifice",
@@ -532,7 +535,7 @@ const KNIGHT = branch("knight", [
     at: [4, 0],
     parents: ["fork"],
     levels: [lv(12, 1), lv(40, 2), lv(100, 3), lv(250, 5), lv(600, 7)],
-    effect: fx("brilliantPower", [0.5, 1, 1.5, 2, 3]),
+    effect: fx("brilliantPower", [0.25, 0.5, 0.75, 1, 1.5]),
   },
   {
     id: "immortalGame",
@@ -542,7 +545,7 @@ const KNIGHT = branch("knight", [
     at: [6, 0],
     parents: ["sacrifice"],
     levels: [lv(40, 2), lv(100, 3), lv(200, 4), lv(400, 5), lv(800, 6)],
-    effect: fx("immortalShare", [0.02, 0.04, 0.06, 0.08, 0.1]),
+    effect: fx("immortalShare", [0.01, 0.02, 0.03, 0.04, 0.05]),
   },
   {
     id: "knightErrant",
@@ -552,7 +555,7 @@ const KNIGHT = branch("knight", [
     at: [5, 1],
     parents: ["sacrifice"],
     levels: [lv(40, 2), lv(80, 3), lv(150, 4), lv(300, 5)],
-    effect: fx("goldenKnight", [0.25, 0.5, 0.75, 1]),
+    effect: fx("goldenKnight", [0.05, 0.1, 0.15, 0.2]),
   },
   {
     id: "doubleCheck",
@@ -562,7 +565,7 @@ const KNIGHT = branch("knight", [
     at: [5, -1],
     parents: ["sacrifice"],
     levels: [lv(20, 1), lv(60, 2), lv(150, 4)],
-    effect: fx("brilliantChance", [0.02, 0.04, 0.06]),
+    effect: fx("brilliantChance", [0.01, 0.02, 0.03]),
   },
   {
     id: "windmill",
@@ -572,7 +575,7 @@ const KNIGHT = branch("knight", [
     at: [8, 0],
     parents: ["immortalGame"],
     levels: [lv(150, 3), lv(400, 5), lv(1_000, 7)],
-    effect: fx("brilliantPower", [0.5, 1, 1.5]),
+    effect: fx("brilliantPower", [0.25, 0.5, 0.75]),
   },
   {
     id: "timeScramble",
@@ -582,7 +585,7 @@ const KNIGHT = branch("knight", [
     at: [7, 1],
     parents: ["knightErrant"],
     levels: [lv(60, 2), lv(150, 3), lv(300, 4), lv(600, 5)],
-    effect: fx("blitzTime", [5_000, 10_000, 15_000, 20_000]),
+    effect: fx("blitzTime", [2000, 4000, 6000, 8000]),
   },
   {
     id: "armageddon",
@@ -592,7 +595,7 @@ const KNIGHT = branch("knight", [
     at: [9, 1],
     parents: ["timeScramble"],
     levels: [lv(100, 3), lv(300, 5), lv(800, 6)],
-    effect: fx("blitzPower", [1, 2, 3]),
+    effect: fx("blitzPower", [0.25, 0.5, 1]),
   },
   {
     id: "outpost",
@@ -602,7 +605,7 @@ const KNIGHT = branch("knight", [
     at: [8, 2],
     parents: ["timeScramble"],
     levels: [lv(200, 4), lv(500, 6)],
-    effect: fx("goldenKnight", [0.5, 1]),
+    effect: fx("goldenKnight", [0.1, 0.2]),
   },
   {
     id: "brilliancyPrize",
@@ -642,7 +645,7 @@ const KNIGHT = branch("knight", [
     at: [10, 0],
     parents: ["windmill"],
     levels: [lv(500, 5), lv(1_500, 7)],
-    effect: fx("brilliantChance", [0.02, 0.04]),
+    effect: fx("brilliantChance", [0.01, 0.02]),
   },
   {
     id: "evergreen",
@@ -652,7 +655,7 @@ const KNIGHT = branch("knight", [
     at: [12, 0],
     parents: ["swindle"],
     levels: [tr(3), tr(6), tr(10)],
-    effect: fx("immortalShare", [0.05, 0.1, 0.15]),
+    effect: fx("immortalShare", [0.02, 0.04, 0.06]),
   },
   {
     id: "knightsTour",
@@ -662,7 +665,7 @@ const KNIGHT = branch("knight", [
     at: [11, 1],
     parents: ["armageddon"],
     levels: [tr(2), tr(5), tr(8)],
-    effect: fx("blitzPower", [1, 2, 3]),
+    effect: fx("blitzPower", [0.25, 0.5, 1]),
   },
   {
     id: "morphy",
@@ -672,7 +675,7 @@ const KNIGHT = branch("knight", [
     at: [11, -1],
     parents: ["adjournment"],
     levels: [tr(3), tr(6), tr(10)],
-    effect: fx("brilliantChance", [0.02, 0.04, 0.06]),
+    effect: fx("brilliantChance", [0.01, 0.02, 0.03]),
   },
 ]);
 
@@ -701,7 +704,7 @@ const BISHOP = branch("bishop", [
       lv(1_200, 7),
       lv(2_500, 7),
     ],
-    effect: fx("prizeMult", pow(1.5, 15)),
+    effect: fx("prizeMult", pow(1.4, 15)),
   },
   {
     id: "sponsors",
@@ -721,7 +724,7 @@ const BISHOP = branch("bishop", [
     at: [6, 0],
     parents: ["sponsors"],
     levels: [lv(50, 2), lv(150, 3), lv(300, 4), lv(600, 6)],
-    effect: fx("prizeMult", [1.25, 1.5, 1.75, 2]),
+    effect: fx("prizeMult", [1.1, 1.2, 1.3, 1.4]),
   },
   {
     id: "exchange",
@@ -791,7 +794,7 @@ const BISHOP = branch("bishop", [
     at: [8, 2],
     parents: ["goodBishop"],
     levels: [lv(200, 4), lv(500, 5), lv(1_200, 7)],
-    effect: fx("prizeMult", [1.2, 1.4, 1.6]),
+    effect: fx("prizeMult", [1.1, 1.2, 1.3]),
   },
   {
     id: "xray",
@@ -801,7 +804,7 @@ const BISHOP = branch("bishop", [
     at: [10, 0],
     parents: ["badBishop"],
     levels: [lv(800, 6), lv(2_000, 7)],
-    effect: fx("prizeMult", [1.25, 1.5]),
+    effect: fx("prizeMult", [1.1, 1.2]),
   },
   {
     id: "pin",
@@ -811,7 +814,7 @@ const BISHOP = branch("bishop", [
     at: [9, -1],
     parents: ["longDiagonal"],
     levels: [lv(300, 5), lv(700, 6), lv(1_500, 7)],
-    effect: fx("prizeMult", [1.15, 1.3, 1.45]),
+    effect: fx("prizeMult", [1.1, 1.2, 1.3]),
   },
   {
     id: "skewer",
@@ -831,7 +834,7 @@ const BISHOP = branch("bishop", [
     at: [12, 0],
     parents: ["xray"],
     levels: [tr(3), tr(6), tr(10)],
-    effect: fx("prizeMult", [1.25, 1.5, 2]),
+    effect: fx("prizeMult", [1.2, 1.4, 1.6]),
   },
   {
     id: "cathedral",
@@ -916,7 +919,7 @@ const ROOK = branch("rook", [
     at: [5, -1],
     parents: ["tables"],
     levels: [lv(50, 2), lv(200, 4), lv(800, 6)],
-    effect: fx("attackTime", [0.9, 0.8, 0.7]),
+    effect: fx("attackTime", [0.95, 0.9, 0.85]),
   },
   {
     id: "initiative",
@@ -946,7 +949,7 @@ const ROOK = branch("rook", [
     at: [8, 2],
     parents: ["initiative"],
     levels: [lv(100, 3), lv(300, 5), lv(800, 7)],
-    effect: fx("fireBrilliant", [0.02, 0.04, 0.06]),
+    effect: fx("fireBrilliant", [0.01, 0.02, 0.03]),
   },
   {
     id: "seventhRank",
@@ -956,7 +959,7 @@ const ROOK = branch("rook", [
     at: [8, 0],
     parents: ["queue"],
     levels: [lv(300, 5), lv(800, 6), lv(2_000, 7)],
-    effect: fx("tables", [5, 15, 30]),
+    effect: fx("tables", [2, 5, 10]),
   },
   {
     id: "battery",
@@ -966,7 +969,7 @@ const ROOK = branch("rook", [
     at: [7, -1],
     parents: ["openFile"],
     levels: [lv(300, 5), lv(1_000, 7)],
-    effect: fx("attackTime", [0.9, 0.8]),
+    effect: fx("attackTime", [0.95, 0.9]),
   },
   {
     id: "rookLift",
@@ -986,7 +989,7 @@ const ROOK = branch("rook", [
     at: [10, 0],
     parents: ["seventhRank"],
     levels: [lv(1_500, 6), lv(4_000, 7)],
-    effect: fx("tables", [20, 50]),
+    effect: fx("tables", [10, 20]),
   },
   {
     id: "simulMaster",

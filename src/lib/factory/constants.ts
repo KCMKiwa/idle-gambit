@@ -62,18 +62,18 @@ export const WORKSHOP_BASE_MATES: Readonly<Record<PieceId, number>> = {
 
 /** Pieces per second of one workshop before tools (tuned). */
 export const WORKSHOP_BASE_RATE: Readonly<Record<PieceId, number>> = {
-  pawn: 0.25,
-  knight: 0.15,
-  bishop: 0.15,
-  rook: 0.12,
-  queen: 0.1,
+  pawn: 0.15,
+  knight: 0.08,
+  bishop: 0.08,
+  rook: 0.06,
+  queen: 0.05,
 };
 
 /**
  * The hall's fame per league 0..7 (the Hall of Fame keeps league 7's): every workshop produces
  * this much more. Together with Blitz it is the `globalMultiplier` of SPEC §13.3 (tuned).
  */
-export const LEAGUE_FAME: readonly number[] = [1, 1, 1, 1, 1.3, 1.3, 2.2, 4.4];
+export const LEAGUE_FAME: readonly number[] = [1, 1, 1, 1, 1.1, 1.1, 1.15, 1.3];
 
 /** Each workshop makes the next one of its kind this much dearer. */
 export const WORKSHOP_COST_GROWTH = 1.15;

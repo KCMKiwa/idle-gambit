@@ -30,7 +30,7 @@ describe("FactoryCeremonies", () => {
     expect(cer).toHaveTextContent("National Open");
     expect(cer).toHaveTextContent("Queen");
     expect(cer).toHaveTextContent("Board 5");
-    expect(cer).toHaveTextContent("Fame: all production ×1.3");
+    expect(cer).toHaveTextContent("Fame: all production ×1.1");
     fireEvent.click(cer);
     fireEvent.click(cer);
     expect(dispatch).toHaveBeenCalledTimes(1);

@@ -7,7 +7,7 @@
 // once entered in Steamworks and released, must never change: rename a game id only together with
 // a mapping that keeps the old API name. (The parked version 2 list was never released on Steam.)
 
-/** The 25 game achievement ids, in the order of `ACHIEVEMENTS` in src/lib/factory/achievements.ts. */
+/** The 35 game achievement ids, in the order of `ACHIEVEMENTS` in src/lib/factory/achievements.ts. */
 const GAME_ACHIEVEMENT_IDS = Object.freeze([
   "first-pawn",
   "first-checkmate",
@@ -34,6 +34,16 @@ const GAME_ACHIEVEMENT_IDS = Object.freeze([
   "mates-1000",
   "mates-100000",
   "one-million",
+  "first-node",
+  "nodes-100",
+  "tempo-full",
+  "perfect-cut",
+  "first-brilliant",
+  "brilliants-100",
+  "first-immortal",
+  "first-mastery",
+  "season-2",
+  "title-defended",
 ]);
 
 /** Characters this project allows in a Steam API name: upper-case letters, digits, underscore. */

@@ -21,9 +21,11 @@ describe("UpgradesTab", () => {
   });
 
   it("locked upgrades name their requirement and cannot be bought", () => {
-    render(<UpgradesTab state={makeState({ gold: 1e6 })} onBuy={() => {}} />);
-    expect(card("clocks")).toHaveTextContent("Needs City League");
-    expect(within(card("clocks")).getByRole("button", { name: /^Buy Faster Clocks/ })).toBeDisabled();
+    // More Tables waits for the Chess Café (its parent, Faster Clocks, is owned).
+    const s = makeState({ gold: 1e6 });
+    render(<UpgradesTab state={{ ...s, upgrades: { ...s.upgrades, clocks: 1 } }} onBuy={() => {}} />);
+    expect(card("tables")).toHaveTextContent("Needs Chess Café");
+    expect(within(card("tables")).getByRole("button", { name: /^Buy More Tables/ })).toBeDisabled();
   });
 
   it("too little gold disables the button", () => {

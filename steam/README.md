@@ -16,7 +16,7 @@ Files in this folder:
 | File | What it is |
 | --- | --- |
 | `README.md` | This guide |
-| `achievements.md` | The 25 achievements to enter in Steamworks (generated, do not edit) |
+| `achievements.md` | The 35 achievements to enter in Steamworks (generated, do not edit) |
 | `cloud.md` | Steam Auto-Cloud settings for the save folder |
 | `store/description.md` | Store page text, tags, system requirements |
 | `scripts/app_build.vdf`, `scripts/depot_build_windows.vdf`, `scripts/depot_build_linux.vdf` | SteamPipe upload scripts |
@@ -225,7 +225,7 @@ to be unreliable (verify on a real machine).
 ## 7. Achievements
 
 1. In Steamworks, open App Admin → Stats & Achievements → Achievements (verify in Steamworks).
-2. Enter the 25 achievements from [`achievements.md`](achievements.md). The **API name** must match
+2. Enter the 35 achievements from [`achievements.md`](achievements.md). The **API name** must match
    exactly (`FIRST_PAWN`, …): the game unlocks by that name. Display name and description are
    free text you may polish.
 3. Upload two icons per achievement (achieved and unachieved/greyed). The required size and format
@@ -295,7 +295,7 @@ and the minimum Coming Soon period on the partner site (verify in Steamworks).
 
 - [ ] App id in `desktop/steam-config.cjs`; depot ids and app id in `steam/scripts/*.vdf`.
 - [ ] Depots created with the right operating systems; launch options for Windows and Linux.
-- [ ] 25 achievements entered with icons, published.
+- [ ] 35 achievements entered with icons, published.
 - [ ] Auto-Cloud configured as in `cloud.md`; tested by playing on one machine and continuing on another.
 - [ ] Store page text, tags, system requirements, capsules, screenshots, content survey, price.
 - [ ] `npm run check` green, then `npm run desktop:dist:win` and `npm run desktop:dist:linux`.

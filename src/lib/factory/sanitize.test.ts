@@ -4,6 +4,7 @@ import { MAX_BOARDS, PIECES, TOOL_THRESHOLDS, TUTORIAL_STEPS, UPGRADE_IDS } from
 import { reduce } from "./reducer";
 import { boardCap, gateOf, upgradeLevels } from "./rules";
 import { isFactorySave, isLegacySave, sanitizeState } from "./sanitize";
+import { serialize } from "./save";
 import { createInitialState } from "./state";
 import { atLeague } from "./testing";
 import type { FactoryState } from "./types";
@@ -170,6 +171,46 @@ describe("sanitizeState", () => {
       expect(s).not.toBeNull();
       assertValid(s!);
     }
+  });
+
+  it("loads a 3.0.0 save: new fields at their defaults, upgrade levels kept (clamped), Trophies for its achievements", () => {
+    // A save as version 3.0.0 wrote it: the twelve upgrades only, no Trophies, Tempo, seasons,
+    // intro, flashes; stats and boss fights without the 3.1 fields.
+    const v30: Record<string, unknown> = JSON.parse(JSON.stringify(atLeague(3, { gold: 5_000, workshops: { pawn: 30, knight: 12, bishop: 10, rook: 0, queen: 0 } })));
+    for (const key of ["trophies", "tempo", "season", "introDone", "flashes", "nextFlashId"]) delete v30[key];
+    v30.upgrades = { chisel: 3, "tools-pawn": 2, "tools-knight": 9, tables: 3, clocks: 4, queue: 1, prize: 6, coachTraining: 1, nightShift: 0, "tools-bishop": 0, "tools-rook": 0, "tools-queen": 0 };
+    const stats = v30.stats as Record<string, unknown>;
+    for (const key of ["brilliants", "immortals", "perfectCuts", "tempoFull"]) delete stats[key];
+    v30.achievements = ["first-pawn", "first-checkmate", "beat-pete", "beat-knightley", "beat-bianca"];
+    const s = sanitizeState(v30, NOW)!;
+    assertValid(s);
+    expect(s.upgrades).toMatchObject({ chisel: 3, "tools-pawn": 2, tables: 3, clocks: 4, queue: 1, prize: 6, coachTraining: 1 });
+    // Tools need their workshops: 12 Knight Stables pay for one level only.
+    expect(s.upgrades["tools-knight"]).toBe(1);
+    expect(s.upgrades.fork).toBe(0);
+    expect(s.trophies).toBe(5);
+    expect(s.introDone).toBe(true);
+    expect(s.season).toEqual({ number: 1, startedAtMs: 0, records: [] });
+    expect(s.tempo.value).toBe(0);
+    expect(s.flashes).toEqual([]);
+    expect(s.stats).toMatchObject({ brilliants: 0, immortals: 0, perfectCuts: 0, tempoFull: 0 });
+    // A level the league does not allow yet is dropped (More Tables 5 needs the National Open).
+    const early = sanitizeState({ ...v30, upgrades: { tables: 5 } }, NOW)!;
+    expect(early.upgrades.tables).toBeLessThan(5);
+  });
+
+  it("keeps the 3.1 fields of a 3.1 save", () => {
+    let s = atLeague(8, { trophies: 17, introDone: true, nextFlashId: 40, wonAtMs: 9_000, lastSeen: 500 });
+    s = { ...s, stats: { ...s.stats, timePlayedMs: 10_000 } };
+    s = {
+      ...s,
+      upgrades: { ...s.upgrades, divineRight: 2, fork: 3 },
+      tempo: { value: 0.5, lastHandAt: 400 },
+      season: { number: 3, startedAtMs: 100, records: [{ season: 1, timeMs: 9_000 }, { season: 2, timeMs: 7_000 }] },
+    };
+    const back = sanitizeState(JSON.parse(serialize(s)), NOW)!;
+    expect(back).toMatchObject({ trophies: 17, introDone: true, nextFlashId: 40, season: s.season, tempo: s.tempo });
+    expect(back.upgrades).toMatchObject({ divineRight: 2, fork: 3 });
   });
 
   it("keeps a fresh state as it is", () => {
