@@ -27,14 +27,14 @@ const withLevels = (s: FactoryState, levels: Partial<Record<NodeId, number>>): F
 describe("effect texts", () => {
   it("say what a node does now → next, in plain words", () => {
     const s = makeState();
-    expect(effectText(s, "chisel")).toEqual({ label: "Hand power", now: "1", next: "2" });
-    expect(effectLine(effectText(s, "chisel"))).toBe("Hand power: 1\u00a0→\u00a02");
+    expect(effectText(s, "chisel")).toEqual({ label: "Hand power", now: "1", next: "1.5" });
+    expect(effectLine(effectText(s, "chisel"))).toBe("Hand power: 1\u00a0→\u00a01.5");
     expect(effectText(s, "fork")).toEqual({ label: "Fork: extra pieces hit", now: "0", next: "1" });
     expect(effectText(s, "promotion")).toEqual({ label: "Pawns promote to queens", now: "off", next: "on" });
     expect(effectText(s, "fortress")).toMatchObject({ label: "Extra clock time", now: "+0 s", next: "+3 s" });
     expect(effectText(s, "royalTreasury")).toMatchObject({ label: "Gold at a season's start", now: "0 gold", next: "500 gold" });
     expect(effectText(s, "recruit-pawn")).toEqual({ label: "Pawns in your army", now: "0", next: "1" });
-    expect(effectText(s, "touchMove")).toMatchObject({ label: "Hits per second while held", now: "off", next: "2 /s" });
+    expect(effectText(s, "touchMove")).toMatchObject({ label: "Hits per second while held", now: "off", next: "1 /s" });
     expect(effectText(s, "queue")).toMatchObject({ label: "Boards at once", now: "1" });
     const maxed = withLevels(s, { promotion: 1 });
     expect(effectText(maxed, "promotion").next).toBeNull();
@@ -44,14 +44,14 @@ describe("effect texts", () => {
 
   it("effect lines keep units with their numbers and now → next on one line", () => {
     const s = makeState();
-    expect(effectLine(effectText(s, "doubledPawns"))).toBe("Neighbours take: 0\u00a0%\u00a0→\u00a01.2\u00a0%");
+    expect(effectLine(effectText(s, "doubledPawns"))).toBe("Neighbours take: 0\u00a0%\u00a0→\u00a00.8\u00a0%");
     expect(effectLine(effectText(s, "fortress"))).toBe("Extra clock time: +0\u00a0s\u00a0→\u00a0+3\u00a0s");
     expect(effectLine(effectText(s, "royalTreasury"))).toBe("Gold at a season's start: 0\u00a0gold\u00a0→\u00a0500\u00a0gold");
   });
 
   it("show two decimals below one second, so a small step does not read as no change", () => {
-    expect(effectText(withLevels(makeState(), { clocks: 5 }), "clocks")).toMatchObject({ label: "Rematch wait", now: "0.47 s", next: "0.42 s" });
-    expect(effectText(withLevels(makeState(), { clocks: 1 }), "clocks")).toMatchObject({ now: "0.77 s", next: "0.68 s" });
+    expect(effectText(withLevels(makeState(), { clocks: 5 }), "clocks")).toMatchObject({ label: "Rematch wait", now: "0.38 s", next: "0.34 s" });
+    expect(effectText(withLevels(makeState(), { clocks: 1 }), "clocks")).toMatchObject({ now: "0.59 s", next: "0.5 s" });
   });
 });
 

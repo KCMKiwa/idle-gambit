@@ -35,7 +35,7 @@ describe("one-time hints", () => {
       else expect(t).toMatchObject({ kind: "tip", refId: id, text: expect.any(String), detail: expect.any(String) });
     }
     expect(tipToast(s, "tempo")!.detail).toContain("×1.5");
-    expect(tipToast(s, "ghost")!.detail).toContain("0.1");
+    expect(tipToast(s, "ghost")!.detail).toContain("0.2");
   });
 
   it("the Tempo tip comes after ten hand hits, once", () => {

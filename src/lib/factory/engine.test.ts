@@ -177,10 +177,10 @@ describe("the hand (SPEC §15.3)", () => {
       ["pawn", "a4", 10],
     ]);
     const skewer = hit(withLevels(s, { skewer: 2 }), "e4");
-    expect(on(skewer, "e6")!.hp).toBeCloseTo(9.75);
+    expect(on(skewer, "e6")!.hp).toBeCloseTo(9.8);
     expect(on(skewer, "d5")!.hp).toBe(10);
     const reach = hit(withLevels(s, { doubledPawns: 2 }), "e4");
-    expect(on(reach, "d5")!.hp).toBeCloseTo(9.976);
+    expect(on(reach, "d5")!.hp).toBeCloseTo(9.984);
     expect(on(reach, "e6")!.hp).toBe(10);
     expect(on(reach, "a4")!.hp).toBe(10);
   });
@@ -192,7 +192,7 @@ describe("the hand (SPEC §15.3)", () => {
       ["pawn", "a6", 10],
     ]);
     const t = hit(s, "e4");
-    expect(on(t, "a6")!.hp).toBeCloseTo(9.75);
+    expect(on(t, "a6")!.hp).toBeCloseTo(9.8);
   });
 
   it("a golden piece pays ten times the gold", () => {

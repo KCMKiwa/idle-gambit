@@ -1341,7 +1341,7 @@ a fork hits two pieces, a simul is many boards at once, the boss fight runs on a
 
 ### 15.5 Simul and coaches
 
-- **Simul ×N** (Rook branch, from league 2): you play N opponents at once; every checkmate counts
+- **Simul ×N** (Rook branch, from the Chess Café, league 1): you play N opponents at once; every checkmate counts
   N times (`matesPerWin`) and pays N prizes. The board frame shows the stack of boards behind it.
 - **Coaches** (from league 3, after Bianca; at most 7; tree nodes): each coach plays his own small
   board beside yours with `coachShare` of your army's damage per second. A coach board wins a game
@@ -1356,17 +1356,17 @@ a fork hits two pieces, a simul is many boards at once, the boss fight runs on a
 - The fight is a game on the big board against the boss's own army (Pete: a wall of pawns; Sir
   Knightley: knights; Bianca: bishops; Rosa: rooks; Queenie: queens; the Castellan: a king behind a
   pawn wall and rooks; Professor Zugzwang: pieces that win guard points back; the Champion: the
-  full army in two waves) with `hp × bossFactor(league)`, on a **chess clock** (50–90 s; Pete
-  90 s). Your hand and your army both play; the army strikes four times as hard as in a game.
+  full army in two waves) with `hp × bossFactor(league)`, on a **chess clock** (45–75 s; Pete
+  45 s). Your hand and your army both play; the army strikes four times as hard as in a game.
 - **CHECK!**: several times per fight a black piece gives check: a red ring closes on it over
   `checkMs` (2.5 s). Hit that piece before the ring closes (click, sweep, or Space) to parry: it
   takes a Brilliant hit. If the ring closes, the clock loses `missBurnMs` (5 s) and the screen
   shakes. The Castling node parries the first checks by itself.
 - Mate the boss king before the flag falls: league up, the Daily Gambit, new pieces. If the flag
   falls: "Flag fell." The boss laughs, nothing is lost, and CHALLENGE is back after 5 s. Every
-  lost try wears him down: the next fight starts with 10 % fewer guard points, down to a quarter
-  (`BOSS_WEAR_PER_LOSS`, `BOSS_WEAR_MIN`; a win resets it), so a player who mostly watches gets
-  through in a handful of tries. The first try is never touched.
+  lost try wears him down: the next fight starts with 30 % fewer guard points (70 %, 40 %, then a
+  quarter, never less; `BOSS_WEAR_PER_LOSS`, `BOSS_WEAR_MIN`; a win resets it), so a player who
+  mostly watches gets through in three or four tries. The first try is never touched.
 - Tuning target: a player who bought what he could afford wins on the first try with 20–50 % of
   the clock left; a player who skipped upgrades loses and wins after two or three more nodes.
 
@@ -1395,13 +1395,13 @@ the board offers the same levels. At least 90 nodes and 350 levels.
 | King (white) | the fight | clock, check window, smaller clock loss, Castling, damage against bosses |
 | Crown | Mastery | permanent gold, power, a head start for new seasons |
 
-As built by the economy task: 106 nodes, 664 gold levels and 65 Mastery levels (729). A version 4
+As built by the economy task: 106 nodes, 662 gold levels and 65 Mastery levels (727). A version 4
 node has 1–20 levels (the hand, capture gold, prize money, Simul and army-power lines run through
 all eight leagues). Brilliant chance is Double Check; the other Brilliant nodes raise its power.
 Prices follow planned minutes (`PLAN_END_MIN`) between `PRICE_START` and `PRICE_END` of each
 league, with a reserve that makes a league's last levels dearer (`tree.ts`). The first ring costs
 4–8 gold; every league reveals new levels in at least three branches. Gold levels per league:
-9, 27, 31, 65, 105, 115, 152, 160.
+10, 28, 30, 63, 104, 115, 151, 161.
 
 ### 15.9 Screens (1280×720 stage)
 
@@ -1455,59 +1455,84 @@ challenges every boss at once), *lazy* (1 hit a second), *idle* (stops hitting a
 
 - First capture with the first click; first checkmate within 10 s; first purchase within 40 s;
   first white pawn within 90 s; Pete challenged within 2.5 min.
-- Leagues end (active) at about 2, 6, 14, 30, 55, 85, 120 and 160 min; the million between 2 h 15
-  and 3 h. Lazy under 4 h, idle under 6 h. Season 2 takes at most 55 % of season 1.
-- A game lasts 2–12 s at every point of the active run; purchases per minute at least 3 in every
-  league; never more than 2.5 min without an affordable level.
-- Hand hits stay worth it: in every league the active profile's hand deals at least 25 % of the
-  damage.
+- Leagues end (active) at about 0:55, 5:15, 13, 28, 53, 84, 122 and 162 min (±12 %); the million
+  between 2 h 30 and 3 h 05. Lazy within 5 h 30 and idle within 9 h, with at most 3 (lazy) and 4
+  (idle) tries per boss. Season 2 takes at most 55 % of season 1.
+- Every boss falls to the active player at the first try with 20–60 % of the clock left (Pete up
+  to 65 %); the lazy player beats Pete at the first try with at least 15 % left.
+- A game lasts 2–8 s in every league of the active run, and at least 0.6 s in the Hall of Fame
+  with the whole tree bought; at least 3.4 purchases a minute in every league; never more than
+  2 min without an affordable level.
+- Hand hits stay worth it: from league 1 on the active hand deals 25–50 % of the damage. At a
+  league's start a pawn / knight / rook / queen takes about 2/5/8/14 hand hits (at most
+  3/7/11/19), fewer by its end. An Immortal comes at most every 2 min on average.
 
-*Measured* (task 35; `FACTORY_TIMELINE=1 npx vitest run src/lib/factory/simulate.test.ts
---silent=false`, report with `measure()` in `simulate.ts`). Active, seed 1 (seeds 2 and 3 for the
-league ends). "Hits" are hand hits to take a pawn / knight / rook / queen (no tricks, no luck) in a
-league's first game → its last game before the boss.
+*Measured* (task 35, return round; `FACTORY_TIMELINE=1 npx vitest run
+src/lib/factory/simulate.test.ts --silent=false`, report with `measure()` in `simulate.ts`). Active,
+seeds 1, 2 and 3: ends per seed, the other columns as the range over the three seeds; "Hits" are
+seed 1's hand hits to take a pawn / knight / rook / queen (no tricks, no luck) in a league's first
+game → its last game before the boss.
 
 | League | Ends (seed 1, 2, 3) | Boss clock left | Buys/min | Game | Hand share | Hits P/N/R/Q |
 |---|---|---|---|---|---|---|
-| 0 Park Bench | 1:31, 1:34, 1:34 | 34 % | 6.6 | 2.2 s | 40 % | 1/3/5/9 → 5/14/23/41 |
-| 1 Chess Café | 5:39, 5:41, 5:44 | 34 % | 6.3 | 1.7 s | 15 % | 1/3/5/8 → 1/3/4/7 |
-| 2 Local Club | 14:22, 13:21, 13:33 | 24 % | 4.0 | 1.7 s | 33 % | 2/4/7/12 → 2/4/6/10 |
-| 3 City League | 27:54, 27:42, 29:24 | 37 % | 5.0 | 2.4 s | 66 % | 2/5/8/14 → 1/3/5/9 |
-| 4 National Open | 53:37, 53:11, 52:49 | 58 % | 4.0 | 1.7 s | 61 % | 2/5/8/14 → 1/3/5/9 |
-| 5 Grand Prix | 84:18, 82:01, 85:35 | 48 % | 3.8 | 1.5 s | 58 % | 2/5/8/14 → 1/3/5/9 |
-| 6 Candidates | 124:54, 122:45, 122:32 | 42 % | 3.4 | 1.2 s | 52 % | 2/5/7/13 → 2/4/7/11 |
-| 7 World Championship | 168:12, 165:07, 162:36 | 41 % | 3.8 | 1.1 s | 64 % | 2/6/10/17 → 1/2/3/5 |
+| 0 Park Bench | 0:54, 0:57, 0:55 | 47 % | 10.5–11.0 | 2.4–2.6 s | 57 % | 1/3/5/9 → 3/9/15/26 |
+| 1 Chess Café | 5:37, 5:32, 5:26 | 41–44 % | 5.1–5.3 | 2.5–2.6 s | 32–33 % | 2/4/6/10 → 2/4/7/12 |
+| 2 Local Club | 14:34, 13:26, 12:47 | 24–37 % | 4.2–5.2 | 2.0–2.1 s | 28–31 % | 3/7/11/19 → 2/4/6/11 |
+| 3 City League | 27:38, 29:01, 25:46 | 20–33 % | 4.0–4.9 | 2.9–3.3 s | 31 % | 2/6/10/18 → 3/7/11/19 |
+| 4 National Open | 46:14, 51:55, 47:34 | 15–59 % | 4.3–5.2 | 2.5–2.6 s | 26–32 % | 3/7/11/20 → 3/7/12/21 |
+| 5 Grand Prix | 77:09, 82:16, 76:52 | 28–60 % | 3.7–4.1 | 2.4–2.6 s | 33–37 % | 3/8/13/22 → 2/6/10/18 |
+| 6 Candidates | 119:02, 126:55, 114:03 | 39–48 % | 3.2–3.5 | 2.3–2.5 s | 44–45 % | 3/7/12/21 → 2/5/8/15 |
+| 7 World Championship | 157:02, 167:49, 155:02 | 44–69 % | 2.8–3.7 | 2.3–2.6 s | 33–42 % | 3/7/12/21 → 2/5/9/15 |
 
-- First capture 0:00, first checkmate 0:01, first purchase 0:01, first pawn 0:05, Pete
-  challenged 0:31 and beaten 1:31. Every boss falls at the first try (seeds 2 and 3 too, with
-  17–54 % left). Longest wait for an affordable level: 91 s (seeds 2 and 3: 97 s, 83 s). 659
-  purchases.
-- Luck from league 2 on: a Brilliant every 4–7 s (target 5–10 s); an Immortal every 3.2 min in
-  league 3, then more often as games get shorter (70 s in league 7); a golden piece every 22–40 s
-  up to league 3, then every 10–15 s; an incident every 69–160 s. The first minutes after Pete
-  offer a level about every 10 s (6.3 purchases a minute).
-- Season 2: the million at 78:37, 47 % of season 1; it waits up to 460 s for an affordable level
+- First capture 0:00, first checkmate 0:01, first purchase 0:01, first pawn 0:06, Pete
+  challenged 0:30–0:33 and beaten at the first try with 47 % of his 45 s left; the last game
+  before Pete takes 3 hand hits for a pawn. The million at 2 h 37, 2 h 48 and 2 h 35. Every boss
+  falls at the first try on all three seeds (15–69 % left). Longest wait for an affordable level:
+  138 s (seed 1, the end of league 3; seeds 2 and 3: 77 s, 92 s). 605–621 purchases.
+- Luck from league 2 on: a Brilliant every 4–9 s; an Immortal on average every 8.6 min in league
+  3, 6.3 min in league 4, 7.1 min in league 5, 3.1 min in league 6 and 4.5 min in league 7
+  (seeds 1–3; the shortest single gap 121 s, seed 3 in league 6); a golden piece every 16–31 s;
+  an incident every 62–166 s. The first minutes after Pete offer a level about every 11–12 s
+  (5.1–5.3 purchases a minute).
+- Season 2: the million at 66:30, 42 % of season 1; it waits up to 285 s for an affordable level
   in its late leagues (the doubled gold buys the tree out). With the whole tree bought a game in
-  the Hall of Fame lasts 0.23 s.
+  the Hall of Fame lasts 0.72 s.
 - Underbuilt (no purchases in the 2 minutes before each gate): every boss still falls at the first
-  try, with 32–76 % left.
-- Lazy (1 hit/s, seed 2): leagues end at 3:05, 13:41, 31:51, 67:52, 126:39, 208:09, 304:14 and
-  444:28 (the million at 7 h 24); boss tries 1, 1, 2, 1, 2, 3, 7, 12; hand share 6–22 %; longest
-  wait 200 s.
-- Idle (no hand after league 1, seed 3): leagues end at 1:34, 5:44, 33:52, 114:21 and 266:39
-  (tries 1, 1, 4, 5, 8); league 5 is not reached in 6 h: its normal games take 12–17 s on the
-  army alone.
-- Not reached yet: the Park Bench ends 22–24 % early (Pete is challenged at 0:31, not about 1
-  min); games from the Chess Café on run under 2 s (1.1 s at the end, 0.23 s with the whole tree;
-  the hand tricks, Touch-Move and the Ghost Hand stack), which also makes Brilliants, Immortals
-  and golden pieces come too often late; the hand share of the Chess Café is 15 % (boss fights,
-  where the army strikes ×4, carry most of a league's damage); the underbuilt player is not
-  punished; lazy takes 7 h 24 instead of 4 h; idle does not finish in 6 h; a pawn at the end of
-  the Park Bench takes 5 hits (a shorter Park Bench would need fewer).
+  try, with 11–69 % left.
+- Lazy (1 hit/s): the million at 4 h 43, 4 h 16 and 4 h 59 (seeds 1, 2, 3); leagues end on seed 2
+  at 2:25, 13:39, 31:13, 49:54, 73:45, 118:01, 186:10 and 256:12. At most 2 tries per boss (a
+  second try at Bianca, the Castellan or the Champion on some seeds); Pete falls at the first
+  try with 8–19 % left; hand share 8–28 %; longest wait 107–199 s.
+- Idle (no hand after league 1): the million at 7 h 34, 7 h 34 and 7 h 35 (seeds 1, 2, 3); leagues
+  end on seed 3 at 0:55, 5:26, 30:34, 60:51, 115:34, 201:16, 336:51 and 454:53. Tries per boss 1,
+  1, 2, 1–2, 3, 2, 3, 3: the army alone needs the worn-down boss (100 %, 70 %, 40 %). Its games
+  take 5–9 s on the army, coaches and Ghost Hand (hand share 1–8 %).
+- Not reached yet: the Local Club ends at 14:34 on seed 1 (12.1 % late) and the National Open at
+  46:14 (12.7 % early); Queenie keeps 15 % of the clock on seed 2 and the Champion 69 % on seed 1
+  (a Blitz from a Golden Knight doubles the army's speed in a fight); 3.2 purchases a minute in
+  the Candidates (seed 2) and 2.8–3.2 in the World Championship (seeds 2 and 3); 138 s without an
+  affordable level at the end of the City League on seed 1; at a league's start a queen takes
+  20–22 hand hits, a rook 12–13 and a knight 8 on some seeds of leagues 4–7 (one to three over
+  the limit), and in leagues 1, 3, 4 and 5 they rise by a hit or two within the league on some
+  seeds instead of coming down; the lazy player
+  keeps only 8–9 % of Pete's clock on seeds 1 and 3 (19 % on its own seed 2). The simulation is
+  chaotic: a 2 s change in Pete's fight moves later league ends by up to 7 %, so the guards in
+  `simulate.test.ts` keep 10 % from these numbers and are wider than the targets (league ends
+  ±25 %, the million 2 h 18 – 3 h 06, games ≥ 1.8 s, hand share 20–55 %, ≥ 2.5 purchases a
+  minute, ≤ 155 s without an affordable level).
 - Tuned constants (`constants.ts`, `tree.ts`): `HP_SCALE`, `HP_GROWTH`, `ARMY_POWER_SCALE`,
-  `CAPTURE_GOLD`, `PRIZE`, `LEAGUE_ARMY`, the boss factors (14.2, 400, 250, 88.8, 165, 500, 1000,
-  1400) and Pete's clock (90 s), `ARMY_BOSS_POWER` 4, `BOSS_WEAR_PER_LOSS` 0.1 and `BOSS_WEAR_MIN`
-  0.25, `QUIET_MOVE_SHARE` 0.3 and `QUIET_MOVE_MIN_MS` 150, `APPROACH_MOVES` 2, `IMMORTAL_POWER`
-  15, `SEASON_BONUS` 1, `TEMPO_GAIN` (hit 0.006, capture 0.012), `TEMPO_FIRE_BRILLIANT` 0.002,
-  `INCIDENT_GAP_MS` 70–130 s; in the tree `PLAN_END_MIN`, `PRICE_START`, `PRICE_END`,
-  `PRICE_RESERVE` 2 and every node's levels and values.
+  `CAPTURE_GOLD`, `PRIZE`, `LEAGUE_ARMY`, the boss factors (5.9, 109, 194, 117, 108, 135, 113, 76)
+  and clocks (Pete 45 s, then 50–75 s), `ARMY_BOSS_POWER` 4, `BOSS_WEAR_PER_LOSS` 0.3 and
+  `BOSS_WEAR_MIN` 0.25, `QUIET_MOVE_SHARE` 0.3 and `QUIET_MOVE_MIN_MS` 150, `APPROACH_MOVES` 2,
+  `IMMORTAL_POWER` 15, `SEASON_BONUS` 1, `TEMPO_GAIN` (hit 0.006, capture 0.012),
+  `TEMPO_FIRE_BRILLIANT` 0.002, `INCIDENT_GAP_MS` 70–130 s; in the tree `PLAN_END_MIN`,
+  `PRICE_START`, `PRICE_END`, `PRICE_RESERVE` 2, the base Immortal chance (1.1 %) and every node's
+  levels and values. The return round of task 35 moved: Pete's clock and factor, the Park Bench
+  growth (11), Sharper Moves (½ hand power first, a second level at 30 gold), Simul's first board
+  into the Chess Café, the army of every league (`ARMY_POWER_SCALE`), the guard points of every
+  league (league 1 growth 1.8, leagues 3–5 steeper), Back-Rank Weakness and Zeitnot down to one
+  level each (Zeitnot in league 7), softer tricks, Touch-Move and boss-damage nodes, a stronger
+  Ghost Hand, coach share and Quick Rematch, the Tempo cap (Fianchetto +4 % a level, ×1.78 at
+  most), prices 5–21 % lower from league 2 (the City League's last levels dearer, the World
+  Championship's cheaper), the Immortal chance, a stronger boss wear, and the top Mastery levels
+  of Underpromotion, Divine Right, Grandmaster's Touch and Child Prodigy (the whole-tree game).

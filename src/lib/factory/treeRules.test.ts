@@ -65,7 +65,7 @@ describe("effect totals", () => {
     const s = makeState();
     expect(effectTotal(s, "handPower")).toBe(1);
     const t = withLevels(s, { chisel: 1 });
-    expect(effectTotal(t, "handPower")).toBe(2);
+    expect(effectTotal(t, "handPower")).toBe(1.5);
     expect(effectTotal(s, "handPower")).toBe(1);
   });
 });

@@ -81,7 +81,7 @@ export const ARMY_BOSS_POWER = 4;
 /** Quiet moves the army needs at the start of a game to reach the black pieces (the rate estimates). */
 export const APPROACH_MOVES = 2;
 /** Army strike power per point of piece value before nodes, per league 0..7. */
-export const ARMY_POWER_SCALE: readonly number[] = [15, 43.7, 32.7, 4.9, 4.93, 4.0, 3.04, 3.32];
+export const ARMY_POWER_SCALE: readonly number[] = [15, 16, 41, 29, 24, 13.6, 6.1, 8];
 
 // ---------------------------------------------------------------------------------------------
 // Leagues and bosses (the fixed ladder of SPEC §13.3)
@@ -196,9 +196,9 @@ export const LEAGUE_ARMY: readonly { from: ArmyCounts; to: ArmyCounts }[] = [
 ];
 
 /** Guard points per point of piece value at a league's first game, per league 0..7. */
-export const HP_SCALE: readonly number[] = [1, 2.8, 11.1, 36.2, 80.9, 379, 1580, 9000];
+export const HP_SCALE: readonly number[] = [1, 3.6, 13.2, 45.2, 94, 474, 1975, 10000];
 /** Guard points grow by this factor from a league's first game to its gate (and its boss). */
-export const HP_GROWTH: readonly number[] = [18, 2.12, 2.07, 1.41, 2.99, 2.66, 3.41, 6.1];
+export const HP_GROWTH: readonly number[] = [11, 1.8, 2.07, 2.0, 5.0, 3.8, 3.41, 6.1];
 
 /** Gold per point of piece value captured, per league 0..7. */
 export const CAPTURE_GOLD: readonly number[] = [1, 3, 6, 15, 35, 70, 105, 160];
@@ -251,43 +251,43 @@ const backRank = (): [BlackKind, string][] => [
 export const BOSSES: readonly BossDef[] = [
   // Pete: a wall of pawns.
   {
-    clockMs: 90_000,
-    factor: 14.2,
+    clockMs: 45_000,
+    factor: 5.9,
     checks: [2, 2],
     layout: [["king", "e8"], ...rank7Pawns(), ["pawn", "c6"], ["pawn", "d6"], ["pawn", "e6"], ["pawn", "f6"]],
   },
   // Sir Knightley: knights.
   {
     clockMs: 50_000,
-    factor: 400,
+    factor: 109,
     checks: [2, 3],
     layout: [["king", "e8"], ...rank7Pawns(), ["knight", "b8"], ["knight", "g8"], ["knight", "c6"], ["knight", "f6"]],
   },
   // Bianca: bishops.
   {
     clockMs: 55_000,
-    factor: 250,
+    factor: 194,
     checks: [2, 3],
     layout: [["king", "e8"], ...rank7Pawns(), ["bishop", "c8"], ["bishop", "f8"], ["bishop", "b6"], ["bishop", "g6"], ["knight", "d6"], ["knight", "e6"]],
   },
   // Rookmaster Rosa: rooks.
   {
     clockMs: 60_000,
-    factor: 88.8,
+    factor: 117,
     checks: [3, 3],
     layout: [["king", "e8"], ...rank7Pawns(), ["rook", "a8"], ["rook", "h8"], ["rook", "d8"], ["rook", "f8"], ["bishop", "c8"], ["knight", "g8"]],
   },
   // Queenie Gambit: queens.
   {
     clockMs: 60_000,
-    factor: 165,
+    factor: 108,
     checks: [3, 4],
     layout: [["king", "e8"], ...rank7Pawns(), ["queen", "d8"], ["queen", "c8"], ["queen", "f8"], ["rook", "a8"], ["rook", "h8"]],
   },
   // The Castellan: a king behind a pawn wall and rooks.
   {
     clockMs: 65_000,
-    factor: 500,
+    factor: 135,
     checks: [3, 4],
     layout: [
       ["king", "g8"],
@@ -304,11 +304,11 @@ export const BOSSES: readonly BossDef[] = [
     ],
   },
   // Professor Zugzwang: the full army, winning guard points back.
-  { clockMs: 70_000, factor: 1000, checks: [3, 4], layout: [["king", "e8"], ...backRank(), ...rank7Pawns()], regenPerS: 0.01 },
+  { clockMs: 70_000, factor: 113, checks: [3, 4], layout: [["king", "e8"], ...backRank(), ...rank7Pawns()], regenPerS: 0.01 },
   // The Champion: the full army in two waves.
   {
     clockMs: 75_000,
-    factor: 1400,
+    factor: 76,
     checks: [4, 4],
     layout: [["king", "e8"], ...backRank(), ...rank7Pawns()],
     wave: [...backRank(), ...rank7Pawns()],
@@ -328,7 +328,7 @@ export const BOSS_COOLDOWN_MS = 5_000;
  * down to BOSS_WEAR_MIN of the full amount (a win resets it). A player who mostly watches gets
  * through in a handful of tries instead of dozens; the first try is untouched.
  */
-export const BOSS_WEAR_PER_LOSS = 0.1;
+export const BOSS_WEAR_PER_LOSS = 0.3;
 export const BOSS_WEAR_MIN = 0.25;
 /** The boss's line moments last this long before he goes back to his idle line. */
 export const BOSS_MOMENT_MS = 2_500;

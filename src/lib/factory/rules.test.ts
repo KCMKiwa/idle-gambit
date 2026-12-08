@@ -141,7 +141,7 @@ describe("the hand (Pawn branch)", () => {
     expect(handPowerOf(makeState())).toBe(1);
     expect(handPowerOf(withLevels({ chisel: 2 }))).toBe(1 + nodeById("chisel").effect!.values[1]);
     const storm = withLevels({ chisel: 1, pawnStorm: 1 });
-    expect(handPowerOf(storm)).toBeCloseTo(2 * nodeById("pawnStorm").effect!.values[0]);
+    expect(handPowerOf(storm)).toBeCloseTo((1 + nodeById("chisel").effect!.values[0]) * nodeById("pawnStorm").effect!.values[0]);
     expect(handPowerOf(withLevels({ divineRight: 1 }))).toBeCloseTo(nodeById("divineRight").effect!.values[0]);
   });
 
@@ -251,7 +251,7 @@ describe("the boards (Rook branch)", () => {
     expect(simulOf(withLevels({ queue: 1, simulMaster: 3 }))).toBe(Math.floor((1 + nodeById("queue").effect!.values[0]) * 2));
     expect(rematchMsOf(s)).toBe(REMATCH_MS);
     expect(rematchMsOf(withLevels({ clocks: 7, openFile: 5, increment: 5 }))).toBe(MIN_REMATCH_MS);
-    expect(exposeAtOf(withLevels({ backRank: 2 }))).toBe(2);
+    expect(exposeAtOf(withLevels({ backRank: 1 }))).toBe(1);
     expect(gambitOf(withLevels({ tables: 5, initiative: 3, tablebase: 2 }))).toBeLessThanOrEqual(0.9);
     expect(gambitOf(withLevels({ tables: 1 }))).toBeCloseTo(nodeById("tables").effect!.values[0]);
   });
@@ -308,7 +308,7 @@ describe("money (Bishop branch)", () => {
     expect(tempoMaxMult(makeState())).toBe(1.5);
     expect(tempoGoldMult(makeState(), 0.5)).toBeCloseTo(1.25);
     expect(tempoGoldMult(makeState(), 0)).toBe(1);
-    expect(tempoMaxMult(withLevels({ fianchetto: 4 }))).toBe(Math.min(TEMPO_MAX_MULT, 2.5));
+    expect(tempoMaxMult(withLevels({ fianchetto: 4 }))).toBeCloseTo(Math.min(TEMPO_MAX_MULT, 1.5 + nodeById("fianchetto").effect!.values[3]));
     expect(tempoCoolPerS(withLevels({ pin: 1 }))).toBeLessThan(tempoCoolPerS(makeState()));
     const s = { ...makeState(), tempo: { value: 1, lastHandAt: 1_000 } };
     expect(tempoValueAt(s, 3_000)).toBe(1);

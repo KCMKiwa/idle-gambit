@@ -215,7 +215,7 @@ describe("the Opening Tree (SPEC §14.3)", () => {
     has("castling", "king", "castling");
     has("sharpAttack", "king", "bossDamage");
     expect(nodeById("headCoach").league).toBe(5);
-    expect(nodeById("queue").league).toBe(2);
+    expect(nodeById("queue").league).toBe(1);
     expect(nodeById("coaches").league).toBe(3);
   });
 
