@@ -20,7 +20,7 @@
 // player's income there (measured with `simulate.ts`). `span(n, from, to)` spreads a node's levels
 // evenly over the planned minutes, so every league offers about as many levels as it lasts
 // minutes × 3.5. Mastery prices are in Trophies (`tr(n)`).
-import { FINAL_LEAGUE } from "./constants";
+import { FINAL_LEAGUE, PIECE_NAME } from "./constants";
 import type { PieceId } from "./types";
 
 export type Branch = "pawn" | "knight" | "bishop" | "rook" | "queen" | "king";
@@ -161,62 +161,88 @@ export interface EffectSpec {
   base: number;
   /** What the total means, for "label: now → next". */
   label: string;
+  /**
+   * At most `SHORT_LABEL_MAX` characters, for the Up next rows (SPEC §16.2): "Hand", "Rematch".
+   * Per-piece kinds name the piece instead (`shortEffectLabel`).
+   */
+  short: string;
   format: EffectFormat;
   /** Per piece (`recruit`, `armyPower`, `armySpeed`): the node's `effect.piece` says which. */
   perPiece?: boolean;
 }
 
 export const EFFECTS: Readonly<Record<EffectKind, EffectSpec>> = {
-  handPower: { mode: "add", base: 1, label: "Hand power", format: "number" },
-  handMult: { mode: "mult", base: 1, label: "Hand strength", format: "times" },
-  holdRate: { mode: "add", base: 0, label: "Hits per second while held", format: "perSecond" },
-  reach: { mode: "add", base: 0, label: "Neighbours take", format: "percent" },
-  reachRadius: { mode: "add", base: 1, label: "Reach in squares", format: "number" },
-  mastersHand: { mode: "add", base: 0, label: "Hand gets of army damage/s", format: "percent" },
-  ghostHand: { mode: "add", base: 0, label: "Ghost hits per second", format: "perSecond" },
-  fork: { mode: "add", base: 0, label: "Fork: extra pieces hit", format: "number" },
-  skewer: { mode: "add", base: 0, label: "Skewer: the piece behind takes", format: "percent" },
-  discovered: { mode: "add", base: 0, label: "Discovered Attack after a capture", format: "times" },
-  chain: { mode: "add", base: 0, label: "Discovered Attacks in a row", format: "number" },
-  zwischenzug: { mode: "add", base: 0, label: "Hits that land twice", format: "percent" },
-  brilliantChance: { mode: "add", base: 0.016, label: "Brilliant chance", format: "percent" },
-  brilliantPower: { mode: "add", base: 2, label: "Brilliant power", format: "times" },
-  immortalChance: { mode: "add", base: 0.011, label: "Immortal checkmate chance", format: "percent" },
-  goldenChance: { mode: "add", base: 0, label: "Games with a golden piece", format: "percent" },
-  incidentRate: { mode: "add", base: 0, label: "Incidents come sooner", format: "percent" },
-  blitzTime: { mode: "add", base: 0, label: "Extra Blitz time", format: "seconds" },
-  captureGold: { mode: "mult", base: 1, label: "Capture gold", format: "times" },
-  prizeMult: { mode: "mult", base: 1, label: "Prize money", format: "times" },
-  sponsors: { mode: "add", base: 0, label: "Sponsor money per second", format: "percent" },
-  tempoCap: { mode: "add", base: 0, label: "Gold at full Tempo", format: "times" },
-  tempoCool: { mode: "add", base: 0, label: "Tempo cools slower", format: "percent" },
-  goldenValue: { mode: "add", base: 10, label: "Golden pieces pay", format: "times" },
-  offlineRate: { mode: "add", base: 0.5, label: "Play while away", format: "percent" },
-  simul: { mode: "add", base: 1, label: "Boards at once", format: "number" },
-  simulMult: { mode: "mult", base: 1, label: "Boards at once", format: "times" },
-  rematchTime: { mode: "mult", base: 900, label: "Rematch wait", format: "seconds" },
-  exposeAt: { mode: "add", base: 0, label: "King exposed with pieces left", format: "number" },
-  gambit: { mode: "add", base: 0, label: "Black starts with less guard", format: "percent" },
-  coaches: { mode: "add", base: 0, label: "Coaches", format: "number" },
-  coachShare: { mode: "add", base: 0.15, label: "Coach share of your army", format: "percent" },
-  recruit: { mode: "add", base: 0, label: "Pieces in your army", format: "number", perPiece: true },
-  armyPower: { mode: "mult", base: 1, label: "Strike power", format: "times", perPiece: true },
-  armySpeed: { mode: "mult", base: 1, label: "Move time", format: "times", perPiece: true },
-  armyHaste: { mode: "mult", base: 1, label: "Move time of every piece", format: "times" },
-  promotion: { mode: "add", base: 0, label: "Pawns promote to queens", format: "onOff" },
-  teamwork: { mode: "add", base: 0, label: "Army power per white piece", format: "percent" },
-  armyMult: { mode: "mult", base: 1, label: "Army power", format: "times" },
-  clockTime: { mode: "add", base: 0, label: "Extra clock time", format: "seconds" },
-  checkWindow: { mode: "add", base: 0, label: "Longer CHECK! ring", format: "seconds" },
-  missBurn: { mode: "add", base: 0, label: "Missed checks burn less", format: "seconds" },
-  castling: { mode: "add", base: 0, label: "Checks parried for you", format: "number" },
-  bossDamage: { mode: "mult", base: 1, label: "Damage against bosses", format: "times" },
-  seasonBonus: { mode: "add", base: 0, label: "Season bonus per season", format: "percent" },
-  startGold: { mode: "add", base: 0, label: "Gold at a season's start", format: "gold" },
-  allPower: { mode: "mult", base: 1, label: "Hand and army power", format: "times" },
+  handPower: { mode: "add", base: 1, label: "Hand power", short: "Hand", format: "number" },
+  handMult: { mode: "mult", base: 1, label: "Hand strength", short: "Hand", format: "times" },
+  holdRate: { mode: "add", base: 0, label: "Hits per second while held", short: "Held hits", format: "perSecond" },
+  reach: { mode: "add", base: 0, label: "Neighbours take", short: "Reach", format: "percent" },
+  reachRadius: { mode: "add", base: 1, label: "Reach in squares", short: "Reach", format: "number" },
+  mastersHand: { mode: "add", base: 0, label: "Hand gets of army damage/s", short: "Hand", format: "percent" },
+  ghostHand: { mode: "add", base: 0, label: "Ghost hits per second", short: "Ghost hits", format: "perSecond" },
+  fork: { mode: "add", base: 0, label: "Fork: extra pieces hit", short: "Fork", format: "number" },
+  skewer: { mode: "add", base: 0, label: "Skewer: the piece behind takes", short: "Skewer", format: "percent" },
+  discovered: { mode: "add", base: 0, label: "Discovered Attack after a capture", short: "Discovered", format: "times" },
+  chain: { mode: "add", base: 0, label: "Discovered Attacks in a row", short: "Chain", format: "number" },
+  zwischenzug: { mode: "add", base: 0, label: "Hits that land twice", short: "Double hits", format: "percent" },
+  brilliantChance: { mode: "add", base: 0.016, label: "Brilliant chance", short: "Brilliant", format: "percent" },
+  brilliantPower: { mode: "add", base: 2, label: "Brilliant power", short: "Brilliant", format: "times" },
+  immortalChance: { mode: "add", base: 0.011, label: "Immortal checkmate chance", short: "Immortal", format: "percent" },
+  goldenChance: { mode: "add", base: 0, label: "Games with a golden piece", short: "Golden", format: "percent" },
+  incidentRate: { mode: "add", base: 0, label: "Incidents come sooner", short: "Incidents", format: "percent" },
+  blitzTime: { mode: "add", base: 0, label: "Extra Blitz time", short: "Blitz", format: "seconds" },
+  captureGold: { mode: "mult", base: 1, label: "Capture gold", short: "Capture", format: "times" },
+  prizeMult: { mode: "mult", base: 1, label: "Prize money", short: "Prize", format: "times" },
+  sponsors: { mode: "add", base: 0, label: "Sponsor money per second", short: "Sponsors", format: "percent" },
+  tempoCap: { mode: "add", base: 0, label: "Gold at full Tempo", short: "Tempo", format: "times" },
+  tempoCool: { mode: "add", base: 0, label: "Tempo cools slower", short: "Cooling", format: "percent" },
+  goldenValue: { mode: "add", base: 10, label: "Golden pieces pay", short: "Golden", format: "times" },
+  offlineRate: { mode: "add", base: 0.5, label: "Play while away", short: "Offline", format: "percent" },
+  simul: { mode: "add", base: 1, label: "Boards at once", short: "Simul", format: "number" },
+  simulMult: { mode: "mult", base: 1, label: "Boards at once", short: "Simul", format: "times" },
+  rematchTime: { mode: "mult", base: 900, label: "Rematch wait", short: "Rematch", format: "seconds" },
+  exposeAt: { mode: "add", base: 0, label: "King exposed with pieces left", short: "Exposed at", format: "number" },
+  gambit: { mode: "add", base: 0, label: "Black starts with less guard", short: "Gambit", format: "percent" },
+  coaches: { mode: "add", base: 0, label: "Coaches", short: "Coaches", format: "number" },
+  coachShare: { mode: "add", base: 0.15, label: "Coach share of your army", short: "Coach wins", format: "percent" },
+  recruit: { mode: "add", base: 0, label: "Pieces in your army", short: "Pieces", format: "number", perPiece: true },
+  armyPower: { mode: "mult", base: 1, label: "Strike power", short: "Strike", format: "times", perPiece: true },
+  armySpeed: { mode: "mult", base: 1, label: "Move time", short: "Move time", format: "times", perPiece: true },
+  armyHaste: { mode: "mult", base: 1, label: "Move time of every piece", short: "Army", format: "times" },
+  promotion: { mode: "add", base: 0, label: "Pawns promote to queens", short: "Promotion", format: "onOff" },
+  teamwork: { mode: "add", base: 0, label: "Army power per white piece", short: "Army", format: "percent" },
+  armyMult: { mode: "mult", base: 1, label: "Army power", short: "Army", format: "times" },
+  clockTime: { mode: "add", base: 0, label: "Extra clock time", short: "Clock", format: "seconds" },
+  checkWindow: { mode: "add", base: 0, label: "Longer CHECK! ring", short: "Check ring", format: "seconds" },
+  missBurn: { mode: "add", base: 0, label: "Missed checks burn less", short: "Miss burn", format: "seconds" },
+  castling: { mode: "add", base: 0, label: "Checks parried for you", short: "Castling", format: "number" },
+  bossDamage: { mode: "mult", base: 1, label: "Damage against bosses", short: "Boss damage", format: "times" },
+  seasonBonus: { mode: "add", base: 0, label: "Season bonus per season", short: "Season", format: "percent" },
+  startGold: { mode: "add", base: 0, label: "Gold at a season's start", short: "Start gold", format: "gold" },
+  allPower: { mode: "mult", base: 1, label: "Hand and army power", short: "Hand", format: "times" },
 };
 
 export const EFFECT_KINDS = Object.keys(EFFECTS) as EffectKind[];
+
+/** Characters a short effect label may take (SPEC §16.2). */
+export const SHORT_LABEL_MAX = 12;
+
+/**
+ * The short label of an effect for the Up next rows: the table's `short`, and for the per-piece
+ * kinds the piece itself ("Pawns", "Knight power", "Bishop move"), never over `SHORT_LABEL_MAX`.
+ */
+export function shortEffectLabel(kind: EffectKind, piece?: PieceId): string {
+  if (!piece) return EFFECTS[kind].short;
+  switch (kind) {
+    case "recruit":
+      return piece === "queen" ? "Queen" : `${PIECE_NAME[piece]}s`;
+    case "armyPower":
+      return `${PIECE_NAME[piece]} power`;
+    case "armySpeed":
+      return `${PIECE_NAME[piece]} move`;
+    default:
+      return EFFECTS[kind].short;
+  }
+}
 
 export interface NodeEffect {
   kind: EffectKind;

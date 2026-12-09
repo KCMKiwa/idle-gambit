@@ -12,13 +12,13 @@ export interface ModalProps {
   footer?: ReactNode;
   size?: "sm" | "md" | "lg";
   /** Colour of the title: brass (default) or crown purple for prestige dialogs. */
-  tone?: "brass" | "crown" | "good" | "bad";
+  tone?: "brass" | "crown" | "good" | "bad" | "plain";
   /** Art next to the title (a decorative icon or sprite). */
   icon?: ReactNode;
 }
 
 const WIDTHS = { sm: "max-w-md", md: "max-w-xl", lg: "max-w-3xl" } as const;
-const TITLE_COLORS = { brass: "text-brass", crown: "text-crown", good: "text-good", bad: "text-bad" } as const;
+const TITLE_COLORS = { brass: "text-brass", crown: "text-crown", good: "text-good", bad: "text-bad", plain: "text-text" } as const;
 
 /**
  * Centered chunky dialog over the dark stage. It pops in (instant with reduced motion). Esc and a

@@ -157,26 +157,26 @@ export function FactoryTitleScreen({
           </div>
           <p className="ig-text-outline mt-3 text-[20px] text-text">{site.tagline}</p>
           {progress ? (
-            <p className="ig-inset mt-3 px-3 py-1 text-[20px] text-brass" data-testid="title-summary">
+            <p className="ig-inset mt-3 px-3 py-1 text-[20px] text-text" data-testid="title-summary">
               {progress.mates} {progress.mates === "1" ? "checkmate" : "checkmates"} · {progress.leagueName} · {progress.played} played
             </p>
           ) : null}
           {legacy ? (
-            <p className="ig-inset mt-3 max-w-[560px] px-3 py-1.5 text-[20px] leading-snug text-info" data-testid="title-legacy">
+            <p className="ig-inset mt-3 max-w-[560px] px-3 py-1.5 text-[20px] leading-snug text-text" data-testid="title-legacy">
               {OLD_SAVE_NOTICE}
             </p>
           ) : null}
 
           <div ref={menuRef} role="group" aria-label="Main menu" className="mt-4 flex flex-col items-center gap-2">
             {progress ? (
-              <Button data-key="continue" size="lg" variant="primary" className={MENU_BUTTON} onClick={() => leave(onContinue)}>
+              <Button data-key="continue" size="lg" variant="light" className={MENU_BUTTON} onClick={() => leave(onContinue)}>
                 Continue
               </Button>
             ) : null}
             <Button
               data-key="new"
               size="lg"
-              variant={progress ? "wood" : "primary"}
+              variant={progress ? "secondary" : "light"}
               className={MENU_BUTTON}
               onClick={() => (progress ? setConfirmOpen(true) : leave(onContinue))}
             >

@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { CoachBoardsView } from "@/lib/factory";
 import { COACH_TILE } from "../art";
-import { coachGap, CoachStrip } from "./CoachStrip";
+import { COACH_ROW_WIDTH, COACH_ZOOM, coachGap, CoachStrip } from "./CoachStrip";
 
 const view = (patch: Partial<CoachBoardsView> = {}): CoachBoardsView => ({
   unlocked: true,
@@ -14,20 +14,21 @@ const view = (patch: Partial<CoachBoardsView> = {}): CoachBoardsView => ({
 });
 
 describe("CoachStrip", () => {
-  it("gaps of 8 px, narrower when many tiles have to fit the column", () => {
+  it("gaps of 8 px, narrower when seven half-size boards have to fit the shop column", () => {
     expect(coachGap(1)).toBe(8);
     expect(coachGap(4)).toBe(8);
     const seven = coachGap(7);
     expect(seven).toBeLessThanOrEqual(8);
-    expect(7 * COACH_TILE + 6 * seven).toBeLessThanOrEqual(624);
+    expect(7 * COACH_TILE * COACH_ZOOM + 6 * seven).toBeLessThanOrEqual(COACH_ROW_WIDTH);
+    expect(coachGap(7, 100)).toBe(0);
   });
 
-  it("before the coaches: only the quiet line (hidden while the tutorial bubble sits there)", () => {
+  it("before the coaches: a blue Coaches card with only the quiet line", () => {
     const quiet = view({ unlocked: false, quietLine: "Coaches join after you beat Bianca Bishop" });
-    const { rerender } = render(<CoachStrip view={quiet} />);
+    render(<CoachStrip view={quiet} />);
     expect(screen.getByTestId("coach-quiet")).toHaveTextContent("Coaches join after you beat Bianca Bishop");
-    rerender(<CoachStrip view={quiet} quiet={false} />);
-    expect(screen.queryByTestId("coach-quiet")).toBeNull();
+    expect(screen.getByRole("heading", { name: "Coaches" })).toHaveClass("ig-st-tab");
+    expect(screen.queryByTestId("coach-rate")).toBeNull();
   });
 
   it("one tile per coach with the wins per minute and the share", () => {

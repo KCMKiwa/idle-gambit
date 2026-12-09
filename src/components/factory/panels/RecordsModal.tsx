@@ -15,7 +15,7 @@ export interface RecordsModalProps {
 
 export function RecordsModal({ state, onClose }: RecordsModalProps) {
   return (
-    <Modal title="Records" size="lg" onClose={onClose} icon={<Icon name="trophy" scale={3} />}>
+    <Modal title="Records" size="lg" tone="plain" onClose={onClose} icon={<Icon name="trophy" scale={3} />}>
       <div data-testid="records-modal">
         <RecordsTab state={state} />
       </div>

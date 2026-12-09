@@ -130,7 +130,7 @@ export function NodeCard({
       {!maxed && (costText || onBuy || onBuyMax) ? (
         <div className="ig-tr-card-buy">
           {costText ? (
-            <span className={`ig-tr-card-cost ${affordable ? "ig-tr-card-cost-ok" : ""}`} data-testid="node-card-cost">
+            <span className={`ig-tr-card-cost ${affordable ? "ig-tr-card-cost-ok" : ""}`} data-pay={pay === "trophy" ? "trophy" : "gold"} data-testid="node-card-cost">
               <Icon name={pay === "trophy" ? "trophy" : "coin"} scale={2} label={pay === "trophy" ? "Trophies" : "Gold"} />
               {costText}
             </span>
@@ -138,7 +138,7 @@ export function NodeCard({
           <span className="ig-tr-card-buttons">
             {onBuy ? (
               <span title={buyDisabledReason ?? "Buy one level (Enter)"}>
-                <button type="button" className="ig-btn ig-btn-sm ig-btn-brass" disabled={!!buyDisabledReason} onClick={onBuy}>
+                <button type="button" className="ig-btn ig-btn-sm ig-btn-good" disabled={!!buyDisabledReason} onClick={onBuy}>
                   Buy
                 </button>
               </span>

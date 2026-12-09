@@ -47,7 +47,7 @@ function Section({ title, icon, children }: { title: string; icon: IconName; chi
     <section className="ig-card mb-3 bg-panel! p-3 last:mb-1">
       <h3 className="mb-3 flex items-center gap-2 text-[20px]">
         <Icon name={icon} scale={2} />
-        <span className="ig-heading">{title}</span>
+        <span className="ig-heading text-text">{title}</span>
       </h3>
       {children}
     </section>
@@ -109,7 +109,7 @@ export function FactorySettings({ state, dispatch, onClose, onImport, onReset, o
   };
 
   return (
-    <Modal title="Settings" onClose={onClose} icon={<Icon name="cog" scale={3} />}>
+    <Modal title="Settings" tone="plain" onClose={onClose} icon={<Icon name="cog" scale={3} />}>
       <Section title="Sound" icon={settings.muted ? "speakerMuted" : "speaker"}>
         <div className="flex flex-wrap items-center gap-4">
           <label htmlFor={volumeId} className="text-[20px] text-text">
@@ -125,7 +125,7 @@ export function FactorySettings({ state, dispatch, onClose, onImport, onReset, o
             onChange={(e) => dispatch({ type: "setSetting", key: "volume", value: Number(e.target.value) / 100 })}
             className="ig-range w-44"
           />
-          <span className="w-14 text-[20px] text-brass">{Math.round(settings.volume * 100)} %</span>
+          <span className="w-14 text-[20px] text-text">{Math.round(settings.volume * 100)} %</span>
           <Switch label="Mute" checked={settings.muted} onChange={(v) => dispatch({ type: "setSetting", key: "muted", value: v })} />
         </div>
       </Section>

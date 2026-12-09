@@ -314,7 +314,7 @@ export function TreeScreen({ state, goldRate, camera, onCamera, onBuy, onClose }
       data-testid="tree-screen"
     >
       <header className="ig-fx3-tree-strip" style={{ height: TREE_STRIP_PX }}>
-        <h2 id={titleId} className="ig-heading ig-fx3-tree-title">
+        <h2 id={titleId} className="ig-heading ig-fx3-tree-title text-text">
           Opening Tree
         </h2>
         <span className="ig-fx3-tree-stat" title="Gold" data-testid="tree-gold">
@@ -325,7 +325,7 @@ export function TreeScreen({ state, goldRate, camera, onCamera, onBuy, onClose }
         <TrophyChip count={view.trophies} label="Trophies (they buy Mastery nodes)" />
         <span className="ig-fx3-tree-stat" title="Checkmates" data-testid="tree-mates">
           <PieceSprite type="k" color="b" scale={1} />
-          <span className="text-[20px] leading-none text-good">{formatWhole(state.mates)}</span>
+          <span className="text-[20px] leading-none text-info">{formatWhole(state.mates)}</span>
         </span>
         <ul className="ig-fx3-tree-legend" aria-label="Branches">
           {BRANCHES.map((b) => (

@@ -1,11 +1,14 @@
-// The Board screen's geometry (SPEC §15.9): the 1280×720 stage, the board column and the right
-// column, and the mapping from a pointer to a square. Pure numbers; the components place
-// themselves with these so the tests and the screen agree.
+// The Stage's geometry (SPEC §16.2): the 1280×720 stage in three columns (the run, the board, the
+// shop), the board column's lines, and the mapping from a pointer to a square. Pure numbers; the
+// components place themselves with these (the CSS of the `ig-st-` block repeats them) so the tests
+// and the screen agree.
 import { ARENA_SQUARE } from "../art";
 
 export const STAGE_WIDTH = 1280;
 export const STAGE_HEIGHT = 720;
-export const TOP_BAR_HEIGHT = 64;
+/** Outer margin of the stage and the gap between the columns. */
+export const STAGE_MARGIN = 16;
+export const COLUMN_GAP = 16;
 
 /** Side of one square of the big board, px (576 px board). */
 export const SQUARE = ARENA_SQUARE;
@@ -18,23 +21,37 @@ export const BOARD_SIDE = SQUARE * 8;
 export const PIECE_SCALE = 4;
 
 /**
- * Width of the wooden frame around the squares (the ink border comes on top). Narrower than the
- * art default (18 px for 72 px squares): the frame and the two lines above and below the board
- * must fit between the top bar and the bottom of the stage. No coordinates on a frame this narrow.
+ * Width of the wooden frame around the squares (the 3 px ink border comes on top). Narrower than
+ * the art default (18 px for 72 px squares), so the board with its frame fits the board column. No
+ * coordinates on a frame this narrow.
  */
 export const BOARD_FRAME = 8;
 
-/** The board column (x 0–624) and the right column (x 640–1264). */
-export const BOARD_COLUMN_WIDTH = 624;
-export const RIGHT_COLUMN_X = 640;
-export const RIGHT_COLUMN_WIDTH = 624;
+export interface ColumnBox {
+  x: number;
+  width: number;
+}
 
-/** Left edge of the squares in the board column; the top is set by the two lines around it. */
-export const SQUARES_X = 24;
+/** "The run": where am I, what is my goal. */
+export const RUN_COLUMN: ColumnBox = { x: STAGE_MARGIN, width: 256 };
+/** "The board": play. 576 px of squares and the frame. */
+export const BOARD_COLUMN: ColumnBox = { x: RUN_COLUMN.x + RUN_COLUMN.width + COLUMN_GAP, width: BOARD_SIDE + 2 * BOARD_FRAME };
+/** "The shop": what can I buy. */
+export const SHOP_COLUMN: ColumnBox = { x: BOARD_COLUMN.x + BOARD_COLUMN.width + COLUMN_GAP, width: 368 };
 
-/** Up next shows this many rows of 72 px. */
+/** The line above the board ("Game 93 · Simul ×2"), its height. */
+export const CAPTION_HEIGHT = 28;
+/** Top of the board's frame (its ink border included) on the stage. */
+export const BOARD_TOP = STAGE_MARGIN + CAPTION_HEIGHT;
+/** Outer side of the board: the squares, the frame and the 3 px ink border on each side. */
+export const BOARD_OUTER = BOARD_SIDE + 2 * BOARD_FRAME + 2 * 3;
+/** The message strip under the board: the one place for words. */
+export const STRIP_HEIGHT = 56;
+export const STRIP_TOP = STAGE_HEIGHT - STAGE_MARGIN - STRIP_HEIGHT;
+
+/** Up next shows this many rows of 76 px. */
 export const UP_NEXT_ROWS = 4;
-export const UP_NEXT_ROW_HEIGHT = 72;
+export const UP_NEXT_ROW_HEIGHT = 76;
 
 /**
  * The square under a point given relative to the top-left corner of the squares, or null outside

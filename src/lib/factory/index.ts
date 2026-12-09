@@ -5,6 +5,7 @@ export { createInitialState, defaultSettings } from "./state";
 export { reduce, canStartBoss, canStartSeason, nextSeasonMultiplier } from "./reducer";
 export * from "./selectors";
 export * from "./boardView";
+export * from "./runView";
 export { HINT_IDS, hintDue, hintsFromProgress, isHintId, pendingTips, tipToast } from "./hints";
 export { nextGoal, tutorialView, bossTauntsActive, type Goal, type GoalKind, type TutorialView } from "./guide";
 export {
@@ -38,6 +39,8 @@ export {
   NODE_ICONS,
   EFFECTS,
   EFFECT_KINDS,
+  SHORT_LABEL_MAX,
+  shortEffectLabel,
   isNodeId,
   nodeById,
   childrenOf,

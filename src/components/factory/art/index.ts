@@ -173,3 +173,6 @@ export {
   type TrailPoint,
 } from "./HandCursor";
 export { BlunderTag, GoldenKnightSprite, type BlunderTagProps, type GoldenKnightSpriteProps } from "./BoardIncidents";
+
+// Version 4.1, the Stage (SPEC §16.3; CSS in the `ig-st-` block of globals.css).
+export { FELT_LOOP_MS, StageFelt, type StageFeltProps } from "./StageFelt";
