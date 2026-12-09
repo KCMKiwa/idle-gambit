@@ -1536,3 +1536,130 @@ game → its last game before the boss.
   most), prices 5–21 % lower from league 2 (the City League's last levels dearer, the World
   Championship's cheaper), the Immortal chance, a stronger boss wear, and the top Mastery levels
   of Underpromotion, Divine Right, Grandmaster's Touch and Child Prodigy (the whole-tree game).
+
+## 16. Version 4.1: the Stage
+
+Version 4.1 changes how the game of §15 looks and reads. No rule, number or save changes. Where
+§15.9 and this section differ, this section wins.
+
+### 16.1 Why
+
+- **Structure.** The same fact sits in two places (checkmates in the top bar and in the boss
+  card), power and Tempo hang as loose lines around the board, and nothing shows the road from the
+  Park Bench to the crown. The player cannot tell at a glance: where am I, what is my goal, what
+  can I buy.
+- **Colour.** Everything is purple on purple. Gold, danger, checkmates and buying do not have a
+  colour of their own, and every league looks the same.
+- **Drama.** Hits, checkmates, boss fights and league changes are small events on a quiet screen.
+
+### 16.2 Layout: three columns, one job each
+
+Stage 1280×720, outer margin 16 px, column gap 16 px. There is no top bar.
+
+**Left, "the run" (x 16, 256 px wide): where am I, what is my goal.** From the top:
+
+1. **Opponent card** (red tab "OPPONENT"): boss portrait (64 px), name (24 px, may wrap),
+   "37 / 100 checkmates" with a bar of fixed width, the unlock line (up to two lines, never
+   clipped), and CHALLENGE `C` when the gate is reached. In a fight the tab reads "BOSS FIGHT" and
+   the card shows the chess clock (40 px digits), "CHECK! 0 / 2 parried" and the king's bar. The
+   boss's line is a speech bubble that hangs over the top edge of the board, with its tail towards
+   the card; at most two lines.
+2. **Checkmates card** (blue tab "CHECKMATES"): the total in 40 px display digits, "of 1,000,000"
+   and a thin bar.
+3. **Power**: two chips side by side, red "HAND 6.1" and blue "ARMY 148/s"; under them the Tempo
+   meter (flame, bar, "×1.5 gold").
+4. **Gold card** (gold tab "GOLD"): coin, amount in 32 px, "+39 /s"; the Trophies chip beside it
+   (opens Records).
+5. **League ladder**: eight crests in a row and the crown at the end. Leagues done are filled and
+   ticked, the current one is raised and glows in its league colour, later ones are dark. Under it
+   "League 2 of 8 · Chess Café". Hover or focus on a crest names the league and its boss. The
+   ladder hides during a boss fight (the clock needs the room).
+6. **Footer**: Records, sound, settings as 40 px buttons.
+
+**Centre, "the board" (x 288, 592 px wide): play.** One line above the board ("Game 93 ·
+Simul ×2"), the board (576 px of squares in its frame), and under it the **message strip** (56 px):
+the one place for words. Toasts, the tutorial text and hints such as "Space parries a CHECK!"
+appear there and nowhere else, one at a time.
+
+**Right, "the shop" (x 896, 368 px wide): what can I buy.** From the top:
+
+1. Green tab "SHOP" with the Opening Tree button `T` and its badge.
+2. **Up next**: four rows of 76 px. Icon; line 1 the name and "4/20"; line 2 the effect as
+   "label now → next" with a short label of at most 12 characters per effect kind ("Hand",
+   "Rematch", "Pawns"); when label and values together pass 26 characters the label is dropped.
+   The price button with its key sits on the right. Nothing is clipped or cut with an ellipsis.
+3. The locked teaser row (40 px), shortened to fit ("After Pete: Golden Set +8 more").
+4. **Your set** card: "YOUR SET 6 / 15" and the fifteen slots on a second line.
+5. **Coaches** card: up to seven small boards in one row, "35 wins / min"; one quiet line before
+   the first coach.
+
+### 16.3 Colour
+
+- **A colour means one thing, everywhere.** Red: the opponent, danger and the hand. Blue:
+  checkmates and the army. Gold: gold and prices. Green: affordable and good news. Purple:
+  trophies and Mastery. Orange: Tempo and fire. Card tabs, chips, numbers and effects use these.
+- **Stronger accents on a darker base**: background `#120d1a`, panel `#231a31`, raised `#33284a`,
+  line `#4d3f68`, ink `#08050c`; red `#ff5266`, blue `#44acff`, gold `#ffc531`, green `#43de72`,
+  purple `#b970ff`, orange `#ff8b2b`. Text stays `#f4ecd8`, secondary text at least 7:1 on its
+  panel, an accent used as text at least 4.5:1. Text sits on solid panels only.
+- **The felt.** The stage background is a slow swirl of the league's colours (one loop takes
+  about 50 s; three soft blobs moved with transforms; no canvas). The board's dark squares take a
+  tone of the league colour; the light squares stay cream; pieces must stay as readable as today.
+
+  | League | Felt | Accent |
+  |---|---|---|
+  | 0 Park Bench | `#1f6b4a`, `#0f3b3a` | `#7be07f` |
+  | 1 Chess Café | `#8a3b1f`, `#4a1c1a` | `#ffb04a` |
+  | 2 Local Club | `#1f4f9a`, `#1a2560` | `#5db7ff` |
+  | 3 City League | `#7a2a8a`, `#3a1560` | `#e07bff` |
+  | 4 National Open | `#a02a3a`, `#50142a` | `#ff7a5a` |
+  | 5 Grand Prix | `#9a6a12`, `#3a2a0a` | `#ffd84a` |
+  | 6 Candidates | `#127a8a`, `#1a2a5a` | `#5ef0e0` |
+  | 7 World Championship | `#8a1220`, `#1a0a14` | `#ffc531` |
+  | Hall of Fame | `#b8891a`, `#4a3a1a` | `#fff4dc` |
+
+  In a boss fight the felt turns red (`#b01228`, `#2a0610`) and moves twice as fast; with Tempo on
+  fire it moves one and a half times as fast. A league change blends over 1.2 s. A dark vignette
+  frames the stage. The scanline overlay stays on the felt only.
+- Panels keep the thick ink outline and the hard drop shadow; each card has a solid coloured tab
+  with dark text in the display face.
+
+### 16.4 Drama
+
+Rules: an effect lasts at most 1.2 s unless it is a ceremony; no effect blocks input; shake is at
+most 6 px; with reduced motion everything is instant and nothing shakes; the caps on simultaneous
+effects stay; the frame time measured as in task 36 (league 7, Simul, 20 hits a second) stays at
+17.5 ms on average or below.
+
+1. **Hit.** The piece squashes (as now), four sparks fly, the board nudges 2 px away from the hit.
+   A Brilliant or a double hit shakes 4 px and flashes the frame.
+2. **Capture.** The piece shatters and a shock ring spreads. A rook or queen adds a 70 ms
+   hit-stop (the effects freeze; the game does not) and a punch of the board (scale 1.02 → 1).
+   Coins arc to the gold card; the card thumps and flashes when they land.
+3. **Checkmate.** The board flashes in the league accent, twelve rays shoot from the king's
+   square, the king tips over, CHECKMATE! slams in (scale 2.2 → 1) with a shake, and "+N" flies to
+   the Checkmates card, which thumps. Games less than 3 s apart use the compact form (rays and
+   "+N").
+4. **Brilliant.** A gold bolt strikes the square with "!!". **Immortal**: golden rays turn behind
+   the board for 1.2 s, the banner "IMMORTAL GAME ×15" slams across it, coins rain.
+5. **Tempo on fire.** Pixel flames run along the top of the board frame and the Tempo meter.
+6. **Boss intro.** On CHALLENGE a 0.9 s "VS" splash: your white king from the left, the boss's
+   portrait (three times its size) and name from the right, "VS" stamped in the middle; the felt
+   turns red; the boss's pieces drop in. Hits already count.
+7. **In the fight.** CHECK!: the ring slams in from large to the piece, the stage edge flashes red.
+   Parried: a blue flash and "PARRIED!". Missed: "−5 s" flies from the piece to the clock, the
+   clock shakes. Hits on the boss's king make his portrait flinch. The last 10 s: the vignette
+   pulses red once a second, the clock's digits turn red and thump, a tick sounds.
+8. **Boss beaten.** The board freezes white for 0.3 s, "DEFEATED" stamps over the portrait, shards
+   fly, then the newspaper. **Flag fell**: the board loses its colour for 0.9 s, FLAG FELL stamps,
+   the retry wait shows as a ring that fills.
+9. **Chapter card.** After the newspaper (and after the intro, for the Park Bench) a curtain in
+   the new league's colours wipes across and shows "LEAGUE 3 OF 8", the league's name in 48 px,
+   its crest, "Goal: 1,000 checkmates", the boss with portrait, and what is new ("New: bishops ·
+   Simul · Brilliant moves"). It leaves after 2.2 s or on a click or key. Then the felt changes
+   and the ladder's crest fills with a pop.
+10. **Buying.** The row flashes green, its icon hops, sparks fly; a row that becomes affordable
+    shimmers once. A recruited piece pops into its slot of "Your set" and drops onto the board
+    with dust.
+11. **Small life.** A hovered shop row tilts by 1–2°; CHALLENGE breathes; number changes of gold
+    and checkmates roll.

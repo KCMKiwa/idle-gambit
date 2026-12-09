@@ -226,3 +226,19 @@ Tasks 33 and 34 run in parallel; 35 and 36 run in parallel after them; 37 comes 
 - [x] **37 Version 4 polish and release material** (careful, after 35 and 36). Scripted play
   through the first three leagues and prepared late-game states, fixes, store screenshots, README,
   desktop smoke test, achievements table, filemap, version 4.0.0.
+
+## Version 4.1: the Stage (SPEC §16)
+
+Tasks 38 and 39 run in parallel; 40 comes last.
+
+- [ ] **38 Three-column stage and colour** (careful). The layout of SPEC §16.2 (run column, board
+  column with the message strip, shop column; no top bar), the colour rules and the league felt of
+  §16.3, short effect labels and the league ladder as pure view helpers. Verified by component
+  tests, screenshots of every league and of a boss fight, the desktop smoke test and
+  `npm run check`.
+- [ ] **39 Dramatic effects** (careful). The effects of SPEC §16.4: hit, capture, checkmate,
+  Brilliant and Immortal, Tempo on fire, the VS splash, the fight's last seconds, boss beaten and
+  flag fell, the chapter card, buying. Verified by tests of the effect mapping, screenshots or
+  frame captures of each effect, the frame-time measurement and `npm run check`.
+- [ ] **40 Version 4.1 polish and release material** (medium, after 38 and 39). Fixes from the
+  review, store screenshots, README, filemap, version 4.1.0.
