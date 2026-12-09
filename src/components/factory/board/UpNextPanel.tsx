@@ -163,12 +163,12 @@ export function UpNextPanel({ state, onBuy, onOpenTree, treeBlocked }: UpNextPan
       >
         <NodeIcon icon="king" scale={2} />
         <span>Opening Tree</span>
-        <span className="ig-st-key">T</span>
         {badge > 0 ? (
           <span className="ig-st-badge" data-testid="tree-badge">
             {badge}
           </span>
         ) : null}
+        <span className="ig-st-key">T</span>
       </button>
     </span>
   );

@@ -1606,21 +1606,27 @@ appear there and nowhere else, one at a time.
   about 50 s; three soft blobs moved with transforms; no canvas). The board's dark squares take a
   tone of the league colour; the light squares stay cream; pieces must stay as readable as today.
 
-  | League | Felt | Accent |
-  |---|---|---|
-  | 0 Park Bench | `#1f6b4a`, `#0f3b3a` | `#7be07f` |
-  | 1 Chess Café | `#8a3b1f`, `#4a1c1a` | `#ffb04a` |
-  | 2 Local Club | `#1f4f9a`, `#1a2560` | `#5db7ff` |
-  | 3 City League | `#7a2a8a`, `#3a1560` | `#e07bff` |
-  | 4 National Open | `#a02a3a`, `#50142a` | `#ff7a5a` |
-  | 5 Grand Prix | `#9a6a12`, `#3a2a0a` | `#ffd84a` |
-  | 6 Candidates | `#127a8a`, `#1a2a5a` | `#5ef0e0` |
-  | 7 World Championship | `#8a1220`, `#1a0a14` | `#ffc531` |
-  | Hall of Fame | `#b8891a`, `#4a3a1a` | `#fff4dc` |
+  | League | Felt | Accent | Dark squares |
+  |---|---|---|---|
+  | 0 Park Bench | `#2f9a66`, `#145a50` | `#7be07f` | `#5aa469` |
+  | 1 Chess Café | `#c0582a`, `#6a2a1e` | `#ffb04a` | `#b3743f` |
+  | 2 Local Club | `#2f72d0`, `#22348a` | `#5db7ff` | `#6a9ad6` |
+  | 3 City League | `#a63cbc`, `#4e2290` | `#e07bff` | `#c76bbf` |
+  | 4 National Open | `#d03a50`, `#74203e` | `#ff7a5a` | `#b8705a` |
+  | 5 Grand Prix | `#c8921c`, `#5e4410` | `#ffd84a` | `#ad8a3e` |
+  | 6 Candidates | `#18a6b8`, `#24407e` | `#5ef0e0` | `#3e9a9a` |
+  | 7 World Championship | `#c01a30`, `#4a1430` | `#ffc531` | `#cc7a7e` |
+  | Hall of Fame | `#dcaa2a`, `#7a5e24` | `#fff4dc` | `#a8925c` |
+  | Title screen | `#8a1220`, `#1a2560` | `#ffc531` | `#a35866` |
 
-  In a boss fight the felt turns red (`#b01228`, `#2a0610`) and moves twice as fast; with Tempo on
-  fire it moves one and a half times as fast. A league change blends over 1.2 s. A dark vignette
-  frames the stage. The scanline overlay stays on the felt only.
+  The table lives in one place, `src/lib/factory/leagueColors.ts`; the stage root and the title
+  screen set it as CSS variables, the chapter card reads it directly. The felt is clearly
+  coloured: the ground is the second tone, unmixed, and the swirl of the first tone is recognisable
+  around and between the cards. The dark squares are chosen so the purple black pieces stand out.
+  In a boss fight the felt turns red (`#e0203c`, `#5a0a1c`) and moves twice as fast; with Tempo on
+  fire it moves one and a half times as fast. A league change blends over 1.2 s, when the chapter
+  card leaves. A dark vignette frames the stage: it darkens the outer 10 % only. The scanline
+  overlay stays on the felt only. The title screen lies on the same felt in its own tones.
 - Panels keep the thick ink outline and the hard drop shadow; each card has a solid coloured tab
   with dark text in the display face.
 

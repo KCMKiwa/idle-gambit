@@ -38,6 +38,14 @@ describe("one-time hints", () => {
     expect(tipToast(s, "ghost")!.detail).toContain("0.2");
   });
 
+  it("each tip fits the message strip in two lines (at most 125 characters with its title)", () => {
+    const s = withLevels(atLeague(7), { second: 1 });
+    for (const id of HINT_IDS) {
+      const t = tipToast(s, id);
+      if (t) expect(`${t.text} · ${t.detail}`.length, id).toBeLessThanOrEqual(125);
+    }
+  });
+
   it("the Tempo tip comes after ten hand hits, once", () => {
     let s = target(makeState({ hints: ["tree", "trophies"] }));
     for (let i = 0; i < 9; i++) s = reduce(s, { type: "hit", square: 52, now: 0 });

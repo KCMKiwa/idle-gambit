@@ -88,12 +88,18 @@ function usePortraitSpot(): Spot | null {
   return spot;
 }
 
+/**
+ * Half the DEFEATED stamp's width and a margin: the stamp's centre stays this far from the stage's
+ * left edge, so the word is never cut by it (the portrait sits close to that edge).
+ */
+export const DEFEAT_MIN_X = 128;
+
 function DefeatStamp() {
   const spot = usePortraitSpot();
   const reduced = useReducedMotion();
   if (!spot) return null;
   return (
-    <span className={`ig-dr-defeat ${reduced ? "ig-dr-still" : ""}`} style={{ left: spot.x, top: spot.y } as CSSProperties} data-testid="defeat-stamp" role="status">
+    <span className={`ig-dr-defeat ${reduced ? "ig-dr-still" : ""}`} style={{ left: Math.max(DEFEAT_MIN_X, spot.x), top: spot.y } as CSSProperties} data-testid="defeat-stamp" role="status">
       {reduced
         ? null
         : Array.from({ length: DEFEAT_SHARDS }, (_, i) => (

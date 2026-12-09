@@ -5,22 +5,11 @@
 // says "New: your hand · pawns". The league's felt colours and accent of §16.3 come with it, so the
 // curtain wipes across in them. Pure: no state, no clock. The Hall of Fame has no chapter (null).
 import { BOSS_NAME, BOSS_SHORT_NAME, HALL_OF_FAME, LEAGUES } from "./constants";
+import { LEAGUE_COLORS } from "./leagueColors";
 import type { BossId } from "./types";
 
 /** Leagues on the road to the crown ("LEAGUE n OF 8"). */
 export const CHAPTER_LEAGUES = LEAGUES.length;
-
-/** The felt of §16.3 per league (two tones) and its accent. */
-export const LEAGUE_COLORS: readonly { felt: readonly [string, string]; accent: string }[] = [
-  { felt: ["#1f6b4a", "#0f3b3a"], accent: "#7be07f" },
-  { felt: ["#8a3b1f", "#4a1c1a"], accent: "#ffb04a" },
-  { felt: ["#1f4f9a", "#1a2560"], accent: "#5db7ff" },
-  { felt: ["#7a2a8a", "#3a1560"], accent: "#e07bff" },
-  { felt: ["#a02a3a", "#50142a"], accent: "#ff7a5a" },
-  { felt: ["#9a6a12", "#3a2a0a"], accent: "#ffd84a" },
-  { felt: ["#127a8a", "#1a2a5a"], accent: "#5ef0e0" },
-  { felt: ["#8a1220", "#1a0a14"], accent: "#ffc531" },
-];
 
 /** What the Park Bench brings: there is no boss before it. */
 export const FIRST_CHAPTER_NEW: readonly string[] = ["your hand", "pawns"];

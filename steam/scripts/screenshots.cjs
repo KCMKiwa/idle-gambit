@@ -1,6 +1,7 @@
 "use strict";
-// Store screenshots for the Steam page (steam/README.md, section 9), version 4: the Board. Seven
-// scenes at 1920×1080. Not part of npm run check.
+// Store screenshots for the Steam page (steam/README.md, section 9), version 4.1: the Stage (three
+// columns: the run, the board, the shop; the league felt; the drama of SPEC §16.4). Seven scenes at
+// 1920×1080. Not part of npm run check.
 //
 //   npm run desktop:build        # writes out/ (once; the script stops if out/index.html is missing)
 //   xvfb-run -a -s "-screen 0 1920x1080x24" node steam/scripts/screenshots.cjs
@@ -420,7 +421,9 @@ const SCENES = [
         "a CHECK!",
         60_000,
       );
-      await sleep(350);
+      // The ring has closed in part and the CHECK! slam has settled; the mouse is off the board.
+      await parkMouse(page);
+      await sleep(700);
       await capture(app, file);
     },
   },

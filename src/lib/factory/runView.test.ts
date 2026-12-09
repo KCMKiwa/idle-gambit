@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { HALL_OF_FAME, LEAGUES } from "./constants";
-import { compactValue, ladderView, stageLeagueKey, upNextEffect, UP_NEXT_EFFECT_MAX } from "./runView";
+import { compactValue, ladderView, shownLeague, stageLeagueKey, upNextEffect, UP_NEXT_EFFECT_MAX } from "./runView";
 import { atLeague, makeState, withLevels } from "./testing";
 import { EFFECT_KINDS, EFFECTS, SHORT_LABEL_MAX, TREE, shortEffectLabel, type NodeId } from "./tree";
 import { PIECES } from "./constants";
@@ -35,6 +35,35 @@ describe("stageLeagueKey", () => {
     expect(stageLeagueKey(makeState())).toBe("0");
     expect(stageLeagueKey(atLeague(7))).toBe("7");
     expect(stageLeagueKey(atLeague(HALL_OF_FAME))).toBe("hall");
+  });
+});
+
+describe("shownLeague", () => {
+  it("is the state's league when no league change waits", () => {
+    expect(shownLeague(atLeague(3))).toBe(3);
+    expect(shownLeague({ ...atLeague(3), ceremonies: [{ id: 1, kind: "milestone", value: 1000 }] } as FactoryState)).toBe(3);
+  });
+
+  it("keeps the league before a change until its LEAGUE UP is done", () => {
+    const s: FactoryState = { ...atLeague(3), ceremonies: [{ id: 1, kind: "leagueUp", league: 3 }] };
+    expect(shownLeague(s)).toBe(2);
+    expect(stageLeagueKey(s)).toBe("2");
+    expect(ladderView(s).rungs[2].status).toBe("current");
+    expect(ladderView(s).line).toBe(`League 3 of 8 · ${LEAGUES[2].name}`);
+    expect(stageLeagueKey({ ...s, ceremonies: [] })).toBe("3");
+  });
+
+  it("the Hall of Fame waits for its LEAGUE UP too", () => {
+    const s: FactoryState = { ...atLeague(HALL_OF_FAME), ceremonies: [{ id: 4, kind: "leagueUp", league: HALL_OF_FAME }] };
+    expect(stageLeagueKey(s)).toBe("7");
+    expect(ladderView(s).crown.status).toBe("later");
+  });
+
+  it("the ONE MILLION ceremony holds the World Championship until it is done", () => {
+    const s: FactoryState = { ...atLeague(HALL_OF_FAME), ceremonies: [{ id: 4, kind: "million" }] };
+    expect(stageLeagueKey(s)).toBe("7");
+    expect(ladderView(s).rungs[7].status).toBe("current");
+    expect(stageLeagueKey({ ...s, ceremonies: [] })).toBe("hall");
   });
 });
 

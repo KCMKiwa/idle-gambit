@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { TITLE_COLORS } from "@/lib/factory";
 import { FactoryTitleScreen, type FactoryTitleScreenProps } from "./FactoryTitleScreen";
 
 function props(patch: Partial<FactoryTitleScreenProps> = {}): FactoryTitleScreenProps {
@@ -19,6 +20,15 @@ function props(patch: Partial<FactoryTitleScreenProps> = {}): FactoryTitleScreen
 }
 
 describe("FactoryTitleScreen", () => {
+  it("lies on the Stage's felt in its own crimson and indigo with a gold accent", () => {
+    render(<FactoryTitleScreen {...props()} />);
+    const root = screen.getByTestId("title-screen");
+    expect(root.querySelector("[data-testid='stage-felt']")).not.toBeNull();
+    expect(root.style.getPropertyValue("--felt-a")).toBe(TITLE_COLORS.felt[0]);
+    expect(root.style.getPropertyValue("--felt-b")).toBe(TITLE_COLORS.felt[1]);
+    expect(root.style.getPropertyValue("--felt-accent")).toBe("#ffc531");
+  });
+
   it("a fresh game offers New game, Settings and Credits; New game starts it", () => {
     const p = props();
     render(<FactoryTitleScreen {...p} />);

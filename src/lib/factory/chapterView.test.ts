@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BOSS_NAME, HALL_OF_FAME, LEAGUES } from "./constants";
-import { CHAPTER_LEAGUES, LEAGUE_COLORS, chapterView, newsOf } from "./chapterView";
+import { CHAPTER_LEAGUES, chapterView, newsOf } from "./chapterView";
+import { LEAGUE_COLORS } from "./leagueColors";
 
 describe("chapterView", () => {
   it("opens the Park Bench with the hand and the pawns", () => {

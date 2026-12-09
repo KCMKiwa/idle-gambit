@@ -28,4 +28,13 @@ describe("LeagueLadder", () => {
     expect(screen.getByTestId("ladder-crown")).toHaveAttribute("data-status", "current");
     expect(screen.getAllByTestId("ladder-rung").every((r) => r.getAttribute("data-status") === "done")).toBe(true);
   });
+
+  it("a crest that becomes current pops; not on mount", () => {
+    const { rerender } = render(<LeagueLadder view={ladderView(atLeague(2))} />);
+    expect(document.querySelector(".ig-st-rung-pop")).toBeNull();
+    rerender(<LeagueLadder view={ladderView(atLeague(3))} />);
+    expect(screen.getAllByTestId("ladder-rung")[3]).toHaveClass("ig-st-rung-pop");
+    rerender(<LeagueLadder view={ladderView(atLeague(8))} />);
+    expect(screen.getByTestId("ladder-crown")).toHaveClass("ig-st-rung-pop");
+  });
 });

@@ -7,6 +7,8 @@
 //   name, boss id and name, `status` "done" | "current" | "later"), the `crown` (the Hall of Fame:
 //   "current" once every league is won, else "later") and the `line` under it ("League 2 of 8 ·
 //   Chess Café"; "Hall of Fame · 8 of 8 won").
+// - `shownLeague(state)` — the league the felt and the ladder show: the one before a league change
+//   until its LEAGUE UP (newspaper and chapter card) is done.
 // - `stageLeagueKey(state)` — "0".."7" or "hall": the stage root's `data-league` (the felt colours).
 // - `upNextEffect(state, id): UpNextEffect` — line 2 of an Up next row: "Hand 6 → 7" with the
 //   short label of the effect kind (`shortEffectLabel`), the label dropped when the whole line would
@@ -38,23 +40,41 @@ export interface LadderView {
 
 export function ladderView(state: FactoryState): LadderView {
   const total = LEAGUES.length;
-  const hall = state.league >= HALL_OF_FAME;
+  const league = shownLeague(state);
+  const hall = league >= HALL_OF_FAME;
   const rungs = LEAGUES.map(
     (l): LadderRung => ({
       index: l.index,
       name: l.name,
       bossId: l.boss,
       bossName: BOSS_NAME[l.boss],
-      status: state.league > l.index ? "done" : state.league === l.index ? "current" : "later",
+      status: league > l.index ? "done" : league === l.index ? "current" : "later",
     }),
   );
-  const line = hall ? `${HALL_OF_FAME_NAME} · ${total} of ${total} won` : `League ${state.league + 1} of ${total} · ${LEAGUES[state.league].name}`;
+  const line = hall ? `${HALL_OF_FAME_NAME} · ${total} of ${total} won` : `League ${league + 1} of ${total} · ${LEAGUES[league].name}`;
   return { rungs, crown: { name: HALL_OF_FAME_NAME, status: hall ? "current" : "later" }, line };
 }
 
-/** The stage root's `data-league`: "0".."7", or "hall" in the Hall of Fame. */
+/**
+ * The league the felt and the ladder show (SPEC §16.4 item 9): the state's league, except while
+ * the LEAGUE UP of a league change waits or plays (newspaper, chapter card): then the league before
+ * it, so the felt changes and the crest pops when the chapter card leaves. The same for the ONE
+ * MILLION ceremony that opens the Hall of Fame (until "Keep playing").
+ */
+export function shownLeague(state: FactoryState): number {
+  let league = state.league;
+  for (const c of state.ceremonies) {
+    if (c.kind === "leagueUp") league = Math.min(league, c.league - 1);
+    // The million opens the Hall of Fame: the World Championship stays until its ceremony is done.
+    if (c.kind === "million" && state.league >= HALL_OF_FAME) league = Math.min(league, HALL_OF_FAME - 1);
+  }
+  return Math.min(HALL_OF_FAME, Math.max(0, Math.floor(Number.isFinite(league) ? league : 0)));
+}
+
+/** The stage root's `data-league`: "0".."7", or "hall" in the Hall of Fame (of `shownLeague`). */
 export function stageLeagueKey(state: FactoryState): string {
-  return state.league >= HALL_OF_FAME ? "hall" : String(Math.max(0, Math.floor(state.league)));
+  const league = shownLeague(state);
+  return league >= HALL_OF_FAME ? "hall" : String(league);
 }
 
 // ----- the Up next effect line ----------------------------------------------------------------

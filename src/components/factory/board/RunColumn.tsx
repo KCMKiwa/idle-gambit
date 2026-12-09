@@ -11,22 +11,25 @@ import { memo, useLayoutEffect, useRef, type ReactNode } from "react";
 import type { LadderView, TempoView } from "@/lib/factory";
 import { prefersReducedMotion } from "@/components/fx";
 import { Icon } from "@/components/art";
-import { useRollingNumber } from "@/components/shell/useRollingNumber";
 import { Button } from "@/components/ui/Button";
 import { TempoMeter } from "../art";
 import { formatAmount, formatPerSecond, formatWhole } from "../view";
 import { LeagueLadder } from "./LeagueLadder";
 import { StageCard } from "./StageCard";
+import { useCountRoll } from "./useCountRoll";
 
 /**
- * The checkmate total: always the exact number of this render (the opponent card shows the same
- * count in the same frame, so it never rolls behind it), with a small bump when it rises.
+ * The checkmate total, with a small bump when it rises; it rolls to a new total over 300 ms
+ * (`useCountRoll`). The rolling digits are hidden from assistive technology; the exact total sits
+ * beside them, visually hidden, at all times.
  */
 function MatesCounter({ value }: { value: number }) {
-  const ref = useRef<HTMLSpanElement>(null);
+  const outer = useRef<HTMLSpanElement>(null);
+  const digits = useRef<HTMLSpanElement>(null);
   const prev = useRef(value);
+  useCountRoll(digits, value, formatWhole);
   useLayoutEffect(() => {
-    const el = ref.current;
+    const el = outer.current;
     const rose = value > prev.current;
     prev.current = value;
     if (!el || !rose || prefersReducedMotion()) return;
@@ -34,9 +37,15 @@ function MatesCounter({ value }: { value: number }) {
     void el.offsetWidth;
     el.classList.add("ig-bump");
   }, [value]);
+  const exact = formatWhole(value);
   return (
-    <span ref={ref} className="ig-st-mates-value" data-testid="mates-value" data-mates-counter="">
-      {formatWhole(value)}
+    <span ref={outer} className="ig-st-mates-value" data-mates-counter="">
+      <span ref={digits} aria-hidden="true" data-testid="mates-value">
+        {exact}
+      </span>
+      <span className="sr-only" data-testid="mates-exact">
+        {exact}
+      </span>
     </span>
   );
 }
@@ -98,12 +107,19 @@ export const PowerChips = memo(function PowerChips({ hand, army, tempo }: PowerC
   );
 });
 
-function GoldAmount({ value, perSecond }: { value: number; perSecond: number }) {
+/** The gold amount: rolls to a new value over 300 ms (`useCountRoll`); the exact amount is the accessible text. */
+function GoldAmount({ value }: { value: number }) {
   const ref = useRef<HTMLSpanElement>(null);
-  useRollingNumber(ref, value, perSecond, formatAmount);
+  useCountRoll(ref, value, formatAmount);
+  const exact = formatAmount(value);
   return (
-    <span ref={ref} className="ig-st-gold-value" data-testid="gold-value" data-gold-counter="">
-      {formatAmount(value)}
+    <span className="ig-st-gold-value" data-gold-counter="">
+      <span ref={ref} aria-hidden="true" data-testid="gold-value">
+        {exact}
+      </span>
+      <span className="sr-only" data-testid="gold-exact">
+        {exact}
+      </span>
     </span>
   );
 }
@@ -132,7 +148,7 @@ export const GoldCard = memo(function GoldCard({ gold, goldRate, trophies, onOpe
       >
         <div className="ig-st-gold-body" title="Gold: captures and checkmates pay it; spend it in the shop and the Opening Tree">
           <Icon name="coin" scale={3} />
-          <GoldAmount value={gold} perSecond={goldRate} />
+          <GoldAmount value={gold} />
         </div>
       </StageCard>
       <button

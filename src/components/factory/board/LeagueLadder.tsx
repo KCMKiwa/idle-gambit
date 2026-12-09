@@ -3,9 +3,10 @@
 // The league ladder of the run column (SPEC §16.2): the eight league crests in a row and the crown
 // at the end. Leagues done are filled and ticked, the current one is raised and glows in its league
 // colour (`--felt-accent` of the stage), later ones are dark. Under it "League 2 of 8 · Chess Café".
-// Hover or focus on a crest names the league and its boss. Data from `ladderView`. Anchor:
-// `data-ladder`.
-import { memo } from "react";
+// Hover or focus on a crest names the league and its boss. A crest that becomes current pops
+// (`ig-st-rung-pop`). Data from `ladderView`. Anchor: `data-ladder`.
+import { memo, useLayoutEffect, useRef } from "react";
+import { prefersReducedMotion } from "@/components/fx";
 import type { LadderRung, LadderView } from "@/lib/factory";
 import { FACTORY_PALETTE, Icon, Sprite, leagueCrest } from "@/components/art";
 
@@ -38,10 +39,29 @@ function Rung({ rung }: { rung: LadderRung }) {
   );
 }
 
+/** Which rung is current: a league index, 8 for the crown. */
+function currentRung(view: LadderView): number {
+  const i = view.rungs.findIndex((r) => r.status === "current");
+  return i >= 0 ? i : view.crown.status === "current" ? view.rungs.length : -1;
+}
+
 export const LeagueLadder = memo(function LeagueLadder({ view }: { view: LadderView }) {
+  const list = useRef<HTMLOListElement>(null);
+  const current = currentRung(view);
+  const prev = useRef(current);
+  // A new current crest fills with a pop (SPEC §16.4 item 9); not on mount, not with reduced motion.
+  useLayoutEffect(() => {
+    if (prev.current === current) return;
+    prev.current = current;
+    const el = list.current?.children[current];
+    if (!(el instanceof HTMLElement) || prefersReducedMotion()) return;
+    el.classList.remove("ig-st-rung-pop");
+    void el.offsetWidth;
+    el.classList.add("ig-st-rung-pop");
+  }, [current]);
   return (
     <section className="ig-st-ladder" aria-label="League ladder" data-ladder="" data-testid="league-ladder">
-      <ol className="ig-st-rungs">
+      <ol className="ig-st-rungs" ref={list}>
         {view.rungs.map((r) => (
           <Rung key={r.index} rung={r} />
         ))}
@@ -54,7 +74,7 @@ export const LeagueLadder = memo(function LeagueLadder({ view }: { view: LadderV
           data-testid="ladder-crown"
         >
           <span className="ig-st-rung-crest" aria-hidden="true">
-            <Icon name="crown" scale={view.crown.status === "current" ? 4 : 2} />
+            <Icon name="crown" scale={view.crown.status === "current" ? 3 : 2} />
           </span>
           <span className="ig-st-rung-tip" aria-hidden="true">
             {view.crown.name}

@@ -12,15 +12,17 @@
 // Opening Tree, Esc pauses. The drama layer (the Brilliancy puzzle, ceremonies) is mounted at all
 // times above the screen and below the dialogs; the Opening Tree overlays the stage while the game
 // runs on.
-import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState, type CSSProperties } from "react";
 import {
   canStartBoss,
   clearSave,
   counterView,
   createInitialState,
+  feltVars,
   formatDuration,
   introView,
   keptOldSave,
+  leagueColors,
   leagueInfo,
   loadGameAsync,
   reduce,
@@ -397,6 +399,7 @@ export function FactoryGame() {
   const fight = state.boss.fight !== null;
   const onFire = tempoView(state, now).onFire;
   const paused = anyOverlay;
+  const leagueKey = stageLeagueKey(state);
 
   if (!loaded) return <LoadingShell />;
 
@@ -417,7 +420,8 @@ export function FactoryGame() {
           data-board-stage
           className="ig-bs-stage ig-st-stage"
           data-testid="factory-stage"
-          data-league={stageLeagueKey(state)}
+          data-league={leagueKey}
+          style={feltVars(leagueColors(leagueKey), fight) as CSSProperties}
           data-fight={fight ? "" : undefined}
           data-fire={onFire && !fight ? "" : undefined}
         >

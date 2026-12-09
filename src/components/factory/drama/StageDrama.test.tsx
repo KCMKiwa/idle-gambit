@@ -4,7 +4,7 @@ import { BOSS_NAME, type FactoryState, type Flash } from "@/lib/factory";
 import { atLeague } from "@/lib/factory/testing";
 import { BoardFxStore, DRAMA_MS, type IngestContext } from "../board/boardFx";
 import { BoardFxContext } from "../board/useBoardFx";
-import { StageDrama } from "./StageDrama";
+import { DEFEAT_MIN_X, StageDrama } from "./StageDrama";
 import { VS_MS, VsSplash } from "./VsSplash";
 import { fightState } from "./testing";
 
@@ -148,6 +148,23 @@ describe("StageDrama on the boss's portrait", () => {
     expect(stamp).toHaveTextContent("DEFEATED");
     expect(stamp.style.left).toBe("952px");
     expect(stamp.querySelectorAll(".ig-dr-shard").length).toBeGreaterThan(0);
+  });
+
+  it("DEFEATED stays inside the stage when the portrait is near its left edge", () => {
+    const shifted = Element.prototype.getBoundingClientRect;
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+      if (this.hasAttribute("data-boss-portrait")) return { left: 30, top: 40, width: 64, height: 64, right: 94, bottom: 104, x: 30, y: 40, toJSON: () => ({}) } as DOMRect;
+      return shifted.call(this);
+    };
+    try {
+      const { store } = withPortrait(atLeague(1));
+      act(() => {
+        store.ingest([{ id: 1, kind: "checkmate", mates: 0, gold: 10, immortal: false, by: "hand", boss: true }], ctx());
+      });
+      expect(screen.getByTestId("defeat-stamp").style.left).toBe(`${DEFEAT_MIN_X}px`);
+    } finally {
+      Element.prototype.getBoundingClientRect = shifted;
+    }
   });
 
   it("the retry wait after a lost fight is a ring around the portrait that fills", () => {

@@ -3,14 +3,16 @@
 // The title screen of version 4: New game / Continue, Settings, Credits, Quit; the stars and the
 // parade of pieces of the version 2 `TitleScreen` (copied: its summary line, tagline and "How to
 // play" belong to version 2). When `loadGame` found an older save (version 1, 2 or 3) it says
-// once that the old save is kept as a backup (`OLD_SAVE_NOTICE`, SPEC §15.10).
+// once that the old save is kept as a backup (`OLD_SAVE_NOTICE`, SPEC §15.10). Behind it the
+// Stage's felt in the title's own tones (`TITLE_COLORS`: crimson and indigo, gold accent).
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { OLD_SAVE_NOTICE } from "@/lib/factory";
+import { OLD_SAVE_NOTICE, TITLE_COLORS, feltVars } from "@/lib/factory";
 import { site } from "@/lib/site";
 import type { PieceType } from "@/lib/chess";
 import { Icon, PieceSprite } from "@/components/art";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
+import { StageFelt } from "../art";
 
 export const TITLE_FADE_MS = 180;
 
@@ -131,7 +133,10 @@ export function FactoryTitleScreen({
       className={`ig-stage fixed inset-0 z-45 overflow-hidden transition-opacity duration-[180ms] ease-out ${
         leaving ? "pointer-events-none opacity-0" : "opacity-100"
       }`}
+      style={feltVars(TITLE_COLORS) as CSSProperties}
+      data-testid="title-screen"
     >
+      <StageFelt />
       <div aria-hidden="true" className="pointer-events-none absolute inset-0">
         {STARS.map(([left, top, delay]) => (
           <span

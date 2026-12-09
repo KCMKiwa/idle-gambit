@@ -66,7 +66,7 @@ export function tipToast(state: FactoryState, id: HintId): Omit<Toast, "id"> | n
         kind: "tip",
         refId: id,
         text: "A Brilliant move!",
-        detail: "A lucky hit deals its damage several times over, and its capture pays that much more. The Knight branch makes them more likely.",
+        detail: "A lucky hit lands several times over and its capture pays that much more. The Knight branch brings more.",
       };
     case "ghost":
       return {

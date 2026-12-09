@@ -42,8 +42,11 @@ season starts faster, with the Trophies you earned.
 
 ## ✨ Pixel arcade feel
 
-It looks and plays like a pixel arcade game: big pixel-art pieces on one board, bosses and a
-backdrop for every league on a dark stage, text at 20 px and up.
+It looks and plays like a pixel arcade game: big pixel-art pieces on one board, text at 20 px and
+up. The screen has three columns: your run on the left (the boss, checkmates, power, gold and the
+league ladder), the board in the middle, the shop on the right. Behind them the felt swirls in the
+colours of the current league (red in a boss fight), and hits, captures, checkmates, boss intros and
+league changes come with sparks, shakes, slams and a chapter card.
 
 | | |
 | --- | --- |
@@ -146,7 +149,7 @@ Chess Club inside the game.
 ## ▶ Download and run
 
 Every GitHub release lists ready-made files under *Assets*. Download the one for your system
-(`<version>` is the release number, for example `4.0.0`):
+(`<version>` is the release number, for example `4.1.0`):
 
 | System | File | How to start it |
 | --- | --- | --- |
@@ -330,7 +333,7 @@ What is in this repo:
 - No network access at runtime and no external assets: sounds are synthesised.
 - A layout designed for a 1280×720 stage, the Steam minimum resolution; in the desktop window it is
   zoomed to fill bigger windows (virtual resolution, SPEC §11).
-- 1920×1080 store screenshots of version 4 in `steam/store/screenshots/`, generated from prepared saves
+- 1920×1080 store screenshots of version 4.1 in `steam/store/screenshots/`, generated from prepared saves
   (`steam/scripts/screenshots.cjs`).
 
 What the publisher still has to do (not doable from this repo, see `steam/README.md`):

@@ -1,6 +1,6 @@
 {
   "name": "idle-gambit",
-  "version": "4.0.0",
+  "version": "4.1.0",
   "private": true,
   "description": "Take the black pieces off the board by hand, build a white army that captures with real chess moves, beat eight bosses on a chess clock and reach one million checkmates. A pixel-art incremental game; no chess knowledge needed.",
   "author": "KCMKiwa",
