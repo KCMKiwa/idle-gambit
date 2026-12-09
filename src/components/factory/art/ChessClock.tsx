@@ -40,7 +40,7 @@ export const ChessClock = memo(function ChessClock({ msLeft, fallen = false, bur
   const text = formatClock(state === "fallen" ? 0 : msLeft);
   const shake = burns === 0 || reduced ? "" : burns % 2 === 1 ? "ig-bd4-shake-a" : "ig-bd4-shake-b";
   return (
-    <div className={`ig-bd4-clock ${shake} ${className}`} style={style} data-state={state} data-testid="chess-clock">
+    <div className={`ig-bd4-clock ${shake} ${className}`} style={style} data-state={state} data-testid="chess-clock" data-clock="">
       <span className="ig-bd4-clock-buttons" aria-hidden="true">
         <span className="ig-bd4-clock-button ig-bd4-clock-button-down" />
         <span className="ig-bd4-clock-button" />

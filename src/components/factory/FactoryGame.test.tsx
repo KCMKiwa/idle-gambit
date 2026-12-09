@@ -13,7 +13,7 @@ vi.mock("@/components/factory/drama", () => {
       dramaProps.last.set(name, { paused: p.paused, league: p.state.league });
       return <div data-testid={`drama-${name}`} />;
     };
-  return { IncidentLayer: stub("incident"), FactoryCeremonies: stub("ceremonies") };
+  return { IncidentLayer: stub("incident"), FactoryCeremonies: stub("ceremonies"), NewGameChapter: () => null, StageDrama: () => null };
 });
 
 async function startNewGame({ skipIntro = true } = {}) {

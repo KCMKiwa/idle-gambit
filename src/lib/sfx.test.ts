@@ -18,6 +18,7 @@ const NEW_SOUNDS = [
   "immortal",
   "perfectCut",
   "castled",
+  "tick",
 ] as const;
 
 function fakeAudio() {

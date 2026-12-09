@@ -9579,3 +9579,1350 @@ html.reduced-motion .ig-bs-flag-band {
   opacity: 1;
 }
 /* END board screen */
+
+/* ==========================================================================================
+   Drama (version 4.1, SPEC §16.4): board/BoardArena (the impact wrapper, the effects layer),
+   art/DramaEffects, drama/StageDrama, drama/VsSplash, drama/ChapterCard. Prefix `ig-dr-` (the
+   names here do not clash with the older `ig-dr-*` of the version 3 drama block). Every effect
+   lasts at most 1.2 s (the chapter card is a ceremony), takes no pointer events, and stands still
+   or is gone under reduced motion (rules at the end of the block). Colours: the tokens, orange as
+   var(--fire, #ff8b2b), the league accent as var(--felt-accent, var(--brass)).
+   ========================================================================================== */
+
+/* --- The impact wrapper and the effects layer ------------------------------------------------- */
+.ig-dr-impact {
+  position: relative;
+  width: max-content;
+  will-change: transform;
+}
+@keyframes ig-dr-grey {
+  0%,
+  80% {
+    filter: grayscale(1) brightness(0.8);
+  }
+  100% {
+    filter: none;
+  }
+}
+.ig-dr-impact[data-grey] {
+  animation: ig-dr-grey 900ms steps(6, end) forwards;
+}
+.ig-dr-fx {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+/* Hit-stop: the effects stand still for a moment, the game does not. */
+.ig-dr-fx[data-stop] *,
+.ig-dr-fx[data-stop] *::before,
+.ig-dr-fx[data-stop] *::after {
+  animation-play-state: paused !important;
+}
+
+/* --- Hit: four sparks, the frame flash ------------------------------------------------------------ */
+@keyframes ig-dr-spark {
+  0% {
+    opacity: 1;
+    transform: rotate(calc(var(--a) + var(--turn, 0deg))) translateY(-8px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(calc(var(--a) + var(--turn, 0deg))) translateY(-40px) scale(0.5);
+  }
+}
+.ig-dr-sparks {
+  position: absolute;
+  z-index: 26;
+  width: 0;
+  height: 0;
+}
+.ig-dr-spark {
+  position: absolute;
+  left: -4px;
+  top: -4px;
+  width: 8px;
+  height: 8px;
+  background-color: #ffffff;
+  box-shadow: 0 0 0 2px var(--ink);
+  opacity: 0;
+  animation: ig-dr-spark 300ms steps(5, end) forwards;
+}
+.ig-dr-sparks[data-gold] .ig-dr-spark {
+  background-color: var(--brass);
+}
+@keyframes ig-dr-frameflash {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.ig-dr-frameflash {
+  position: absolute;
+  inset: -4px;
+  z-index: 5;
+  border: 8px solid #ffffff;
+  border-radius: 10px;
+  box-shadow:
+    0 0 0 4px var(--brass),
+    inset 0 0 0 4px var(--brass);
+  pointer-events: none;
+  animation: ig-dr-frameflash 260ms steps(3, end) forwards;
+}
+
+/* --- Capture: the shock ring --------------------------------------------------------------------- */
+@keyframes ig-dr-shock {
+  0% {
+    opacity: 1;
+    transform: scale(0.25);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+.ig-dr-shock {
+  position: absolute;
+  left: -64px;
+  top: -64px;
+  width: 128px;
+  height: 128px;
+  border: 5px solid #fff3b0;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--ink);
+  opacity: 0;
+  animation: ig-dr-shock 320ms cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+}
+
+/* --- Brilliant: the gold bolt ---------------------------------------------------------------- */
+@keyframes ig-dr-bolt {
+  0% {
+    opacity: 0;
+  }
+  8%,
+  30% {
+    opacity: 1;
+  }
+  38% {
+    opacity: 0.25;
+  }
+  46%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes ig-dr-bolt-tag {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 0) scale(2.2);
+  }
+  25% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(0.9);
+  }
+  40%,
+  80% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -10px) scale(1);
+  }
+}
+.ig-dr-bolt {
+  position: absolute;
+  top: 0;
+  z-index: 47;
+  width: 0;
+  pointer-events: none;
+}
+.ig-dr-bolt-glow,
+.ig-dr-bolt-core {
+  position: absolute;
+  bottom: 0;
+  height: 100%;
+  clip-path: polygon(62% 0, 30% 0, 12% 46%, 44% 46%, 22% 100%, 92% 34%, 58% 34%, 84% 0);
+  opacity: 0;
+  animation: ig-dr-bolt 520ms steps(1, end) forwards;
+}
+.ig-dr-bolt-glow {
+  left: -26px;
+  width: 52px;
+  background-color: #fffbe2;
+}
+.ig-dr-bolt-core {
+  left: -16px;
+  width: 32px;
+  background-color: var(--brass);
+}
+.ig-dr-bolt-tag {
+  position: absolute;
+  left: 0;
+  bottom: -20px;
+  color: var(--brass);
+  font-family: var(--font-display);
+  font-size: 40px;
+  line-height: 1;
+  text-shadow:
+    3px 0 0 var(--ink),
+    -3px 0 0 var(--ink),
+    0 3px 0 var(--ink),
+    0 -3px 0 var(--ink);
+  white-space: nowrap;
+  opacity: 0;
+  animation: ig-dr-bolt-tag 520ms steps(6, end) forwards;
+}
+
+/* --- Checkmate: rays, the accent flash, the slam ------------------------------------------------ */
+@keyframes ig-dr-ray {
+  0% {
+    opacity: 1;
+    transform: rotate(var(--a)) scaleY(0.1);
+  }
+  45% {
+    opacity: 1;
+    transform: rotate(var(--a)) scaleY(1);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--a)) scaleY(1.1);
+  }
+}
+.ig-dr-rays {
+  position: absolute;
+  z-index: 22;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.ig-dr-ray {
+  position: absolute;
+  left: -6px;
+  bottom: 0;
+  width: 12px;
+  height: 230px;
+  background: linear-gradient(to top, #ffffff 0 18%, var(--felt-accent, var(--brass)) 18% 70%, transparent 100%);
+  transform-origin: 50% 100%;
+  opacity: 0;
+  animation: ig-dr-ray 720ms steps(8, end) forwards;
+}
+.ig-dr-rays[data-compact] .ig-dr-ray {
+  width: 8px;
+  left: -4px;
+  height: 130px;
+}
+@keyframes ig-dr-boardflash {
+  0% {
+    opacity: 0.7;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes ig-dr-whiteout {
+  0%,
+  70% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.ig-dr-boardflash {
+  position: absolute;
+  inset: 0;
+  z-index: 45;
+  background-color: var(--felt-accent, var(--brass));
+  opacity: 0;
+  pointer-events: none;
+  animation: ig-dr-boardflash 420ms steps(5, end) forwards;
+}
+.ig-dr-boardflash[data-tone="info"] {
+  background-color: var(--info);
+}
+.ig-dr-boardflash[data-tone="white"] {
+  background-color: #ffffff;
+  animation-name: ig-dr-whiteout;
+}
+@keyframes ig-dr-slam {
+  0% {
+    opacity: 0;
+    transform: scale(2.2) rotate(-6deg);
+  }
+  30% {
+    opacity: 1;
+    transform: scale(0.9) rotate(-3deg);
+  }
+  50% {
+    transform: scale(1.05) rotate(-3deg);
+  }
+  70%,
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(-3deg);
+  }
+}
+.ig-bd4-mate-band {
+  animation-name: ig-dr-slam;
+  animation-duration: 260ms;
+  animation-timing-function: steps(6, end);
+}
+.ig-bd4-mate-letter {
+  white-space: pre;
+}
+.ig-bd4-mate[data-immortal] .ig-bd4-mate-word {
+  font-size: 52px;
+}
+
+/* --- CHECK!: the ring slams in from large ---------------------------------------------------------- */
+@keyframes ig-dr-checkslam {
+  0% {
+    opacity: 0;
+    transform: scale(6);
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.2;
+    transform: scale(2.6);
+  }
+}
+.ig-dr-checkslam {
+  position: absolute;
+  inset: 0;
+  border: 6px solid var(--bad);
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px var(--ink);
+  opacity: 0;
+  animation: ig-dr-checkslam 200ms steps(5, end) forwards;
+}
+
+/* --- Immortal: rays behind the board, the coin rain ------------------------------------------- */
+@keyframes ig-dr-immortal-rays {
+  0% {
+    opacity: 0;
+    transform: rotate(0deg) scale(0.7);
+  }
+  15%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(50deg) scale(1);
+  }
+}
+.ig-dr-immortal-rays {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: -1;
+  width: 1000px;
+  height: 1000px;
+  margin: -500px 0 0 -500px;
+  border-radius: 50%;
+  background-image: repeating-conic-gradient(rgb(255 197 49 / 0.55) 0 9deg, transparent 9deg 20deg);
+  -webkit-mask-image: radial-gradient(closest-side, #000 30%, transparent 100%);
+  mask-image: radial-gradient(closest-side, #000 30%, transparent 100%);
+  pointer-events: none;
+  will-change: transform;
+  animation: ig-dr-immortal-rays 1200ms linear forwards;
+}
+@keyframes ig-dr-rain {
+  0% {
+    opacity: 1;
+    transform: translateY(0) rotate(0deg);
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(var(--fall)) rotate(90deg);
+  }
+}
+.ig-dr-rain {
+  position: absolute;
+  inset: 0;
+  z-index: 49;
+  overflow: hidden;
+  pointer-events: none;
+}
+.ig-dr-rain-coin {
+  position: absolute;
+  top: -28px;
+  animation: ig-dr-rain 760ms cubic-bezier(0.45, 0, 0.9, 0.6) var(--delay) both;
+}
+
+/* --- Tempo on fire: flames along the top of the board frame -------------------------------------- */
+@keyframes ig-dr-flames-run {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-36px);
+  }
+}
+@keyframes ig-dr-flick {
+  0%,
+  49.9% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+.ig-dr-flames {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  top: -21px;
+  z-index: 4;
+  display: none;
+  height: 24px;
+  overflow: hidden;
+  pointer-events: none;
+}
+.ig-dr-flames[data-on] {
+  display: block;
+}
+/* The stage's own word wins when it is set (the layout's Tempo state). */
+[data-board-stage][data-fire="true"] .ig-dr-flames {
+  display: block;
+}
+[data-board-stage][data-fire="false"] .ig-dr-flames {
+  display: none;
+}
+.ig-dr-flames-run {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: calc(100% + 36px);
+  height: 24px;
+  animation: ig-dr-flames-run 480ms steps(6, end) infinite;
+}
+.ig-dr-flames-a,
+.ig-dr-flames-b {
+  position: absolute;
+  inset: 0;
+  background-repeat: repeat-x;
+  background-size: 36px 24px;
+  image-rendering: pixelated;
+}
+.ig-dr-flames-b {
+  animation: ig-dr-flick 240ms steps(1, end) infinite;
+}
+
+/* --- Recruits: the drop and the dust --------------------------------------------------------------- */
+@keyframes ig-dr-recruit {
+  0% {
+    opacity: 0;
+    transform: translateY(-72px);
+  }
+  55% {
+    opacity: 1;
+    transform: translateY(4px) scale(1.12, 0.86);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.ig-dr-recruit .ig-bd4-body {
+  animation: ig-dr-recruit 300ms steps(6, end) both;
+}
+@keyframes ig-dr-puff {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx), -14px) scale(0.4);
+  }
+}
+.ig-dr-dust {
+  position: absolute;
+  z-index: 23;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.ig-dr-puff {
+  position: absolute;
+  left: -6px;
+  top: -6px;
+  width: 12px;
+  height: 12px;
+  background-color: #e8dcc0;
+  box-shadow: 0 0 0 2px var(--ink);
+  opacity: 0;
+  animation: ig-dr-puff 520ms steps(5, end) 220ms forwards;
+}
+
+/* --- Over the stage: flights, the edge, the last seconds, VS, DEFEATED, retry ------------------- */
+.ig-dr-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 36;
+  pointer-events: none;
+}
+@keyframes ig-dr-flight-x {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(var(--fx));
+  }
+}
+@keyframes ig-dr-flight-y {
+  0% {
+    transform: translateY(0) scale(1.4);
+  }
+  35% {
+    transform: translateY(calc(var(--fy) * 0.1 - 70px)) scale(1.1);
+  }
+  100% {
+    transform: translateY(var(--fy)) scale(0.7);
+  }
+}
+.ig-dr-flight {
+  position: absolute;
+  width: 0;
+  height: 0;
+  animation: ig-dr-flight-x 650ms linear forwards;
+}
+.ig-dr-flight-y {
+  position: absolute;
+  animation: ig-dr-flight-y 650ms cubic-bezier(0.3, 0, 0.7, 1) forwards;
+}
+.ig-dr-flight-text {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, -50%);
+  color: var(--info);
+  font-family: var(--font-display);
+  font-size: 36px;
+  line-height: 1;
+  white-space: nowrap;
+  text-shadow:
+    3px 0 0 var(--ink),
+    -3px 0 0 var(--ink),
+    0 3px 0 var(--ink),
+    0 -3px 0 var(--ink);
+}
+.ig-dr-flight[data-tone="bad"] .ig-dr-flight-text {
+  color: var(--bad);
+}
+@keyframes ig-dr-edge {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.ig-dr-edge {
+  position: absolute;
+  inset: 0;
+  z-index: 69;
+  box-shadow:
+    inset 0 0 0 8px var(--bad),
+    inset 0 0 70px 10px rgb(255 82 102 / 0.55);
+  pointer-events: none;
+  animation: ig-dr-edge 420ms steps(5, end) forwards;
+}
+@keyframes ig-dr-lowtime {
+  0% {
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  60%,
+  100% {
+    opacity: 0;
+  }
+}
+.ig-dr-lowtime {
+  position: absolute;
+  inset: 0;
+  z-index: 34;
+  background: radial-gradient(ellipse at center, transparent 52%, rgb(255 82 102 / 0.5) 100%);
+  pointer-events: none;
+  animation: ig-dr-lowtime 1000ms steps(10, end) infinite;
+}
+.ig-dr-lowtime.ig-dr-still {
+  opacity: 0.6;
+  animation: none;
+}
+
+/* VS: a blue band with your king from the left, a red band with the boss from the right, VS stamped. */
+@keyframes ig-dr-vs-life {
+  0%,
+  84% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes ig-dr-vs-left {
+  0% {
+    transform: translateX(-105%);
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+@keyframes ig-dr-vs-right {
+  0% {
+    transform: translateX(105%);
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+@keyframes ig-dr-vs-word {
+  0%,
+  20% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(3) rotate(-10deg);
+  }
+  36% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(0.88) rotate(-6deg);
+  }
+  46%,
+  100% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1) rotate(-6deg);
+  }
+}
+.ig-dr-vs {
+  position: absolute;
+  inset: 0;
+  z-index: 70;
+  overflow: hidden;
+  pointer-events: none;
+  animation: ig-dr-vs-life 900ms linear forwards;
+}
+.ig-dr-vs-band {
+  position: absolute;
+  top: 170px;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  width: 58%;
+  height: 300px;
+  border-top: 6px solid var(--ink);
+  border-bottom: 6px solid var(--ink);
+}
+.ig-dr-vs-left {
+  left: 0;
+  justify-content: center;
+  padding-right: 8%;
+  background-color: var(--info-dark);
+  clip-path: polygon(0 0, 100% 0, 86% 100%, 0 100%);
+  animation: ig-dr-vs-left 180ms steps(5, end) both;
+}
+.ig-dr-vs-right {
+  right: 0;
+  justify-content: center;
+  padding-left: 10%;
+  background-color: var(--bad-dark);
+  clip-path: polygon(14% 0, 100% 0, 100% 100%, 0 100%);
+  animation: ig-dr-vs-right 180ms steps(5, end) 60ms both;
+}
+.ig-dr-vs-king,
+.ig-dr-vs-boss {
+  display: block;
+  filter: drop-shadow(0 6px 0 var(--ink));
+}
+.ig-dr-vs-name {
+  max-width: 260px;
+  color: var(--text);
+  font-size: 40px;
+  line-height: 1;
+  text-align: right;
+  text-shadow: 0 4px 0 var(--ink);
+}
+.ig-dr-vs-word {
+  position: absolute;
+  left: 50%;
+  top: 320px;
+  color: var(--brass);
+  font-size: 140px;
+  line-height: 1;
+  text-shadow:
+    6px 0 0 var(--ink),
+    -6px 0 0 var(--ink),
+    0 6px 0 var(--ink),
+    0 -6px 0 var(--ink),
+    0 12px 0 var(--ink);
+  opacity: 0;
+  animation: ig-dr-vs-word 900ms steps(12, end) forwards;
+}
+
+/* DEFEATED over the portrait, shards flying. */
+@keyframes ig-dr-defeat {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(2.4) rotate(-14deg);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(0.9) rotate(-8deg);
+  }
+  28%,
+  85% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1) rotate(-8deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1) rotate(-8deg);
+  }
+}
+@keyframes ig-dr-shard {
+  0% {
+    opacity: 1;
+    transform: rotate(var(--a)) translateY(0) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--a)) translateY(calc(var(--r) * -1)) rotate(200deg);
+  }
+}
+.ig-dr-defeat {
+  position: absolute;
+  z-index: 72;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.ig-dr-defeat-word {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 2px 14px 6px;
+  border: 4px solid var(--bad);
+  border-radius: 6px;
+  background-color: var(--ink);
+  color: var(--bad);
+  font-size: 40px;
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow: 0 6px 0 var(--ink);
+  opacity: 0;
+  animation: ig-dr-defeat 1200ms steps(14, end) forwards;
+}
+.ig-dr-shard {
+  position: absolute;
+  left: -5px;
+  top: -7px;
+  width: 10px;
+  height: 14px;
+  background-color: var(--text);
+  box-shadow: 0 0 0 2px var(--ink);
+  clip-path: polygon(50% 0, 100% 100%, 0 70%);
+  opacity: 0;
+  animation: ig-dr-shard 640ms cubic-bezier(0.2, 0.7, 0.4, 1) forwards;
+}
+.ig-dr-shard:nth-child(even) {
+  background-color: var(--bad);
+}
+
+/* The retry wait: a ring around the portrait that fills. */
+@property --dr-fill {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 0%;
+}
+@keyframes ig-dr-retry {
+  from {
+    --dr-fill: 0%;
+  }
+  to {
+    --dr-fill: 100%;
+  }
+}
+.ig-dr-retry {
+  position: absolute;
+  z-index: 33;
+  border-radius: 50%;
+  background: conic-gradient(var(--bad) var(--dr-fill), rgb(77 63 104 / 0.9) 0);
+  -webkit-mask-image: radial-gradient(closest-side, transparent calc(100% - 7px), #000 calc(100% - 6px));
+  mask-image: radial-gradient(closest-side, transparent calc(100% - 7px), #000 calc(100% - 6px));
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  animation: ig-dr-retry var(--retry-ms) linear var(--retry-delay) both;
+}
+
+/* --- Thumps on the cards, the counters' roll, the boss's flinch -------------------------------- */
+@keyframes ig-dr-thump-a {
+  0% {
+    scale: 1;
+    filter: brightness(1);
+  }
+  30% {
+    scale: 1.16;
+    filter: brightness(1.7);
+  }
+  65% {
+    scale: 0.97;
+  }
+  100% {
+    scale: 1;
+    filter: brightness(1);
+  }
+}
+@keyframes ig-dr-thump-b {
+  0% {
+    scale: 1;
+    filter: brightness(1);
+  }
+  30% {
+    scale: 1.16;
+    filter: brightness(1.7);
+  }
+  65% {
+    scale: 0.97;
+  }
+  100% {
+    scale: 1;
+    filter: brightness(1);
+  }
+}
+@keyframes ig-dr-roll-a {
+  0% {
+    translate: 0 -0.4em;
+    opacity: 0.35;
+  }
+  100% {
+    translate: 0 0;
+    opacity: 1;
+  }
+}
+@keyframes ig-dr-roll-b {
+  0% {
+    translate: 0 -0.4em;
+    opacity: 0.35;
+  }
+  100% {
+    translate: 0 0;
+    opacity: 1;
+  }
+}
+/* A thump and a roll can play together (they move different properties). */
+.ig-dr-thump-a,
+.ig-dr-thump-b,
+.ig-dr-roll-a,
+.ig-dr-roll-b {
+  animation: var(--dr-thump, none), var(--dr-roll, none);
+}
+.ig-dr-thump-a {
+  --dr-thump: ig-dr-thump-a 240ms steps(4, end);
+}
+.ig-dr-thump-b {
+  --dr-thump: ig-dr-thump-b 240ms steps(4, end);
+}
+.ig-dr-roll-a {
+  --dr-roll: ig-dr-roll-a 200ms steps(3, end);
+}
+.ig-dr-roll-b {
+  --dr-roll: ig-dr-roll-b 200ms steps(3, end);
+}
+@keyframes ig-dr-wince {
+  0% {
+    translate: 0 0;
+    rotate: 0deg;
+    filter: brightness(1);
+  }
+  25% {
+    translate: -5px 0;
+    rotate: -6deg;
+    filter: brightness(1.8) saturate(0.6);
+  }
+  55% {
+    translate: 3px 0;
+    rotate: 3deg;
+  }
+  100% {
+    translate: 0 0;
+    rotate: 0deg;
+    filter: brightness(1);
+  }
+}
+@keyframes ig-dr-wince-b {
+  0% {
+    translate: 0 0;
+    rotate: 0deg;
+    filter: brightness(1);
+  }
+  25% {
+    translate: -5px 0;
+    rotate: -6deg;
+    filter: brightness(1.8) saturate(0.6);
+  }
+  55% {
+    translate: 3px 0;
+    rotate: 3deg;
+  }
+  100% {
+    translate: 0 0;
+    rotate: 0deg;
+    filter: brightness(1);
+  }
+}
+.ig-dr-wince-a {
+  animation: ig-dr-wince 240ms steps(4, end);
+}
+.ig-dr-wince-b {
+  animation: ig-dr-wince-b 240ms steps(4, end);
+}
+
+/* --- Buying: the row flashes green and its icon hops, sparks; a row that can be bought shimmers ---- */
+@keyframes ig-dr-bought {
+  0% {
+    box-shadow: 0 0 0 4px var(--good);
+    filter: brightness(1.45);
+  }
+  100% {
+    box-shadow: 0 0 0 0 var(--good);
+    filter: brightness(1);
+  }
+}
+@keyframes ig-dr-bought-b {
+  0% {
+    box-shadow: 0 0 0 4px var(--good);
+    filter: brightness(1.45);
+  }
+  100% {
+    box-shadow: 0 0 0 0 var(--good);
+    filter: brightness(1);
+  }
+}
+@keyframes ig-dr-hop {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  40% {
+    translate: 0 -14px;
+  }
+  70% {
+    translate: 0 2px;
+  }
+}
+@keyframes ig-dr-hop-b {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  40% {
+    translate: 0 -14px;
+  }
+  70% {
+    translate: 0 2px;
+  }
+}
+.ig-dr-bought-a {
+  animation: ig-dr-bought 560ms steps(7, end);
+}
+.ig-dr-bought-b {
+  animation: ig-dr-bought-b 560ms steps(7, end);
+}
+.ig-dr-bought-a > :first-child {
+  animation: ig-dr-hop 420ms steps(6, end);
+}
+.ig-dr-bought-b > :first-child {
+  animation: ig-dr-hop-b 420ms steps(6, end);
+}
+@keyframes ig-dr-buyspark {
+  0% {
+    opacity: 1;
+    transform: rotate(var(--a)) translateY(-6px);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--a)) translateY(-44px) scale(0.5);
+  }
+}
+.ig-dr-buysparks {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+.ig-dr-buyspark {
+  position: absolute;
+  left: -4px;
+  top: -4px;
+  width: 8px;
+  height: 8px;
+  background-color: var(--good);
+  box-shadow: 0 0 0 2px var(--ink);
+  opacity: 0;
+  animation: ig-dr-buyspark 520ms steps(6, end) forwards;
+}
+.ig-dr-buyspark:nth-child(odd) {
+  background-color: var(--brass);
+}
+/* A row bought out of "Up next" is gone at once: its green flash stays where it stood. */
+@keyframes ig-dr-boughtghost {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.04, 1.12);
+  }
+}
+.ig-dr-boughtghost {
+  position: absolute;
+  border: 4px solid var(--good);
+  border-radius: 6px;
+  background-color: color-mix(in srgb, var(--good) 35%, transparent);
+  opacity: 0;
+  animation: ig-dr-boughtghost 560ms steps(7, end) forwards;
+}
+@keyframes ig-dr-shimmer {
+  from {
+    background-position: 140% 0;
+  }
+  to {
+    background-position: -60% 0;
+  }
+}
+@keyframes ig-dr-shimmer-b {
+  from {
+    background-position: 140% 0;
+  }
+  to {
+    background-position: -60% 0;
+  }
+}
+.ig-dr-shimmer-a,
+.ig-dr-shimmer-b {
+  background-image: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.3) 47% 53%, transparent 65%);
+  background-repeat: no-repeat;
+  background-size: 250% 100%;
+  animation: ig-dr-shimmer 700ms steps(8, end) both;
+}
+.ig-dr-shimmer-b {
+  animation-name: ig-dr-shimmer-b;
+}
+@keyframes ig-dr-slotpop {
+  0% {
+    scale: 0.2;
+    filter: brightness(2);
+  }
+  55% {
+    scale: 1.35;
+  }
+  100% {
+    scale: 1;
+    filter: brightness(1);
+  }
+}
+@keyframes ig-dr-slotpop-b {
+  0% {
+    scale: 0.2;
+    filter: brightness(2);
+  }
+  55% {
+    scale: 1.35;
+  }
+  100% {
+    scale: 1;
+    filter: brightness(1);
+  }
+}
+.ig-dr-slotpop-a {
+  animation: ig-dr-slotpop 480ms steps(6, end);
+}
+.ig-dr-slotpop-b {
+  animation: ig-dr-slotpop-b 480ms steps(6, end);
+}
+
+/* --- Small life: a hovered shop row tilts, CHALLENGE breathes ---------------------------------- */
+[data-shop-row] {
+  transition: rotate 120ms steps(2, end);
+}
+[data-shop-row]:hover {
+  rotate: -1.5deg;
+}
+@keyframes ig-dr-breathe {
+  0%,
+  100% {
+    scale: 1;
+    filter: brightness(1);
+  }
+  50% {
+    scale: 1.05;
+    filter: brightness(1.18);
+  }
+}
+[data-testid="boss-challenge"]:not(:disabled) {
+  animation: ig-dr-breathe 1600ms ease-in-out infinite;
+}
+
+/* --- The chapter card ---------------------------------------------------------------------------- */
+@keyframes ig-dr-curtain {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes ig-dr-curtain-edge {
+  0% {
+    opacity: 1;
+    left: 0;
+  }
+  90% {
+    opacity: 1;
+    left: 100%;
+  }
+  100% {
+    opacity: 0;
+    left: 100%;
+  }
+}
+@keyframes ig-dr-chapter-in {
+  0%,
+  30% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.ig-dr-chapter-host {
+  background-color: transparent;
+  animation: none;
+}
+.ig-dr-chapter {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.ig-dr-chapter-curtain {
+  position: absolute;
+  inset: 0;
+  background-color: var(--ch-b);
+  background-image:
+    linear-gradient(118deg, var(--ch-a) 0 46%, transparent 46%),
+    repeating-linear-gradient(118deg, rgb(255 255 255 / 0.05) 0 24px, transparent 24px 48px);
+  animation: ig-dr-curtain 360ms steps(8, end) both;
+}
+.ig-dr-chapter-edge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 28px;
+  margin-left: -14px;
+  background-color: var(--ch-accent);
+  box-shadow:
+    -6px 0 0 var(--ink),
+    6px 0 0 var(--ink);
+  opacity: 0;
+  animation: ig-dr-curtain-edge 400ms steps(8, end) forwards;
+}
+.ig-dr-chapter-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  min-width: 560px;
+  max-width: 760px;
+  padding: 36px 48px 28px;
+  border: 4px solid var(--ink);
+  border-radius: 8px;
+  background-color: var(--panel);
+  box-shadow:
+    inset 0 0 0 3px var(--ch-accent),
+    0 10px 0 var(--ink);
+  animation: ig-dr-chapter-in 520ms steps(8, end) both;
+}
+.ig-dr-chapter-tab {
+  position: absolute;
+  left: 50%;
+  top: -24px;
+  padding: 4px 18px 6px;
+  border: 4px solid var(--ink);
+  border-radius: 6px;
+  background-color: var(--ch-accent);
+  color: var(--ink);
+  font-size: 28px;
+  line-height: 1;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.ig-dr-chapter-head {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.ig-dr-chapter-crest {
+  display: block;
+  filter: drop-shadow(0 4px 0 var(--ink));
+}
+.ig-dr-chapter-name {
+  color: var(--text);
+  font-size: 48px;
+  line-height: 1;
+  text-shadow: 0 4px 0 var(--ink);
+}
+.ig-dr-chapter-goal {
+  color: var(--info);
+  font-size: 24px;
+  line-height: 1;
+}
+.ig-dr-chapter-boss {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 6px 16px 6px 8px;
+  border: 3px solid var(--ink);
+  border-radius: 6px;
+  background-color: var(--raised);
+}
+.ig-dr-chapter-bossline {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 20px;
+  line-height: 1;
+}
+.ig-dr-chapter-bossname {
+  color: var(--bad);
+  font-size: 24px;
+}
+.ig-dr-chapter-new {
+  color: var(--good);
+  font-size: 22px;
+  line-height: 1.1;
+  text-align: center;
+}
+.ig-dr-still,
+.ig-dr-still * {
+  animation: none !important;
+}
+.ig-dr-still .ig-dr-chapter-edge {
+  display: none;
+}
+.ig-dr-still .ig-dr-bolt-tag {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.ig-dr-still .ig-dr-defeat-word {
+  opacity: 1;
+  transform: translate(-50%, -50%) rotate(-8deg);
+}
+.ig-dr-still .ig-dr-vs-word {
+  opacity: 1;
+  transform: translate(-50%, -50%) rotate(-6deg);
+}
+
+/* --- Reduced motion (OS preference or the in-game setting): nothing moves, nothing shakes --------- */
+@media (prefers-reduced-motion: reduce) {
+  .ig-dr-impact,
+  .ig-dr-impact[data-grey],
+  .ig-dr-flames-run,
+  .ig-dr-flames-b,
+  .ig-dr-recruit .ig-bd4-body,
+  .ig-dr-chapter-curtain,
+  .ig-dr-chapter-panel,
+  .ig-dr-vs,
+  .ig-dr-vs-band,
+  .ig-dr-vs-word,
+  .ig-dr-lowtime,
+  [data-testid="boss-challenge"]:not(:disabled),
+  .ig-dr-thump-a,
+  .ig-dr-thump-b,
+  .ig-dr-roll-a,
+  .ig-dr-roll-b,
+  .ig-dr-wince-a,
+  .ig-dr-wince-b,
+  .ig-dr-bought-a,
+  .ig-dr-bought-b,
+  .ig-dr-shimmer-a,
+  .ig-dr-shimmer-b,
+  .ig-dr-slotpop-a,
+  .ig-dr-slotpop-b {
+    animation: none !important;
+    transform: none !important;
+  }
+  .ig-dr-vs-word {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(-6deg) !important;
+  }
+  [data-shop-row],
+  [data-shop-row]:hover {
+    transition: none;
+    rotate: none;
+  }
+  .ig-dr-chapter-edge {
+    display: none;
+  }
+}
+html.reduced-motion .ig-dr-impact,
+html.reduced-motion .ig-dr-impact[data-grey],
+html.reduced-motion .ig-dr-flames-run,
+html.reduced-motion .ig-dr-flames-b,
+html.reduced-motion .ig-dr-recruit .ig-bd4-body,
+html.reduced-motion .ig-dr-chapter-curtain,
+html.reduced-motion .ig-dr-chapter-panel,
+html.reduced-motion .ig-dr-vs,
+html.reduced-motion .ig-dr-vs-band,
+html.reduced-motion .ig-dr-lowtime,
+html.reduced-motion [data-testid="boss-challenge"]:not(:disabled),
+html.reduced-motion .ig-dr-thump-a,
+html.reduced-motion .ig-dr-thump-b,
+html.reduced-motion .ig-dr-roll-a,
+html.reduced-motion .ig-dr-roll-b,
+html.reduced-motion .ig-dr-wince-a,
+html.reduced-motion .ig-dr-wince-b,
+html.reduced-motion .ig-dr-bought-a,
+html.reduced-motion .ig-dr-bought-b,
+html.reduced-motion .ig-dr-shimmer-a,
+html.reduced-motion .ig-dr-shimmer-b,
+html.reduced-motion .ig-dr-slotpop-a,
+html.reduced-motion .ig-dr-slotpop-b {
+  animation: none !important;
+  transform: none !important;
+}
+html.reduced-motion .ig-dr-vs-word {
+  animation: none !important;
+  opacity: 1;
+  transform: translate(-50%, -50%) rotate(-6deg) !important;
+}
+html.reduced-motion [data-shop-row],
+html.reduced-motion [data-shop-row]:hover {
+  transition: none;
+  rotate: none;
+}
+html.reduced-motion .ig-dr-chapter-edge {
+  display: none;
+}
+/* END drama */

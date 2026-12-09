@@ -40,8 +40,10 @@ import { PieceSprite } from "@/components/art";
 import { CrtOverlay, FxProvider } from "@/components/fx";
 import { StageFelt } from "./art";
 import { CreditsModal } from "@/components/shell/CreditsModal";
-import { FactoryCeremonies, IncidentLayer } from "@/components/factory/drama";
+import { FactoryCeremonies, IncidentLayer, NewGameChapter, StageDrama } from "@/components/factory/drama";
+import { BoardFxStore } from "./board/boardFx";
 import { BoardScreen } from "./board/BoardScreen";
+import { BoardFxContext } from "./board/useBoardFx";
 import { upNextRows } from "./board/UpNextPanel";
 import { FactoryCoach, treeHintView } from "./coach/FactoryCoach";
 import { SeasonDialog } from "./hall/SeasonDialog";
@@ -146,6 +148,8 @@ export function FactoryGame() {
   const [treeCamera, setTreeCamera] = useState<TreeCamera | null>(null);
   // The intro replayed from the settings (a new game shows it from `introView`).
   const [introReplay, setIntroReplay] = useState(false);
+  // The board's effects, shared with the stage-level drama (SPEC §16.4).
+  const [fxStore] = useState(() => new BoardFxStore());
 
   const stateRef = useRef<FactoryState>(state);
   const loadedRef = useRef(false);
@@ -406,6 +410,7 @@ export function FactoryGame() {
 
   return (
     <FxProvider>
+      <BoardFxContext.Provider value={fxStore}>
       <div className="ig-bs-viewport">
         <div
           data-fx-stage
@@ -440,6 +445,8 @@ export function FactoryGame() {
           </div>
 
           {coach.active ? <FactoryCoach view={coach} hidden={coachCovered} /> : null}
+
+          {titleOpen ? null : <StageDrama state={state} epoch={root.events.epoch} paused={paused} />}
         </div>
 
         {treeShown ? (
@@ -449,6 +456,7 @@ export function FactoryGame() {
         {/* The drama layer: above the screen, below the dialogs. Each part decides from the state whether it shows. */}
         <IncidentLayer state={state} dispatch={dispatch} now={now} clock={clock} paused={paused} />
         <FactoryCeremonies state={state} dispatch={dispatch} now={now} clock={clock} paused={paused} />
+        <NewGameChapter state={state} epoch={root.events.epoch} paused={paused} />
 
         {titleOpen ? (
           <FactoryTitleScreen
@@ -494,6 +502,7 @@ export function FactoryGame() {
           <FactoryIntro panels={introView(state).panels} onDone={finishIntro} />
         ) : null}
       </div>
+      </BoardFxContext.Provider>
       <CrtOverlay enabled={state.settings.crt} />
     </FxProvider>
   );

@@ -100,3 +100,4 @@ export {
   type LoadStatus,
 } from "./save";
 export { formatNumber, formatRate, formatMultiplier, formatDuration } from "../game/format";
+export { chapterView, newsOf, CHAPTER_LEAGUES, FIRST_CHAPTER_NEW, LEAGUE_COLORS, type ChapterView } from "./chapterView";

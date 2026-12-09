@@ -79,7 +79,7 @@ export const OpponentCard = memo(function OpponentCard({ card, burnKey, burnText
           <Portrait card={card} mood="angry" />
           <h3 className="ig-st-opp-name">{card.name}</h3>
         </div>
-        <div className="ig-st-opp-clock" data-clock="">
+        <div className="ig-st-opp-clock">
           <ChessClock msLeft={f.msLeft} burnKey={burnKey} burnText={burnText} />
         </div>
         <p className="ig-st-opp-line" data-testid="boss-checks">

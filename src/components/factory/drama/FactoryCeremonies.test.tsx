@@ -24,7 +24,7 @@ afterEach(() => {
 });
 
 describe("FactoryCeremonies", () => {
-  it("LEAGUE UP opens with the newspaper, then names the league and the unlocks; a click ends it", () => {
+  it("LEAGUE UP opens with the newspaper, then the chapter card names the league and what is new; a click ends it", () => {
     const { dispatch } = setup(withCeremony({ id: 1, kind: "leagueUp", league: 4 }));
     const cer = screen.getByTestId("factory-ceremony");
     expect(cer).toHaveAttribute("data-kind", "leagueUp");
@@ -38,7 +38,8 @@ describe("FactoryCeremonies", () => {
     expect(dispatch).not.toHaveBeenCalled();
     expect(cer).not.toHaveAttribute("data-paper");
     expect(cer).toHaveTextContent("National Open");
-    expect(cer).toHaveTextContent("The queen");
+    expect(cer).toHaveTextContent("New: the queen");
+    expect(screen.getByTestId("chapter-card")).toHaveTextContent("LEAGUE 5 OF 8");
     fireEvent.click(cer);
     fireEvent.click(cer);
     expect(dispatch).toHaveBeenCalledTimes(1);

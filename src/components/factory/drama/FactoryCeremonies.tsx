@@ -7,10 +7,12 @@
 // Nothing plays over a running boss fight, the aftermath of a won one (the board shows it first),
 // an open Brilliancy puzzle or a paused game; the ceremony then waits. Version 3.1: LEAGUE UP and
 // ONE MILLION open with the front page of The Daily Gambit (`PAPER_MS` or a click / key), then
-// the card as before.
+// the card as before. Version 4.1 (SPEC §16.4 item 9): after the newspaper, LEAGUE UP is the
+// chapter card of the new league (`ChapterCard`, `CHAPTER_MS`).
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import {
   BOSS_NAME,
+  chapterView,
   ending,
   formatDuration,
   incidentView,
@@ -23,6 +25,7 @@ import { prefersReducedMotion, useFx } from "@/components/fx";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { CeremonyLeagueUp, CeremonyMilestone, CeremonyMillion, DailyGambit, FACTORY_CEREMONY_MS, celebrateFactory, formatCount } from "../art";
+import { CHAPTER_MS, ChapterCard } from "./ChapterCard";
 import type { DramaProps } from "./contracts";
 import { frontPage } from "./lines";
 import { WIN_AFTERMATH_MS } from "./shared";
@@ -91,6 +94,11 @@ function Paper({ ceremony, still }: { ceremony: Ceremony; still: boolean }) {
   );
 }
 
+/** How long a ceremony's card stays: the chapter card of a league change, else the ceremony's own time. */
+function cardMs(c: Ceremony): number {
+  return c.kind === "leagueUp" && chapterView(c.league) !== null ? CHAPTER_MS : FACTORY_CEREMONY_MS[c.kind];
+}
+
 /** Whether a ceremony opens with the newspaper (LEAGUE UP after a boss, and the million). */
 function hasPaper(c: Ceremony): boolean {
   return c.kind === "million" || (c.kind === "leagueUp" && leagueUpView(c.league).bossId !== null);
@@ -98,6 +106,8 @@ function hasPaper(c: Ceremony): boolean {
 
 function CeremonyContent({ ceremony, still }: { ceremony: Ceremony; still: boolean }) {
   if (ceremony.kind === "leagueUp") {
+    const chapter = chapterView(ceremony.league);
+    if (chapter) return <ChapterCard view={chapter} still={still} />;
     const v = leagueUpView(ceremony.league);
     return <CeremonyLeagueUp league={Math.min(7, v.league)} leagueName={v.name} unlocks={v.unlocks} bossId={v.bossId ?? undefined} still={still} />;
   }
@@ -178,7 +188,7 @@ export const FactoryCeremonies = memo(function FactoryCeremonies({ state, dispat
     const c = playing;
     if (!c) return;
     const next = () => (paper ? live.current.turnPage(c) : live.current.finish(c));
-    const timer = setTimeout(next, paper ? PAPER_MS : FACTORY_CEREMONY_MS[c.kind]);
+    const timer = setTimeout(next, paper ? PAPER_MS : cardMs(c));
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat) return;
       e.preventDefault();
