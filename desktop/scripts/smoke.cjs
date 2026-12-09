@@ -196,8 +196,8 @@ async function buyWithKey1(page) {
   const row = page.getByTestId("upnext-row").first();
   await poll(async () => (await row.count()) > 0 && (await row.getAttribute("data-kind")) === "buy", "an affordable first row in Up next (the first checkmate pays for one)", 20_000);
   const id = await row.getAttribute("data-node");
-  const name = (await row.locator(".ig-bs-row-name .truncate").first().innerText()).trim();
-  const before = Number((await row.locator(".ig-bs-row-level").innerText()).trim().split("/")[0]);
+  const name = (await row.getByTestId("upnext-name").innerText()).trim();
+  const before = Number((await row.getByTestId("upnext-level").innerText()).trim().split("/")[0]);
   const gold = await readGold(page);
   await page.mouse.move(2, 2);
   await page.keyboard.press("1");
@@ -230,7 +230,7 @@ async function readCount(page, testId) {
   return Number(text.replace(/[^0-9.]/g, ""));
 }
 
-/** Gold on the top bar as shown (formatAmount: "5.4", "1,234"; small numbers in the first minutes). */
+/** Gold on the gold card as shown (formatAmount: "5.4", "1,234"; small numbers in the first minutes). */
 async function readGold(page) {
   return readCount(page, "gold-value");
 }
@@ -465,7 +465,7 @@ async function main() {
     const matesAtClose = await readSettled(page, "mates-value");
     const goldAtClose = await readSettled(page, "gold-value");
     // Without an army nothing plays while the game is closed: gold and checkmates come back exactly.
-    const idleArmy = /Army 0\/s/.test(await page.getByTestId("board-power").innerText());
+    const idleArmy = /ARMY 0\/s/.test(await page.getByTestId("power-army").innerText());
     log(`at close: ${matesAtClose} checkmate(s), ${goldAtClose} gold, ${idleArmy ? "no army" : "an army that plays on"}`);
     const savedBeforeClose = fs.existsSync(saveFile);
     log(`save.json before closing: ${savedBeforeClose ? "present (autosave)" : "absent"}`);

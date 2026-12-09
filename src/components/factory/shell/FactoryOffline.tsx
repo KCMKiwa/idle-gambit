@@ -36,7 +36,7 @@ export function FactoryOffline({ report, bossName, onClose }: FactoryOfflineProp
       onClose={onClose}
       icon={<Icon name="moon" scale={3} />}
       footer={
-        <Button variant="primary" onClick={onClose}>
+        <Button variant="light" onClick={onClose}>
           Back to the board
         </Button>
       }
@@ -46,7 +46,7 @@ export function FactoryOffline({ report, bossName, onClose }: FactoryOfflineProp
         <span className="text-text">{formatDuration(report.elapsedMs)}</span>.
       </p>
       {automation ? (
-        <p className="mt-1 text-[18px] text-brass" data-testid="offline-automation">
+        <p className="mt-1 text-[18px] text-text" data-testid="offline-automation">
           {automation}
         </p>
       ) : null}
@@ -54,7 +54,7 @@ export function FactoryOffline({ report, bossName, onClose }: FactoryOfflineProp
         <div className="ig-inset flex items-center gap-2 px-2 py-1.5">
           <PieceSprite type="k" color="b" scale={2} className="rotate-90" />
           <span className="flex flex-col">
-            <span className="ig-text-outline text-[32px] font-display leading-none text-good" data-testid="offline-mates">
+            <span className="ig-text-outline text-[32px] font-display leading-none text-info" data-testid="offline-mates">
               +{formatWhole(report.mates)}
             </span>
             <span className="text-[18px] text-muted">checkmates</span>

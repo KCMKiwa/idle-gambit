@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SAVE_KEY, serialize } from "@/lib/factory";
+import { LEAGUE_COLORS, SAVE_KEY, serialize } from "@/lib/factory";
 import { makeState } from "@/lib/factory/testing";
 import type { DramaProps } from "./drama/contracts";
 import { FactoryGame } from "./FactoryGame";
@@ -13,7 +13,7 @@ vi.mock("@/components/factory/drama", () => {
       dramaProps.last.set(name, { paused: p.paused, league: p.state.league });
       return <div data-testid={`drama-${name}`} />;
     };
-  return { IncidentLayer: stub("incident"), FactoryCeremonies: stub("ceremonies") };
+  return { IncidentLayer: stub("incident"), FactoryCeremonies: stub("ceremonies"), NewGameChapter: () => null, StageDrama: () => null };
 });
 
 async function startNewGame({ skipIntro = true } = {}) {
@@ -56,6 +56,14 @@ describe("FactoryGame", () => {
     dramaProps.last.clear();
   });
   afterEach(() => vi.useRealTimers());
+
+  it("the stage root carries the league's felt colours from the one table", async () => {
+    await continueGame(makeState({ league: 3, mates: 10 }));
+    const stage = screen.getByTestId("factory-stage");
+    expect(stage).toHaveAttribute("data-league", "3");
+    expect(stage.style.getPropertyValue("--felt-a")).toBe(LEAGUE_COLORS[3].felt[0]);
+    expect(stage.style.getPropertyValue("--board-dark")).toBe(LEAGUE_COLORS[3].boardDark);
+  });
 
   it("boots to the title screen with the drama layer mounted", async () => {
     render(<FactoryGame />);

@@ -4,30 +4,33 @@
 // @/lib/factory through `rootReduce`), the 100 ms tick, autosave, the keyboard (Space parries a
 // CHECK! in a boss fight, T opens the Opening Tree, Esc pauses), the title screen, the intro, the
 // pause menu, settings, credits, the season dialog, Records, toasts, the offline report and the
-// first-minutes coach. Lays out the 1280×720 stage (centred in the window): the top bar and the
-// Board screen (`board/BoardScreen.tsx`: the board, the boss card, Up next, the coach boards); no
-// side tabs. Keys: Space parries, C challenges the boss, 1–4 buy the Up next rows, T opens the
+// first-minutes coach. Lays out the 1280×720 stage (centred in the window, SPEC §16.2): the felt
+// (`StageFelt`) and the three columns of `board/BoardScreen.tsx` (the run, the board, the shop); no
+// top bar, no side tabs. The stage root carries `data-league` ("0".."7" | "hall"), `data-fight`
+// (a boss fight runs) and `data-fire` (Tempo is on fire) for the felt and anything else that
+// reacts to them. Keys: Space parries, C challenges the boss, 1–4 buy the Up next rows, T opens the
 // Opening Tree, Esc pauses. The drama layer (the Brilliancy puzzle, ceremonies) is mounted at all
 // times above the screen and below the dialogs; the Opening Tree overlays the stage while the game
 // runs on.
-import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState, type CSSProperties } from "react";
 import {
-  BOSS_SHORT_NAME,
-  blitzView,
   canStartBoss,
   clearSave,
   counterView,
   createInitialState,
+  feltVars,
   formatDuration,
   introView,
   keptOldSave,
+  leagueColors,
   leagueInfo,
   loadGameAsync,
   reduce,
   saveGameAsync,
   saveGameOnExit,
+  stageLeagueKey,
+  tempoView,
   toastView,
-  trophyView,
   tutorialView,
   type FactoryAction,
   type FactoryState,
@@ -37,9 +40,12 @@ import { getDesktop } from "@/lib/desktop";
 import type { SfxName } from "@/lib/sfx";
 import { PieceSprite } from "@/components/art";
 import { CrtOverlay, FxProvider } from "@/components/fx";
+import { StageFelt } from "./art";
 import { CreditsModal } from "@/components/shell/CreditsModal";
-import { FactoryCeremonies, IncidentLayer } from "@/components/factory/drama";
+import { FactoryCeremonies, IncidentLayer, NewGameChapter, StageDrama } from "@/components/factory/drama";
+import { BoardFxStore } from "./board/boardFx";
 import { BoardScreen } from "./board/BoardScreen";
+import { BoardFxContext } from "./board/useBoardFx";
 import { upNextRows } from "./board/UpNextPanel";
 import { FactoryCoach, treeHintView } from "./coach/FactoryCoach";
 import { SeasonDialog } from "./hall/SeasonDialog";
@@ -50,8 +56,6 @@ import { FactoryOffline } from "./shell/FactoryOffline";
 import { FactoryPauseMenu } from "./shell/FactoryPauseMenu";
 import { FactorySettings } from "./shell/FactorySettings";
 import { FactoryTitleScreen, type FactoryTitleProgress } from "./shell/FactoryTitleScreen";
-import { FactoryToasts } from "./shell/FactoryToasts";
-import { FactoryTopBar } from "./shell/FactoryTopBar";
 import { playThrottled, formatWhole } from "./view";
 import { TreeScreen } from "./tree/TreeScreen";
 import type { TreeCamera } from "./tree/treeLayout";
@@ -146,6 +150,8 @@ export function FactoryGame() {
   const [treeCamera, setTreeCamera] = useState<TreeCamera | null>(null);
   // The intro replayed from the settings (a new game shows it from `introView`).
   const [introReplay, setIntroReplay] = useState(false);
+  // The board's effects, shared with the stage-level drama (SPEC §16.4).
+  const [fxStore] = useState(() => new BoardFxStore());
 
   const stateRef = useRef<FactoryState>(state);
   const loadedRef = useRef(false);
@@ -388,22 +394,18 @@ export function FactoryGame() {
   const now = state.lastSeen;
   const counter = counterView(state);
   const info = leagueInfo(state);
-  const blitz = blitzView(state);
   const coach = tutorialView(state);
   const treeHint = treeHintView(state, coach.active);
-  const trophies = trophyView(state);
+  const fight = state.boss.fight !== null;
+  const onFire = tempoView(state, now).onFire;
   const paused = anyOverlay;
+  const leagueKey = stageLeagueKey(state);
 
   if (!loaded) return <LoadingShell />;
 
   const desktop = getDesktop();
   const version = desktop?.version ?? null;
   const onQuit = desktop ? quit : null;
-  const leagueLine = info.hallOfFame
-    ? "No gates: play on"
-    : info.atGate
-      ? `${info.bossId ? BOSS_SHORT_NAME[info.bossId] : "The boss"} blocks the way`
-      : `Boss in ${formatWhole(info.matesToGate)}`;
   const hasProgress = state.mates > 0 || state.stats.hits > 0 || state.stats.timePlayedMs > 60_000;
   const titleProgress: FactoryTitleProgress | null = hasProgress
     ? { mates: formatWhole(state.mates), leagueName: info.name, played: formatDuration(state.stats.timePlayedMs) }
@@ -411,46 +413,44 @@ export function FactoryGame() {
 
   return (
     <FxProvider>
+      <BoardFxContext.Provider value={fxStore}>
       <div className="ig-bs-viewport">
-        <div data-fx-stage data-board-stage className="ig-bs-stage" data-testid="factory-stage">
+        <div
+          data-fx-stage
+          data-board-stage
+          className="ig-bs-stage ig-st-stage"
+          data-testid="factory-stage"
+          data-league={leagueKey}
+          style={feltVars(leagueColors(leagueKey), fight) as CSSProperties}
+          data-fight={fight ? "" : undefined}
+          data-fire={onFire && !fight ? "" : undefined}
+        >
+          <StageFelt speed={fight ? 2 : onFire ? 1.5 : 1} />
           <div className="contents" inert={titleOpen}>
-            <FactoryTopBar
-              gold={state.gold}
-              goldRate={counter.goldRate}
-              mates={counter.mates}
-              target={counter.target}
-              fraction={counter.fraction}
-              league={state.league}
-              leagueName={info.name}
-              leagueLine={leagueLine}
-              atGate={info.atGate}
-              blitzMs={blitz.msLeft}
-              blitzTotalMs={blitz.totalMs}
-              blitzFactor={blitz.goldFactor}
-              trophies={trophies.trophies}
-              onOpenRecords={openRecords}
-              muted={state.settings.muted}
-              onToggleMute={toggleMute}
-              onOpenSettings={openSettings}
-            />
             <BoardScreen
               state={state}
               events={root.events}
               clock={clock}
               dispatch={act}
+              dispatchQuiet={dispatch}
               paused={paused}
               onBuy={buyOne}
               onOpenTree={openTree}
               treeBlocked={treeBlocked}
               onStartSeason={askSeason}
+              onOpenRecords={openRecords}
+              onToggleMute={toggleMute}
+              onOpenSettings={openSettings}
+              toast={titleOpen ? null : toastView(state)}
+              tutorial={coach.active && !coachCovered ? coach : null}
+              onSkipTutorial={skipTutorial}
               hint={boardHint(state, treeHint.active)}
-              tutorial={coach.active && !coachCovered}
             />
           </div>
 
-          {titleOpen ? null : <FactoryToasts toast={toastView(state)} settings={state.settings} dispatch={dispatch} />}
+          {coach.active ? <FactoryCoach view={coach} hidden={coachCovered} /> : null}
 
-          {coach.active ? <FactoryCoach view={coach} hidden={coachCovered} onSkip={skipTutorial} /> : null}
+          {titleOpen ? null : <StageDrama state={state} epoch={root.events.epoch} paused={paused} />}
         </div>
 
         {treeShown ? (
@@ -460,6 +460,7 @@ export function FactoryGame() {
         {/* The drama layer: above the screen, below the dialogs. Each part decides from the state whether it shows. */}
         <IncidentLayer state={state} dispatch={dispatch} now={now} clock={clock} paused={paused} />
         <FactoryCeremonies state={state} dispatch={dispatch} now={now} clock={clock} paused={paused} />
+        <NewGameChapter state={state} epoch={root.events.epoch} paused={paused} />
 
         {titleOpen ? (
           <FactoryTitleScreen
@@ -505,6 +506,7 @@ export function FactoryGame() {
           <FactoryIntro panels={introView(state).panels} onDone={finishIntro} />
         ) : null}
       </div>
+      </BoardFxContext.Provider>
       <CrtOverlay enabled={state.settings.crt} />
     </FxProvider>
   );

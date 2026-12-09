@@ -24,8 +24,10 @@ describe("ui primitives", () => {
           Go
         </Button>
         <Button variant="danger" size="sm" icon aria-label="Bad" />
+        <Button variant="light">Resume</Button>
       </>,
     );
+    expect(screen.getByRole("button", { name: "Resume" })).toHaveClass("ig-btn", "ig-st-btn-light");
     expect(screen.getByRole("button", { name: "Plain" })).toHaveClass("ig-btn");
     expect(screen.getByRole("button", { name: "Go" })).toHaveClass("ig-btn", "ig-btn-brass", "ig-btn-lg");
     expect(screen.getByRole("button", { name: "Bad" })).toHaveClass("ig-btn-bad", "ig-btn-sm", "ig-btn-icon");
@@ -78,6 +80,13 @@ describe("ui primitives", () => {
     fireEvent.keyDown(window, { key: "Escape" });
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it("modal title tones: gold by default, plain cream on request", () => {
+    const { rerender } = render(<Modal title="Shop">Body</Modal>);
+    expect(screen.getByRole("heading", { name: "Shop" })).toHaveClass("text-brass");
+    rerender(<Modal title="Menu" tone="plain">Body</Modal>);
+    expect(screen.getByRole("heading", { name: "Menu" })).toHaveClass("text-text");
   });
 
   it("finds the piece of every lesson icon", () => {

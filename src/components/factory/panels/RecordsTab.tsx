@@ -30,7 +30,7 @@ function Seasons({ state }: { state: FactoryState }) {
   const s = seasonView(state);
   return (
     <>
-      <h2 className="ig-heading mt-2 text-[24px] leading-none">Seasons</h2>
+      <h2 className="ig-heading mt-2 text-[24px] leading-none text-text">Seasons</h2>
       <div className="ig-inset flex flex-col gap-0.5 px-2 py-1.5 text-[20px] leading-tight" data-testid="records-seasons">
         <p className="flex justify-between gap-2" data-testid="season-current">
           <span className="text-crown">
@@ -43,7 +43,7 @@ function Seasons({ state }: { state: FactoryState }) {
             {s.records.map((rec) => (
               <li key={rec.season} className="flex justify-between gap-2" data-best={rec.best || undefined}>
                 <span className="text-muted">Season {rec.season}</span>
-                <span className={`${rec.best ? "text-brass" : "text-text"}`}>
+                <span className={`${rec.best ? "text-good" : "text-text"}`}>
                   {formatDuration(rec.timeMs)}
                   {rec.best ? " · best" : ""}
                 </span>
@@ -88,7 +88,7 @@ export function RecordsTab({ state }: RecordsTabProps) {
   ];
   return (
     <div className="flex flex-col gap-2">
-      <h2 className="ig-heading text-[24px] leading-none">League ladder</h2>
+      <h2 className="ig-heading text-[24px] leading-none text-text">League ladder</h2>
       <ol className="flex flex-col gap-1.5" aria-label="League ladder">
         {r.ladder.map((l) => {
           const status = l.beaten ? "done" : l.current ? "current" : "locked";
@@ -107,7 +107,7 @@ export function RecordsTab({ state }: RecordsTabProps) {
                   {formatWhole(l.start)}–{formatWhole(l.gate)} checkmates
                 </span>
                 <span className="text-[20px] leading-tight text-muted">Boss: {l.bossName}</span>
-                <span className="text-[20px] leading-tight text-brass">Unlocks: {l.unlocks}</span>
+                <span className="text-[20px] leading-tight text-good">Unlocks: {l.unlocks}</span>
               </div>
               <span className="w-5 shrink-0" aria-label={status === "done" ? "Beaten" : status === "current" ? "Current league" : "Locked"}>
                 {status === "done" ? <Icon name="check" scale={2} /> : status === "locked" ? <Icon name="lock" scale={2} /> : <Icon name="swords" scale={2} />}
@@ -116,7 +116,7 @@ export function RecordsTab({ state }: RecordsTabProps) {
           );
         })}
         {state.league >= 8 ? (
-          <li className="ig-card ig-card-active p-2 text-[20px] text-brass" data-status="current">
+          <li className="ig-card ig-card-active p-2 text-[20px] text-crown" data-status="current">
             {HALL_OF_FAME_NAME}: no gates, the counter runs on.
           </li>
         ) : null}
@@ -124,7 +124,7 @@ export function RecordsTab({ state }: RecordsTabProps) {
 
       {showSeasons ? <Seasons state={state} /> : null}
 
-      <h2 className="ig-heading mt-2 text-[24px] leading-none">Statistics</h2>
+      <h2 className="ig-heading mt-2 text-[24px] leading-none text-text">Statistics</h2>
       <dl className="ig-inset grid grid-cols-[1fr_auto] gap-x-2 gap-y-0.5 px-2 py-1.5 text-[20px] leading-tight" aria-label="Statistics">
         {stats.map(([k, v]) => (
           <div key={k} className="contents">
@@ -134,7 +134,7 @@ export function RecordsTab({ state }: RecordsTabProps) {
         ))}
       </dl>
 
-      <h2 className="ig-heading mt-2 text-[24px] leading-none">
+      <h2 className="ig-heading mt-2 text-[24px] leading-none text-text">
         Achievements {r.achievementsEarned} / {r.achievements.length}
       </h2>
       {ledger.earned > 0 ? (
@@ -148,7 +148,7 @@ export function RecordsTab({ state }: RecordsTabProps) {
           <li key={a.id} className={`flex items-start gap-2 px-1 py-0.5 ${a.earned ? "" : "opacity-60"}`} data-earned={a.earned || undefined}>
             <Icon name={a.earned ? "trophy" : "lock"} scale={2} className={`mt-0.5 shrink-0 ${a.earned ? "" : "ig-grey"}`} />
             <span className="flex min-w-0 flex-col">
-              <span className={`text-[20px] leading-tight ${a.earned ? "text-brass" : "text-text"}`}>{a.name}</span>
+              <span className={`text-[20px] leading-tight ${a.earned ? "text-good" : "text-text"}`}>{a.name}</span>
               <span className="text-[20px] leading-tight text-muted">{a.description}</span>
             </span>
           </li>

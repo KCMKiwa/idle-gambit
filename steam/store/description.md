@@ -59,9 +59,9 @@ achievement) buy Mastery upgrades that stay, and every season runs faster than t
 **No chess knowledge needed.** Your pieces know how to move; you only point at what to take. A
 short tutorial shows the first three steps, and the Brilliancy puzzles are optional.
 
-**How it feels.** Pixel art on a dark arcade stage, large readable text, a CHECKMATE! stamp when a
-king topples, coins flying to your gold, a league backdrop for every place from the park to the
-world stage, and the front page of The Daily Gambit for every boss you beat.
+**How it feels.** Pixel art on an arcade stage whose felt swirls in the colours of every league,
+from the park to the world stage, large readable text, a CHECKMATE! stamp when a king topples,
+coins flying to your gold, and the front page of The Daily Gambit for every boss you beat.
 
 ---
 

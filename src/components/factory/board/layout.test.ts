@@ -1,10 +1,38 @@
 import { describe, expect, it } from "vitest";
-import { BOARD_SIDE, dropDelayMs, RIGHT_COLUMN_WIDTH, RIGHT_COLUMN_X, SQUARE, squareAtPoint, squareName, STAGE_WIDTH } from "./layout";
+import {
+  BOARD_COLUMN,
+  BOARD_OUTER,
+  BOARD_SIDE,
+  BOARD_TOP,
+  COLUMN_GAP,
+  dropDelayMs,
+  RUN_COLUMN,
+  SHOP_COLUMN,
+  SQUARE,
+  squareAtPoint,
+  squareName,
+  STAGE_HEIGHT,
+  STAGE_MARGIN,
+  STAGE_WIDTH,
+  STRIP_HEIGHT,
+  STRIP_TOP,
+} from "./layout";
 
-describe("board layout", () => {
-  it("the board is 8 squares of 72 px and the right column fits the stage", () => {
+describe("stage layout", () => {
+  it("three columns with 16 px margins and gaps: the run at 16 (256), the board at 288 (592), the shop at 896 (368)", () => {
+    expect(RUN_COLUMN).toEqual({ x: 16, width: 256 });
+    expect(BOARD_COLUMN).toEqual({ x: 288, width: 592 });
+    expect(SHOP_COLUMN).toEqual({ x: 896, width: 368 });
+    expect(SHOP_COLUMN.x + SHOP_COLUMN.width + STAGE_MARGIN).toBe(STAGE_WIDTH);
+    expect(BOARD_COLUMN.x - (RUN_COLUMN.x + RUN_COLUMN.width)).toBe(COLUMN_GAP);
+  });
+
+  it("the caption line, the board and the 56 px message strip fit the 720 px stage", () => {
     expect(BOARD_SIDE).toBe(8 * SQUARE);
-    expect(RIGHT_COLUMN_X + RIGHT_COLUMN_WIDTH).toBeLessThanOrEqual(STAGE_WIDTH);
+    expect(STRIP_HEIGHT).toBe(56);
+    expect(STRIP_TOP + STRIP_HEIGHT).toBe(STAGE_HEIGHT - STAGE_MARGIN);
+    // The frame's 6 px drop shadow ends where the strip begins.
+    expect(BOARD_TOP + BOARD_OUTER + 6).toBeLessThanOrEqual(STRIP_TOP);
   });
 
   it("finds squares by point, a1 bottom left, and names them", () => {

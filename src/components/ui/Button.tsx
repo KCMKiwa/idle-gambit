@@ -1,6 +1,6 @@
 import type { ComponentProps } from "react";
 
-type Variant = "primary" | "secondary" | "ghost" | "danger" | "good" | "info" | "crown" | "wood";
+type Variant = "primary" | "secondary" | "ghost" | "danger" | "good" | "info" | "crown" | "wood" | "light";
 type Size = "sm" | "md" | "lg";
 
 /** All `<button>` props, `ref` included (React 19 passes it as a prop). */
@@ -21,6 +21,8 @@ const VARIANTS: Record<Variant, string> = {
   info: "ig-btn-info",
   crown: "ig-btn-crown",
   wood: "ig-btn-wood",
+  /** Cream face for the main action of a menu that means no currency (version 4, SPEC §16.3). */
+  light: "ig-st-btn-light",
 };
 
 const SIZES: Record<Size, string> = {

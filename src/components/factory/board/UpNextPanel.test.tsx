@@ -1,8 +1,8 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { coachBoardsView, reduce, upNext, upNextTeaser, type FactoryState } from "@/lib/factory";
+import { coachBoardsView, reduce, upNext, upNextEffect, upNextTeaser, UP_NEXT_EFFECT_MAX, type FactoryState, type NodeId } from "@/lib/factory";
 import { atLeague, makeState, withLevels } from "@/lib/factory/testing";
-import { priceFill, upNextLimit, upNextPanel, upNextRows, UpNextPanel } from "./UpNextPanel";
+import { priceFill, upNextPanel, upNextRows, UpNextPanel } from "./UpNextPanel";
 
 const panel = (state = makeState({ gold: 1e6 }), patch: { treeBlocked?: string | null } = {}) => {
   const onBuy = vi.fn();
@@ -30,13 +30,14 @@ describe("UpNextPanel", () => {
     expect(priceFill(10, null)).toBe(1);
   });
 
-  it("rich: four buyable rows; an affordable row has a gold price button that buys", () => {
+  it("rich: four buyable rows; an affordable row has a green price button that buys", () => {
     const { onBuy } = panel();
     const rows = screen.getAllByTestId("upnext-row");
     expect(rows).toHaveLength(4);
+    expect(rows.map((r) => r.getAttribute("data-shop-row"))).toEqual(["0", "1", "2", "3"]);
     expect(rows[0]).toHaveAttribute("data-kind", "buy");
     const price = within(rows[0]).getByTestId("upnext-price");
-    expect(price).toHaveClass("ig-btn-brass");
+    expect(price).toHaveClass("ig-btn-good");
     expect(price).toHaveAttribute("aria-keyshortcuts", "1");
     expect(within(rows[0]).getByTestId("upnext-effect").textContent).toMatch(/→/);
     fireEvent.click(price);
@@ -80,8 +81,7 @@ describe("UpNextPanel", () => {
     expect(rows.length + (teaser ? 1 : 0)).toBeLessThanOrEqual(4);
   });
 
-  it("keeps three rows while coach boards take the bottom of the column", () => {
-    expect(upNextLimit(makeState())).toBe(4);
+  it("keeps four rows with coaches (they have their own card), each effect line within its budget", () => {
     const coached: FactoryState = {
       ...withLevels(atLeague(4), { "recruit-pawn": 8, coaches: 2 }),
       coaches: [
@@ -90,11 +90,16 @@ describe("UpNextPanel", () => {
       ],
     };
     expect(coachBoardsView(coached).coaches.length).toBeGreaterThan(0);
-    expect(upNextLimit(coached)).toBe(3);
     const rich = { ...coached, gold: 1e18 };
-    expect(upNextRows(rich)).toHaveLength(3);
+    expect(upNextRows(rich)).toHaveLength(4);
     panel(rich);
-    expect(screen.getAllByTestId("upnext-row")).toHaveLength(3);
+    const rows = screen.getAllByTestId("upnext-row");
+    expect(rows).toHaveLength(4);
+    for (const row of rows) {
+      const effect = upNextEffect(rich, row.getAttribute("data-node") as NodeId);
+      expect(effect.text.length).toBeLessThanOrEqual(UP_NEXT_EFFECT_MAX);
+      expect(within(row).getByTestId("upnext-effect").textContent).toBe(effect.text);
+    }
   });
 
   it("a bought row flashes", () => {
@@ -104,7 +109,13 @@ describe("UpNextPanel", () => {
     const bought = reduce(state, { type: "buyNode", id, amount: 1 });
     view.rerender(<UpNextPanel state={bought} onBuy={() => {}} onOpenTree={() => {}} treeBlocked={null} />);
     const row = screen.getAllByTestId("upnext-row").find((r) => r.getAttribute("data-node") === id);
-    if (row) expect(row.className).toMatch(/ig-bs-row-flash-a/);
+    if (row) expect(row.className).toMatch(/ig-st-row-flash-a/);
+  });
+
+  it("sits in a green SHOP card", () => {
+    panel();
+    expect(screen.getByRole("heading", { name: "Shop" })).toHaveClass("ig-st-tab");
+    expect(screen.getByTestId("shop-card")).toHaveAttribute("data-tone", "green");
   });
 
   it("the Opening Tree button shows the badge and opens the tree; blocked, it is disabled", () => {

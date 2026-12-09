@@ -86,6 +86,8 @@ export const CheckRing = memo(function CheckRing({ square, squareSize = ARENA_SQ
       data-square={square}
     >
       <span className="ig-bd4-check-target" aria-hidden="true" />
+      {/* SPEC §16.4 item 7: the ring slams in from large onto the piece, then closes. */}
+      {reduced || elapsed > 200 ? null : <span className="ig-dr-checkslam" aria-hidden="true" data-testid="check-slam" />}
       <span className="ig-bd4-check-ring" aria-hidden="true" />
       <span className="ig-bd4-tag ig-bd4-check-tag">{label}</span>
       {reduced ? (
@@ -181,6 +183,7 @@ export const CaptureBurst = memo(function CaptureBurst({ square, squareSize = AR
         <Sprite sprite={PIECE_SPRITES[letter]} palette={PIECE_PALETTES[color === "white" ? "w" : "b"]} scale={scale} />
       </span>
       <span className="ig-bd4-capture-ring" />
+      <span className="ig-dr-shock" />
       <span className="ig-bd4-capture-star" />
       <span className="ig-fa-chips ig-bd4-capture-chips">
         {chips.map((chip, i) => {
@@ -293,8 +296,15 @@ export interface MateStampProps {
   playKey?: ReplayKey;
   /** The checkmates won, e.g. `"+4"` (Simul ×4) or `"+25"` (Immortal). */
   gain?: string;
-  /** IMMORTAL!!! in rainbow letters instead of CHECKMATE!. */
+  /** The Immortal banner in rainbow letters instead of CHECKMATE!. */
   immortal?: boolean;
+  /** The Immortal's factor (rules `IMMORTAL_POWER`): the banner reads "IMMORTAL GAME ×15". Without it: IMMORTAL!!!. */
+  immortalFactor?: number;
+}
+
+/** "IMMORTAL GAME ×15" for a factor, "IMMORTAL!!!" without one. */
+export function immortalBanner(factor?: number): string {
+  return factor !== undefined && Number.isFinite(factor) && factor > 0 ? `IMMORTAL GAME ×${Math.round(factor)}` : "IMMORTAL!!!";
 }
 
 /**
@@ -303,11 +313,11 @@ export interface MateStampProps {
  * covers the squares). Pair it with `flashKey`, KingTopple and confetti. Reduced motion: no slam
  * and no rays, the words stand for their time.
  */
-export const MateStamp = memo(function MateStamp({ playKey, gain, immortal = false }: MateStampProps) {
+export const MateStamp = memo(function MateStamp({ playKey, gain, immortal = false, immortalFactor }: MateStampProps) {
   const played = usePlayed(playKey);
   const reduced = useReducedMotion();
   if (!played) return null;
-  const word = immortal ? "IMMORTAL!!!" : "CHECKMATE!";
+  const word = immortal ? immortalBanner(immortalFactor) : "CHECKMATE!";
   return (
     <span
       key={String(playKey)}

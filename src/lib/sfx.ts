@@ -24,7 +24,8 @@ export type SfxName =
   | "immortal"
   | "perfectCut"
   | "castled"
-  | "hit";
+  | "hit"
+  | "tick";
 
 export interface SfxSettings {
   /** 0..1 */
@@ -189,6 +190,11 @@ const SOUNDS: Record<SfxName, Note[]> = {
   hit: [
     { freq: 240, at: 0, dur: 0.05, type: "sine", gain: 0.7, to: 120 },
     { freq: 900, at: 0, dur: 0.018, type: "triangle", gain: 0.22, to: 420 },
+  ],
+  // The chess clock's last seconds: a short, quiet wooden tick (a high click over a low tock).
+  tick: [
+    { freq: 1650, at: 0, dur: 0.018, type: "square", gain: 0.12, to: 1200 },
+    { freq: 330, at: 0, dur: 0.04, type: "sine", gain: 0.35, to: 220 },
   ],
   // Castling blocks a check: a low clang and a short rising answer.
   castled: [

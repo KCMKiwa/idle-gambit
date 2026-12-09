@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { LEAGUES, reduce, squareOf, type FactoryAction, type FactoryState } from "@/lib/factory";
+import { createInitialState, LEAGUES, reduce, squareOf, tutorialView, type FactoryAction, type FactoryState } from "@/lib/factory";
 import { atLeague, makeState, withBlack, withLevels } from "@/lib/factory/testing";
 import { emptyEvents } from "../root";
 import { BoardScreen, type BoardScreenProps } from "./BoardScreen";
@@ -40,13 +40,32 @@ function late(): FactoryState {
 }
 
 describe("BoardScreen", () => {
-  it("renders the board, the boss card, Up next, the army roster and the coach boards from a prepared state", () => {
+  it("three columns: the run (opponent, checkmates, power, gold, ladder), the board with its strip, the shop", () => {
     screenFor(late());
+    const run = screen.getByTestId("run-column");
+    expect(within(run).getByTestId("boss-card")).toHaveTextContent(/checkmates/);
+    expect(within(run).getByTestId("mates-card")).toBeInTheDocument();
+    expect(within(run).getByTestId("power-army")).toBeInTheDocument();
+    expect(within(run).getByTestId("gold-card")).toBeInTheDocument();
+    expect(within(run).getByTestId("league-ladder")).toBeInTheDocument();
     expect(screen.getByTestId("board-column")).toBeInTheDocument();
-    expect(screen.getByTestId("boss-card")).toHaveTextContent(/checkmates/);
-    expect(screen.getAllByTestId("upnext-row")).toHaveLength(3);
-    expect(screen.getByTestId("roster-count")).toHaveTextContent("15 / 15");
-    expect(within(screen.getByTestId("coach-boards")).getAllByRole("listitem")).toHaveLength(2);
+    expect(screen.getByTestId("message-strip")).toBeInTheDocument();
+    const shop = screen.getByTestId("shop-column");
+    expect(within(shop).getAllByTestId("upnext-row")).toHaveLength(4);
+    expect(within(shop).getByTestId("roster-count")).toHaveTextContent("15 / 15");
+    expect(within(within(shop).getByTestId("coach-boards")).getAllByRole("listitem")).toHaveLength(2);
+  });
+
+  it("each anchor sits on exactly one element", () => {
+    screenFor(late());
+    for (const sel of ["[data-gold-counter]", "[data-mates-counter]", "[data-boss-portrait]", "[data-ladder]", '[data-testid="board-hit"]']) {
+      expect(document.querySelectorAll(sel), sel).toHaveLength(1);
+    }
+    expect([...document.querySelectorAll("[data-shop-row]")].map((e) => e.getAttribute("data-shop-row"))).toEqual(["0", "1", "2", "3"]);
+    const slots = [...document.querySelectorAll("[data-set-slot]")].map((e) => e.getAttribute("data-set-slot"));
+    expect(slots).toContain("pawn-1");
+    expect(slots).toContain("queen-1");
+    expect(new Set(slots).size).toBe(slots.length);
   });
 
   it("a hit on the board dispatches `hit` with the square and the game clock", () => {
@@ -71,13 +90,26 @@ describe("BoardScreen", () => {
     expect(screen.getAllByTestId("board-game").some((c) => c.textContent === "Boss fight")).toBe(true);
   });
 
-  it("the tutorial bubble takes the bottom of the column: no roster, no quiet coach line", () => {
-    screenFor(makeState(), { tutorial: true });
-    expect(screen.queryByTestId("army-roster")).toBeNull();
-    expect(screen.queryByTestId("coach-quiet")).toBeNull();
+  it("the tutorial speaks in the strip under the board, before any hint; the shop column stays whole", () => {
+    const onSkipTutorial = vi.fn();
+    screenFor(makeState(), { tutorial: tutorialView(createInitialState(0, 1)), hint: "Press T", onSkipTutorial });
+    expect(within(screen.getByTestId("message-strip")).getByTestId("factory-coach-text")).toHaveTextContent("Click a black piece to take it.");
+    expect(screen.queryByTestId("board-hint")).toBeNull();
+    expect(screen.getByTestId("army-roster")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Skip" }));
+    expect(onSkipTutorial).toHaveBeenCalledTimes(1);
   });
 
-  it("the boss card counter and the top-bar counter come from the same checkmates", () => {
+  it("in a fight the boss speaks in a bubble over the board and the ladder steps aside", () => {
+    const gate = makeState({ mates: LEAGUES[0].gate });
+    const fight = reduce(gate, { type: "challengeBoss", now: gate.lastSeen });
+    screenFor(fight);
+    expect(screen.getByTestId("boss-line").textContent!.length).toBeGreaterThan(0);
+    expect(screen.queryByTestId("league-ladder")).toBeNull();
+    expect(document.querySelectorAll("[data-clock]")).toHaveLength(1);
+  });
+
+  it("the opponent card counts the checkmates of the league", () => {
     const s = atLeague(1, { mates: LEAGUES[1].start + 7.6 });
     screenFor(s);
     expect(screen.getByTestId("boss-progress")).toHaveTextContent(`${Math.floor(s.mates)} / ${LEAGUES[1].gate} checkmates`);

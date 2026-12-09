@@ -3,28 +3,39 @@
 /* Theme tokens (docs/SPEC.md §9): a pixel arcade chess club on a dark stage. The token names
    are the contract with every component; only the values belong to the art direction. */
 :root {
-  --bg: #1a1423;
-  --bg-checker: #211a2d;
-  --panel: #2b2238;
-  --raised: #3a2f4b;
-  --line: #51426a;
-  --ink: #0f0a14;
-  /* Text contrast (SPEC §15.9): --text 12.8:1 on --panel; --muted at least 7:1 on --panel (8.9)
-     and --raised (7.4); accents as text at least 4.5:1 on --panel and --raised. */
+  /* Base (SPEC §16.3): a darker base for stronger accents. */
+  --bg: #120d1a;
+  --bg-checker: #181121;
+  --panel: #231a31;
+  --raised: #33284a;
+  --line: #4d3f68;
+  --ink: #08050c;
+  /* Text contrast (SPEC §16.3, computed): --text 14.1:1 on --panel, 11.6:1 on --raised; --muted
+     9.8:1 on --panel, 8.1:1 on --raised. Accents as text on --panel: red 5.3, blue 6.8, gold 10.5,
+     green 9.4, purple 5.4, orange 7.1; on --raised red (4.3) and purple (4.4) are not used as text.
+     Ink on a solid accent (tabs, chips, buttons): 6.4 (red) to 12.8 (gold). */
   --text: #f4ecd8;
   --muted: #cfc2de;
-  --brass: #ffc94a;
-  --brass-strong: #ffdb7a;
-  --brass-dark: #c98a1b;
+  /* A colour means one thing (SPEC §16.3). Gold: gold and prices. */
+  --brass: #ffc531;
+  --brass-strong: #ffd968;
+  --brass-dark: #c48a0c;
   --on-brass: #2a1a05;
-  --good: #5fd36a;
-  --good-dark: #2f9a45;
-  --bad: #ff7272;
-  --bad-dark: #c2343f;
-  --info: #5db7ff;
-  --info-dark: #2f7fd0;
-  --crown: #bf85ff;
-  --crown-dark: #7a3fd0;
+  /* Green: affordable and good news. */
+  --good: #43de72;
+  --good-dark: #1f9e4a;
+  /* Red: the opponent, danger and the hand. */
+  --bad: #ff5266;
+  --bad-dark: #c22a42;
+  /* Blue: checkmates and the army. */
+  --info: #44acff;
+  --info-dark: #1f78cc;
+  /* Purple: Trophies and Mastery. */
+  --crown: #b970ff;
+  --crown-dark: #7c3bd4;
+  /* Orange: Tempo and fire. */
+  --fire: #ff8b2b;
+  --fire-dark: #c4580e;
   --wood: #a0683c;
   --wood-dark: #5c3a20;
   --board-light: #f6e7c1;
@@ -34,6 +45,11 @@
   --piece-white-stroke: #0f0a14;
   --piece-black: #2a1850;
   --piece-black-stroke: #d9c2ff;
+  /* The felt behind the stage (SPEC §16.3): two felt colours and the accent of the league; the
+     stage root sets them per league (`ig-st-` block), these are the Park Bench's. */
+  --felt-a: #1f6b4a;
+  --felt-b: #0f3b3a;
+  --felt-accent: #7be07f;
   /* Opening Tree branches (SPEC §14.6): main, dark, light and deep tone of each branch colour. */
   --tree-pawn: #5fd36a;
   --tree-pawn-dark: #2f9a45;
@@ -82,6 +98,8 @@
   --color-info-dark: var(--info-dark);
   --color-crown: var(--crown);
   --color-crown-dark: var(--crown-dark);
+  --color-fire: var(--fire);
+  --color-fire-dark: var(--fire-dark);
   --color-wood: var(--wood);
   --color-wood-dark: var(--wood-dark);
   /* Type (SPEC §15.9): Jersey 20 for all text, Jersey 25 for display text (stamps, headings, big
@@ -177,6 +195,1235 @@ button {
   outline: 3px solid var(--brass);
   outline-offset: 2px;
 }
+
+/* ==========================================================================================
+   The Stage (version 4.1, SPEC §16.2, §16.3): src/components/factory/board (RunColumn,
+   OpponentCard, LeagueLadder, StageCard, UpNextPanel, ArmyRoster, CoachStrip, MessageStrip,
+   BossSpeech), art/StageFelt and the stage root of FactoryGame. Prefix `ig-st-`. Three columns
+   on the 1280×720 stage (16 px margins and gaps): the run (x 16, 256), the board (x 288, 592), the
+   shop (x 896, 368); the felt behind them. A colour means one thing: red the opponent, danger and
+   the hand; blue checkmates and the army; gold gold and prices; green affordable and good news;
+   purple Trophies and Mastery; orange Tempo and fire. Reduced-motion rules at the end of the block.
+   ========================================================================================== */
+
+/* The felt's colours blend over 1.2 s when the league changes (registered, so they interpolate). */
+@property --felt-a {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #1f6b4a;
+}
+@property --felt-b {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #0f3b3a;
+}
+@property --felt-accent {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #7be07f;
+}
+@property --board-dark {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #5aa469;
+}
+
+/* --- The stage root: league colours (SPEC §16.3), the dark squares a tone of the league ------- */
+.ig-st-stage {
+  background-color: var(--felt-b);
+  transition:
+    --felt-a 1.2s ease-in-out,
+    --felt-b 1.2s ease-in-out,
+    --felt-accent 1.2s ease-in-out,
+    --board-dark 1.2s ease-in-out;
+}
+/* The colours themselves come from one table, src/lib/factory/leagueColors.ts: the stage root sets
+   --felt-a / --felt-b / --felt-accent / --board-dark inline per league (red felt in a boss fight). */
+
+/* --- The felt: three soft blobs on a 50 s loop, the scanlines, the vignette -------------------- */
+.ig-st-felt {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  background-color: var(--felt-b);
+  pointer-events: none;
+}
+.ig-st-blob {
+  position: absolute;
+  border-radius: 50%;
+  will-change: transform;
+  animation: 50s linear infinite;
+}
+.ig-st-blob-1 {
+  left: -260px;
+  top: -320px;
+  width: 980px;
+  height: 980px;
+  background: radial-gradient(circle closest-side, var(--felt-a) 35%, transparent);
+  animation-name: ig-st-drift-1;
+}
+.ig-st-blob-2 {
+  left: 560px;
+  top: 40px;
+  width: 900px;
+  height: 900px;
+  background: radial-gradient(circle closest-side, color-mix(in srgb, var(--felt-a) 85%, var(--felt-b)) 30%, transparent);
+  animation-name: ig-st-drift-2;
+}
+.ig-st-blob-3 {
+  left: 200px;
+  top: 260px;
+  width: 820px;
+  height: 820px;
+  background: radial-gradient(circle closest-side, var(--felt-b) 30%, transparent);
+  animation-name: ig-st-drift-3;
+}
+@keyframes ig-st-drift-1 {
+  0%,
+  100% {
+    transform: translate(0, 0) scale(1);
+  }
+  25% {
+    transform: translate(260px, 120px) scale(1.08);
+  }
+  50% {
+    transform: translate(420px, 300px) scale(0.94);
+  }
+  75% {
+    transform: translate(120px, 260px) scale(1.04);
+  }
+}
+@keyframes ig-st-drift-2 {
+  0%,
+  100% {
+    transform: translate(0, 0) scale(1);
+  }
+  25% {
+    transform: translate(-300px, 180px) scale(0.92);
+  }
+  50% {
+    transform: translate(-520px, -120px) scale(1.06);
+  }
+  75% {
+    transform: translate(-160px, -260px) scale(0.98);
+  }
+}
+@keyframes ig-st-drift-3 {
+  0%,
+  100% {
+    transform: translate(0, 0) scale(1);
+  }
+  25% {
+    transform: translate(240px, -260px) scale(1.1);
+  }
+  50% {
+    transform: translate(-200px, -340px) scale(0.92);
+  }
+  75% {
+    transform: translate(-320px, -60px) scale(1.04);
+  }
+}
+/* A 1 px scanline every 3 px, on the felt only (never over text). */
+.ig-st-scan {
+  position: absolute;
+  inset: 0;
+  background-image: repeating-linear-gradient(to bottom, rgb(0 0 0 / 0.12) 0 1px, transparent 1px 3px);
+}
+/* The vignette darkens the outer 10 % of the stage only. */
+.ig-st-vignette {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(to right, rgb(4 2 8 / 0.6), transparent 10% 90%, rgb(4 2 8 / 0.6)),
+    linear-gradient(to bottom, rgb(4 2 8 / 0.6), transparent 10% 90%, rgb(4 2 8 / 0.6));
+}
+
+/* --- The three columns --------------------------------------------------------------------------- */
+.ig-st-run,
+.ig-st-centre,
+.ig-st-shopcol {
+  position: absolute;
+  top: 16px;
+  z-index: 1;
+  height: 688px;
+}
+.ig-st-run {
+  left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 256px;
+}
+.ig-st-centre {
+  left: 288px;
+  z-index: 2;
+  width: 592px;
+}
+.ig-st-shopcol {
+  left: 896px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 368px;
+}
+
+/* --- Cards: a solid panel, the ink outline, the hard drop shadow and a solid coloured tab --------- */
+.ig-st-card {
+  --tone: var(--line);
+  position: relative;
+  flex: none;
+  padding-bottom: 8px;
+  border: 3px solid var(--ink);
+  border-radius: 6px;
+  background-color: var(--panel);
+  box-shadow: 0 4px 0 var(--ink);
+}
+.ig-st-stage [data-tone="red"] {
+  --tone: var(--bad);
+}
+.ig-st-stage [data-tone="blue"] {
+  --tone: var(--info);
+}
+.ig-st-stage [data-tone="gold"] {
+  --tone: var(--brass);
+}
+.ig-st-stage [data-tone="green"] {
+  --tone: var(--good);
+}
+.ig-st-stage [data-tone="purple"] {
+  --tone: var(--crown);
+}
+.ig-st-stage [data-tone="orange"] {
+  --tone: var(--fire);
+}
+.ig-st-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 27px;
+}
+.ig-st-tab {
+  flex: none;
+  padding: 3px 10px 4px 9px;
+  border-right: 3px solid var(--ink);
+  border-bottom: 3px solid var(--ink);
+  border-radius: 3px 0 6px 0;
+  background-color: var(--tone);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 20px;
+  line-height: 1;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.ig-st-card-aside {
+  padding: 5px 10px 0 0;
+  color: var(--tone);
+  font-size: 20px;
+  line-height: 1;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.ig-st-key {
+  padding: 1px 5px 3px;
+  border: 2px solid currentColor;
+  border-radius: 4px;
+  font-size: 18px;
+  line-height: 1;
+  opacity: 0.85;
+}
+.ig-st-quiet {
+  padding: 6px 10px 0;
+  color: var(--muted);
+  font-size: 20px;
+  line-height: 1.1;
+}
+
+/* --- The opponent card --------------------------------------------------------------------------- */
+.ig-st-opp-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px 0;
+}
+.ig-st-portrait {
+  display: grid;
+  flex: none;
+  place-items: end center;
+  width: 64px;
+  height: 64px;
+  overflow: hidden;
+  border: 3px solid var(--ink);
+  border-radius: 6px;
+  background-color: var(--bg);
+  box-shadow: inset 0 3px 0 rgb(0 0 0 / 0.4);
+  line-height: 0;
+}
+.ig-st-opp-name {
+  min-width: 0;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 24px;
+  line-height: 1;
+  text-shadow: 0 2px 0 var(--ink);
+}
+.ig-st-opp-line {
+  padding: 5px 10px 0;
+  color: var(--text);
+  font-size: 20px;
+  line-height: 1;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.ig-st-opp-bar {
+  display: flex;
+  padding: 5px 10px 0;
+}
+.ig-st-opp-unlock {
+  padding: 6px 10px 0;
+  color: var(--good);
+  font-size: 18px;
+  line-height: 1.05;
+}
+.ig-st-opp-result {
+  padding: 8px 10px 0;
+  font-size: 24px;
+  line-height: 1;
+}
+.ig-st-opp-action {
+  width: calc(100% - 20px);
+  margin: 10px 10px 0;
+}
+.ig-st-challenge {
+  gap: 10px;
+  min-height: 44px;
+  font-family: var(--font-display);
+  font-size: 24px;
+  animation: ig-st-challenge 900ms steps(4, end) infinite;
+}
+.ig-st-challenge:active {
+  animation: none;
+}
+@keyframes ig-st-challenge {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.04);
+  }
+}
+.ig-st-cooldown {
+  padding: 8px 10px 10px;
+  border: 3px solid var(--ink);
+  border-radius: 6px;
+  background-color: var(--bg);
+  color: var(--muted);
+  font-size: 20px;
+  line-height: 1;
+  text-align: center;
+}
+.ig-st-opp-clock {
+  display: flex;
+  justify-content: center;
+  padding-top: 8px;
+}
+.ig-st-opp-clock .ig-bd4-clock-digits {
+  font-size: 40px;
+}
+.ig-st-opp-king {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px 0;
+}
+.ig-st-opp-king-label {
+  flex: none;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1;
+}
+
+/* --- Checkmates ------------------------------------------------------------------------------------ */
+.ig-st-mates-value {
+  display: block;
+  width: max-content;
+  padding: 0 10px;
+  color: var(--info);
+  font-family: var(--font-display);
+  font-size: 40px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 3px 0 var(--ink);
+  transform-origin: left center;
+}
+.ig-st-mates-value.ig-bump {
+  display: block;
+  animation-name: ig-st-bump;
+}
+@keyframes ig-st-bump {
+  0% {
+    transform: scale(1);
+  }
+  30% {
+    transform: scale(1.06) translateY(-2px);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.ig-st-mates-target {
+  color: var(--muted);
+}
+.ig-st-thinbar {
+  position: relative;
+  display: block;
+  height: 10px;
+  margin: 6px 10px 0;
+  overflow: hidden;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  background-color: var(--bg);
+}
+.ig-st-thinbar-fill {
+  position: absolute;
+  inset: 0;
+  background-color: var(--info);
+  transform-origin: left center;
+}
+
+/* --- Power: the hand and the army, the Tempo meter ------------------------------------------------- */
+.ig-st-power {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 6px;
+}
+.ig-st-power-chips {
+  display: flex;
+  gap: 6px;
+}
+.ig-st-chip {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  padding: 0 6px 2px;
+  border: 3px solid var(--ink);
+  border-radius: 6px;
+  background-color: var(--tone);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 20px;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  box-shadow:
+    inset 0 2px 0 rgb(255 255 255 / 0.3),
+    0 3px 0 var(--ink);
+}
+.ig-st-tempo {
+  display: flex;
+  height: 30px;
+  align-items: center;
+  padding: 0 8px;
+  border: 3px solid var(--ink);
+  border-radius: 6px;
+  background-color: var(--panel);
+}
+.ig-st-tempo .ig-tr-tempo {
+  width: 100%;
+}
+.ig-st-tempo .ig-tr-tempo-bar {
+  flex: 1 1 auto;
+  width: auto !important;
+}
+.ig-st-tempo .ig-tr-tempo-label {
+  color: var(--fire);
+  font-size: 20px;
+}
+
+/* --- Gold and Trophies ----------------------------------------------------------------------------- */
+.ig-st-gold-row {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+.ig-st-gold {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.ig-st-gold-body {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px 0;
+}
+.ig-st-gold-value {
+  display: inline-block;
+  width: max-content;
+  color: var(--brass);
+  font-family: var(--font-display);
+  font-size: 32px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 3px 0 var(--ink);
+  transform-origin: left center;
+}
+.ig-st-gold .ig-st-card-aside {
+  font-size: 18px;
+}
+.ig-st-trophies {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 64px;
+  padding: 0 4px 4px;
+  border: 3px solid var(--ink);
+  border-radius: 6px;
+  background-color: var(--crown);
+  color: var(--ink);
+  cursor: pointer;
+  box-shadow:
+    inset 0 2px 0 rgb(255 255 255 / 0.3),
+    inset 0 -4px 0 var(--crown-dark),
+    0 4px 0 var(--ink);
+}
+.ig-st-trophies:hover {
+  background-color: #cd96ff;
+}
+.ig-st-trophies:active {
+  transform: translateY(4px);
+  box-shadow: 0 0 0 var(--ink);
+}
+.ig-st-trophies:focus-visible {
+  outline: 3px solid var(--text);
+  outline-offset: 2px;
+}
+.ig-st-trophies-count {
+  font-family: var(--font-display);
+  font-size: 24px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- The league ladder ----------------------------------------------------------------------------- */
+.ig-st-ladder {
+  flex: none;
+  padding: 6px 8px 7px;
+  border: 3px solid var(--ink);
+  border-radius: 6px;
+  background-color: var(--panel);
+  box-shadow: 0 4px 0 var(--ink);
+}
+.ig-st-rungs {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 36px;
+}
+/* The road between the crests. */
+.ig-st-rungs::before {
+  content: "";
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: 50%;
+  height: 4px;
+  margin-top: -2px;
+  background-color: var(--line);
+}
+.ig-st-rung {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  background-color: var(--bg);
+  line-height: 0;
+  outline: none;
+}
+.ig-st-rung[data-status="later"] .ig-st-rung-crest {
+  filter: grayscale(1) brightness(0.45);
+}
+.ig-st-rung[data-status="done"] {
+  background-color: var(--raised);
+}
+.ig-st-rung[data-status="current"] {
+  width: 38px;
+  height: 38px;
+  border: 3px solid var(--felt-accent);
+  background-color: var(--raised);
+  box-shadow:
+    0 0 0 2px var(--ink),
+    0 0 12px 3px var(--felt-accent);
+}
+.ig-st-crown[data-status="current"] {
+  width: 38px;
+  height: 38px;
+}
+.ig-st-rung-tick {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  display: grid;
+  place-items: center;
+  width: 12px;
+  height: 12px;
+  border: 1px solid var(--ink);
+  background-color: var(--good);
+}
+.ig-st-rung-tip {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  z-index: 40;
+  display: none;
+  padding: 3px 8px 5px;
+  border: 3px solid var(--ink);
+  border-radius: 6px;
+  background-color: var(--raised);
+  color: var(--text);
+  font-size: 18px;
+  line-height: 1;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.ig-st-rung[data-side="start"] .ig-st-rung-tip {
+  left: -4px;
+  transform: none;
+}
+.ig-st-rung[data-side="end"] .ig-st-rung-tip {
+  right: -4px;
+  left: auto;
+  transform: none;
+}
+.ig-st-rung:hover .ig-st-rung-tip,
+.ig-st-rung:focus-visible .ig-st-rung-tip {
+  display: block;
+}
+.ig-st-rung:focus-visible {
+  box-shadow: 0 0 0 3px var(--text);
+}
+/* A crest that becomes current fills with a pop (after the chapter card, SPEC §16.4 item 9). */
+.ig-st-rung-pop {
+  animation: ig-st-rung-pop 420ms cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+@keyframes ig-st-rung-pop {
+  0% {
+    scale: 0.4;
+  }
+  60% {
+    scale: 1.3;
+  }
+  100% {
+    scale: 1;
+  }
+}
+.ig-st-ladder-line {
+  margin-top: 5px;
+  color: var(--text);
+  font-size: 20px;
+  line-height: 1.05;
+  text-align: center;
+}
+
+/* --- Footer ------------------------------------------------------------------------------------------ */
+.ig-st-footer {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  margin-top: auto;
+}
+.ig-st-footer > .ig-btn {
+  min-height: 40px;
+}
+.ig-st-footer-records {
+  flex: 1 1 auto;
+}
+
+/* --- The board column: the line above, the board, the speech bubble, the message strip ------------ */
+.ig-st-centre .ig-bs-column {
+  position: relative;
+  width: 592px;
+  height: 632px;
+}
+.ig-st-centre .ig-bs-backdrop,
+.ig-st-centre .ig-bs-below,
+.ig-st-centre .ig-bs-above > span:not(.ig-bs-line-text) {
+  display: none;
+}
+.ig-st-centre .ig-bs-above {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  height: 26px;
+}
+/* While the boss speaks, his bubble takes the left of the line; the caption steps right. */
+.ig-st-centre[data-speech] .ig-bs-above {
+  justify-content: flex-end;
+}
+.ig-st-centre .ig-bs-line-text {
+  display: block;
+  height: 26px;
+  padding: 0 10px;
+  border: 3px solid var(--ink);
+  border-bottom: none;
+  border-radius: 6px 6px 0 0;
+  background-color: var(--panel);
+  color: var(--text);
+  font-size: 20px;
+  line-height: 23px;
+  white-space: nowrap;
+}
+/* "Simul ×N" counts checkmates: blue. */
+.ig-st-centre .ig-bs-line-text .text-brass {
+  color: var(--info);
+}
+.ig-st-centre .ig-bs-board {
+  position: absolute;
+  left: -3px;
+  top: 28px;
+  z-index: 1;
+}
+.ig-st-centre .ig-bs-board .ig-bd4-simul {
+  display: none;
+}
+.ig-st-centre .ig-bs-board .ig-bd4-stack {
+  transform: translate(calc(var(--i) * 4px), 0);
+}
+.ig-st-blitz {
+  position: absolute;
+  right: 0;
+  top: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 26px;
+  padding: 0 10px 2px 8px;
+  border: 3px solid var(--ink);
+  border-bottom: none;
+  border-radius: 6px 6px 0 0;
+  background-color: var(--fire);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 20px;
+  line-height: 1;
+  white-space: nowrap;
+}
+.ig-st-blitz-time {
+  font-variant-numeric: tabular-nums;
+}
+.ig-st-blitz-bar {
+  position: relative;
+  width: 48px;
+  height: 8px;
+  overflow: hidden;
+  border: 2px solid var(--ink);
+  background-color: var(--fire-dark);
+}
+.ig-st-blitz-bar > span {
+  position: absolute;
+  inset: 0;
+  background-color: var(--ink);
+  transform-origin: left center;
+}
+.ig-st-centre[data-speech] .ig-bs-above {
+  right: 0;
+}
+.ig-st-speech {
+  position: absolute;
+  left: 14px;
+  top: -10px;
+  z-index: 60;
+  max-width: 400px;
+  padding: 5px 12px 7px;
+  border: 3px solid var(--ink);
+  border-radius: 8px;
+  background-color: var(--text);
+  color: var(--ink);
+  font-size: 20px;
+  line-height: 1.05;
+  box-shadow: 0 4px 0 var(--ink);
+  pointer-events: none;
+  animation: ig-st-speech-in 180ms ease-out;
+}
+/* The tail points left, towards the opponent card. */
+.ig-st-speech-tail {
+  position: absolute;
+  left: -15px;
+  top: 9px;
+  width: 0;
+  height: 0;
+  border-top: 8px solid transparent;
+  border-bottom: 8px solid transparent;
+  border-right: 13px solid var(--ink);
+}
+.ig-st-speech-tail::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: -5px;
+  width: 0;
+  height: 0;
+  border-top: 5px solid transparent;
+  border-bottom: 5px solid transparent;
+  border-right: 9px solid var(--text);
+}
+@keyframes ig-st-speech-in {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+.ig-st-strip {
+  position: absolute;
+  left: 0;
+  top: 632px;
+  display: flex;
+  align-items: center;
+  width: 592px;
+  height: 56px;
+  padding: 0 10px;
+  border: 3px solid var(--ink);
+  border-radius: 6px;
+  background-color: var(--panel);
+  box-shadow: 0 4px 0 var(--ink);
+  pointer-events: none;
+}
+.ig-st-msg {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+}
+.ig-st-msg-in {
+  animation: ig-st-msg-in 180ms ease-out;
+}
+@keyframes ig-st-msg-in {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+.ig-st-msg-tile,
+.ig-st-msg-head {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 3px solid var(--ink);
+  border-radius: 6px;
+  background-color: var(--tone, var(--raised));
+  line-height: 0;
+}
+.ig-st-msg-tile[data-tone="plain"],
+.ig-st-msg-head {
+  background-color: var(--raised);
+}
+.ig-st-msg-head {
+  place-items: end center;
+  overflow: hidden;
+}
+.ig-st-msg-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--text);
+  font-size: 20px;
+  line-height: 1.05;
+}
+.ig-st-msg-label {
+  color: var(--tone, var(--muted));
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.ig-st-msg[data-kind="tip"] .ig-st-msg-label {
+  color: var(--muted);
+}
+.ig-st-msg[data-kind="achievement"] {
+  --tone: var(--crown);
+}
+.ig-st-msg[data-kind="unlock"] {
+  --tone: var(--good);
+}
+.ig-st-msg[data-kind="incident"] {
+  --tone: var(--brass);
+}
+.ig-st-msg[data-kind="boss"] {
+  --tone: var(--bad);
+}
+.ig-st-msg-hint {
+  text-align: center;
+}
+.ig-st-msg-count {
+  flex: none;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1;
+}
+.ig-st-msg-skip {
+  flex: none;
+  pointer-events: auto;
+}
+/* The tutorial's ring on the stage: plain light, not a colour of meaning. */
+.ig-tut-ring.ig-st-ring {
+  border-color: var(--text);
+}
+
+/* --- The shop: Up next ------------------------------------------------------------------------------ */
+.ig-st-treebtn-wrap {
+  display: block;
+  padding: 4px 6px 0 0;
+}
+.ig-st-treebtn {
+  position: relative;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 10px 4px;
+  font-size: 20px;
+}
+/* The badge sits in the button's row, before the key: never over the key or the label. */
+.ig-st-badge {
+  min-width: 28px;
+  padding: 1px 6px 3px;
+  border: 3px solid var(--ink);
+  border-radius: 6px;
+  background-color: var(--good);
+  color: var(--ink);
+  font-size: 20px;
+  line-height: 1;
+  text-align: center;
+  box-shadow: 0 3px 0 var(--ink);
+}
+.ig-st-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 4px 0;
+}
+.ig-st-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 76px;
+  padding: 0 4px;
+  border: 3px solid var(--ink);
+  border-radius: 6px;
+  background-color: var(--raised);
+  box-shadow:
+    inset 0 3px 0 rgb(255 255 255 / 0.08),
+    0 3px 0 var(--ink);
+  animation: ig-st-row-in 220ms cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+@keyframes ig-st-row-in {
+  0% {
+    opacity: 0;
+    transform: translateX(40px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+@keyframes ig-st-row-flash {
+  0% {
+    background-color: var(--good);
+  }
+  100% {
+    background-color: var(--raised);
+  }
+}
+@keyframes ig-st-row-flash-b {
+  0% {
+    background-color: var(--good);
+  }
+  100% {
+    background-color: var(--raised);
+  }
+}
+.ig-st-row-flash-a {
+  animation: ig-st-row-flash 420ms steps(5, end);
+}
+.ig-st-row-flash-b {
+  animation: ig-st-row-flash-b 420ms steps(5, end);
+}
+.ig-st-row-medal {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  line-height: 0;
+}
+.ig-st-row-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.ig-st-row-name {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px;
+  color: var(--text);
+  font-size: 20px;
+  line-height: 1;
+  white-space: nowrap;
+}
+.ig-st-row-level {
+  flex: none;
+  color: var(--muted);
+  font-size: 18px;
+}
+.ig-st-row-effect {
+  color: var(--text);
+  font-size: 18px;
+  line-height: 1;
+  white-space: nowrap;
+}
+.ig-st-row-label {
+  color: var(--muted);
+}
+.ig-st-price {
+  position: relative;
+  flex: none;
+  width: 88px;
+  min-height: 44px;
+  padding: 0 0 4px;
+  font-size: 20px;
+}
+.ig-st-price:disabled {
+  --btn-face: var(--panel);
+  --btn-text: var(--brass);
+  overflow: visible;
+}
+.ig-st-price[data-currency="trophies"]:disabled {
+  --btn-text: var(--crown);
+}
+.ig-st-price-face {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-variant-numeric: tabular-nums;
+}
+.ig-st-price-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: 3px;
+  background-color: var(--brass-dark);
+  opacity: 0.45;
+  transform-origin: left center;
+  transition: transform 160ms steps(4, end);
+}
+.ig-st-price[data-currency="trophies"] .ig-st-price-fill {
+  background-color: var(--crown-dark);
+}
+/* The key sits on the button's top edge, in the row's margin above it. */
+.ig-st-row-key {
+  position: absolute;
+  left: 50%;
+  top: -15px;
+  transform: translateX(-50%);
+  min-width: 18px;
+  padding: 0 4px 2px;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  background-color: var(--text);
+  color: var(--ink);
+  font-size: 18px;
+  line-height: 1;
+  text-align: center;
+}
+.ig-st-teaser {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 10px;
+  border: 3px dashed var(--line);
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1;
+}
+.ig-st-teaser-text {
+  white-space: nowrap;
+}
+
+/* --- Your set ---------------------------------------------------------------------------------------- */
+.ig-st-set-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 28px;
+  padding: 6px 10px 0;
+}
+.ig-st-set-group {
+  position: relative;
+  display: flex;
+  line-height: 0;
+  outline: none;
+}
+.ig-st-set-slot {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 22px;
+}
+.ig-st-set-slot.ig-silhouette {
+  filter: brightness(0) invert(0.32);
+}
+.ig-st-set-lock {
+  position: absolute;
+  right: -6px;
+  bottom: -4px;
+  line-height: 0;
+}
+.ig-st-set-tip {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  z-index: 30;
+  display: none;
+  padding: 2px 8px 4px;
+  border: 3px solid var(--ink);
+  border-radius: 6px;
+  background-color: var(--raised);
+  color: var(--text);
+  font-size: 18px;
+  line-height: 1;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.ig-st-set-group:hover .ig-st-set-tip,
+.ig-st-set-group:focus-visible .ig-st-set-tip {
+  display: block;
+}
+.ig-st-set-group:focus-visible {
+  box-shadow: 0 0 0 3px var(--text);
+}
+
+/* --- Coaches ------------------------------------------------------------------------------------------ */
+.ig-st-coach-row {
+  display: flex;
+  padding: 8px 9px 0;
+}
+.ig-st-coach-slot {
+  width: 44px;
+  height: 44px;
+}
+.ig-st-coach-slot > .ig-bd4-coach {
+  zoom: 0.5;
+}
+.ig-st-coach-share {
+  padding: 8px 10px 0;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1;
+}
+
+/* --- Reduced motion (OS preference or the in-game setting): the felt stands still -------------- */
+@media (prefers-reduced-motion: reduce) {
+  .ig-st-stage {
+    transition: none;
+  }
+  .ig-st-blob,
+  .ig-st-challenge,
+  .ig-st-row,
+  .ig-st-row-flash-a,
+  .ig-st-row-flash-b,
+  .ig-st-speech,
+  .ig-st-rung-pop,
+  .ig-st-msg-in {
+    animation: none !important;
+  }
+  .ig-st-price-fill {
+    transition: none;
+  }
+}
+html.reduced-motion .ig-st-stage {
+  transition: none;
+}
+html.reduced-motion .ig-st-blob,
+html.reduced-motion .ig-st-challenge,
+html.reduced-motion .ig-st-row,
+html.reduced-motion .ig-st-row-flash-a,
+html.reduced-motion .ig-st-row-flash-b,
+html.reduced-motion .ig-st-speech,
+html.reduced-motion .ig-st-rung-pop,
+html.reduced-motion .ig-st-msg-in {
+  animation: none !important;
+}
+html.reduced-motion .ig-st-price-fill {
+  transition: none;
+}
+/* "A colour means one thing" outside the board (SPEC §16.3): the main action of a menu that spends
+   nothing is cream, not gold; the current row of a list is outlined in cream; Mastery and
+   Trophies are purple in the Tree's chrome; the volume handle is cream. */
+.ig-st-btn-light:not(:disabled, [aria-disabled="true"]) {
+  --btn-face: var(--text);
+  --btn-face-hover: #fffaf0;
+  --btn-lip: #c9bd9f;
+  --btn-text: var(--ink);
+}
+.ig-bs-viewport .ig-card-active,
+.ig-bs-viewport :focus-visible {
+  outline-color: var(--text);
+}
+.ig-bs-viewport .ig-range::-webkit-slider-thumb {
+  background-color: var(--text);
+  box-shadow: inset 0 -4px 0 #c9bd9f;
+}
+.ig-bs-viewport .ig-range::-moz-range-thumb {
+  background-color: var(--text);
+}
+.ig-fx3-tree .ig-tr-trophy {
+  background-color: var(--panel);
+  color: var(--crown);
+}
+.ig-bs-viewport .ig-tr-card-mastery {
+  box-shadow:
+    inset 0 0 0 3px var(--crown-dark),
+    0 6px 0 var(--ink);
+}
+.ig-bs-viewport .ig-tr-card-cost-ok[data-pay="trophy"] {
+  color: var(--crown);
+}
+/* END the Stage */
 
 /* ------------------------------------------------------------------------------------------
    The chunky kit (SPEC §9 "Shape"): 3 px ink outlines, 6 px radius, hard offset shadows, no
@@ -288,25 +1535,25 @@ button {
   }
   .ig-btn-good {
     --btn-face: var(--good);
-    --btn-face-hover: #7fe389;
+    --btn-face-hover: #7ce99a;
     --btn-lip: var(--good-dark);
     --btn-text: #0b2a10;
   }
   .ig-btn-bad {
     --btn-face: var(--bad);
-    --btn-face-hover: #ff8080;
+    --btn-face-hover: #ff7d8d;
     --btn-lip: var(--bad-dark);
     --btn-text: #2c0709;
   }
   .ig-btn-info {
     --btn-face: var(--info);
-    --btn-face-hover: #86caff;
+    --btn-face-hover: #7cc5ff;
     --btn-lip: var(--info-dark);
     --btn-text: #06213a;
   }
   .ig-btn-crown {
     --btn-face: var(--crown);
-    --btn-face-hover: #c48dff;
+    --btn-face-hover: #cd96ff;
     --btn-lip: var(--crown-dark);
     --btn-text: #1c0a36;
   }
@@ -1637,9 +2884,14 @@ html.reduced-motion .ig-golden-blink {
   pointer-events: none;
   animation: none;
 }
+/* On a solid panel above the message strip, so it never lies over the strip's words. */
 .ig-cer-hint {
   position: absolute;
-  bottom: 18px;
+  bottom: 82px;
+  padding: 1px 12px 3px;
+  border: 3px solid var(--ink);
+  border-radius: 6px;
+  background-color: var(--panel);
   color: var(--muted);
   font-size: 18px;
 }
@@ -8041,10 +9293,10 @@ html.reduced-motion .ig-bd4-coin-spin {
 /* END board screen art */
 
 /* ==========================================================================================
-   Board screen (version 4, SPEC §15.9): src/components/factory/board, shell/FactoryTopBar,
-   coach/FactoryCoach. Prefix `ig-bs-`. The 1280×720 stage centred in the window, the top bar
-   (64 px), the board column (x 0–624) and the right column (x 640–1264); the board's own art is
-   the "Board screen art" block above (`ig-bd4-*`). Reduced-motion rules at the end of the block.
+   Board screen (version 4, SPEC §15.9): src/components/factory/board. Prefix `ig-bs-`. The
+   1280×720 stage centred in the window and the parts of the board (BoardArena); the three columns
+   of version 4.1 are the `ig-st-` block at the top of this file, the board's own art the "Board
+   screen art" block above (`ig-bd4-*`). Reduced-motion rules at the end of the block.
    ========================================================================================== */
 .ig-bs-viewport {
   display: flex;
@@ -8060,193 +9312,6 @@ html.reduced-motion .ig-bd4-coin-spin {
   width: 1280px;
   height: 720px;
   overflow: hidden;
-}
-
-/* --- Top bar ----------------------------------------------------------------------------------- */
-.ig-bs-topbar {
-  position: absolute;
-  left: 0;
-  top: 0;
-  z-index: 20;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 1280px;
-  height: 64px;
-  padding: 0 12px;
-  border-bottom: 3px solid var(--ink);
-  background-color: var(--panel);
-  box-shadow: 0 4px 0 rgb(15 10 20 / 0.55);
-  white-space: nowrap;
-}
-.ig-bs-gold {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 8px;
-  width: 196px;
-  height: 52px;
-  padding: 0 8px 0 6px;
-}
-.ig-bs-gold-value {
-  color: var(--brass);
-  font-family: var(--font-display);
-  font-size: 30px;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-}
-.ig-bs-trophies {
-  flex: none;
-  min-height: 44px;
-  gap: 6px;
-  padding: 0 10px 4px;
-  color: var(--brass);
-}
-.ig-bs-goal {
-  display: flex;
-  flex: 1 1 auto;
-  min-width: 0;
-  align-items: center;
-  gap: 10px;
-  height: 52px;
-  padding: 0 12px 0 8px;
-  border: 3px solid var(--ink);
-  border-radius: 6px;
-  background-color: var(--bg);
-  box-shadow: inset 0 3px 0 rgb(0 0 0 / 0.4);
-}
-.ig-bs-mates {
-  margin-right: 4px;
-  color: var(--good);
-  font-family: var(--font-display);
-  font-size: 36px;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-}
-/* The counter is wide (up to 9 digits at 36 px): a smaller bump, so it never runs over "/ 1,000,000". */
-@keyframes ig-bs-bump-sm {
-  0% {
-    transform: scale(1);
-  }
-  30% {
-    transform: scale(1.05) translateY(-2px);
-  }
-  100% {
-    transform: scale(1);
-  }
-}
-.ig-bs-mates.ig-bump {
-  animation-name: ig-bs-bump-sm;
-}
-
-/* --- Columns ----------------------------------------------------------------------------------- */
-.ig-bs-left {
-  position: absolute;
-  left: 0;
-  top: 64px;
-  width: 624px;
-  height: 656px;
-}
-.ig-bs-right {
-  position: absolute;
-  left: 640px;
-  top: 76px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  width: 624px;
-  height: 632px;
-}
-.ig-bs-column {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-}
-.ig-bs-backdrop {
-  position: absolute;
-  inset: 0;
-}
-/* A soft darkening at the bottom so the line under the board reads on any scene. */
-.ig-bs-column::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(transparent 0 84%, rgb(15 10 20 / 0.55) 100%);
-  pointer-events: none;
-}
-.ig-bs-above,
-.ig-bs-below {
-  position: absolute;
-  left: 24px;
-  right: 24px;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  height: 28px;
-}
-.ig-bs-above {
-  top: 2px;
-}
-.ig-bs-below {
-  top: 630px;
-  height: 26px;
-}
-.ig-bs-line-text {
-  flex: none;
-  color: var(--text);
-  font-size: 20px;
-  line-height: 1;
-  white-space: nowrap;
-  text-shadow:
-    2px 0 0 var(--ink),
-    -2px 0 0 var(--ink),
-    0 2px 0 var(--ink),
-    0 -2px 0 var(--ink);
-}
-.ig-bs-hint {
-  overflow: hidden;
-  color: var(--brass-strong);
-  font-size: 20px;
-  line-height: 1;
-  text-overflow: ellipsis;
-  text-shadow:
-    2px 0 0 var(--ink),
-    -2px 0 0 var(--ink),
-    0 2px 0 var(--ink),
-    0 -2px 0 var(--ink);
-}
-.ig-bs-tempo .ig-tr-tempo-label {
-  font-size: 20px;
-}
-/* A shorter bar than the tree's, so "Game 1,136 · Simul ×166" fits beside it on one line. */
-.ig-bs-tempo .ig-tr-tempo-bar {
-  width: 176px !important;
-}
-.ig-bs-above > .ig-bs-line-text {
-  flex: 0 1 auto;
-  overflow: hidden;
-  min-width: 0;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.ig-bs-above > span:last-child:not(.ig-bs-line-text) {
-  flex: none;
-}
-.ig-bs-board {
-  position: absolute;
-  left: 13px;
-  top: 32px;
-  z-index: 1;
-}
-/* The simul plate is the line above's "Simul ×N"; the stacked boards peek out to the right only. */
-.ig-bs-board .ig-bd4-simul {
-  display: none;
-}
-.ig-bs-board .ig-bd4-stack {
-  transform: translate(calc(var(--i) * 5px), 0);
 }
 
 /* --- The board's own parts ----------------------------------------------------------------------- */
@@ -8459,491 +9524,9 @@ html.reduced-motion .ig-bd4-coin-spin {
   pointer-events: none;
 }
 
-/* --- Toasts: one at a time over the right half of the top bar ------------------------------------ */
-.ig-bs-toasts {
-  position: absolute;
-  left: 536px;
-  top: 4px;
-  z-index: 40;
-  width: 640px;
-  pointer-events: none;
-}
-.ig-bs-toast {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 56px;
-  padding: 4px 12px 6px 6px;
-}
-.ig-bs-toast-text {
-  min-width: 0;
-  color: var(--text);
-  font-size: 18px;
-  line-height: 1.1;
-}
-.ig-bs-toast-label {
-  color: var(--muted);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-/* --- Boss card ------------------------------------------------------------------------------------ */
-.ig-bs-boss {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 14px;
-  height: 132px;
-  padding: 8px 14px 8px 10px;
-  overflow: hidden;
-}
-.ig-bs-boss-portrait {
-  display: block;
-  flex: none;
-  width: 96px;
-  height: 112px;
-  line-height: 0;
-}
-.ig-bs-boss-portrait-sm {
-  width: 72px;
-  height: 84px;
-}
-.ig-bs-boss-main {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-}
-.ig-bs-boss-name {
-  overflow: hidden;
-  color: var(--text);
-  font-family: var(--font-display);
-  font-size: 32px;
-  line-height: 1;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  text-shadow: 0 3px 0 var(--ink);
-}
-.ig-bs-boss-action {
-  flex: none;
-}
-.ig-bs-boss-bar {
-  display: flex;
-  flex: none;
-  width: 140px;
-}
-/* Beside CHALLENGE the bar gets shorter, still fixed. */
-.ig-bs-boss:has(> .ig-bs-boss-action) .ig-bs-boss-bar {
-  width: 72px;
-}
-.ig-bs-boss-unlock {
-  color: var(--brass);
-  font-size: 18px;
-  line-height: 1.1;
-}
-
-/* With CHALLENGE beside it the longest name ("Pete the Pawn-Pusher") still fits on one line. */
-.ig-bs-boss:has(> .ig-bs-boss-action) .ig-bs-boss-name {
-  font-size: 28px;
-}
-@keyframes ig-bs-challenge {
-  0%,
-  100% {
-    transform: scale(1);
-  }
-  50% {
-    transform: scale(1.06);
-  }
-}
-.ig-bs-challenge {
-  gap: 10px;
-  padding: 0 16px 4px;
-  animation: ig-bs-challenge 900ms steps(4, end) infinite;
-}
-.ig-bs-challenge:active {
-  animation: none;
-}
-.ig-bs-key {
-  padding: 1px 5px 3px;
-  border: 2px solid currentColor;
-  border-radius: 4px;
-  font-size: 18px;
-  line-height: 1;
-  opacity: 0.8;
-}
-.ig-bs-cooldown {
-  padding: 10px 14px 12px;
-  border: 3px solid var(--ink);
-  border-radius: 6px;
-  background-color: var(--bg);
-  color: var(--muted);
-  font-size: 20px;
-  line-height: 1;
-}
-.ig-bs-boss-fight {
-  border-color: var(--ink);
-  background-color: #3a2230;
-  /* The clock's "−5 s" rises above the card (into the gap under the top bar). */
-  overflow: visible;
-}
-.ig-bs-clock {
-  flex: none;
-}
-/* The boss's line wraps to a second line rather than being cut (the longest are about 60 characters). */
-.ig-bs-speech {
-  position: relative;
-  padding: 4px 10px 6px;
-  border: 3px solid var(--ink);
-  border-radius: 6px;
-  background-color: var(--text);
-  color: var(--ink);
-  font-size: 20px;
-  line-height: 1.05;
-}
-
-/* --- Up next ---------------------------------------------------------------------------------------- */
-.ig-bs-upnext {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  gap: 8px;
-}
-.ig-bs-upnext-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 48px;
-}
-.ig-bs-treebtn {
-  position: relative;
-  min-height: 44px;
-  gap: 10px;
-  font-size: 22px;
-}
-.ig-bs-badge {
-  position: absolute;
-  top: -12px;
-  right: -10px;
-  min-width: 30px;
-  padding: 1px 6px 3px;
-  border: 3px solid var(--ink);
-  border-radius: 6px;
-  background-color: var(--bad);
-  color: var(--text);
-  font-size: 20px;
-  line-height: 1;
-  text-align: center;
-  box-shadow: 0 3px 0 var(--ink);
-}
-.ig-bs-rows {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-@keyframes ig-bs-row-in {
-  0% {
-    opacity: 0;
-    transform: translateX(40px);
-  }
-  100% {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-.ig-bs-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  height: 72px;
-  padding: 0 10px 0 8px;
-  border: 3px solid var(--ink);
-  border-radius: 6px;
-  background-color: var(--raised);
-  box-shadow:
-    inset 0 3px 0 rgb(255 255 255 / 0.08),
-    0 4px 0 var(--ink);
-  animation: ig-bs-row-in 220ms cubic-bezier(0.2, 0.7, 0.3, 1);
-}
-.ig-bs-row[data-kind="locked"] {
-  background-color: var(--panel);
-  box-shadow: none;
-}
-@keyframes ig-bs-row-flash {
-  0% {
-    background-color: var(--brass-strong);
-  }
-  100% {
-    background-color: var(--raised);
-  }
-}
-@keyframes ig-bs-row-flash-b {
-  0% {
-    background-color: var(--brass-strong);
-  }
-  100% {
-    background-color: var(--raised);
-  }
-}
-.ig-bs-row-flash-a {
-  animation: ig-bs-row-flash 420ms steps(5, end);
-}
-.ig-bs-row-flash-b {
-  animation: ig-bs-row-flash-b 420ms steps(5, end);
-}
-.ig-bs-row-medal {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 52px;
-  height: 52px;
-  border: 3px solid var(--ink);
-  border-radius: 50%;
-  background-color: var(--bg);
-  box-shadow: inset 0 -4px 0 rgb(0 0 0 / 0.25);
-  line-height: 0;
-}
-.ig-bs-row-text {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-}
-.ig-bs-row-name {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  color: var(--text);
-  font-size: 20px;
-  line-height: 1;
-}
-.ig-bs-row[data-kind="locked"] .ig-bs-row-name {
-  color: var(--muted);
-}
-.ig-bs-row-level {
-  flex: none;
-  color: var(--muted);
-  font-size: 18px;
-}
-.ig-bs-row-effect {
-  color: var(--muted);
-  font-size: 18px;
-  line-height: 1;
-}
-.ig-bs-row-key {
-  flex: none;
-  padding: 1px 6px 3px;
-  border: 2px solid var(--line);
-  border-radius: 4px;
-  color: var(--muted);
-  font-size: 18px;
-  line-height: 1;
-}
-.ig-bs-price {
-  position: relative;
-  flex: none;
-  width: 132px;
-  min-height: 44px;
-  padding: 0 10px 4px;
-  overflow: hidden;
-  font-size: 20px;
-}
-.ig-bs-price-face {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-variant-numeric: tabular-nums;
-}
-.ig-bs-price[data-kind="save"] {
-  --btn-text: var(--text);
-}
-.ig-bs-price-fill {
-  position: absolute;
-  inset: 0;
-  background-color: var(--brass-dark);
-  opacity: 0.7;
-  transform-origin: left center;
-  transition: transform 160ms steps(4, end);
-}
-.ig-bs-upnext-empty {
-  color: var(--muted);
-  font-size: 20px;
-}
-
-/* The one locked teaser row at the end of Up next: may wrap to two lines, never clipped. */
-.ig-bs-teaser-text {
-  flex: 1 1 auto;
-  min-width: 0;
-  color: var(--muted);
-  font-size: 20px;
-  line-height: 1.1;
-}
-.ig-bs-teaser .ig-bs-row-medal {
-  background-color: var(--bg);
-}
-
-/* --- Army roster: "Your set 7 / 15" and the fifteen pieces of the set ------------------------------ */
-.ig-bs-roster {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 14px;
-  height: 40px;
-  padding: 0 10px;
-  border: 3px solid var(--ink);
-  border-radius: 6px;
-  background-color: var(--panel);
-}
-.ig-bs-roster-title {
-  flex: none;
-  color: var(--text);
-  font-size: 20px;
-  line-height: 1;
-  white-space: nowrap;
-}
-.ig-bs-roster-count {
-  margin-left: 6px;
-  color: var(--brass);
-  font-variant-numeric: tabular-nums;
-}
-.ig-bs-roster-row {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-.ig-bs-roster-group {
-  position: relative;
-  display: flex;
-  line-height: 0;
-  outline: none;
-}
-.ig-bs-roster-slot {
-  display: block;
-  width: 24px;
-  height: 24px;
-}
-.ig-bs-roster-lock {
-  position: absolute;
-  right: -8px;
-  bottom: -4px;
-  line-height: 0;
-}
-/* Not recruited yet: a dark silhouette, still visible on the panel. */
-.ig-bs-roster-slot.ig-silhouette {
-  filter: brightness(0) invert(0.32);
-}
-.ig-bs-roster-tip {
-  position: absolute;
-  bottom: calc(100% + 10px);
-  left: 50%;
-  z-index: 30;
-  display: none;
-  padding: 2px 8px 4px;
-  border: 3px solid var(--ink);
-  border-radius: 6px;
-  background-color: var(--raised);
-  color: var(--text);
-  font-size: 18px;
-  line-height: 1;
-  white-space: nowrap;
-  transform: translateX(-50%);
-  pointer-events: none;
-}
-.ig-bs-roster-group:hover .ig-bs-roster-tip,
-.ig-bs-roster-group:focus-visible .ig-bs-roster-tip {
-  display: block;
-}
-.ig-bs-roster-group:focus-visible {
-  box-shadow: 0 0 0 3px var(--brass);
-}
-
-/* --- Coach boards ------------------------------------------------------------------------------------- */
-.ig-bs-coaches {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  justify-content: flex-end;
-  gap: 6px;
-  margin-top: auto;
-  height: 116px;
-}
-/* Before the coaches only the quiet line: no reserved height, so the roster above keeps its room. */
-.ig-bs-coaches[data-quiet] {
-  height: auto;
-}
-.ig-bs-coaches-quiet {
-  padding: 10px 12px 12px;
-  border: 3px dashed var(--line);
-  border-radius: 6px;
-  color: var(--muted);
-  font-size: 20px;
-  line-height: 1.1;
-}
-.ig-bs-coaches-head {
-  display: flex;
-  align-items: baseline;
-  gap: 14px;
-  font-size: 20px;
-  line-height: 1;
-}
-.ig-bs-coach-row {
-  display: flex;
-}
-
-/* --- The tutorial bubble: lower left of the right column, an arrow towards its target ------------- */
-.ig-bs-coach {
-  position: absolute;
-  left: 640px;
-  top: 600px;
-  z-index: 56;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 300px;
-  min-height: 96px;
-  padding: 8px 10px 10px;
-  background-color: var(--raised);
-  pointer-events: auto;
-  animation: ig-pop 260ms ease-out;
-}
-.ig-bs-coach-head {
-  display: block;
-  flex: none;
-  width: 48px;
-  height: 40px;
-  overflow: hidden;
-}
-.ig-bs-coach-arrow {
-  position: absolute;
-  width: 0;
-  height: 0;
-  border: 14px solid transparent;
-}
-.ig-bs-coach[data-arrow="left"] .ig-bs-coach-arrow {
-  left: -31px;
-  top: 30px;
-  border-right: 16px solid var(--raised);
-  filter: drop-shadow(-3px 0 0 var(--ink));
-}
-.ig-bs-coach[data-arrow="up"] .ig-bs-coach-arrow {
-  top: -31px;
-  left: 120px;
-  border-bottom: 16px solid var(--raised);
-  filter: drop-shadow(0 -3px 0 var(--ink));
-}
-
 @media (prefers-reduced-motion: reduce) {
   .ig-bs-drop > .ig-bd4-lunge,
-  .ig-bs-challenge,
-  .ig-bs-row,
-  .ig-bs-row-flash-a,
-  .ig-bs-row-flash-b,
-  .ig-bs-brilliancy-tag,
-  .ig-bs-coach {
+  .ig-bs-brilliancy-tag {
     animation: none !important;
   }
   .ig-bs-mark,
@@ -8951,17 +9534,9 @@ html.reduced-motion .ig-bd4-coin-spin {
     animation: ig-fa-hold 900ms steps(1, end) forwards !important;
     opacity: 1;
   }
-  .ig-bs-price-fill {
-    transition: none;
-  }
 }
 html.reduced-motion .ig-bs-drop > .ig-bd4-lunge,
-html.reduced-motion .ig-bs-challenge,
-html.reduced-motion .ig-bs-row,
-html.reduced-motion .ig-bs-row-flash-a,
-html.reduced-motion .ig-bs-row-flash-b,
-html.reduced-motion .ig-bs-brilliancy-tag,
-html.reduced-motion .ig-bs-coach {
+html.reduced-motion .ig-bs-brilliancy-tag {
   animation: none !important;
 }
 html.reduced-motion .ig-bs-mark,
@@ -8969,7 +9544,1351 @@ html.reduced-motion .ig-bs-flag-band {
   animation: ig-fa-hold 900ms steps(1, end) forwards !important;
   opacity: 1;
 }
-html.reduced-motion .ig-bs-price-fill {
-  transition: none;
-}
 /* END board screen */
+
+/* ==========================================================================================
+   Drama (version 4.1, SPEC §16.4): board/BoardArena (the impact wrapper, the effects layer),
+   art/DramaEffects, drama/StageDrama, drama/VsSplash, drama/ChapterCard. Prefix `ig-dr-` (the
+   names here do not clash with the older `ig-dr-*` of the version 3 drama block). Every effect
+   lasts at most 1.2 s (the chapter card is a ceremony), takes no pointer events, and stands still
+   or is gone under reduced motion (rules at the end of the block). Colours: the tokens, orange as
+   var(--fire, #ff8b2b), the league accent as var(--felt-accent, var(--brass)).
+   ========================================================================================== */
+
+/* --- The impact wrapper and the effects layer ------------------------------------------------- */
+.ig-dr-impact {
+  position: relative;
+  width: max-content;
+  will-change: transform;
+}
+@keyframes ig-dr-grey {
+  0%,
+  80% {
+    filter: grayscale(1) brightness(0.8);
+  }
+  100% {
+    filter: none;
+  }
+}
+.ig-dr-impact[data-grey] {
+  animation: ig-dr-grey 900ms steps(6, end) forwards;
+}
+.ig-dr-fx {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+/* Hit-stop: the effects stand still for a moment, the game does not. */
+.ig-dr-fx[data-stop] *,
+.ig-dr-fx[data-stop] *::before,
+.ig-dr-fx[data-stop] *::after {
+  animation-play-state: paused !important;
+}
+
+/* --- Hit: four sparks, the frame flash ------------------------------------------------------------ */
+@keyframes ig-dr-spark {
+  0% {
+    opacity: 1;
+    transform: rotate(calc(var(--a) + var(--turn, 0deg))) translateY(-8px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(calc(var(--a) + var(--turn, 0deg))) translateY(-40px) scale(0.5);
+  }
+}
+.ig-dr-sparks {
+  position: absolute;
+  z-index: 26;
+  width: 0;
+  height: 0;
+}
+.ig-dr-spark {
+  position: absolute;
+  left: -4px;
+  top: -4px;
+  width: 8px;
+  height: 8px;
+  background-color: #ffffff;
+  box-shadow: 0 0 0 2px var(--ink);
+  opacity: 0;
+  animation: ig-dr-spark 300ms steps(5, end) forwards;
+}
+.ig-dr-sparks[data-gold] .ig-dr-spark {
+  background-color: var(--brass);
+}
+@keyframes ig-dr-frameflash {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.ig-dr-frameflash {
+  position: absolute;
+  inset: -4px;
+  z-index: 5;
+  border: 8px solid #ffffff;
+  border-radius: 10px;
+  box-shadow:
+    0 0 0 4px var(--brass),
+    inset 0 0 0 4px var(--brass);
+  pointer-events: none;
+  animation: ig-dr-frameflash 260ms steps(3, end) forwards;
+}
+
+/* --- Capture: the shock ring --------------------------------------------------------------------- */
+@keyframes ig-dr-shock {
+  0% {
+    opacity: 1;
+    transform: scale(0.25);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+.ig-dr-shock {
+  position: absolute;
+  left: -64px;
+  top: -64px;
+  width: 128px;
+  height: 128px;
+  border: 5px solid #fff3b0;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--ink);
+  opacity: 0;
+  animation: ig-dr-shock 320ms cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+}
+
+/* --- Brilliant: the gold bolt ---------------------------------------------------------------- */
+@keyframes ig-dr-bolt {
+  0% {
+    opacity: 0;
+  }
+  8%,
+  30% {
+    opacity: 1;
+  }
+  38% {
+    opacity: 0.25;
+  }
+  46%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes ig-dr-bolt-tag {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 0) scale(2.2);
+  }
+  25% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(0.9);
+  }
+  40%,
+  80% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -10px) scale(1);
+  }
+}
+.ig-dr-bolt {
+  position: absolute;
+  top: 0;
+  z-index: 47;
+  width: 0;
+  pointer-events: none;
+}
+.ig-dr-bolt-glow,
+.ig-dr-bolt-core {
+  position: absolute;
+  bottom: 0;
+  height: 100%;
+  clip-path: polygon(62% 0, 30% 0, 12% 46%, 44% 46%, 22% 100%, 92% 34%, 58% 34%, 84% 0);
+  opacity: 0;
+  animation: ig-dr-bolt 520ms steps(1, end) forwards;
+}
+.ig-dr-bolt-glow {
+  left: -26px;
+  width: 52px;
+  background-color: #fffbe2;
+}
+.ig-dr-bolt-core {
+  left: -16px;
+  width: 32px;
+  background-color: var(--brass);
+}
+.ig-dr-bolt-tag {
+  position: absolute;
+  left: 0;
+  bottom: -20px;
+  color: var(--brass);
+  font-family: var(--font-display);
+  font-size: 40px;
+  line-height: 1;
+  text-shadow:
+    3px 0 0 var(--ink),
+    -3px 0 0 var(--ink),
+    0 3px 0 var(--ink),
+    0 -3px 0 var(--ink);
+  white-space: nowrap;
+  opacity: 0;
+  animation: ig-dr-bolt-tag 520ms steps(6, end) forwards;
+}
+
+/* --- Checkmate: rays, the accent flash, the slam ------------------------------------------------ */
+@keyframes ig-dr-ray {
+  0% {
+    opacity: 1;
+    transform: rotate(var(--a)) scaleY(0.1);
+  }
+  45% {
+    opacity: 1;
+    transform: rotate(var(--a)) scaleY(1);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--a)) scaleY(1.1);
+  }
+}
+.ig-dr-rays {
+  position: absolute;
+  z-index: 22;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.ig-dr-ray {
+  position: absolute;
+  left: -6px;
+  bottom: 0;
+  width: 12px;
+  height: 230px;
+  background: linear-gradient(to top, #ffffff 0 18%, var(--felt-accent, var(--brass)) 18% 70%, transparent 100%);
+  transform-origin: 50% 100%;
+  opacity: 0;
+  animation: ig-dr-ray 720ms steps(8, end) forwards;
+}
+.ig-dr-rays[data-compact] .ig-dr-ray {
+  width: 8px;
+  left: -4px;
+  height: 130px;
+}
+@keyframes ig-dr-boardflash {
+  0% {
+    opacity: 0.7;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes ig-dr-whiteout {
+  0%,
+  70% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.ig-dr-boardflash {
+  position: absolute;
+  inset: 0;
+  z-index: 45;
+  background-color: var(--felt-accent, var(--brass));
+  opacity: 0;
+  pointer-events: none;
+  animation: ig-dr-boardflash 420ms steps(5, end) forwards;
+}
+.ig-dr-boardflash[data-tone="info"] {
+  background-color: var(--info);
+}
+.ig-dr-boardflash[data-tone="white"] {
+  background-color: #ffffff;
+  animation-name: ig-dr-whiteout;
+}
+@keyframes ig-dr-slam {
+  0% {
+    opacity: 0;
+    transform: scale(2.2) rotate(-6deg);
+  }
+  30% {
+    opacity: 1;
+    transform: scale(0.9) rotate(-3deg);
+  }
+  50% {
+    transform: scale(1.05) rotate(-3deg);
+  }
+  70%,
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(-3deg);
+  }
+}
+.ig-bd4-mate-band {
+  animation-name: ig-dr-slam;
+  animation-duration: 260ms;
+  animation-timing-function: steps(6, end);
+}
+.ig-bd4-mate-letter {
+  white-space: pre;
+}
+.ig-bd4-mate[data-immortal] .ig-bd4-mate-word {
+  font-size: 52px;
+}
+
+/* --- CHECK!: the ring slams in from large ---------------------------------------------------------- */
+@keyframes ig-dr-checkslam {
+  0% {
+    opacity: 0;
+    transform: scale(6);
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.2;
+    transform: scale(2.6);
+  }
+}
+.ig-dr-checkslam {
+  position: absolute;
+  inset: 0;
+  border: 6px solid var(--bad);
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px var(--ink);
+  opacity: 0;
+  animation: ig-dr-checkslam 200ms steps(5, end) forwards;
+}
+
+/* --- Immortal: rays behind the board, the coin rain ------------------------------------------- */
+@keyframes ig-dr-immortal-rays {
+  0% {
+    opacity: 0;
+    transform: rotate(0deg) scale(0.7);
+  }
+  15%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(50deg) scale(1);
+  }
+}
+.ig-dr-immortal-rays {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: -1;
+  width: 1000px;
+  height: 1000px;
+  margin: -500px 0 0 -500px;
+  border-radius: 50%;
+  background-image: repeating-conic-gradient(rgb(255 197 49 / 0.55) 0 9deg, transparent 9deg 20deg);
+  -webkit-mask-image: radial-gradient(closest-side, #000 30%, transparent 100%);
+  mask-image: radial-gradient(closest-side, #000 30%, transparent 100%);
+  pointer-events: none;
+  will-change: transform;
+  animation: ig-dr-immortal-rays 1200ms linear forwards;
+}
+@keyframes ig-dr-rain {
+  0% {
+    opacity: 1;
+    transform: translateY(0) rotate(0deg);
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(var(--fall)) rotate(90deg);
+  }
+}
+.ig-dr-rain {
+  position: absolute;
+  inset: 0;
+  z-index: 49;
+  overflow: hidden;
+  pointer-events: none;
+}
+.ig-dr-rain-coin {
+  position: absolute;
+  top: -28px;
+  animation: ig-dr-rain 760ms cubic-bezier(0.45, 0, 0.9, 0.6) var(--delay) both;
+}
+
+/* --- Tempo on fire: flames along the top of the board frame -------------------------------------- */
+@keyframes ig-dr-flames-run {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-36px);
+  }
+}
+@keyframes ig-dr-flick {
+  0%,
+  49.9% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+.ig-dr-flames {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  top: -21px;
+  z-index: 4;
+  display: none;
+  height: 24px;
+  overflow: hidden;
+  pointer-events: none;
+}
+.ig-dr-flames[data-on] {
+  display: block;
+}
+/* The stage's own word wins when it is set (the layout's Tempo state). */
+[data-board-stage][data-fire="true"] .ig-dr-flames {
+  display: block;
+}
+[data-board-stage][data-fire="false"] .ig-dr-flames {
+  display: none;
+}
+.ig-dr-flames-run {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: calc(100% + 36px);
+  height: 24px;
+  animation: ig-dr-flames-run 480ms steps(6, end) infinite;
+}
+.ig-dr-flames-a,
+.ig-dr-flames-b {
+  position: absolute;
+  inset: 0;
+  background-repeat: repeat-x;
+  background-size: 36px 24px;
+  image-rendering: pixelated;
+}
+.ig-dr-flames-b {
+  animation: ig-dr-flick 240ms steps(1, end) infinite;
+}
+
+/* --- Recruits: the drop and the dust --------------------------------------------------------------- */
+@keyframes ig-dr-recruit {
+  0% {
+    opacity: 0;
+    transform: translateY(-72px);
+  }
+  55% {
+    opacity: 1;
+    transform: translateY(4px) scale(1.12, 0.86);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.ig-dr-recruit .ig-bd4-body {
+  animation: ig-dr-recruit 300ms steps(6, end) both;
+}
+@keyframes ig-dr-puff {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx), -14px) scale(0.4);
+  }
+}
+.ig-dr-dust {
+  position: absolute;
+  z-index: 23;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.ig-dr-puff {
+  position: absolute;
+  left: -6px;
+  top: -6px;
+  width: 12px;
+  height: 12px;
+  background-color: #e8dcc0;
+  box-shadow: 0 0 0 2px var(--ink);
+  opacity: 0;
+  animation: ig-dr-puff 520ms steps(5, end) 220ms forwards;
+}
+
+/* --- Over the stage: flights, the edge, the last seconds, VS, DEFEATED, retry ------------------- */
+.ig-dr-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 36;
+  pointer-events: none;
+}
+@keyframes ig-dr-flight-x {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(var(--fx));
+  }
+}
+@keyframes ig-dr-flight-y {
+  0% {
+    transform: translateY(0) scale(1.4);
+  }
+  35% {
+    transform: translateY(calc(var(--fy) * 0.1 - 70px)) scale(1.1);
+  }
+  100% {
+    transform: translateY(var(--fy)) scale(0.7);
+  }
+}
+.ig-dr-flight {
+  position: absolute;
+  width: 0;
+  height: 0;
+  animation: ig-dr-flight-x 650ms linear forwards;
+}
+.ig-dr-flight-y {
+  position: absolute;
+  animation: ig-dr-flight-y 650ms cubic-bezier(0.3, 0, 0.7, 1) forwards;
+}
+.ig-dr-flight-text {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, -50%);
+  color: var(--info);
+  font-family: var(--font-display);
+  font-size: 36px;
+  line-height: 1;
+  white-space: nowrap;
+  text-shadow:
+    3px 0 0 var(--ink),
+    -3px 0 0 var(--ink),
+    0 3px 0 var(--ink),
+    0 -3px 0 var(--ink);
+}
+.ig-dr-flight[data-tone="bad"] .ig-dr-flight-text {
+  color: var(--bad);
+}
+@keyframes ig-dr-edge {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.ig-dr-edge {
+  position: absolute;
+  inset: 0;
+  z-index: 69;
+  box-shadow:
+    inset 0 0 0 8px var(--bad),
+    inset 0 0 70px 10px rgb(255 82 102 / 0.55);
+  pointer-events: none;
+  animation: ig-dr-edge 420ms steps(5, end) forwards;
+}
+@keyframes ig-dr-lowtime {
+  0% {
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  60%,
+  100% {
+    opacity: 0;
+  }
+}
+.ig-dr-lowtime {
+  position: absolute;
+  inset: 0;
+  z-index: 34;
+  background: radial-gradient(ellipse at center, transparent 52%, rgb(255 82 102 / 0.5) 100%);
+  pointer-events: none;
+  animation: ig-dr-lowtime 1000ms steps(10, end) infinite;
+}
+.ig-dr-lowtime.ig-dr-still {
+  opacity: 0.6;
+  animation: none;
+}
+
+/* VS: a blue band with your king from the left, a red band with the boss from the right, VS stamped. */
+@keyframes ig-dr-vs-life {
+  0%,
+  84% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes ig-dr-vs-left {
+  0% {
+    transform: translateX(-105%);
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+@keyframes ig-dr-vs-right {
+  0% {
+    transform: translateX(105%);
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+@keyframes ig-dr-vs-word {
+  0%,
+  20% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(3) rotate(-10deg);
+  }
+  36% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(0.88) rotate(-6deg);
+  }
+  46%,
+  100% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1) rotate(-6deg);
+  }
+}
+.ig-dr-vs {
+  position: absolute;
+  inset: 0;
+  z-index: 70;
+  overflow: hidden;
+  pointer-events: none;
+  animation: ig-dr-vs-life 900ms linear forwards;
+}
+.ig-dr-vs-band {
+  position: absolute;
+  top: 170px;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  width: 58%;
+  height: 300px;
+  border-top: 6px solid var(--ink);
+  border-bottom: 6px solid var(--ink);
+}
+.ig-dr-vs-left {
+  left: 0;
+  justify-content: center;
+  padding-right: 8%;
+  background-color: var(--info-dark);
+  clip-path: polygon(0 0, 100% 0, 86% 100%, 0 100%);
+  animation: ig-dr-vs-left 180ms steps(5, end) both;
+}
+.ig-dr-vs-right {
+  right: 0;
+  justify-content: center;
+  padding-left: 10%;
+  background-color: var(--bad-dark);
+  clip-path: polygon(14% 0, 100% 0, 100% 100%, 0 100%);
+  animation: ig-dr-vs-right 180ms steps(5, end) 60ms both;
+}
+.ig-dr-vs-king,
+.ig-dr-vs-boss {
+  display: block;
+  filter: drop-shadow(0 6px 0 var(--ink));
+}
+.ig-dr-vs-name {
+  max-width: 260px;
+  color: var(--text);
+  font-size: 40px;
+  line-height: 1;
+  text-align: right;
+  text-shadow: 0 4px 0 var(--ink);
+}
+.ig-dr-vs-word {
+  position: absolute;
+  left: 50%;
+  top: 320px;
+  color: var(--brass);
+  font-size: 140px;
+  line-height: 1;
+  text-shadow:
+    6px 0 0 var(--ink),
+    -6px 0 0 var(--ink),
+    0 6px 0 var(--ink),
+    0 -6px 0 var(--ink),
+    0 12px 0 var(--ink);
+  opacity: 0;
+  animation: ig-dr-vs-word 900ms steps(12, end) forwards;
+}
+
+/* DEFEATED over the portrait, shards flying. */
+@keyframes ig-dr-defeat {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(2.4) rotate(-14deg);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(0.9) rotate(-8deg);
+  }
+  28%,
+  85% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1) rotate(-8deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1) rotate(-8deg);
+  }
+}
+@keyframes ig-dr-shard {
+  0% {
+    opacity: 1;
+    transform: rotate(var(--a)) translateY(0) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--a)) translateY(calc(var(--r) * -1)) rotate(200deg);
+  }
+}
+.ig-dr-defeat {
+  position: absolute;
+  z-index: 72;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.ig-dr-defeat-word {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 2px 14px 6px;
+  border: 4px solid var(--bad);
+  border-radius: 6px;
+  background-color: var(--ink);
+  color: var(--bad);
+  font-size: 40px;
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow: 0 6px 0 var(--ink);
+  opacity: 0;
+  animation: ig-dr-defeat 1200ms steps(14, end) forwards;
+}
+.ig-dr-shard {
+  position: absolute;
+  left: -5px;
+  top: -7px;
+  width: 10px;
+  height: 14px;
+  background-color: var(--text);
+  box-shadow: 0 0 0 2px var(--ink);
+  clip-path: polygon(50% 0, 100% 100%, 0 70%);
+  opacity: 0;
+  animation: ig-dr-shard 640ms cubic-bezier(0.2, 0.7, 0.4, 1) forwards;
+}
+.ig-dr-shard:nth-child(even) {
+  background-color: var(--bad);
+}
+
+/* The retry wait: a ring around the portrait that fills. */
+@property --dr-fill {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 0%;
+}
+@keyframes ig-dr-retry {
+  from {
+    --dr-fill: 0%;
+  }
+  to {
+    --dr-fill: 100%;
+  }
+}
+.ig-dr-retry {
+  position: absolute;
+  z-index: 33;
+  border-radius: 50%;
+  background: conic-gradient(var(--bad) var(--dr-fill), rgb(77 63 104 / 0.9) 0);
+  -webkit-mask-image: radial-gradient(closest-side, transparent calc(100% - 7px), #000 calc(100% - 6px));
+  mask-image: radial-gradient(closest-side, transparent calc(100% - 7px), #000 calc(100% - 6px));
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  animation: ig-dr-retry var(--retry-ms) linear var(--retry-delay) both;
+}
+
+/* --- Thumps on the cards, the counters' roll, the boss's flinch -------------------------------- */
+@keyframes ig-dr-thump-a {
+  0% {
+    scale: 1;
+    filter: brightness(1);
+  }
+  30% {
+    scale: 1.16;
+    filter: brightness(1.7);
+  }
+  65% {
+    scale: 0.97;
+  }
+  100% {
+    scale: 1;
+    filter: brightness(1);
+  }
+}
+@keyframes ig-dr-thump-b {
+  0% {
+    scale: 1;
+    filter: brightness(1);
+  }
+  30% {
+    scale: 1.16;
+    filter: brightness(1.7);
+  }
+  65% {
+    scale: 0.97;
+  }
+  100% {
+    scale: 1;
+    filter: brightness(1);
+  }
+}
+@keyframes ig-dr-roll-a {
+  0% {
+    translate: 0 -0.4em;
+    opacity: 0.35;
+  }
+  100% {
+    translate: 0 0;
+    opacity: 1;
+  }
+}
+@keyframes ig-dr-roll-b {
+  0% {
+    translate: 0 -0.4em;
+    opacity: 0.35;
+  }
+  100% {
+    translate: 0 0;
+    opacity: 1;
+  }
+}
+/* A thump and a roll can play together (they move different properties). */
+.ig-dr-thump-a,
+.ig-dr-thump-b,
+.ig-dr-roll-a,
+.ig-dr-roll-b {
+  animation: var(--dr-thump, none), var(--dr-roll, none);
+}
+.ig-dr-thump-a {
+  --dr-thump: ig-dr-thump-a 240ms steps(4, end);
+}
+.ig-dr-thump-b {
+  --dr-thump: ig-dr-thump-b 240ms steps(4, end);
+}
+.ig-dr-roll-a {
+  --dr-roll: ig-dr-roll-a 200ms steps(3, end);
+}
+.ig-dr-roll-b {
+  --dr-roll: ig-dr-roll-b 200ms steps(3, end);
+}
+@keyframes ig-dr-wince {
+  0% {
+    translate: 0 0;
+    rotate: 0deg;
+    filter: brightness(1);
+  }
+  25% {
+    translate: -5px 0;
+    rotate: -6deg;
+    filter: brightness(1.8) saturate(0.6);
+  }
+  55% {
+    translate: 3px 0;
+    rotate: 3deg;
+  }
+  100% {
+    translate: 0 0;
+    rotate: 0deg;
+    filter: brightness(1);
+  }
+}
+@keyframes ig-dr-wince-b {
+  0% {
+    translate: 0 0;
+    rotate: 0deg;
+    filter: brightness(1);
+  }
+  25% {
+    translate: -5px 0;
+    rotate: -6deg;
+    filter: brightness(1.8) saturate(0.6);
+  }
+  55% {
+    translate: 3px 0;
+    rotate: 3deg;
+  }
+  100% {
+    translate: 0 0;
+    rotate: 0deg;
+    filter: brightness(1);
+  }
+}
+.ig-dr-wince-a {
+  animation: ig-dr-wince 240ms steps(4, end);
+}
+.ig-dr-wince-b {
+  animation: ig-dr-wince-b 240ms steps(4, end);
+}
+
+/* --- Buying: the row flashes green and its icon hops, sparks; a row that can be bought shimmers ---- */
+@keyframes ig-dr-bought {
+  0% {
+    box-shadow: 0 0 0 4px var(--good);
+    filter: brightness(1.45);
+  }
+  100% {
+    box-shadow: 0 0 0 0 var(--good);
+    filter: brightness(1);
+  }
+}
+@keyframes ig-dr-bought-b {
+  0% {
+    box-shadow: 0 0 0 4px var(--good);
+    filter: brightness(1.45);
+  }
+  100% {
+    box-shadow: 0 0 0 0 var(--good);
+    filter: brightness(1);
+  }
+}
+@keyframes ig-dr-hop {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  40% {
+    translate: 0 -14px;
+  }
+  70% {
+    translate: 0 2px;
+  }
+}
+@keyframes ig-dr-hop-b {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  40% {
+    translate: 0 -14px;
+  }
+  70% {
+    translate: 0 2px;
+  }
+}
+.ig-dr-bought-a {
+  animation: ig-dr-bought 560ms steps(7, end);
+}
+.ig-dr-bought-b {
+  animation: ig-dr-bought-b 560ms steps(7, end);
+}
+.ig-dr-bought-a > :first-child {
+  animation: ig-dr-hop 420ms steps(6, end);
+}
+.ig-dr-bought-b > :first-child {
+  animation: ig-dr-hop-b 420ms steps(6, end);
+}
+@keyframes ig-dr-buyspark {
+  0% {
+    opacity: 1;
+    transform: rotate(var(--a)) translateY(-6px);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--a)) translateY(-44px) scale(0.5);
+  }
+}
+.ig-dr-buysparks {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+.ig-dr-buyspark {
+  position: absolute;
+  left: -4px;
+  top: -4px;
+  width: 8px;
+  height: 8px;
+  background-color: var(--good);
+  box-shadow: 0 0 0 2px var(--ink);
+  opacity: 0;
+  animation: ig-dr-buyspark 520ms steps(6, end) forwards;
+}
+.ig-dr-buyspark:nth-child(odd) {
+  background-color: var(--brass);
+}
+/* A row bought out of "Up next" is gone at once: its green flash stays where it stood. */
+@keyframes ig-dr-boughtghost {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.04, 1.12);
+  }
+}
+.ig-dr-boughtghost {
+  position: absolute;
+  border: 4px solid var(--good);
+  border-radius: 6px;
+  background-color: color-mix(in srgb, var(--good) 35%, transparent);
+  opacity: 0;
+  animation: ig-dr-boughtghost 560ms steps(7, end) forwards;
+}
+@keyframes ig-dr-shimmer {
+  from {
+    background-position: 140% 0;
+  }
+  to {
+    background-position: -60% 0;
+  }
+}
+@keyframes ig-dr-shimmer-b {
+  from {
+    background-position: 140% 0;
+  }
+  to {
+    background-position: -60% 0;
+  }
+}
+.ig-dr-shimmer-a,
+.ig-dr-shimmer-b {
+  background-image: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.3) 47% 53%, transparent 65%);
+  background-repeat: no-repeat;
+  background-size: 250% 100%;
+  animation: ig-dr-shimmer 700ms steps(8, end) both;
+}
+.ig-dr-shimmer-b {
+  animation-name: ig-dr-shimmer-b;
+}
+@keyframes ig-dr-slotpop {
+  0% {
+    scale: 0.2;
+    filter: brightness(2);
+  }
+  55% {
+    scale: 1.35;
+  }
+  100% {
+    scale: 1;
+    filter: brightness(1);
+  }
+}
+@keyframes ig-dr-slotpop-b {
+  0% {
+    scale: 0.2;
+    filter: brightness(2);
+  }
+  55% {
+    scale: 1.35;
+  }
+  100% {
+    scale: 1;
+    filter: brightness(1);
+  }
+}
+.ig-dr-slotpop-a {
+  animation: ig-dr-slotpop 480ms steps(6, end);
+}
+.ig-dr-slotpop-b {
+  animation: ig-dr-slotpop-b 480ms steps(6, end);
+}
+
+/* --- Small life: a hovered shop row tilts, CHALLENGE breathes ---------------------------------- */
+[data-shop-row] {
+  transition: rotate 120ms steps(2, end);
+}
+[data-shop-row]:hover {
+  rotate: -1.5deg;
+}
+@keyframes ig-dr-breathe {
+  0%,
+  100% {
+    scale: 1;
+    filter: brightness(1);
+  }
+  50% {
+    scale: 1.05;
+    filter: brightness(1.18);
+  }
+}
+[data-testid="boss-challenge"]:not(:disabled) {
+  animation: ig-dr-breathe 1600ms ease-in-out infinite;
+}
+
+/* --- The chapter card ---------------------------------------------------------------------------- */
+@keyframes ig-dr-curtain {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes ig-dr-curtain-edge {
+  0% {
+    opacity: 1;
+    left: 0;
+  }
+  90% {
+    opacity: 1;
+    left: 100%;
+  }
+  100% {
+    opacity: 0;
+    left: 100%;
+  }
+}
+@keyframes ig-dr-chapter-in {
+  0%,
+  30% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.ig-dr-chapter-host {
+  background-color: transparent;
+  animation: none;
+}
+.ig-dr-chapter {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.ig-dr-chapter-curtain {
+  position: absolute;
+  inset: 0;
+  background-color: var(--ch-b);
+  background-image:
+    linear-gradient(118deg, var(--ch-a) 0 46%, transparent 46%),
+    repeating-linear-gradient(118deg, rgb(255 255 255 / 0.05) 0 24px, transparent 24px 48px);
+  animation: ig-dr-curtain 360ms steps(8, end) both;
+}
+.ig-dr-chapter-edge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 28px;
+  margin-left: -14px;
+  background-color: var(--ch-accent);
+  box-shadow:
+    -6px 0 0 var(--ink),
+    6px 0 0 var(--ink);
+  opacity: 0;
+  animation: ig-dr-curtain-edge 400ms steps(8, end) forwards;
+}
+.ig-dr-chapter-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  min-width: 560px;
+  max-width: 760px;
+  padding: 36px 48px 28px;
+  border: 4px solid var(--ink);
+  border-radius: 8px;
+  background-color: var(--panel);
+  box-shadow:
+    inset 0 0 0 3px var(--ch-accent),
+    0 10px 0 var(--ink);
+  animation: ig-dr-chapter-in 520ms steps(8, end) both;
+}
+.ig-dr-chapter-tab {
+  position: absolute;
+  left: 50%;
+  top: -24px;
+  padding: 4px 18px 6px;
+  border: 4px solid var(--ink);
+  border-radius: 6px;
+  background-color: var(--ch-accent);
+  color: var(--ink);
+  font-size: 28px;
+  line-height: 1;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.ig-dr-chapter-head {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.ig-dr-chapter-crest {
+  display: block;
+  filter: drop-shadow(0 4px 0 var(--ink));
+}
+.ig-dr-chapter-name {
+  color: var(--text);
+  font-size: 48px;
+  line-height: 1;
+  text-shadow: 0 4px 0 var(--ink);
+}
+.ig-dr-chapter-goal {
+  color: var(--info);
+  font-size: 24px;
+  line-height: 1;
+}
+.ig-dr-chapter-boss {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 6px 16px 6px 8px;
+  border: 3px solid var(--ink);
+  border-radius: 6px;
+  background-color: var(--raised);
+}
+.ig-dr-chapter-bossline {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 20px;
+  line-height: 1;
+}
+.ig-dr-chapter-bossname {
+  color: var(--bad);
+  font-size: 24px;
+}
+.ig-dr-chapter-new {
+  color: var(--good);
+  font-size: 22px;
+  line-height: 1.1;
+  text-align: center;
+}
+.ig-dr-still,
+.ig-dr-still * {
+  animation: none !important;
+}
+.ig-dr-still .ig-dr-chapter-edge {
+  display: none;
+}
+.ig-dr-still .ig-dr-bolt-tag {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.ig-dr-still .ig-dr-defeat-word {
+  opacity: 1;
+  transform: translate(-50%, -50%) rotate(-8deg);
+}
+.ig-dr-still .ig-dr-vs-word {
+  opacity: 1;
+  transform: translate(-50%, -50%) rotate(-6deg);
+}
+
+/* --- Reduced motion (OS preference or the in-game setting): nothing moves, nothing shakes --------- */
+@media (prefers-reduced-motion: reduce) {
+  .ig-dr-impact,
+  .ig-dr-impact[data-grey],
+  .ig-dr-flames-run,
+  .ig-dr-flames-b,
+  .ig-dr-recruit .ig-bd4-body,
+  .ig-dr-chapter-curtain,
+  .ig-dr-chapter-panel,
+  .ig-dr-vs,
+  .ig-dr-vs-band,
+  .ig-dr-vs-word,
+  .ig-dr-lowtime,
+  [data-testid="boss-challenge"]:not(:disabled),
+  .ig-dr-thump-a,
+  .ig-dr-thump-b,
+  .ig-dr-roll-a,
+  .ig-dr-roll-b,
+  .ig-dr-wince-a,
+  .ig-dr-wince-b,
+  .ig-dr-bought-a,
+  .ig-dr-bought-b,
+  .ig-dr-shimmer-a,
+  .ig-dr-shimmer-b,
+  .ig-dr-slotpop-a,
+  .ig-dr-slotpop-b {
+    animation: none !important;
+    transform: none !important;
+  }
+  .ig-dr-vs-word {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(-6deg) !important;
+  }
+  [data-shop-row],
+  [data-shop-row]:hover {
+    transition: none;
+    rotate: none;
+  }
+  .ig-dr-chapter-edge {
+    display: none;
+  }
+}
+html.reduced-motion .ig-dr-impact,
+html.reduced-motion .ig-dr-impact[data-grey],
+html.reduced-motion .ig-dr-flames-run,
+html.reduced-motion .ig-dr-flames-b,
+html.reduced-motion .ig-dr-recruit .ig-bd4-body,
+html.reduced-motion .ig-dr-chapter-curtain,
+html.reduced-motion .ig-dr-chapter-panel,
+html.reduced-motion .ig-dr-vs,
+html.reduced-motion .ig-dr-vs-band,
+html.reduced-motion .ig-dr-lowtime,
+html.reduced-motion [data-testid="boss-challenge"]:not(:disabled),
+html.reduced-motion .ig-dr-thump-a,
+html.reduced-motion .ig-dr-thump-b,
+html.reduced-motion .ig-dr-roll-a,
+html.reduced-motion .ig-dr-roll-b,
+html.reduced-motion .ig-dr-wince-a,
+html.reduced-motion .ig-dr-wince-b,
+html.reduced-motion .ig-dr-bought-a,
+html.reduced-motion .ig-dr-bought-b,
+html.reduced-motion .ig-dr-shimmer-a,
+html.reduced-motion .ig-dr-shimmer-b,
+html.reduced-motion .ig-dr-slotpop-a,
+html.reduced-motion .ig-dr-slotpop-b {
+  animation: none !important;
+  transform: none !important;
+}
+html.reduced-motion .ig-dr-vs-word {
+  animation: none !important;
+  opacity: 1;
+  transform: translate(-50%, -50%) rotate(-6deg) !important;
+}
+html.reduced-motion [data-shop-row],
+html.reduced-motion [data-shop-row]:hover {
+  transition: none;
+  rotate: none;
+}
+html.reduced-motion .ig-dr-chapter-edge {
+  display: none;
+}
+/* END drama */

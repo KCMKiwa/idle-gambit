@@ -152,6 +152,7 @@ export {
   MATE_STAMP_MS,
   MAX_CAPTURE_CHIPS,
   MateStamp,
+  immortalBanner,
   type BrilliantMoveStampProps,
   type CaptureBurstProps,
   type CheckRingProps,
@@ -173,3 +174,22 @@ export {
   type TrailPoint,
 } from "./HandCursor";
 export { BlunderTag, GoldenKnightSprite, type BlunderTagProps, type GoldenKnightSpriteProps } from "./BoardIncidents";
+export {
+  BoardFlash,
+  BrilliantBolt,
+  COIN_RAIN,
+  CoinRain,
+  FlightText,
+  FrameFlames,
+  FrameFlash,
+  HIT_SPARKS,
+  HitSparks,
+  ImmortalRays,
+  MATE_RAYS,
+  MateRays,
+  RecruitDust,
+  WhiteKing,
+} from "./DramaEffects";
+
+// Version 4.1, the Stage (SPEC §16.3; CSS in the `ig-st-` block of globals.css).
+export { FELT_LOOP_MS, StageFelt, type StageFeltProps } from "./StageFelt";

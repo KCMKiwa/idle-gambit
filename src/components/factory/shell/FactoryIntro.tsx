@@ -53,7 +53,7 @@ export function FactoryIntro({ panels, onDone }: FactoryIntroProps) {
               Skip
             </Button>
           )}
-          <Button variant="primary" onClick={next} autoFocus>
+          <Button variant="light" onClick={next} autoFocus>
             Next
           </Button>
         </>

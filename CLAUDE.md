@@ -2,7 +2,7 @@
 
 Chess incremental game for Steam: an Electron desktop shell (`desktop/`, SPEC §11) around a Next.js web game. Next.js 16.4 (App Router) · React 19 · TypeScript strict · Tailwind 4 · Vitest.
 
-- **Current game: version 4, the Board (SPEC §15; it overrides §13 and §14 where they differ)** in `src/lib/factory` and `src/components/factory` (the folder names are historical). The v2 learning game is parked (SPEC §13.2): import from it if useful, never change its behaviour.
+- **Current game: version 4, the Board (SPEC §15; it overrides §13 and §14 where they differ; its look is SPEC §16, which overrides §15.9)** in `src/lib/factory` and `src/components/factory` (the folder names are historical). The v2 learning game is parked (SPEC §13.2): import from it if useful, never change its behaviour.
 - Spec: `docs/SPEC.md` · Plan: `docs/PLAN.md` · Navigation: `filemap.md` (update it when you add or move files).
 - Next.js 16 differs from older versions: read the relevant guide in `node_modules/next/dist/docs/` before using a Next API.
 
